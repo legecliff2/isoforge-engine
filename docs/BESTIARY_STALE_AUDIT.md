@@ -3,8 +3,8 @@
 Docs-only memo from Rules. It audits the `docs/SRD_MONSTERS_DEFERRED.md` partial notes that the sequencing plan flagged as possibly stale. It changes no code, golden, schema, pin or count.
 
 * Base: `origin/main` at `d973fa4ff5fd5cb62535810517c799d804626f98`. All `path:line` cites are at that sha. Ledger line numbers are the pre-edit rows of `docs/SRD_MONSTERS_DEFERRED.md`.
-* Ledger state at base: 221 authored, 4 deferred, 116 partial (a row is partial iff its notes hold the literal `**partial**`; `tools/bestiary_editor/ledger.py` `PARTIAL_MARK`). This PR clears five rows (116 to 111). It does not edit the headline count cells. Clearing a partial changes none of them.
-* Source text compared against: the `5e-database` mirror `a6212be` (SRD 5.1). No SRD 5.1 wording was approximated.
+* Ledger state at base: 221 authored, 4 deferred, 116 partial (a row is partial iff its notes hold the literal `**partial**`; `tools/bestiary_editor/ledger.py` `PARTIAL_MARK`). This PR clears four rows (116 to 112). It does not edit the headline count cells. Clearing a partial changes none of them.
+* Source text compared against: the official SRD 5.1 PDF (pages 266, 305–306, 311–312, 343, 372, 377, 379, 382, 384, 385, 387, 399, 400). No SRD 5.1 wording was approximated. The 5e-database mirror `a6212be` is the test-pin snapshot only, not the print.
 
 ## Verdicts
 
@@ -23,11 +23,11 @@ A row is cleared only when no real gap remains and a test exercises the mechanic
 |---|---|---|---|
 | 1 | Bugbear Surprise Attack (L48) | stale | Row cleared |
 | 2 | Owl (L114), Flying Snake (L119), Giant Owl (L130) Flyby | stale | Three rows cleared |
-| 3 | Air Elemental 1-inch gap (L222) | accept-as-final | Row cleared with reason and approval |
+| 3 | Air Elemental 1-inch gap and squeeze (L222) | accept-as-final (sub-tile 1-inch gap); real gap (squeeze in `plan_step`) | 1-inch clause accepted; row stays partial for the squeeze gap |
 | 4 | Knight (L83), Gladiator (L84) Brave | stale (construct exists, not authored) | Clause corrected, rows stay partial |
 | 5 | Mule (L85) Sure-Footed | verify-needed | Clause corrected, row stays partial |
 | 6 | Mule Beast of Burden | accept-as-final (clause only) | None; row stays partial for Sure-Footed |
-| 7 | Ghast Turn Defiance (L94) | real gap, note wording stale | Clause corrected, row stays partial |
+| 7 | Ghast Turning Defiance (L94) | real gap, note wording stale | Clause corrected, row stays partial |
 | 8 | Blood Frenzy: Quipper (L115), Sahuagin (L139), Hunter Shark (L176), Giant Shark (L202) | real gap (content hook), note wording stale | Clause corrected, rows stay partial |
 | 9 | Oni Regeneration (L217) vs section 55 `regain` | stale | None (HELD row). Memo only |
 | 10 | Death Dog disease (L91) | real gap (content only), note correct | None |
@@ -41,33 +41,35 @@ A row is cleared only when no real gap remains and a test exercises the mechanic
 | 18 | Wight zombie rising (L89) | accept-as-final (clause only) | None (excluded row) |
 | 19 | Remaining SNG singletons: Shrieker, Priest, Blink Dog, Bulette, Invisible Stalker, Merrow, Roper, Earth Elemental, Druid, Sea Hag | see section 4 | None |
 
-Rows cleared (116 to 111): Bugbear, Owl, Flying Snake, Giant Owl, Air Elemental.
+Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 
 ## 2. Audits, with citations
 
 ### 2.1 Bugbear Surprise Attack (L48): stale, cleared
 
 * Ledger said: "during the first round" relies on surprise lasting only for round 1.
-* Code: `engine/rules/src/encounter.cpp:1731` evaluates `PredicateKind::TargetSurprised` as `s.round == 1 && subject.surprised_at_start`. The predicate kind is declared at `engine/rules/include/rules5e/types.hpp:467`. The pack row `content/packs/srd51.core/monsters/bugbear.json:90` uses `target_surprised`.
+* Code: `engine/rules/src/encounter.cpp:1731` evaluates `PredicateKind::TargetSurprised` as `s.round == 1 && subject.surprised_at_start`. The predicate kind is declared at `engine/rules/include/rules5e/types.hpp:350`. The pack row `content/packs/srd51.core/monsters/bugbear.json:90` uses `target_surprised`. That predicate keys on the encounter's surprised set (the creature hit is `surprised_at_start` in round 1), not on "the bugbear surprises" specifically. The two are equivalent under SRD side-based surprise.
 * Test: `engine/core/sim/tests/monster_predicates_tests.cpp:152` ("Surprise Attack") covers round 1 hit, round 2 no bonus, and not-surprised no bonus.
-* SRD: "If the bugbear surprises a creature and hits it with an attack during the first round of combat, the target takes an extra 7 (2d6) damage." The predicate is the same sentence.
-* Verdict: stale. No real gap and a test. Row cleared. Brute is baked into the printed dice (SRD "Brute" is a description-only trait); that sentence stays in the row.
+* SRD (p.266): "If the bugbear surprises a creature and hits it with an attack during the first round of combat, the target takes an extra 7 (2d6) damage." The predicate is the same sentence.
+* Verdict: stale. No real gap and a test. Row cleared. Brute is `weapon_extra_dice` (derivation-only per CONTENT_CONVENTIONS line 662); the sim uses the printed dice. That sentence stays in the row.
 
 ### 2.2 Owl, Flying Snake, Giant Owl Flyby (L114, L119, L130): stale, cleared
 
 * Ledger said: Flyby is description only (no OA-immunity construct).
 * Code: trait id `flyby` is accepted by the loader (`engine/core/sim/src/content.cpp:2940`) and sets `Combatant::flyby` (`engine/rules/include/rules5e/types.hpp:818`). The mover check is `engine/rules/src/encounter.cpp:3069`. Pack rows: `owl.json:49`, `giant_owl.json:52`, `flying_snake.json:46`.
 * Test: `engine/core/sim/tests/altitude_reach_tests.cpp:174` ("Flyby skips an OA") covers a flyer leaving reach with no OA, and a non-flying exit still provoking one.
-* SRD: "doesn't provoke opportunity attacks when it flies out of an enemy's reach." The construct is flying-only, which is the SRD sentence.
-* Test pin: `tests/validate/test_srd51_monsters.py:420-422` asserts the three `flyby` traits carry no `effect` object. That still holds, because `flyby` is an id-only trait. The comment at `:416` ("partial, description only: ... Flyby ...") is stale, but fixing it is a test edit and out of scope.
-* Verdict: stale. Three rows cleared. The owl rows keep "Keen Hearing and Sight descriptive" in their notes; it is not a gap the ledger lists, and I did not audit it further (`keen_senses` exists, CONTENT_CONVENTIONS section 30, line 937).
+* SRD (Owl p.385, Flying Snake p.372, Giant Owl p.377): "doesn't provoke opportunity attacks when it flies out of an enemy's reach." The construct is flying-only, which is the SRD sentence.
+* Test pin: `tests/validate/test_srd51_monsters.py:420-422` asserts the three `flyby` traits carry no `effect` object. That still holds, because `flyby` is an id-only trait. The comment at `:416` ("partial, description only: ... Flyby ...") is stale; fixing it is a planned follow-up (a test edit, out of this docs-only PR).
+* Verdict: stale. Three rows cleared. Under CONTENT_CONVENTIONS §30 (`docs/CONTENT_CONVENTIONS.md:937`, especially `:949`), unstamped "Keen … descriptive" traits do not make a row partial: the wolf is stamped, and "other stat blocks that still carry the sentence as description only do not gain the bonus until an author adds the effect." The ledger already follows that convention (existing "Keen … descriptive" rows are not marked `**partial**` for that trait). That is why owl and giant owl clear with "Keen Hearing and Sight descriptive" still in their notes.
+* Pre-existing wording, not edited: `giant_owl.json` languages (and the ledger mechanics column) read "understands Common, Elvish, and Sylvan but can't speak", dropping the final "them" from the SRD 5.1 print p.377 ("…can't speak them").
 
-### 2.3 Air Elemental 1-inch gap (L222): accept-as-final, cleared
+### 2.3 Air Elemental 1-inch gap and squeeze (L222): 1-inch accept-as-final; squeeze is a real gap; row stays partial
 
-* Remaining gap: Air Form's "move through a space as narrow as 1 inch wide without squeezing". The hostile-space half of Air Form is live (CONTENT_CONVENTIONS section 39, line 1201) and Whirlwind is authored (section 40, line 1229); `air_elemental.json` carries both.
-* Why final: the sim is tile-granular. There are no sub-tile openings, so no 1-inch gap exists to pass through. It is a permanent grid-model limit.
+* Air Form (SRD 5.1 p.306): "It can move through a space as narrow as 1 inch wide without squeezing." The hostile-space half of Air Form is live (CONTENT_CONVENTIONS section 39, line 1201) and Whirlwind is authored (section 40, line 1229); `air_elemental.json` carries both. The trait id only sets `enter_hostile_space` (`engine/core/sim/src/content.cpp:2947`).
+* Sub-tile 1-inch gap: the sim is tile-granular. There are no sub-tile openings, so no 1-inch gap exists to pass through. It is a permanent grid-model limit. Zach accepted this clause as final (Dec 1 2026, 3:50 PM CT, Producer widget t871s3469).
+* Squeeze gap (real, modelled): Air Form's "without squeezing" exemption is not modelled in `Combat::plan_step` (`engine/core/sim/src/combat.cpp:642` and following). A Large (2×2) air elemental that meets a 1-tile opening still Squeezes: movement cost is doubled, attacks against it have advantage, and it has disadvantage on Dexterity saving throws. There is no `air_form` / `enter_hostile_space` exemption on that path. This is a combat-relevant approximation, not a permanent grid-model limit, so the row stays `**partial**`.
 * The second clause in the old note ("the built-in AI does not use Whirlwind") is an AI-policy choice, not an SRD rule. It does not hold the row open.
-* Verdict: accept-as-final by Zach (approval above). The ledger row records the reason. The `**partial**` marker is removed.
+* Verdict: the 1-inch sub-tile gap is accept-as-final by Zach (approval above). The squeeze gap is a real remaining gap. The ledger row records both. The `**partial**` marker stays.
 
 ### 2.4 Knight and Gladiator Brave (L83, L84): stale wording, rows stay partial
 
@@ -87,22 +89,22 @@ Rows cleared (116 to 111): Bugbear, Owl, Flying Snake, Giant Owl, Air Elemental.
 
 ### 2.6 Mule Beast of Burden (clause): accept-as-final
 
-* SRD: "considered to be a Large animal for the purpose of determining its carrying capacity." It is non-combat text (pack and item weight are not combat inputs, and the engine has no carrying-capacity model). `mule.json:43` carries it descriptively.
+* SRD (p.384): "considered to be a Large animal for the purpose of determining its carrying capacity." It is non-combat text (pack and item weight are not combat inputs, and the engine has no carrying-capacity model). `mule.json:43` carries it descriptively.
 * Verdict: accept-as-final for this clause, as Zach approved. The mule row stays partial for Sure-Footed (2.5), so the ledger text for this clause is left as written ("descriptive"). Apply the accept when Sure-Footed closes.
 
-### 2.7 Ghast Turn Defiance (L94): real gap, wording corrected
+### 2.7 Ghast Turning Defiance (L94): real gap, wording corrected
 
 * Ledger said: no turn-undead effect in the pack.
 * Code: Turn Undead exists (`ControlKind::Turned`, `engine/rules/src/encounter.cpp:1545`; `content/packs/srd51.core/characters/cleric_level_2.json:81`).
-* SRD: "The ghast and any ghouls within 30 feet of it have advantage on saving throws against effects that turn undead." What is missing is an aura giving nearby undead advantage against `Turned`. `save_advantage` has no `Turned` effect key (its gates are conditions or damage types, `features.cpp:1725-1763`).
-* Verdict: real gap. Note corrected to name the real missing piece.
+* SRD (p.312): "The ghast and any ghouls within 30 feet of it have advantage on saving throws against effects that turn undead." The print name is Turning Defiance (not "Turn Defiance"). What is missing is that advantage, for the ghast itself and for any ghouls within 30 feet. `save_advantage` has no turn gate (`Turned` is a `ControlKind`, not in `kConditions7z`; its gates are conditions or damage types, `features.cpp:1725-1763`), so the ghast's own half is also missing.
+* Verdict: real gap. Note corrected to name the print trait and the real missing piece.
 
 ### 2.8 Blood Frenzy: Quipper, Sahuagin, Hunter Shark, Giant Shark (L115, L139, L176, L202)
 
 * Ledger said: no missing-HP advantage construct.
 * Rules side exists: a `RollTrait` with `kWhenTargetDamaged` (`engine/rules/include/rules5e/types.hpp:296`) is consumed in `engine/rules/src/attack.cpp:33`, tested in `engine/rules/tests/roll_traits_tests.cpp:32`.
 * Missing: no monster@5 trait kind builds a `kWhenTargetDamaged` roll trait. The only content loaders that fill `roll_traits` are `pack_tactics` (`engine/core/sim/src/features.cpp:975-989`) and `save_advantage` (`:1763`).
-* SRD: "advantage on melee attack rolls against any creature that doesn't have all its hit points". That matches `kWhenTargetDamaged` with a melee gate.
+* SRD (Quipper p.387, Sahuagin p.343, Hunter Shark p.382, Giant Shark p.379): "advantage on melee attack rolls against any creature that doesn't have all its hit points". That matches `kWhenTargetDamaged` with a melee gate.
 * Verdict: real gap, in the content loader. Note corrected from "no construct" to "construct exists, no content kind". Swarm of Quippers (L164) already says "as quipper" and is unchanged. The plan called this group "no construct"; that was wrong (section 5).
 * Open design call for Producer: a loader hook needs a code change and a schema addition, so it is a Rules contract, not a content PR.
 
@@ -167,7 +169,7 @@ Rows cleared (116 to 111): Bugbear, Owl, Flying Snake, Giant Owl, Air Elemental.
 
 * Excluded by Zach: giant toad, giant frog, kobold, wight, the Charge/prone-gate rows, and every HELD row. Vampire spawn stays in the vampire hold. Oni, lamia, night hag, couatl, the lycanthropes and the shield guardian are held.
 * Open rows left alone: innate caster level, missing spells, basilisk and medusa reflection, item corrosion.
-* Headline count cells (L16 and neighbors): never edited. Authored 221 and deferred 4 do not change.
+* Headline count cells (L16 and neighbors): never edited. Authored 221 and deferred 4 do not change. The partial count moves 116 to 112.
 
 ## 4. The remaining singletons
 
@@ -195,13 +197,13 @@ The plan listed 13 SNG rows: Shrieker, Knight, Priest, Ghast, Blink Dog, Bulette
 * INN group: innate casting is live and tested for the mephits (2.13). The blocker is the caster-level decision and the missing spells, not a contract.
 * BLD group: the rules construct exists (2.8). The missing piece is a content loader hook, which needs a Rules contract.
 * Bugbear (W0): stale, cleared (2.1).
-* Ghast: Turn Undead exists (2.7). The gap is the aura.
+* Ghast: Turn Undead exists (2.7). The gap is Turning Defiance: advantage for the ghast and any ghouls within 30 feet.
 * Vampire spawn: Claws instead of damage is shipped (2.11).
 * Oni Regeneration is `regain`, content-only once the hold lifts (2.9).
 
 ## 6. Checks run
 
-* `tools/bestiary_editor/ledger.py`: `load_ledger()` reports no count errors, no warnings. Authored 221 (expected 221), parked 4 (expected 4), partial 111 (was 116).
+* `tools/bestiary_editor/ledger.py`: `load_ledger()` reports no count errors, no warnings. Authored 221 (expected 221), parked 4 (expected 4), partial 112 (was 116).
 * `python3 tools/validate/run_unittest_file.py tests/validate/test_bestiary_ledger.py`: 17 tests OK.
 * `python3 tools/validate/run_unittest_file.py tests/validate/test_srd51_monsters.py`: 51 tests OK.
 * The diff touches only `docs/` (docs-only in CI: the build jobs are skipped). `tools/ci_local.sh` builds C++ and was not run.
