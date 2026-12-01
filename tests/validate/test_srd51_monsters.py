@@ -228,10 +228,19 @@ class MonsterTable(unittest.TestCase):
                         self.assertTrue(
                             any(a["to_hit"] == ta["attack_bonus"] and a["damage"] == want for a in attacks),
                             f"no action with to_hit {ta['attack_bonus']} and damage {want}")
-            # no invented attack: every authored attack action matches some table option
+            # no invented attack: every authored attack action matches some table option.
+            # A variant_of row copies to_hit and damage from the named attack (§62), so the table
+            # match is that source, not a second line on the variant.
             known = [(ta["attack_bonus"], [dmg(x, y) for x, y in opt]) for ta in t["attacks"] for opt in ta["damage_options"]]
+            by_id = {a["id"]: a for a in attacks}
             for a in attacks:
                 if (idx, a["id"]) in EXTRA_ATTACKS:
+                    continue
+                if a.get("variant_of"):
+                    src = by_id.get(a["variant_of"])
+                    with self.subTest(monster=idx, action=a["id"]):
+                        self.assertIsNotNone(src, a["variant_of"])
+                        self.assertIn((src["to_hit"], src["damage"]), known)
                     continue
                 if "damage" not in a:
                     with self.subTest(monster=idx, action=a["id"]):
@@ -246,8 +255,19 @@ class MonsterTable(unittest.TestCase):
 
     def test_attack_shapes(self):
         for idx in AUTHORED:
-            for a in load(idx)["actions"]:
+            actions = load(idx)["actions"]
+            by_id = {a["id"]: a for a in actions}
+            for a in actions:
                 with self.subTest(monster=idx, action=a["id"]):
+                    if a.get("variant_of"):
+                        src = by_id.get(a["variant_of"])
+                        self.assertIsNotNone(src, a["variant_of"])
+                        self.assertEqual(src["kind"], a["kind"])
+                        if a["kind"] == "melee_weapon_attack":
+                            self.assertIn("reach", src)
+                        if a["kind"] == "ranged_weapon_attack":
+                            self.assertIn("range", src)
+                        continue
                     if a["kind"] == "melee_weapon_attack":
                         self.assertIn("reach", a)
                     if a["kind"] == "ranged_weapon_attack":
