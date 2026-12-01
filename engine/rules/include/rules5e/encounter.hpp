@@ -764,10 +764,11 @@ int duplicates_left(const EncounterState&, CombatantId id);
 constexpr bool sight_perception_disadvantage(const Sight& v) {
     return (v.sense == Sense::Sight || v.sense == Sense::None) && v.obscured == Obscured::Light;
 }
-// SRD Sunlight Sensitivity: in sunlight (the creature, or its target / what it tries to perceive), disadvantage on attack
-// rolls and on sight-based Perception.
+// SRD Sunlight Sensitivity: "While in sunlight, the <monster> has disadvantage on attack rolls, as well as on Wisdom
+// (Perception) checks that rely on sight." The condition is the creature itself in sunlight (the viewer's tile). A target or
+// subject in sunlight does not count (CONTENT_CONVENTIONS §73).
 constexpr bool sunlight_disadvantage(bool sensitive, const Sight& v) {
-    return sensitive && (v.viewer_in_sunlight || v.subject_in_sunlight);
+    return sensitive && v.viewer_in_sunlight;
 }
 // Passive Perception adjustment from sight: -5 for either disadvantage (they don't stack).
 constexpr int passive_sight_penalty(const Sight& v, bool sunlight_sensitive = false) {

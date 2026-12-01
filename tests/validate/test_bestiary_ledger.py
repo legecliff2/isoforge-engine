@@ -101,7 +101,9 @@ class LedgerTests(unittest.TestCase):
         partial_ids = [row.monster_id for row in self.book.partial]
         self.assertEqual(len(authored_ids), len(set(authored_ids)))
         self.assertTrue(set(partial_ids) < set(authored_ids))
-        self.assertIn("srd51.monster.kobold", partial_ids)
+        self.assertIn("srd51.monster.drow", partial_ids)
+        self.assertNotIn("srd51.monster.kobold", partial_ids)   # Sunlight Sensitivity wired (CONTENT_CONVENTIONS §73)
+        self.assertNotIn("srd51.monster.wight", partial_ids)    # accepted as final: zombie rising is out-of-encounter text
         self.assertNotIn("srd51.monster.wolf", partial_ids)
         for row in self.book.authored:
             self.assertEqual(row.partial, ledger.PARTIAL_MARK in row.notes)
@@ -114,7 +116,7 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(wolf.path, ledger.DEFAULT_MONSTERS_DIR / "wolf.json")
         self.assertTrue(wolf.path.is_file())
         kobold = by_id["srd51.monster.kobold"]
-        self.assertTrue(kobold.partial)
+        self.assertFalse(kobold.partial)
         roper = by_id["srd51.monster.roper"]
         self.assertTrue(roper.partial)
         self.assertEqual(roper.path, ledger.DEFAULT_MONSTERS_DIR / "roper.json")
@@ -281,7 +283,7 @@ class SoftBlockTests(unittest.TestCase):
             ]
         }
         self.assertEqual(self._lines(doc), [])
-        self.assertIn("srd51.monster.kobold", {row.monster_id for row in self.book.partial})
+        self.assertIn("srd51.monster.drow", {row.monster_id for row in self.book.partial})
         self.assertIn("srd51.monster.troll", {row.monster_id for row in self.book.authored})
         self.assertNotIn("srd51.monster.troll", {row.monster_id for row in self.book.parked})
 

@@ -270,26 +270,95 @@ TEST_CASE("vision lighting: magical darkness defeats darkvision, not truesight /
     CHECK(derive_sight(v, g).obscured == Obscured::None);
 }
 
-TEST_CASE("vision lighting: Sunlight Sensitivity (attacks and sight-based Perception at disadvantage in sunlight)") {
+namespace {
+// Wisdom (Perception) check of creature 1 (Sunlight Sensitivity set when `sensitive`) at a fixed seed; the senses it relies
+// on and its subject (0 = none) as given. `mode` is the caller's own roll mode.
+StepResult perception(uint64_t seed, bool sensitive, std::shared_ptr<SightMap> m, uint8_t senses, CombatantId target,
+                      RollMode mode = RollMode::Normal) {
+    auto s = fresh(seed, m);
+    mut(s, 1).sunlight_sensitive = sensitive;
+    ActionRequest r{1, ActionKind::AbilityCheck};
+    r.skill = Skill::Perception;
+    r.dc = 15;
+    r.check_mode = mode;
+    r.perception_senses = senses;
+    r.target = target;
+    return step(s, r);
+}
+}  // namespace
+
+TEST_CASE("vision lighting: Sunlight Sensitivity (SRD 5.1: the creature itself in sunlight; never its target)") {
     SightFacts f; f.distance_ft = 5; f.viewer.sunlight = true;
     Combatant drow = pc(1); drow.sunlight_sensitive = true;
     auto r = derive_sight(drow, f);
     CHECK(r.viewer_in_sunlight); CHECK_FALSE(r.subject_in_sunlight);
     CHECK(sunlight_disadvantage(true, r)); CHECK_FALSE(sunlight_disadvantage(false, r));
     CHECK(passive_sight_penalty(r, true) == -5); CHECK(passive_sight_penalty(r, false) == 0);
-    SightFacts g; g.subject.sunlight = true; CHECK(sunlight_disadvantage(true, derive_sight(drow, g)));
+    SightFacts g; g.subject.sunlight = true;   // only the target is in sunlight: not the creature
+    const auto rg = derive_sight(drow, g);
+    CHECK(rg.subject_in_sunlight); CHECK_FALSE(rg.viewer_in_sunlight);
+    CHECK_FALSE(sunlight_disadvantage(true, rg)); CHECK(passive_sight_penalty(rg, true) == 0);
     Combatant bs = drow; bs.blindsight_ft = 30;
     SightFacts dark = f; dark.subject.light = Light::Dark;   // perceived by blindsight only: not sight-based
     CHECK(derive_sight(bs, dark).sense == Sense::Blindsight); CHECK(passive_sight_penalty(derive_sight(bs, dark), true) == 0);
-    auto m = std::make_shared<SightMap>(SightMap{{{1, 2}, f}});
-    for (uint64_t seed = 0; seed < 30; ++seed) {   // the same disadvantage as a blinded attacker
-        auto s = fresh(seed, m); mut(s, 1).sunlight_sensitive = true;
-        auto bl = fresh(seed, nullptr); add_condition(mut(bl, 1), Condition::Blinded);
-        CHECK(same(step(s, attack(1, 2)), step(bl, attack(1, 2))));
-        auto ok = fresh(seed, m);   // not sensitive: unaffected
-        auto plain = fresh(seed, nullptr);
-        CHECK(same(step(ok, attack(1, 2)), step(plain, attack(1, 2))));
+}
+
+TEST_CASE("vision lighting: Sunlight Sensitivity attack rolls (disadvantage only while the attacker is in sunlight)") {
+    SightFacts in_sun; in_sun.distance_ft = 5; in_sun.viewer.sunlight = true;
+    SightFacts target_sun; target_sun.distance_ft = 5; target_sun.subject.sunlight = true;
+    auto m = std::make_shared<SightMap>(SightMap{{{1, 2}, in_sun}});
+    auto t = std::make_shared<SightMap>(SightMap{{{1, 2}, target_sun}});
+    // One attack by creature 1 at a fixed seed (a fresh encounter each time: a step changes the state).
+    auto swing = [&](uint64_t seed, std::shared_ptr<SightMap> facts, bool sensitive, bool blinded = false) {
+        auto s = fresh(seed, facts);
+        mut(s, 1).sunlight_sensitive = sensitive;
+        if (blinded) add_condition(mut(s, 1), Condition::Blinded);   // attacks at disadvantage from another source
+        return step(s, attack(1, 2));
+    };
+    int differ = 0;
+    for (uint64_t seed = 0; seed < 60; ++seed) {
+        const auto plain = swing(seed, nullptr, false);
+        CHECK(same(swing(seed, m, true), swing(seed, nullptr, false, true)));   // in sunlight: the same disadvantage as a blinded attacker
+        differ += int(!same(swing(seed, m, true), plain));
+        CHECK(same(swing(seed, m, false), plain));       // not sensitive: unaffected in sunlight
+        CHECK(same(swing(seed, t, true), plain));        // the target in sunlight, the attacker not: a normal roll
+        CHECK(same(swing(seed, nullptr, true), plain));  // no sight hook: no sunlight facts, a normal roll
     }
+    CHECK(differ > 0);
+}
+
+TEST_CASE("vision lighting: Sunlight Sensitivity Wisdom (Perception) checks that rely on sight") {
+    SightFacts in_sun; in_sun.distance_ft = 5; in_sun.viewer.sunlight = true;
+    SightFacts target_sun; target_sun.distance_ft = 5; target_sun.subject.sunlight = true;
+    SightFacts shade; shade.distance_ft = 5;
+    auto viewer_sun = std::make_shared<SightMap>(SightMap{{{1, 2}, in_sun}, {{1, 1}, in_sun}});
+    auto subject_sun = std::make_shared<SightMap>(SightMap{{{1, 2}, target_sun}, {{1, 1}, shade}});
+    auto none = std::make_shared<SightMap>(SightMap{{{1, 2}, shade}, {{1, 1}, shade}});
+    int differ = 0;
+    for (uint64_t seed = 0; seed < 60; ++seed) {
+        const auto normal = perception(seed, false, nullptr, kKeenSight, 2);
+        const auto dis = perception(seed, false, nullptr, kKeenSight, 2, RollMode::Disadvantage);
+        differ += int(!same(normal, dis));
+        // In sunlight with a subject: disadvantage, as a caller-set one.
+        CHECK(same(perception(seed, true, viewer_sun, kKeenSight, 2), dis));
+        // ... and with no subject: the creature's own tile still says it is in sunlight.
+        CHECK(same(perception(seed, true, viewer_sun, kKeenSight, 0), dis));
+        // A creature without the trait is unaffected by the same sunlight.
+        CHECK(same(perception(seed, false, viewer_sun, kKeenSight, 2), normal));
+        CHECK(same(perception(seed, false, viewer_sun, kKeenSight, 0), normal));
+        // Not in sunlight: no disadvantage, whether or not the subject is in sunlight.
+        CHECK(same(perception(seed, true, none, kKeenSight, 2), normal));
+        CHECK(same(perception(seed, true, none, kKeenSight, 0), normal));
+        CHECK(same(perception(seed, true, subject_sun, kKeenSight, 2), normal));
+        CHECK(same(perception(seed, true, subject_sun, kKeenSight, 0), normal));
+        // A check that does not rely on sight (hearing only) is unaffected even in sunlight.
+        CHECK(same(perception(seed, true, viewer_sun, kKeenHearing, 2), perception(seed, false, viewer_sun, kKeenHearing, 2)));
+        CHECK(same(perception(seed, true, viewer_sun, kKeenHearing, 0), perception(seed, false, viewer_sun, kKeenHearing, 0)));
+        // No hook: no sunlight facts, normal.
+        CHECK(same(perception(seed, true, nullptr, kKeenSight, 2), normal));
+        CHECK(same(perception(seed, true, nullptr, kKeenSight, 0), normal));
+    }
+    CHECK(differ > 0);
 }
 
 TEST_CASE("vision lighting: dispels_light (SRD Darkness / Daylight level comparison)") {

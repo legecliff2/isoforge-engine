@@ -334,7 +334,10 @@ class MonsterTable(unittest.TestCase):
         for idx in ("jackal", "kobold", "dire-wolf", "hyena", "tribal-warrior", "vulture", "blood-hawk", "lion"):
             with self.subTest(monster=idx):
                 effs = [t["effect"] for t in load(idx)["traits"] if "effect" in t]
-                self.assertEqual(effs, [{"kind": "pack_tactics"}])
+                if idx == "kobold":   # Sunlight Sensitivity is wired (CONTENT_CONVENTIONS §73)
+                    self.assertEqual(effs, [{"kind": "sunlight_sensitivity"}, {"kind": "pack_tactics"}])
+                else:
+                    self.assertEqual(effs, [{"kind": "pack_tactics"}])
         self.assertEqual([t["effect"] for t in load("wolf")["traits"] if "effect" in t],
                          [{"kind": "keen_senses", "senses": ["hearing", "smell"]}, {"kind": "pack_tactics"}])
         # bite knock-prone rider (sim #133): on_hit save_condition, Str DC 11 / 13, prone untimed (ends when the target
@@ -531,9 +534,14 @@ class MonsterTable(unittest.TestCase):
                          [{"kind": "grapple", "escape_dc": 13, "instead_of_damage": True}])   # grapple-instead (§27)
         self.assertEqual(act("shadow", "strength_drain")["ability_drain"], {"ability": "str", "dice": "1d4"})
         self.assertEqual(act("violet-fungus", "rotting_touch")["attack_bonus"]["value"], 2)
-        for idx, tid in (("wight", "sunlight_sensitivity"), ("vampire-spawn", "regeneration"), ("vampire-spawn", "vampire_weaknesses"),
+        for idx, tid in (("vampire-spawn", "regeneration"), ("vampire-spawn", "vampire_weaknesses"),
                          ("shadow", "shadow_stealth"), ("shadow", "sunlight_weakness")):
             self.assertNotIn("effect", trait(idx, tid))
+        # Sunlight Sensitivity (CONTENT_CONVENTIONS 73): the printed SRD sentence, wired through the trait kind
+        for idx in ("kobold", "wight"):
+            sun = trait(idx, "sunlight_sensitivity")
+            self.assertEqual(sun["effect"], {"kind": "sunlight_sensitivity"})
+            self.assertEqual(sun["description"], f"While in sunlight, the {idx} has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight.")
         # CONTENT_CONVENTIONS 23: Str/Dex ties carry an explicit ability (thrown uses Str; a non-finesse longbow uses Dex)
         for idx, aid, ab in (("black-dragon-wyrmling", "bite", "str"), ("bugbear", "morningstar", "str"), ("bugbear", "javelin", "str"),
                              ("bugbear", "javelin_thrown", "str"), ("commoner", "club", "str"), ("guard", "spear", "str"),
@@ -548,8 +556,6 @@ class MonsterTable(unittest.TestCase):
                              ("rust-monster", "bite", "str"),
                              ("deep-gnome", "war_pick", "str"), ("deep-gnome", "poisoned_dart", "dex")):
             self.assertEqual(act(idx, aid).get("ability"), ab, (idx, aid))
-        # Sunlight Sensitivity / Keen Hearing and Smell: descriptive (no light model, no perception checks in the sim)
-        self.assertNotIn("effect", {t["id"]: t for t in load("kobold")["traits"]}["sunlight_sensitivity"])
 
     def test_cr_quarter_batch_c(self):
         # Bestiary v0.1 CR 1/4 batch C. Poison fail-by-5 / result-5 unconscious stays in the description:

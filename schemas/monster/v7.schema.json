@@ -353,6 +353,32 @@
                   ],
                   "properties": {
                     "kind": {
+                      "const": "sunlight_sensitivity"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "effect": {
+                  "$ref": "#/$defs/sunlight_sensitivity_effect"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "effect"
+              ],
+              "properties": {
+                "effect": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
                       "const": "horrific_appearance"
                     }
                   }
@@ -2754,6 +2780,19 @@
       "properties": {
         "kind": {
           "const": "innate_invisibility"
+        }
+      }
+    },
+    "sunlight_sensitivity_effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "description": "monster@5-local trait kind (CONTENT_CONVENTIONS \u00a773; common@2 unchanged): Sunlight Sensitivity. While the creature itself is in sunlight it has disadvantage on attack rolls, and on Wisdom (Perception) checks that rely on sight. The sunlight is at the creature's own tile (never its target's). SRD Kobold and Wight: {kind sunlight_sensitivity}. No parameters. Not Sunlight Weakness (shadow). One trait per creature; a second declaration adds nothing.",
+      "properties": {
+        "kind": {
+          "const": "sunlight_sensitivity"
         }
       }
     },
