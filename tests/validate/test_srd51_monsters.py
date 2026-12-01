@@ -114,6 +114,10 @@ DEVIATIONS = {
     "bearded-devil": "damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wraith). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks that aren't silvered.' Beard damage is the printed 1d8 + 2 (Str derives 1d8 + 3).",
     "night-hag": "The fixture row was absent. Appended at authoring from 5e-database a6212be index night-hag (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and fire: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed devil). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 line is 'Damage Resistances cold, fire; bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.' Deception +7, Insight +6, Perception +6, and Stealth +6 are printed totals (each ability modifier + PB + 1). validate_packs.PRINTED_SKILL_TOTALS allowlists them (as priest Religion). Change Shape, Etherealness, and Nightmare Haunting are not attacks.",
     "erinyes": "The fixture row was absent (the index was not in the table). Appended at authoring from 5e-database a6212be index erinyes (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold: the qualified 'nonmagical weapons that aren't silvered' entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wight). SRD 5.1 prints 'nonmagical attacks that aren't silvered'; the authored sentence follows the SRD. Longsword and Longbow each carry the printed extra 3d8 poison. Parry is not an attack. There is no rope of entanglement on this block.",
+    "frost-giant": "AC: a6212be and SRD 5.1 both print 15 (patchwork armor). Patchwork armor is not an item@1 armor, so the file authors no armor item and derives 15 = 10 + Dex -1 + ac_adjust 6 (skeleton armor scraps precedent; Call B, approved by Producer).",
+    "cloud-giant": "Alignment: a6212be and SRD 5.1 both print 'neutral good (50%) or neutral evil (50%)'. That exact string was added to the common@1 alignment enum (Call A = A1, Producer); the sim does not read alignment.",
+    "storm-giant": "Lightning Strike: SRD 5.1 prints 'Lightning Strike (Recharge 5-6)'; a6212be names it 'Lightning Strike' with the recharge in usage. The authored name has no recharge suffix (black wyrmling convention) and the recharge is usage {recharge, min 5}. It is not an attack row in the table (save, no attack bonus).",
+    "treant": "Animate Trees: SRD 5.1 prints 'Animate Trees (1/Day)'; a6212be names it 'Animate Trees' with usage per day 1. The authored special action keeps the printed name, with no usage key (description only; knight Leadership has none).",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
@@ -4713,6 +4717,165 @@ class MonsterTable(unittest.TestCase):
         red_breath = {a["id"]: a for a in load("adult-red-dragon")["actions"]}["fire_breath"]
         self.assertIn("half as much damage", red_breath["description"])
         self.assertEqual(red_breath["on_success"], "half")
+
+    def test_gi_giants_and_treant(self):
+        # Wave 1 batch GI (MCI#3): frost, fire, cloud and storm giants and the treant. Cloud giant alignment is the
+        # exact SRD string (Call A = A1). Frost giant ac_adjust 6 (Call B). Lightning Strike is an area_effect (Call C).
+        # Innate lists are description only (Z2). Counts change only in the count commit.
+
+        def trait(d, tid):
+            return {t["id"]: t for t in d["traits"]}[tid]
+
+        def acts(d):
+            return {a["id"]: a for a in d["actions"]}
+
+        def opts(d):
+            return {o["id"]: o["attacks"] for t in d["traits"] if t.get("effect", {}).get("kind") == "multiattack"
+                    for o in t["effect"]["options"]}
+
+        giants = {
+            # idx: (alignment, ac, hp, speed, abilities, saves, skills, passive, languages, cr, xp, pb, weapon item, melee id, melee)
+            "frost-giant": ("neutral evil", 15, (138, "12d12+60"), {"walk": 40}, (23, 9, 21, 9, 10, 12),
+                            {"con": 8, "wis": 3, "cha": 4}, {"athletics": 9, "perception": 3}, 13, ["Giant"], "8", 3900, 3,
+                            "srd51.item.greataxe", "greataxe", (9, "3d12+6", "slashing"), (9, "4d10", "4d10+6")),
+            "fire-giant": ("lawful evil", 18, (162, "13d12+78"), {"walk": 30}, (25, 9, 23, 10, 14, 13),
+                           {"dex": 3, "con": 10, "cha": 5}, {"athletics": 11, "perception": 6}, 16, ["Giant"], "9", 5000, 4,
+                           "srd51.item.greatsword", "greatsword", (11, "6d6+7", "slashing"), (11, "4d10", "4d10+7")),
+            "cloud-giant": ("neutral good (50%) or neutral evil (50%)", 14, (200, "16d12+96"), {"walk": 40}, (27, 10, 22, 12, 16, 16),
+                            {"con": 10, "wis": 7, "cha": 7}, {"insight": 7, "perception": 7}, 17, ["Common", "Giant"], "9", 5000, 4,
+                            "srd51.item.morningstar", "morningstar", (12, "3d8+8", "piercing"), (12, "4d10", "4d10+8")),
+            "storm-giant": ("chaotic good", 16, (230, "20d12+100"), {"walk": 50, "swim": 50}, (29, 14, 20, 16, 18, 18),
+                            {"str": 14, "con": 10, "wis": 9, "cha": 9},
+                            {"arcana": 8, "athletics": 14, "history": 8, "perception": 9}, 19, ["Common", "Giant"], "13", 10000, 5,
+                            "srd51.item.greatsword", "greatsword", (14, "6d6+9", "slashing"), (14, "4d12", "4d12+9")),
+        }
+        for idx, (al, ac, hp, speed, ab, saves, skills, pp, langs, cr, xp, pb, item, mid, melee, rk) in giants.items():
+            with self.subTest(monster=idx):
+                d = load(idx)
+                self.assertEqual((d["$schema"], d["derive"]), ("monster@5", True))
+                self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), ("huge", "giant", al, 2))
+                self.assertEqual(d["armor_class"]["value"], ac)
+                self.assertEqual(d["hit_points"], {"average": hp[0], "formula": hp[1]})
+                self.assertEqual(d["speed"], speed)
+                self.assertEqual([d["abilities"][k] for k in ("str", "dex", "con", "int", "wis", "cha")], list(ab))
+                self.assertEqual(d["saving_throws"], saves)
+                self.assertEqual(d["skills"], skills)
+                self.assertEqual(d["senses"], {"passive_perception": pp})
+                self.assertEqual(d["languages"], langs)
+                self.assertEqual((d["challenge"], d["proficiency_bonus"]), ({"rating": cr, "xp": xp}, pb))
+                self.assertEqual(d["weapon_dice_multiplier"], 3)
+                self.assertEqual(opts(d), {f"{mid}_x2": [mid, mid]})
+                a = acts(d)
+                m = a[mid]
+                self.assertEqual((m["kind"], m["weapon"], m["to_hit"], m["reach"], m["damage"]),
+                                 ("melee_weapon_attack", item, melee[0], 10, [{"dice": melee[1], "type": melee[2]}]))
+                if mid == "morningstar":
+                    self.assertNotIn("use", m)   # one-handed: "use: two_hands" is rejected (not a versatile weapon)
+                else:
+                    self.assertEqual(m["use"], "two_hands")
+                r = a["rock"]
+                self.assertEqual((r["kind"], r["natural"], r["to_hit"], r["range"], r["damage"]),
+                                 ("ranged_weapon_attack", {"dice": rk[1], "ability": "str"}, rk[0], [60, 240],
+                                  [{"dice": rk[2], "type": "bludgeoning"}]))
+                self.assertIn({"item": item, "equipped": True}, d["equipment"])
+                for t in d["traits"]:   # Keen senses: only the cloud giant prints one (Keen Smell)
+                    if t.get("effect", {}).get("kind") == "keen_senses":
+                        self.assertEqual(idx, "cloud-giant")
+
+        frost = load("frost-giant")
+        self.assertEqual(frost["armor_class"], {"value": 15, "note": "patchwork armor"})
+        self.assertEqual(frost["ac_adjust"], {"value": 6, "reason": "SRD Frost Giant 'patchwork armor': 15 = 10 + Dex -1 + 6; no item@1 armor"})
+        self.assertNotIn("natural_armor", frost)
+        self.assertEqual(frost["equipment"], [{"item": "srd51.item.greataxe", "equipped": True}])
+        self.assertEqual(frost["damage_immunities"], ["cold"])
+        self.assertEqual([t["id"] for t in frost["traits"]], ["multiattack"])
+
+        fire = load("fire-giant")
+        self.assertEqual(fire["equipment"], [{"item": "srd51.item.plate_armor", "equipped": True},
+                                             {"item": "srd51.item.greatsword", "equipped": True}])
+        self.assertNotIn("natural_armor", fire)
+        self.assertNotIn("ac_adjust", fire)
+        self.assertEqual(fire["damage_immunities"], ["fire"])
+        self.assertEqual([t["id"] for t in fire["traits"]], ["multiattack"])
+
+        cloud = load("cloud-giant")
+        self.assertEqual(cloud["natural_armor"], {"base": 14, "dex": True})
+        keen = trait(cloud, "keen_smell")
+        self.assertEqual((keen["name"], keen["description"], keen["effect"]),
+                         ("Keen Smell", "The giant has advantage on Wisdom (Perception) checks that rely on smell.",
+                          {"kind": "keen_senses", "senses": ["smell"]}))
+        innate = trait(cloud, "innate_spellcasting")
+        self.assertNotIn("effect", innate)
+        self.assertNotIn("spellcasting", cloud)
+        self.assertEqual(innate["description"], (
+            "The giant's innate spellcasting ability is Charisma. It can innately cast the following spells, requiring no material components:\n"
+            "At will: detect magic, fog cloud, light\n3/day each: feather fall, fly, misty step, telekinesis\n1/day each: control weather, gaseous form\n"
+            "(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level "
+            "or higher (Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"))
+        self.assertEqual([a["id"] for a in cloud["actions"]], ["morningstar", "rock"])
+
+        storm = load("storm-giant")
+        self.assertEqual(storm["equipment"], [{"item": "srd51.item.scale_mail", "equipped": True},
+                                              {"item": "srd51.item.greatsword", "equipped": True}])
+        self.assertEqual((storm["damage_resistances"], storm["damage_immunities"]), (["cold"], ["lightning", "thunder"]))
+        amph = trait(storm, "amphibious")
+        self.assertEqual((amph["description"], "effect" in amph), ("The giant can breathe air and water.", False))
+        innate = trait(storm, "innate_spellcasting")
+        self.assertNotIn("effect", innate)
+        self.assertNotIn("spellcasting", storm)
+        self.assertEqual(innate["description"], (
+            "The giant's innate spellcasting ability is Charisma (spell save DC 17). It can innately cast the following spells, requiring no material components:\n"
+            "At will: detect magic, feather fall, levitate, light\n3/day each: control weather, water breathing\n"
+            "(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes control weather, "
+            "a spell of 8th level (Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"))
+        ls = acts(storm)["lightning_strike"]
+        self.assertEqual(ls, {
+            "id": "lightning_strike", "name": "Lightning Strike", "kind": "area_effect",
+            "description": "The giant hurls a magical lightning bolt at a point it can see within 500 feet of it. Each creature within 10 feet of that point must make a DC 17 Dexterity saving throw, taking 54 (12d8) lightning damage on a failed save, or half as much damage on a successful one.",
+            "save": {"ability": "dex", "dc": 17}, "origin": "point", "range_ft": 500,
+            "area": {"shape": "sphere", "size_ft": 10}, "damage": [{"dice": "12d8", "type": "lightning"}],
+            "on_success": "half", "usage": {"kind": "recharge", "min": 5}, "magical": True,
+        })
+        self.assertEqual([a["id"] for a in storm["actions"]], ["greatsword", "rock", "lightning_strike"])
+        self.assertEqual([a["name"] for a in TABLE["storm-giant"]["attacks"]], ["Greatsword", "Rock"])
+
+        treant = load("treant")
+        self.assertEqual((treant["$schema"], treant["derive"]), ("monster@5", True))
+        self.assertEqual((treant["size"], treant["type"], treant["alignment"], treant["hands"]), ("huge", "plant", "chaotic good", 0))
+        self.assertEqual(treant["natural_armor"], {"base": 17, "dex": True})
+        self.assertEqual(treant["armor_class"]["value"], 16)
+        self.assertEqual(treant["hit_points"], {"average": 138, "formula": "12d12+60"})
+        self.assertEqual(treant["speed"], {"walk": 30})
+        self.assertEqual(treant["abilities"], {"str": 23, "dex": 8, "con": 21, "int": 12, "wis": 16, "cha": 12})
+        self.assertNotIn("saving_throws", treant)
+        self.assertNotIn("skills", treant)
+        self.assertNotIn("equipment", treant)
+        self.assertNotIn("weapon_dice_multiplier", treant)
+        self.assertEqual(treant["damage_vulnerabilities"], ["fire"])
+        self.assertEqual(treant["damage_resistances"], ["bludgeoning", "piercing"])
+        self.assertNotIn("damage_mitigation", {t.get("effect", {}).get("kind") for t in treant["traits"]})
+        self.assertEqual(treant["senses"], {"passive_perception": 13})
+        self.assertEqual(treant["languages"], ["Common", "Druidic", "Elvish", "Sylvan"])
+        self.assertEqual((treant["challenge"], treant["proficiency_bonus"]), ({"rating": "9", "xp": 5000}, 4))
+        fa = trait(treant, "false_appearance")
+        self.assertEqual((fa["description"], "effect" in fa),
+                         ("While the treant remains motionless, it is indistinguishable from a normal tree.", False))
+        sm = trait(treant, "siege_monster")
+        self.assertEqual((sm["description"], "effect" in sm), (
+            "The treant deals double damage to objects and structures. (Descriptive only: no object-damage multiplier. See docs/SRD_MONSTERS_DEFERRED.md.)", False))
+        self.assertEqual(opts(treant), {"slam_x2": ["slam", "slam"]})
+        a = acts(treant)
+        self.assertEqual((a["slam"]["natural"], a["slam"]["to_hit"], a["slam"]["reach"], a["slam"]["damage"]),
+                         ({"dice": "3d6", "ability": "str"}, 10, 5, [{"dice": "3d6+6", "type": "bludgeoning"}]))
+        self.assertEqual((a["rock"]["natural"], a["rock"]["to_hit"], a["rock"]["range"], a["rock"]["damage"]),
+                         ({"dice": "4d10", "ability": "str"}, 10, [60, 180], [{"dice": "4d10+6", "type": "bludgeoning"}]))
+        at = a["animate_trees"]
+        self.assertEqual(set(at), {"id", "name", "kind", "description"})
+        self.assertEqual((at["name"], at["kind"]), ("Animate Trees (1/Day)", "special"))
+        self.assertTrue(at["description"].startswith("The treant magically animates one or two trees it can see within 60 feet of it."))
+        self.assertTrue(at["description"].endswith(" (Descriptive only: no creature-spawn construct and no tree objects in the world, as wraith Create Specter. See docs/SRD_MONSTERS_DEFERRED.md.)"))
+        self.assertEqual([x["id"] for x in treant["actions"]], ["slam", "rock", "animate_trees"])
+        self.assertFalse(any(t.get("effect", {}).get("kind") == "keen_senses" for t in treant["traits"]))
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))

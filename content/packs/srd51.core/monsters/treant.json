@@ -1,0 +1,136 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.treant",
+  "name": "Treant",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "plant",
+  "alignment": "chaotic good",
+  "armor_class": {
+    "value": 16,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 17,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 138,
+    "formula": "12d12+60"
+  },
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 23,
+    "dex": 8,
+    "con": 21,
+    "int": 12,
+    "wis": 16,
+    "cha": 12
+  },
+  "damage_vulnerabilities": [
+    "fire"
+  ],
+  "damage_resistances": [
+    "bludgeoning",
+    "piercing"
+  ],
+  "senses": {
+    "passive_perception": 13
+  },
+  "languages": [
+    "Common",
+    "Druidic",
+    "Elvish",
+    "Sylvan"
+  ],
+  "challenge": {
+    "rating": "9",
+    "xp": 5000
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "false_appearance",
+      "name": "False Appearance",
+      "description": "While the treant remains motionless, it is indistinguishable from a normal tree."
+    },
+    {
+      "id": "siege_monster",
+      "name": "Siege Monster",
+      "description": "The treant deals double damage to objects and structures. (Descriptive only: no object-damage multiplier. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The treant makes two slam attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "slam_x2",
+            "attacks": [
+              "slam",
+              "slam"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "slam",
+      "name": "Slam",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d6",
+        "ability": "str"
+      },
+      "to_hit": 10,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d6+6",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 16 (3d6 + 6) bludgeoning damage."
+    },
+    {
+      "id": "rock",
+      "name": "Rock",
+      "kind": "ranged_weapon_attack",
+      "natural": {
+        "dice": "4d10",
+        "ability": "str"
+      },
+      "to_hit": 10,
+      "range": [
+        60,
+        180
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d10+6",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Ranged Weapon Attack: +10 to hit, range 60/180 ft., one target. Hit: 28 (4d10 + 6) bludgeoning damage."
+    },
+    {
+      "id": "animate_trees",
+      "name": "Animate Trees (1/Day)",
+      "kind": "special",
+      "description": "The treant magically animates one or two trees it can see within 60 feet of it. These trees have the same statistics as a treant, except they have Intelligence and Charisma scores of 1, they can't speak, and they have only the Slam action option. An animated tree acts as an ally of the treant. The tree remains animate for 1 day or until it dies; until the treant dies or is more than 120 feet from the tree; or until the treant takes a bonus action to turn it back into an inanimate tree. The tree then takes root if possible. (Descriptive only: no creature-spawn construct and no tree objects in the world, as wraith Create Specter. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}
