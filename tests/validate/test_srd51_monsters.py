@@ -426,7 +426,7 @@ class MonsterTable(unittest.TestCase):
         goat = {t["id"]: t for t in load("goat")["traits"]}
         self.assertEqual(goat["charge"]["effect"]["effects"][1], {"kind": "save_condition", "save": {"ability": "str", "dc": 10}, "apply": [{"condition": "prone"}]})
         self.assertEqual(load("giant-fire-beetle")["emits_light"], {"bright_ft": 10, "dim_ft": 10})
-        # partial, description only: Sure-Footed, Brave, Leadership, Shriek, Flyby, Blood Frenzy, Mimicry
+        # partial, description only: Sure-Footed, Brave, Leadership, Shriek, Blood Frenzy, Mimicry. Flyby is live (id-only trait; the no-effect asserts below still hold).
         self.assertNotIn("effect", goat["sure_footed"])
         for idx in ("knight", "gladiator"):
             self.assertNotIn("effect", {t["id"]: t for t in load(idx)["traits"]}["brave"])
