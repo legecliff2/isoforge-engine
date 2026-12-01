@@ -35,9 +35,9 @@ A row is cleared only when no real gap remains and a test exercises the mechanic
 | 12 | Greater Restoration vs the Lesser-only pack | real gap | None |
 | 13 | "No innate kind" (Drow L131, Deep Gnome L153, Dryad L160, Lamia L198, Drider L214, Oni L217) | stale | None (open row). Memo only |
 | 14 | Death Burst "no on-death area construct" (Mephits L134-137) | stale | None (rows also carry the open innate caster level). Memo only |
-| 15 | Erinyes Parry (L238), and Parry on rows not marked partial | real gap | None. Flagged for Producer |
+| 15 | Erinyes Parry (L238), and Parry on rows not marked partial | real gap | None in #474 (flagged for Producer). Follow-up after #474: knight/gladiator notes record Parry; noble and bandit captain marked partial (see §2.15 and §7) |
 | 16 | Lemure Hellish Rejuvenation (L234) | accept-as-final (clause only) | None; row has other gaps |
-| 17 | Water Elemental 1-inch gap (L228) | accept-as-final (clause only) | None; row has other gaps |
+| 17 | Water Elemental 1-inch gap and squeeze (L228) | accept-as-final (sub-tile 1-inch gap); real gap (squeeze in `plan_step`) | Ledger row not edited in #474 or the follow-up; squeeze gap recorded in §2.17 |
 | 18 | Wight zombie rising (L89) | accept-as-final (clause only) | None (excluded row) |
 | 19 | Remaining SNG singletons: Shrieker, Priest, Blink Dog, Bulette, Invisible Stalker, Merrow, Roper, Earth Elemental, Druid, Sea Hag | see section 4 | None |
 
@@ -59,7 +59,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * Code: trait id `flyby` is accepted by the loader (`engine/core/sim/src/content.cpp:2940`) and sets `Combatant::flyby` (`engine/rules/include/rules5e/types.hpp:818`). The mover check is `engine/rules/src/encounter.cpp:3069`. Pack rows: `owl.json:49`, `giant_owl.json:52`, `flying_snake.json:46`.
 * Test: `engine/core/sim/tests/altitude_reach_tests.cpp:174` ("Flyby skips an OA") covers a flyer leaving reach with no OA, and a non-flying exit still provoking one.
 * SRD (Owl p.385, Flying Snake p.372, Giant Owl p.377): "doesn't provoke opportunity attacks when it flies out of an enemy's reach." The construct is flying-only, which is the SRD sentence.
-* Test pin: `tests/validate/test_srd51_monsters.py:420-422` asserts the three `flyby` traits carry no `effect` object. That still holds, because `flyby` is an id-only trait. The comment at `:416` ("partial, description only: ... Flyby ...") is stale; fixing it is a planned follow-up (a test edit, out of this docs-only PR).
+* Test pin: `tests/validate/test_srd51_monsters.py:420-422` asserts the three `flyby` traits carry no `effect` object. That still holds, because `flyby` is an id-only trait. The comment at `:416` ("partial, description only: ... Flyby ...") was stale; the follow-up after #474 (Producer, Dec 1 2026, 4:22 PM CT) takes Flyby off that description-only list and notes that Flyby is live. The asserts are unchanged.
 * Verdict: stale. Three rows cleared. Under CONTENT_CONVENTIONS §30 (`docs/CONTENT_CONVENTIONS.md:937`, especially `:949`), unstamped "Keen … descriptive" traits do not make a row partial: the wolf is stamped, and "other stat blocks that still carry the sentence as description only do not gain the bonus until an author adds the effect." The ledger already follows that convention (existing "Keen … descriptive" rows are not marked `**partial**` for that trait). That is why owl and giant owl clear with "Keen Hearing and Sight descriptive" still in their notes.
 * Pre-existing wording, not edited: `giant_owl.json` languages (and the ledger mechanics column) read "understands Common, Elvish, and Sylvan but can't speak", dropping the final "them" from the SRD 5.1 print p.377 ("…can't speak them").
 
@@ -151,15 +151,19 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * Code: `engine/core/sim/src/content.cpp:1973-1980` compiles reaction windows `damaged`, `ally_attacked`, `roll_attack` only. Every `being_hit` window is "listed in unsupported_features and not compiled". Test: `engine/core/sim/tests/shield_content_tests.cpp:123-136` asserts `being_hit` is reported unsupported.
 * Impact: the erinyes ledger row says "Parry stays uncompiled", which is correct. But `knight.json`, `noble.json` and `gladiator.json` carry the same `being_hit` + `ac_bonus` Parry, and bandit captain's Parry has the same shape. Those rows do not list Parry as a gap (noble's row is not partial at all).
 * Verdict: real gap. I did not edit those rows (knight and gladiator Parry cannot be added to a partial note without deciding whether noble and bandit captain are still "authored"). **Producer decision needed**: either note Parry as a gap on the knight, gladiator, noble and bandit captain rows, or accept that the ledger counts "authored with unsupported_features" as authored.
+* Follow-up (Producer, Dec 1 2026, 4:22 PM CT, after #474 was squash-merged): note Parry as a gap on the knight, gladiator, noble, and bandit captain rows. Knight and gladiator stay `**partial**` (Brave remains, and knight Leadership remains). Noble and bandit captain become `**partial**` for Parry; the partial count moves 112 to 114. Headline count cells are unchanged (authored 221, deferred 4). SRD 5.1 PDF: the captain (p.397), the knight (p.400), and the noble (p.401) each "adds 2 to its AC against one melee attack that would hit it" and "must see the attacker and be wielding a melee weapon"; the gladiator (p.399) "adds 3 to its AC" under the same conditions. The `being_hit` + `ac_bonus` reaction is still not compiled (`engine/core/sim/src/content.cpp:1973-1980`).
 
 ### 2.16 Lemure Hellish Rejuvenation (L234): accept-as-final (clause)
 
 * SRD: "A lemure that dies in the Nine Hells comes back to life with all its hit points in 1d10 days." The plane and the multi-day timescale are outside any encounter. It is non-combat text.
 * Verdict: accept-as-final for this clause, as Zach approved. The row is partial for other reasons (`lemure.json:61` Devil's Sight), so the ledger text is left as is. Apply when the other gaps close.
 
-### 2.17 Water Elemental 1-inch gap (L228): accept-as-final (clause)
+### 2.17 Water Elemental 1-inch gap and squeeze (L228): 1-inch accept-as-final (clause); squeeze is a real gap; ledger row not edited
 
-* Same reason as 2.3: Water Form's "1 inch wide" squeeze is a permanent grid-model limit. The row has other open items, so the ledger text is untouched.
+* Water Form (SRD 5.1 p.307): "It can move through a space as narrow as 1 inch wide without squeezing." The wording is the same as Air Form (p.306). The trait id `water_form` only sets `enter_hostile_space` (`engine/core/sim/src/content.cpp:2947`), the same path as `air_form`.
+* Sub-tile 1-inch gap: the sim is tile-granular. There are no sub-tile openings, so no 1-inch gap exists to pass through. It is a permanent grid-model limit. Zach accepted this clause as final (Dec 1 2026, 3:50 PM CT, Producer widget t871s3469), same reason as 2.3.
+* Squeeze gap (real, modelled): Water Form's "without squeezing" exemption is not modelled in `Combat::plan_step` (`engine/core/sim/src/combat.cpp:642` and following). A Large (2×2) water elemental that meets a 1-tile opening still Squeezes: movement cost is doubled, attacks against it have advantage, and it has disadvantage on Dexterity saving throws. There is no `water_form` / `enter_hostile_space` exemption on that path. This is a combat-relevant approximation, not a permanent grid-model limit (the same gap Design required the air elemental row to keep as `**partial**` on #474).
+* Ledger: the water elemental row is already `**partial**` for other gaps. Its note records "the 1-inch gap is description only (not modelled)" and does not mention the `plan_step` squeeze gap, and it does not claim accept-as-final for that squeeze gap. This follow-up does not edit that ledger row (Producer, Dec 1 2026, 4:22 PM CT: record the squeeze gap in this memo; leave the row as is). R&M nit 1 on #474.
 
 ### 2.18 Wight zombie rising (L89): accept-as-final (clause), excluded row
 
@@ -207,3 +211,12 @@ The plan listed 13 SNG rows: Shrieker, Knight, Priest, Ghast, Blink Dog, Bulette
 * `python3 tools/validate/run_unittest_file.py tests/validate/test_bestiary_ledger.py`: 17 tests OK.
 * `python3 tools/validate/run_unittest_file.py tests/validate/test_srd51_monsters.py`: 51 tests OK.
 * The diff touches only `docs/` (docs-only in CI: the build jobs are skipped). `tools/ci_local.sh` builds C++ and was not run.
+
+## 7. Follow-up after #474 (Producer, Dec 1 2026, 4:22 PM CT)
+
+Docs-only follow-up off new main `70f4735499fe7075fcd91ad6c2dfc9ceb32653c3`. It does not edit the headline count cells (authored 221, deferred 4).
+
+* Parry (see §2.15): knight and gladiator notes now record that Parry is not authored, with the official SRD 5.1 PDF bonuses (+2 on p.400 and +3 on p.399). Noble and bandit captain are marked `**partial**` for Parry (+2 on p.401 and p.397). Partial count moves 112 to 114.
+* Flyby comment: `tests/validate/test_srd51_monsters.py:416` no longer lists Flyby as description-only. The three no-`effect` asserts are unchanged (see §2.2).
+* Water elemental squeeze (R&M nit 1): §2.17 now records that Water Form has the same `plan_step` squeeze gap as Air Form. The water elemental ledger row is not edited.
+* Out of scope: R&M nit 2 (Air/Water Form pack description text) waits on a later Producer OK.
