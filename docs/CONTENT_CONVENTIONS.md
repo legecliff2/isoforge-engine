@@ -2234,9 +2234,9 @@ Extends 7.2w. No tarrasque JSON is authored here. The keys are static content an
 
 **`on_hit` `swallow` (T3–T6, T8 rules).** Only on a monster@5 melee weapon attack. Keys: `damage {dice, type}`, `capacity` (`one` or `unlimited`, required), `regurgitate {dc, damage, all}` and `exit_ft`. It compiles to an ApplyCondition of restrained with `contain` 2. It resolves after the attack's damage, and only if the target is still alive. A `contain_ends_grapple` row then calls `end_grapple_pair`. The swallow's restrained keeps the condition when that grapple had been the other restraint. Loader errors: `swallow rider needs a melee weapon attack`, `swallow rider needs a monster@5 file`, `swallow rider: capacity is required`.
 
-Immunity to restrained skips only adding Restrained (T4). The creature is still swallowed: blinded unless immune or already blinded, total cover, acid. An `attack_effect` swallow (toad, frog) uses the same ApplyCondition rule. It does not gain `variant_of`, the gate, or `exit_ft`.
+Immunity to restrained skips only adding Restrained (T4). The creature is still swallowed: blinded unless immune or already blinded, total cover, acid. An `attack_effect` swallow uses the same ApplyCondition rule and does not gain `variant_of`, the gate, or `exit_ft`. Giant toad and giant frog Swallow are the bite-variant rider: `variant_of` the bite, `grappled_by_self`, `target_max_size`, `capacity` one, acid, and `exit_ft` 5.
 
-`capacity: "unlimited"` sets `SpellDef::contain_unlimited` (T5). `contain_refused` applies the one-at-a-time test only when that flag is false. Omitted on `attack_effect`, so toad, frog and behir stay one.
+`capacity: "unlimited"` sets `SpellDef::contain_unlimited` (T5). `contain_refused` applies the one-at-a-time test only when that flag is false. Omitted on an `attack_effect` swallow, that path stays one. Giant toad and giant frog set `capacity: "one"` on the bite-variant swallow rider, so they stay one the same way.
 
 `regurgitate.all` (T6) ends every `contain == 2` effect of that container on a failed Con save, in effect order, each prone unless immune, each a kind-2 exit. The trigger stays one creature's `container_damage`. The save is not against a spell, so Magic Resistance does not apply. `all` defaults false.
 
