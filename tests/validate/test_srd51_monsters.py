@@ -1035,20 +1035,32 @@ class MonsterTable(unittest.TestCase):
                                         "contain": {"kind": "engulf", "damage": {"dice": "6d6", "type": "acid"}}}])
         self.assertEqual({t["id"]: t.get("effect") for t in cube["traits"]},
                          {"ooze_cube": None, "transparent": {"kind": "transparent", "dc": 15}})
-        # Swallow (attack_effect + contain swallow: blinded, total cover, no escape; Medium or smaller); bite grapples (escape DC 13)
+        # Swallow is the bite's weapon-attack variant (§62). The bite still grapples (escape DC 13).
         toad = {a["id"]: a for a in load("giant-toad")["actions"]}
         self.assertEqual(toad["bite"]["on_hit"], [{"kind": "grapple", "escape_dc": 13, "restrains": True, "exclusive": True}])
         sw = toad["swallow"]
-        self.assertEqual((sw["kind"], sw["attack"], sw["to_hit"], sw["range_ft"]), ("attack_effect", "melee", 4, 5))
-        self.assertEqual(sw["apply"], [{"condition": "restrained", "max_size": "medium",
-                                        "contain": {"kind": "swallow", "damage": {"dice": "3d6", "type": "acid"}}}])
-        # Giant Frog: the toad pattern (Rules #189), Small or smaller, 5 (2d4) acid, bite grapple DC 11
+        self.assertEqual(sw["kind"], "melee_weapon_attack")
+        self.assertEqual(sw["variant_of"], "bite")
+        self.assertEqual(sw["target_requires_any"], ["grappled_by_self"])
+        self.assertEqual(sw["target_max_size"], "medium")
+        self.assertNotIn("to_hit", sw)
+        self.assertNotIn("damage", sw)
+        self.assertNotIn("apply", sw)
+        self.assertEqual(sw["on_hit"], [{"kind": "swallow", "damage": {"dice": "3d6", "type": "acid"},
+                                         "capacity": "one", "exit_ft": 5}])
+        # Giant Frog: the same variant, Small or smaller, 5 (2d4) acid, bite grapple DC 11.
         frog = {a["id"]: a for a in load("giant-frog")["actions"]}
         self.assertEqual(frog["bite"]["on_hit"], [{"kind": "grapple", "escape_dc": 11, "restrains": True, "exclusive": True}])
         fr = frog["swallow"]
-        self.assertEqual((fr["kind"], fr["attack"], fr["to_hit"], fr["range_ft"]), ("attack_effect", "melee", 3, 5))
-        self.assertEqual(fr["apply"], [{"condition": "restrained", "max_size": "small",
-                                        "contain": {"kind": "swallow", "damage": {"dice": "2d4", "type": "acid"}}}])
+        self.assertEqual(fr["kind"], "melee_weapon_attack")
+        self.assertEqual(fr["variant_of"], "bite")
+        self.assertEqual(fr["target_requires_any"], ["grappled_by_self"])
+        self.assertEqual(fr["target_max_size"], "small")
+        self.assertNotIn("to_hit", fr)
+        self.assertNotIn("damage", fr)
+        self.assertNotIn("apply", fr)
+        self.assertEqual(fr["on_hit"], [{"kind": "swallow", "damage": {"dice": "2d4", "type": "acid"},
+                                         "capacity": "one", "exit_ft": 5}])
 
     def test_cr2_batch_j(self):
         # CR 2 batch J. Centaur Charge is pike on_hit only (extra 3d6 piercing after 30 ft; no prone, no melee
