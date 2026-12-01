@@ -93,19 +93,8 @@ AttachPoints attach_points(const BodyAttach& body, Facing facing);
 
 // Seam (short_body_hook): paperdoll/small and {content_id}/small/ stay unused while
 // eng::sim::kSizeShortRuntime is false. The 28x44 pawn keeps the medium table.
-// Tests force the hook for one scope. Production does not construct this.
-class ShortBodyHookForce {
-public:
-    explicit ShortBodyHookForce(bool on = true);
-    ~ShortBodyHookForce();
-    ShortBodyHookForce(const ShortBodyHookForce&) = delete;
-    ShortBodyHookForce& operator=(const ShortBodyHookForce&) = delete;
-
-private:
-    bool previous_ = false;
-};
-
-// True when kSizeShortRuntime is set, or a ShortBodyHookForce is active.
+// A test forces the hook for one scope (tests/short_body_hook_force.hpp).
+// Production does not. This is true when kSizeShortRuntime is set, or a test has forced the hook.
 bool short_body_hook_on();
 
 // Bin for load_body_attach. Hook off, and every non-paperdoll: standin_bin, or "medium"

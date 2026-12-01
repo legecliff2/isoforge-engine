@@ -21,6 +21,7 @@
 #include "assets/schema_registry.hpp"
 #include "equip_scene.hpp"
 #include "equip_visuals.hpp"
+#include "short_body_hook_force.hpp"
 #include "presentation/equip_art.hpp"
 #include "render_null/null_device.hpp"
 #include "rules5e/equipment.hpp"

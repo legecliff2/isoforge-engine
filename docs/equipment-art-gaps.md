@@ -1,6 +1,6 @@
 # Equipment art coverage and gaps
 
-Snapshot of the presentation art in this tree at `663ed618`. `equip_kit@1` is presentation art: the schema description says it is not a sim content document, is not registered in the engine schema registry, and is not folded into `Combat::hash`, `log_hash`, or chunk `content_hash` (`schemas/equip_kit/v1.schema.json`). The same description says per-body attach tables are not this file.
+Snapshot of the presentation art in this tree at `d973fa4f` (#471 gated the short-body lookup, #472 allowed a shipped `bin`, #473 added Small art). `equip_kit@1` is presentation art: the schema description says it is not a sim content document, is not registered in the engine schema registry, and is not folded into `Combat::hash`, `log_hash`, or chunk `content_hash` (`schemas/equip_kit/v1.schema.json`). The same description says per-body attach tables are not this file.
 
 ## Lookup
 
@@ -10,6 +10,8 @@ Snapshot of the presentation art in this tree at `663ed618`. `equip_kit@1` is pr
 2. The same `content_id` in the medium bin, when the requested bin was not medium. A `{content_id}/{bin}/` file wins over the flat medium file for that bin. Flat files are the medium bin.
 3. The kind default, medium only, at `_kind/{weapon|shield|light|other}/{part}.{view}.png`, when the query names a kind.
 4. Nothing. The caller then draws placeholder quads (`equip_quads` in `game/vertical_slice/src/equip_visuals.cpp`). A missing file is not a checker. A `kit.json` this loader cannot read does not block the sprites; it only drops pivot and `back_role` overrides.
+
+`equip_size_bin` (`game/vertical_slice/src/equip_visuals.cpp`) is the bin the vertical slice passes into `equip_art_choice`. With the short-body hook off it returns `standin_bin` (empty on a paperdoll, which the table reads as medium). With the hook on and `visual_kind` `"paperdoll"`, a short body (`size_short` or `BodySize::Small`) asks for `small`, and every other paperdoll asks for `medium`. `#471` added that gated `{content_id}/small/` lookup. `short_body_hook_on()` is `eng::sim::kSizeShortRuntime` or a test force. `kSizeShortRuntime` is false, and production does not force the hook, so a paperdoll keeps the medium files.
 
 Content ids are matched whole. A quiver file is not a bolt-case file. The presentation test that pins the order is `equipment art: content id, then medium, then kind, then nothing` in `game/presentation/tests/presentation_tests.cpp`.
 
@@ -26,11 +28,11 @@ Search order:
 - Both then fall through to `{standin_root}/frames/{bin}/attach.json`.
 - Then the shared table in `AttachPoints` (`game/vertical_slice/src/equip_visuals.hpp`).
 
-The only `attach.json` under `content/art/` is `content/art/paperdoll/medium/attach.json`. No monster kit and no generic frame bin ships one.
+`content/art/` ships two attach tables, both paperdoll: `content/art/paperdoll/medium/attach.json` and `content/art/paperdoll/small/attach.json`. No monster kit and no generic frame bin ships one. `load_body_attach` reads `paperdoll/small/attach.json` only when the caller asks for the `small` bin. On the production path that bin comes from `attach_table_bin`. For a paperdoll, `attach_table_bin` returns `small` only when `short_body_hook_on()` is true and the body is short (`size_short` or `BodySize::Small`). `short_body_hook_on()` is `eng::sim::kSizeShortRuntime` or a test force. `kSizeShortRuntime` is false, and production does not force the hook, so a paperdoll keeps the medium table. The small file is on disk and unused by that path.
 
 ### Paperdoll medium (H4 mannequin)
 
-`content/art/paperdoll/` contains only `medium/attach.json`. There is no paperdoll sprite in that directory. The file's points, in screen pixels from the token anchor:
+`content/art/paperdoll/` contains `medium/attach.json` and `small/attach.json`. There is no paperdoll sprite in that directory. The medium file's points, in screen pixels from the token anchor:
 
 | key | se | ne |
 |---|---|---|
@@ -42,6 +44,21 @@ The only `attach.json` under `content/art/` is `content/art/paperdoll/medium/att
 | `neck` | [1, -11] | absent |
 
 `ne` has no `neck` key, so that point stays the shared neck `(0, 2)`. Away facings do not draw the neck (below), so the stored ne neck is unused by the neck layer. Pinned by `equip attach: paperdoll uses the humanoid table; a medium stand-in does not` in `game/vertical_slice/tests/equip_visuals_tests.cpp`.
+
+### Paperdoll small
+
+`content/art/paperdoll/small/attach.json` is the short-body table. Production does not select it while `eng::sim::kSizeShortRuntime` is false. Its points:
+
+| key | se | ne |
+|---|---|---|
+| `main` | [4, 6] | [4, 6] |
+| `off` | [-4, 6] | [-4, 6] |
+| `back` | [-2, -6] | [-1, -6] |
+| `hip-main` | [1, -3] | [4, -3] |
+| `hip-off` | [-5, -3] | [-6, -3] |
+| `neck` | [1, -8] | [-1, -8] |
+
+`ne` stores `neck`. Away facings still draw no neck, so that point is stored and not drawn. `paperdoll short body: hook stays off, and a forced seam picks the small table and override` checks these points, and checks that with the hook off a small paperdoll still uses the medium table.
 
 ### Monster SRD bins
 
@@ -68,7 +85,7 @@ An unknown bin (`standin_canvas` width 0) returns this table immediately and doe
 
 ## Items with authored sprites
 
-`content/art/equipment/kit.json` is `equip_kit@1`, cell `[24, 24]`, no `atlas`, no `kinds`, and no `bin` on any part. The description in that file says it lists only sprites that exist, that no non-medium bin is authored, and that a pivot is written only for a sprite that exists. The loose files are the flat medium layout `{content_id}/{part}.{view}.png`. There is no `_kind/` directory and no `{content_id}/{bin}/` directory.
+`content/art/equipment/kit.json` is `equip_kit@1`, cell `[24, 24]`, no `atlas`, and no `kinds`. The description in that file says it lists only sprites that exist, that medium is the flat file, that small is a size-bin override at `{content_id}/small/`, and that a pivot is written only for a sprite that exists. `#471` added the gated `{content_id}/small/` lookup. `#472` allowed the shipped manifest to name a known body bin, including `small`. `#473` shipped Small art under `{content_id}/small/` with `"bin": "small"` parts. There is no `_kind/` directory. There is no `tiny`, `large`, or `huge` directory.
 
 Seven content ids have sprites. Every listed pivot is `[12, 12]`.
 
@@ -82,7 +99,7 @@ Seven content ids have sprites. Every listed pivot is `[12, 12]`.
 | `srd51.item.component_pouch` | `hip` | se, ne | omitted |
 | `srd51.item.holy_symbol_amulet` | `neck` | se only | omitted |
 
-That is 13 PNGs. No shipped sprite uses `main_hand`, `off_hand`, or `held_light`.
+Every row also has the same part and views with `"bin": "small"` and pivot `[12, 12]`, filed under `{content_id}/small/`. That is 26 PNGs: 13 flat medium files and 13 small files. No shipped sprite uses `main_hand`, `off_hand`, or `held_light`.
 
 Anything else misses step 1 and step 2. Step 3 also misses, because no kind PNG exists, so the draw is `equip_quads`. That includes every other content id, a shield asked for as a hand part (the shield files are `back` only), a weapon's hand or sheath, and a held light. A weapon drawn as hip-main or hip-off gets no quad either: `equip_quads` returns an empty list for a weapon on those parts ("the hand quad is the weapon").
 
@@ -97,10 +114,11 @@ Quad sizes when there is no sprite (`equip_quads`):
 
 ## `component_pouch` reuses the pouch art
 
-The loader does not alias `srd51.item.component_pouch` to `srd51.item.pouch`. Each id has its own directory and its own `kit.json` entry (hip, se and ne, pivot `[12, 12]`). The reuse is a second copy of the same PNG bytes:
+The loader does not alias `srd51.item.component_pouch` to `srd51.item.pouch`. Each id has its own directory and its own `kit.json` entry (hip, se and ne, pivot `[12, 12]`, flat and `small`). The reuse is a second copy of the same PNG bytes:
 
 - `content/art/equipment/srd51.item.component_pouch/hip.se.png` is byte-identical to `content/art/equipment/srd51.item.pouch/hip.se.png`
 - `content/art/equipment/srd51.item.component_pouch/hip.ne.png` is byte-identical to `content/art/equipment/srd51.item.pouch/hip.ne.png`
+- The small copies match too: `srd51.item.component_pouch/small/hip.se.png` and `srd51.item.pouch/small/hip.se.png` are the same bytes as the flat `hip.se.png`, and the two `hip.ne.png` small files are the same bytes as the flat `hip.ne.png`.
 
 They are separate files. `EquipArtTable::find` still matches the content id whole, so a component pouch does not open the pouch directory.
 
@@ -119,9 +137,9 @@ The neck part has the toward view only.
 - `equip_art_choice` returns no sprite for a neck part when the facing does not show the neck, and it does not look up `neck.ne`.
 - On SE the sprite is `neck.se`, unmirrored. On SW the same sprite is drawn with `mirror_x` (the west mirror about `pivot_x`). NE and NW stay empty. z is `kZWornFront` (5): in front of the body (`kZBody` is 4) and behind both hands (`kZFarHand` is 6). The test name is `equip neck: visible on toward facings, hidden on away, z5`.
 
-The shipped amulet entry matches that rule: one part, `neck`, one view, `se`, pivot `[12, 12]`, file `content/art/equipment/srd51.item.holy_symbol_amulet/neck.se.png`. There is no `neck.ne.png`.
+The shipped amulet matches that rule on both parts: `neck`, view `se` only, pivot `[12, 12]`. The files are `content/art/equipment/srd51.item.holy_symbol_amulet/neck.se.png` and `content/art/equipment/srd51.item.holy_symbol_amulet/small/neck.se.png`. There is no `neck.ne.png`.
 
-Other facings of a neck item: SW mirrors the SE sprite. NE and NW draw nothing. The paperdoll's missing `ne` neck key does not invent an away sprite. The shared neck `(0, 2)` is what a toward facing uses when the body file did not set `neck`; the paperdoll SE facing uses `[1, -11]` instead.
+Other facings of a neck item: SW mirrors the SE sprite. NE and NW draw nothing. The medium paperdoll has no `ne` neck key, and that does not invent an away sprite. The small table stores an `ne` neck, and away facings still do not draw it. The shared neck `(0, 2)` is what a toward facing uses when the body file did not set `neck`. While the short-body hook is off, the paperdoll SE facing uses the medium point `[1, -11]`.
 
 ## Views, pivots, hips, back priority
 
@@ -131,16 +149,17 @@ Other facings of a neck item: SW mirrors the SE sprite. NE and NW draw nothing. 
 
 ### Pivots
 
-One pivot per sprite, the pixel that sits on the attach point. Absent, or outside the image, the loader uses bottom-centre `(width/2, height-1)` (`equip_art.hpp`, `EquipArtTable::load`). The schema says a pivot must lie inside the cell, that H4 cells are 24×24, and that H4's provisional pivot is `[12, 20]` where that art names one. The same header says `[12, 20]` is not a default and that H4 art will declare `[12, 12]`. The shipped manifest names `[12, 12]` on every sprite that exists. For a 24×24 image, bottom-centre would be `(12, 23)`.
+One pivot per sprite, the pixel that sits on the attach point. Absent, or outside the image, the loader uses bottom-centre `(width/2, height-1)` (`equip_art.hpp`, `EquipArtTable::load`). The schema says a pivot must lie inside the cell, that H4 cells are 24×24, and that H4 art declares `[12, 12]`. `[12, 20]` is not a default. The header on `EquipArtTable` says `[12, 20]` is not a default and that H4 art will declare `[12, 12]`. The shipped manifest names `[12, 12]` on every sprite that exists, including each `small` part. For a 24×24 image, bottom-centre would be `(12, 23)`.
 
 ### Hip-main and hip-off
 
-The `hip` part has no side. The layout assigns the anchor (`equip_visuals.hpp`). `assign_hips`:
+The `hip` part has no side. The layout assigns the anchor (`equip_visuals.hpp`). `assign_hips` (`game/vertical_slice/src/equip_visuals.cpp`):
 
-- A weapon in the main hand and a weapon in the off hand (two different item instances) puts a sheath on hip-main and hip-off. Both sheaths hide the pouch.
-- No weapon in hand: the pouch, if any, takes hip-main.
-- One weapon in hand: that sheath takes hip-main and the pouch takes hip-off.
-- The component pouch wins over the belt pouch. Two of the same pouch kind keep the lower item instance id.
+- A weapon in the main hand is the sheath on hip-main. A weapon in the off hand is a second sheath on hip-off only when it is a different item instance. Those two sheaths hide the pouch.
+- The same item instance in both hands is not two sheaths. The off-hand copy is cleared, the sheath stays on hip-main, and the pouch takes hip-off.
+- A main-hand weapon and no second sheath: that sheath takes hip-main and the pouch takes hip-off.
+- No main-hand weapon means no sheath. An off-hand-only weapon stays in the off hand and is not a sheath, so the pouch takes hip-main. No weapon in either hand uses that same anchor.
+- The component pouch wins over the belt pouch. Two of the same pouch kind keep the lower item instance id. A held light is not a weapon, so it does not take a sheath and the pouch stays on hip-main.
 
 Both hip anchors use `worn_z` for the hip slot. On a toward or profile facing that is `kZWornFront` (5). On an away facing it is `kZBack` (2). The comment on `worn_z` says art decided hip-off stays on that rule for M0, including the far side, and that the far side moves to z 2 only when true E/W facings ship. Both hips therefore share one z on the four diagonals. The test is `equip hips: sheath, two-weapon fighting, pouch, and hidden extras`.
 
@@ -163,12 +182,12 @@ Back z is the opposite of hip: in front of the body (`kZWornFront`, 5) on an awa
 
 Two tests open the real `content/art/equipment/kit.json`:
 
-- `EquipKitSchema.test_shipped_manifest_matches_the_files_on_disk` in `tests/validate/test_equip_kit_schema.py`. It calls `equip_kit.validate_live`, whose `KIT_PATH` is `content/art/equipment/kit.json` (`tools/validate/equip_kit.py`), then reads that path again and checks `$schema` is `equip_kit@1`, `cell` is `[24, 24]`, `atlas` is absent, and no `bin` key appears. The module's opening docstring still says "the shipped (empty) H4 catalog". The kit at this commit is not empty; the test checks the files on disk, not that `items` is empty.
+- `EquipKitSchema.test_shipped_manifest_matches_the_files_on_disk` in `tests/validate/test_equip_kit_schema.py`. It calls `equip_kit.validate_live`, whose `KIT_PATH` is `content/art/equipment/kit.json` (`tools/validate/equip_kit.py`), then reads that path again and checks `$schema` is `equip_kit@1`, `cell` is `[24, 24]`, and `atlas` is absent. It collects every `bin` value and checks each one is in the schema's bin enum (`small` is in that enum). The shipped kit's `bin` values are `small`. The module's opening docstring still says "the shipped (empty) H4 catalog". The kit at this commit is not empty; the test checks the files on disk, not that `items` is empty.
 - `shipped equipment kit: loads, and every sprite it declares resolves` in `game/vertical_slice/tests/equip_visuals_tests.cpp`. It loads `SLICE_EQUIP_ART_ROOT`, which CMake sets to `content/art/equipment`, opens `kit.json` there, and requires each declared sprite whose PNG exists to resolve with the manifest pivot. It also checks that `srd51.item.no_such_pack` has no sprite and falls back to one 14×16 back quad.
 
 `validate_packs.py` calls `equip_kit.validate_live` on the same path during content validation. That is the validator, not a third test case named for the shipped kit.
 
-`equip art: the H4 fixture kit loads all 13 sprites at pivot [12, 12]` reads `SLICE_H4_EQUIP_FIXTURE`, set to `game/vertical_slice/tests/fixtures/h4_equip_kit`. That fixture's `kit.json` lists the same seven ids, parts, views, roles, and `[12, 12]` pivots. Its PNGs are not the shipped PNGs.
+`equip art: the H4 fixture kit loads all 13 sprites at pivot [12, 12]` reads `SLICE_H4_EQUIP_FIXTURE`, set to `game/vertical_slice/tests/fixtures/h4_equip_kit`. That fixture's `kit.json` lists the seven medium parts (no `bin`), with the same views, roles, and `[12, 12]` pivots as the flat medium half of the shipped kit. It does not list the `"bin": "small"` parts. Its PNGs are not the shipped PNGs.
 
 The other vertical-slice view tests construct `SliceView` with `SLICE_EMPTY_EQUIP_KIT`, set in `game/vertical_slice/CMakeLists.txt` to `game/vertical_slice/tests/fixtures/empty_equip_kit`. That fixture's `kit.json` is `equip_kit@1`, cell `[24, 24]`, `items` empty. The same define is passed to `vertical_slice_tests`, `vertical_slice_overlay_bench`, `vertical_slice_equip_snapshot`, and `vertical_slice_footprint_snapshot`. Call sites are in `aoe_preview_tests.cpp`, `cover_debug_tests.cpp`, `debug_equip_tests.cpp`, `equip_snapshot.cpp`, `equip_visuals_tests.cpp` (`render_frame`), `faerie_fire_outline_tests.cpp`, `footprint_snapshot.cpp`, `footprint_visuals_tests.cpp`, `light_view_tests.cpp`, `overlay_bench.cpp`, `overlay_determinism_tests.cpp`, `standin_view_tests.cpp`, `unseen_feedback_tests.cpp`, `vertical_slice_tests.cpp`, and `zone_overlay_tests.cpp`.
 
