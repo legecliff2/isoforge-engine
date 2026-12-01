@@ -114,6 +114,11 @@ DEVIATIONS = {
     "bearded-devil": "damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wraith). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks that aren't silvered.' Beard damage is the printed 1d8 + 2 (Str derives 1d8 + 3).",
     "night-hag": "The fixture row was absent. Appended at authoring from 5e-database a6212be index night-hag (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and fire: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed devil). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 line is 'Damage Resistances cold, fire; bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.' Deception +7, Insight +6, Perception +6, and Stealth +6 are printed totals (each ability modifier + PB + 1). validate_packs.PRINTED_SKILL_TOTALS allowlists them (as priest Religion). Change Shape, Etherealness, and Nightmare Haunting are not attacks.",
     "erinyes": "The fixture row was absent (the index was not in the table). Appended at authoring from 5e-database a6212be index erinyes (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold: the qualified 'nonmagical weapons that aren't silvered' entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wight). SRD 5.1 prints 'nonmagical attacks that aren't silvered'; the authored sentence follows the SRD. Longsword and Longbow each carry the printed extra 3d8 poison. Parry is not an attack. There is no rope of entanglement on this block.",
+    "white-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index white-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be names the action Cold Breath and carries Recharge 5-6 in usage; authored the same way (name without the suffix, usage recharge min 5, as black dragon wyrmling). Cold Breath is not an attack row.",
+    "blue-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index blue-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be names the action Lightning Breath and carries Recharge 5-6 in usage; authored the same way (as black dragon wyrmling). Lightning Breath is not an attack row.",
+    "green-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index green-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be tags Poison Breath success_type none; the SRD 5.1 sentence (and the a6212be desc) says 'or half as much damage on a successful one', so on_success is half (the print wins, as adult red Fire Breath). a6212be names the action Poison Breath and carries Recharge 5-6 in usage (as black dragon wyrmling). Amphibious is description-only (as black dragon wyrmling). Poison Breath is not an attack row.",
+    "red-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index red-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be names the action Fire Breath and carries Recharge 5-6 in usage; authored the same way (as black dragon wyrmling). Fire Breath is not an attack row.",
+    "half-red-dragon-veteran": "The fixture row was absent. Appended at authoring from 5e-database a6212be index half-red-dragon-veteran (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Longsword (both grips) and Shortsword print +5 and Heavy Crossbow prints +3 (the table agrees); the derivation at CR 5 (PB +3) gives +6, +6 and +4. Carried as attack_bonus overrides with reasons (printed value wins, as black bear, ghoul and mule). Athletics +5 and Perception +2 are the SRD 5.1 print; a6212be lists no skill proficiencies at all. Neither total is mod + PB (+6, +3) or expertise (+9, +6); validate_packs.PRINTED_SKILL_TOTALS allowlists both (as priest Religion and night hag). passive Perception 12 = 10 + 2. a6212be names the action Fire Breath and carries Recharge 5-6 in usage (as black dragon wyrmling). Multiattack and Fire Breath are not attack rows.",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
@@ -2850,6 +2855,164 @@ class MonsterTable(unittest.TestCase):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
+
+    def test_wy1_wyrmlings_and_half_red_veteran(self):
+        # Wave-1 batch WY1 from main d973fa4f (221/4): white, blue, green and red dragon
+        # wyrmlings and the half-red dragon veteran, monster@5 with derive. No new Deferred rows.
+        # Green Amphibious is description-only (black wyrmling). The veteran is a partial
+        # ("shortsword drawn" is not a predicate, as veteran); its printed to-hit and skill
+        # totals are attack_bonus overrides and PRINTED_SKILL_TOTALS entries (DEVIATIONS).
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        def opts(idx):
+            return {o["id"]: o["attacks"] for t in load(idx).get("traits", []) if t.get("effect", {}).get("kind") == "multiattack"
+                    for o in t["effect"]["options"]}
+
+        wyrmlings = {
+            # idx: (alignment, AC, natural base, HP, formula, speed, abilities, saves, skills, immunity, CR, XP,
+            #       bite to-hit, bite dice, extra dice, breath id, breath name, save, area, breath dice)
+            "white-dragon-wyrmling": ("chaotic evil", 16, 16, 32, "5d8+10", {"walk": 30, "burrow": 15, "fly": 60, "swim": 30},
+                                      (14, 10, 14, 5, 10, 11), {"dex": 2, "con": 4, "wis": 2, "cha": 2}, {"perception": 4, "stealth": 2},
+                                      "cold", "2", 450, 4, "1d10+2", "1d4", "cold_breath", "Cold Breath",
+                                      {"ability": "con", "dc": 12}, {"shape": "cone", "size_ft": 15}, "5d8"),
+            "blue-dragon-wyrmling": ("lawful evil", 17, 17, 52, "8d8+16", {"walk": 30, "burrow": 15, "fly": 60},
+                                     (17, 10, 15, 12, 11, 15), {"dex": 2, "con": 4, "wis": 2, "cha": 4}, {"perception": 4, "stealth": 2},
+                                     "lightning", "3", 700, 5, "1d10+3", "1d6", "lightning_breath", "Lightning Breath",
+                                     {"ability": "dex", "dc": 12}, {"shape": "line", "size_ft": 30, "width_ft": 5}, "4d10"),
+            "green-dragon-wyrmling": ("lawful evil", 17, 16, 38, "7d8+7", {"walk": 30, "fly": 60, "swim": 30},
+                                      (15, 12, 13, 14, 11, 13), {"dex": 3, "con": 3, "wis": 2, "cha": 3}, {"perception": 4, "stealth": 3},
+                                      "poison", "2", 450, 4, "1d10+2", "1d6", "poison_breath", "Poison Breath",
+                                      {"ability": "con", "dc": 11}, {"shape": "cone", "size_ft": 15}, "6d6"),
+            "red-dragon-wyrmling": ("chaotic evil", 17, 17, 75, "10d8+30", {"walk": 30, "climb": 30, "fly": 60},
+                                    (19, 10, 17, 12, 11, 15), {"dex": 2, "con": 5, "wis": 2, "cha": 4}, {"perception": 4, "stealth": 2},
+                                    "fire", "4", 1100, 6, "1d10+4", "1d6", "fire_breath", "Fire Breath",
+                                    {"ability": "dex", "dc": 13}, {"shape": "cone", "size_ft": 15}, "7d6"),
+        }
+        for idx, (align, ac, base, hp, roll, speed, ab, saves, skills, imm, cr, xp,
+                  th, bite_dice, extra, bid, bname, save, area, bdice) in wyrmlings.items():
+            with self.subTest(monster=idx):
+                d = load(idx)
+                self.assertEqual((d["$schema"], d["derive"]), ("monster@5", True))
+                self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), ("medium", "dragon", align, 0))
+                self.assertNotIn("tags", d)
+                self.assertNotIn("equipment", d)
+                self.assertEqual(d["armor_class"], {"value": ac, "note": "natural armor"})
+                self.assertEqual(d["natural_armor"], {"base": base, "dex": True})
+                self.assertEqual(d["hit_points"], {"average": hp, "formula": roll})
+                self.assertEqual(d["speed"], speed)
+                self.assertEqual(tuple(d["abilities"][k] for k in ("str", "dex", "con", "int", "wis", "cha")), ab)
+                self.assertEqual(d["saving_throws"], saves)
+                self.assertEqual(d["skills"], skills)
+                self.assertEqual(d["damage_immunities"], [imm])
+                self.assertNotIn("damage_resistances", d)
+                self.assertEqual(d.get("condition_immunities"), ["poisoned"] if idx == "green-dragon-wyrmling" else None)
+                self.assertEqual(d["senses"], {"blindsight": 10, "darkvision": 60, "passive_perception": 14})
+                self.assertNotIn("keen_senses", d)   # no Keen Hearing / Sight / Smell on any WY1 block
+                self.assertEqual(d["languages"], ["Draconic"])
+                self.assertEqual(d["challenge"], {"rating": cr, "xp": xp})
+                self.assertEqual(d["proficiency_bonus"], 2)
+                self.assertEqual(opts(idx), {})
+                self.assertEqual([a["id"] for a in d["actions"]], ["bite", bid])
+                bite = act(idx, "bite")
+                self.assertEqual(bite["natural"], {"dice": "1d10", "ability": "str"})
+                self.assertNotIn("attack_bonus", bite)
+                self.assertEqual((bite["kind"], bite["to_hit"], bite["reach"], bite["targets"], bite["damage"]),
+                                 ("melee_weapon_attack", th, 5, 1,
+                                  [{"dice": bite_dice, "type": "piercing"}, {"dice": extra, "type": imm}]))
+                breath = act(idx, bid)
+                self.assertEqual(breath["name"], bname)
+                self.assertEqual(breath["kind"], "save_effect")
+                self.assertEqual(breath["save"], save)
+                self.assertEqual(breath["origin"], "self")
+                self.assertEqual(breath["area"], area)
+                self.assertEqual(breath["damage"], [{"dice": bdice, "type": imm}])
+                self.assertEqual((breath["on_success"], breath["usage"]), ("half", {"kind": "recharge", "min": 5}))
+                self.assertNotIn("apply", breath)
+                self.assertIn("half as much damage on a successful one", breath["description"])
+                self.assertEqual([a["name"] for a in TABLE[idx]["attacks"]], ["Bite"])
+        self.assertNotIn("traits", load("white-dragon-wyrmling"))   # no Ice Walk on the SRD wyrmling block
+        for idx in ("blue-dragon-wyrmling", "red-dragon-wyrmling"):
+            self.assertNotIn("traits", load(idx))
+        green = load("green-dragon-wyrmling")
+        self.assertEqual(len(green["traits"]), 1)
+        amph = green["traits"][0]
+        self.assertEqual(amph, {"id": "amphibious", "name": "Amphibious", "description": "The dragon can breathe air and water."})
+        # a6212be tags green wyrmling Poison Breath success_type none. The SRD sentence says half (DEVIATIONS).
+        self.assertEqual(act("green-dragon-wyrmling", "poison_breath")["on_success"], "half")
+
+        vet = load("half-red-dragon-veteran")
+        self.assertEqual((vet["$schema"], vet["derive"]), ("monster@5", True))
+        self.assertEqual((vet["size"], vet["type"], vet["tags"], vet["alignment"], vet["hands"]),
+                         ("medium", "humanoid", ["human"], "any alignment", 2))
+        self.assertEqual(vet["armor_class"], {"value": 18, "note": "plate"})
+        self.assertNotIn("natural_armor", vet)
+        self.assertEqual(vet["equipment"], [
+            {"item": "srd51.item.plate_armor", "equipped": True},
+            {"item": "srd51.item.longsword", "equipped": True},
+            {"item": "srd51.item.shortsword", "equipped": True},
+            {"item": "srd51.item.crossbow_heavy"},
+        ])
+        self.assertEqual(vet["hit_points"], {"average": 65, "formula": "10d8+20"})
+        self.assertEqual(vet["speed"], {"walk": 30})
+        self.assertEqual(vet["abilities"], {"str": 16, "dex": 13, "con": 14, "int": 10, "wis": 11, "cha": 10})
+        self.assertNotIn("saving_throws", vet)
+        self.assertEqual(vet["skills"], {"athletics": 5, "perception": 2})   # printed totals (PRINTED_SKILL_TOTALS)
+        self.assertEqual(vet["damage_resistances"], ["fire"])
+        self.assertNotIn("damage_immunities", vet)
+        self.assertNotIn("condition_immunities", vet)
+        self.assertEqual(vet["senses"], {"blindsight": 10, "darkvision": 60, "passive_perception": 12})
+        self.assertNotIn("keen_senses", vet)
+        self.assertEqual(vet["languages"], ["Common", "Draconic"])
+        self.assertEqual(vet["challenge"], {"rating": "5", "xp": 1800})
+        self.assertEqual(vet["proficiency_bonus"], 3)
+        self.assertEqual(len(vet["traits"]), 1)
+        self.assertEqual(vet["traits"][0]["description"],
+                         "The veteran makes two longsword attacks. If it has a shortsword drawn, it can also make a shortsword attack.")
+        self.assertEqual(opts("half-red-dragon-veteran"), {
+            "longsword_shortsword": ["longsword", "longsword", "shortsword"],
+            "longsword_two_handed": ["longsword_two_handed", "longsword_two_handed"],
+        })
+        self.assertEqual(opts("half-red-dragon-veteran"), opts("veteran"))
+        self.assertEqual([a["id"] for a in vet["actions"]],
+                         ["longsword", "longsword_two_handed", "shortsword", "heavy_crossbow", "fire_breath"])
+        for aid, weapon, th, dice, dtype in (
+            ("longsword", "srd51.item.longsword", 5, "1d8+3", "slashing"),
+            ("longsword_two_handed", "srd51.item.longsword", 5, "1d10+3", "slashing"),
+            ("shortsword", "srd51.item.shortsword", 5, "1d6+3", "piercing"),
+            ("heavy_crossbow", "srd51.item.crossbow_heavy", 3, "1d10+1", "piercing"),
+        ):
+            with self.subTest(action=aid):
+                a = act("half-red-dragon-veteran", aid)
+                self.assertEqual(a["weapon"], weapon)
+                self.assertEqual((a["to_hit"], a["damage"]), (th, [{"dice": dice, "type": dtype}]))
+                # Printed to-hit wins over the derived +6 / +6 / +4 at PB 3 (DEVIATIONS).
+                self.assertEqual(a["attack_bonus"]["value"], th)
+                self.assertTrue(a["attack_bonus"]["reason"].startswith("SRD Half-Red Dragon Veteran "))
+                self.assertIn(f"prints +{th}", a["attack_bonus"]["reason"])
+        self.assertEqual(act("half-red-dragon-veteran", "longsword_two_handed")["use"], "two_hands")
+        self.assertEqual(act("half-red-dragon-veteran", "heavy_crossbow")["range"], [100, 400])
+        fire = act("half-red-dragon-veteran", "fire_breath")
+        self.assertEqual(fire["name"], "Fire Breath")
+        self.assertEqual(fire["kind"], "save_effect")
+        self.assertEqual(fire["save"], {"ability": "dex", "dc": 15})
+        self.assertEqual(fire["origin"], "self")
+        self.assertEqual(fire["area"], {"shape": "cone", "size_ft": 15})
+        self.assertEqual(fire["damage"], [{"dice": "7d6", "type": "fire"}])
+        self.assertEqual((fire["on_success"], fire["usage"]), ("half", {"kind": "recharge", "min": 5}))
+        self.assertNotIn("apply", fire)
+        self.assertTrue(fire["description"].startswith("The veteran exhales fire in a 15-foot cone."))
+        self.assertEqual([a["name"] for a in TABLE["half-red-dragon-veteran"]["attacks"]], ["Longsword", "Shortsword", "Heavy Crossbow"])
+
+        # Printed skill totals are allowlisted, as night hag and priest.
+        validator = (ROOT / "tools/validate/validate_packs.py").read_text(encoding="utf-8")
+        self.assertIn('("srd51.monster.half_red_dragon_veteran", "athletics"): 5,', validator)
+        self.assertIn('("srd51.monster.half_red_dragon_veteran", "perception"): 2,', validator)
+
+        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+            self.assertNotIn(idx, TABLE)
+            self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
     def test_cr7_batch_w(self):
         # CR 7 batch W, from tip 5ccd71cc (188/18). Oni is a partial: Change Shape, Innate

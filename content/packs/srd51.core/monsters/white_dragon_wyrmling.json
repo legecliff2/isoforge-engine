@@ -1,0 +1,117 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.white_dragon_wyrmling",
+  "name": "White Dragon Wyrmling",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "medium",
+  "type": "dragon",
+  "alignment": "chaotic evil",
+  "armor_class": {
+    "value": 16,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 16,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 32,
+    "formula": "5d8+10"
+  },
+  "speed": {
+    "walk": 30,
+    "burrow": 15,
+    "fly": 60,
+    "swim": 30
+  },
+  "abilities": {
+    "str": 14,
+    "dex": 10,
+    "con": 14,
+    "int": 5,
+    "wis": 10,
+    "cha": 11
+  },
+  "saving_throws": {
+    "dex": 2,
+    "con": 4,
+    "wis": 2,
+    "cha": 2
+  },
+  "skills": {
+    "perception": 4,
+    "stealth": 2
+  },
+  "damage_immunities": [
+    "cold"
+  ],
+  "senses": {
+    "blindsight": 10,
+    "darkvision": 60,
+    "passive_perception": 14
+  },
+  "languages": [
+    "Draconic"
+  ],
+  "challenge": {
+    "rating": "2",
+    "xp": 450
+  },
+  "proficiency_bonus": 2,
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "1d10",
+        "ability": "str"
+      },
+      "to_hit": 4,
+      "ability": "str",
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d10+2",
+          "type": "piercing"
+        },
+        {
+          "dice": "1d4",
+          "type": "cold"
+        }
+      ]
+    },
+    {
+      "id": "cold_breath",
+      "name": "Cold Breath",
+      "kind": "save_effect",
+      "description": "The dragon exhales an icy blast of hail in a 15-foot cone. Each creature in that area must make a DC 12 Constitution saving throw, taking 22 (5d8) cold damage on a failed save, or half as much damage on a successful one.",
+      "save": {
+        "ability": "con",
+        "dc": 12
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 15
+      },
+      "damage": [
+        {
+          "dice": "5d8",
+          "type": "cold"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    }
+  ]
+}
