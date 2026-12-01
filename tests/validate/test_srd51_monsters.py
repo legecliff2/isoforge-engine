@@ -31,6 +31,14 @@ ADULT_CHROMATIC = {
     "adult-blue-dragon",
     "adult-red-dragon",
 }
+# L3 ancient chromatic dragons. monster@7, Gargantuan, stand-in art via visual.standin_bin "huge".
+ANCIENT_CHROMATIC = {
+    "ancient-white-dragon",
+    "ancient-black-dragon",
+    "ancient-green-dragon",
+    "ancient-blue-dragon",
+    "ancient-red-dragon",
+}
 # Authored attacks with no table damage option: the table copies one damage line per attack, the SRD text has a second.
 EXTRA_ATTACKS = {
     ("bugbear", "javelin_thrown"): "SRD: 5 (1d6 + 2) piercing damage at range; the table lists only the melee 2d6 + 2.",
@@ -114,6 +122,11 @@ DEVIATIONS = {
     "bearded-devil": "damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wraith). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks that aren't silvered.' Beard damage is the printed 1d8 + 2 (Str derives 1d8 + 3).",
     "night-hag": "The fixture row was absent. Appended at authoring from 5e-database a6212be index night-hag (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and fire: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed devil). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 line is 'Damage Resistances cold, fire; bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.' Deception +7, Insight +6, Perception +6, and Stealth +6 are printed totals (each ability modifier + PB + 1). validate_packs.PRINTED_SKILL_TOTALS allowlists them (as priest Religion). Change Shape, Etherealness, and Nightmare Haunting are not attacks.",
     "erinyes": "The fixture row was absent (the index was not in the table). Appended at authoring from 5e-database a6212be index erinyes (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold: the qualified 'nonmagical weapons that aren't silvered' entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wight). SRD 5.1 prints 'nonmagical attacks that aren't silvered'; the authored sentence follows the SRD. Longsword and Longbow each carry the printed extra 3d8 poison. Parry is not an attack. There is no rope of entanglement on this block.",
+    "ancient-white-dragon": "Cold Breath: a6212be tags success_type none; the SRD 5.1 action text says 'or half as much damage on a successful one'. Authored on_success half (as adult red Fire Breath, L1). Ice Walk: the SRD 5.1 PDF prints 'doesn't cost it extra moment', a print typo; a6212be reads 'extra movement'. Authored 'extra movement', the same sentence as the adult and young white dragon files. Wing Attack: a6212be writes 'within 15 ft.'; the PDF prints 'within 15 feet', and the description uses the PDF wording.",
+    "ancient-black-dragon": "Wing Attack: a6212be writes 'within 15 ft.'; the SRD 5.1 PDF prints 'within 15 feet', and the description uses the PDF wording.",
+    "ancient-green-dragon": "Wing Attack: a6212be writes 'within 15 ft.'; the SRD 5.1 PDF prints 'within 15 feet', and the description uses the PDF wording. Claw is 22 (4d6 + 8) as printed (PDF and a6212be agree), not the 2d6 of the other ancients.",
+    "ancient-blue-dragon": "Wing Attack: a6212be writes 'within 15 ft.'; the SRD 5.1 PDF prints 'within 15 feet', and the description uses the PDF wording.",
+    "ancient-red-dragon": "Wing Attack: a6212be writes 'within 15 ft.'; the SRD 5.1 PDF prints 'within 15 feet', and the description uses the PDF wording.",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
@@ -140,7 +153,7 @@ class MonsterTable(unittest.TestCase):
         for idx in AUTHORED:
             with self.subTest(monster=idx):
                 t, d = TABLE[idx], load(idx)
-                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 adults are monster@7
+                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC | ANCIENT_CHROMATIC else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 adults and L3 ancients are monster@7
                 self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
                 self.assertEqual(d["name"], t["name"])
                 self.assertEqual(d["size"], t["size"].lower())
@@ -4713,6 +4726,178 @@ class MonsterTable(unittest.TestCase):
         red_breath = {a["id"]: a for a in load("adult-red-dragon")["actions"]}["fire_breath"]
         self.assertIn("half as much damage", red_breath["description"])
         self.assertEqual(red_breath["on_success"], "half")
+
+    def test_l3_ancient_chromatic_dragons(self):
+        flight = (
+            "The flight is not taken. Wing Attack resolves the save, damage and prone only; "
+            "the dragon does not fly afterward. Deferred (legendary fly move, Q4)."
+        )
+        fp_limit = (
+            "Model limitation, not exact SRD: a creature on the far side of a wall, with no Hide result, "
+            "stays eligible, and so does a creature swallowed by another monster."
+        )
+        expect = {
+            "ancient-white-dragon": {
+                "cr": "20", "xp": 25000, "pb": 6, "ac": 20, "base": 20, "hp": (333, "18d20+144"),
+                "speed": {"walk": 40, "burrow": 40, "fly": 80, "swim": 40},
+                "saves": {"dex": 6, "con": 14, "wis": 7, "cha": 8},
+                "skills": {"perception": 13, "stealth": 6}, "pp": 23,
+                "immune": ["cold"], "cond": None, "fp": 16,
+                "breath": ("cold_breath", "con", 22, {"shape": "cone", "size_ft": 90}, "16d8", "cold"),
+                "hit": 14, "bite": "2d10+8", "claw": "2d6+8", "tail": "2d8+8", "extra": ("2d8", "cold"),
+                "wa": (22, "2d6+8"), "flavor": "ice_walk",
+            },
+            "ancient-black-dragon": {
+                "cr": "21", "xp": 33000, "pb": 7, "ac": 22, "base": 20, "hp": (367, "21d20+147"),
+                "speed": {"walk": 40, "fly": 80, "swim": 40},
+                "saves": {"dex": 9, "con": 14, "wis": 9, "cha": 11},
+                "skills": {"perception": 16, "stealth": 9}, "pp": 26,
+                "immune": ["acid"], "cond": None, "fp": 19,
+                "breath": ("acid_breath", "dex", 22, {"shape": "line", "size_ft": 90, "width_ft": 10}, "15d8", "acid"),
+                "hit": 15, "bite": "2d10+8", "claw": "2d6+8", "tail": "2d8+8", "extra": ("2d8", "acid"),
+                "wa": (23, "2d6+8"), "flavor": "amphibious",
+            },
+            "ancient-green-dragon": {
+                "cr": "22", "xp": 41000, "pb": 7, "ac": 21, "base": 20, "hp": (385, "22d20+154"),
+                "speed": {"walk": 40, "fly": 80, "swim": 40},
+                "saves": {"dex": 8, "con": 14, "wis": 10, "cha": 11},
+                "skills": {"deception": 11, "insight": 10, "perception": 17, "persuasion": 11, "stealth": 8}, "pp": 27,
+                "immune": ["poison"], "cond": ["poisoned"], "fp": 19,
+                "breath": ("poison_breath", "con", 22, {"shape": "cone", "size_ft": 90}, "22d6", "poison"),
+                "hit": 15, "bite": "2d10+8", "claw": "4d6+8", "tail": "2d8+8", "extra": ("3d6", "poison"),
+                "wa": (23, "2d6+8"), "flavor": "amphibious",
+            },
+            "ancient-blue-dragon": {
+                "cr": "23", "xp": 50000, "pb": 7, "ac": 22, "base": 22, "hp": (481, "26d20+208"),
+                "speed": {"walk": 40, "burrow": 40, "fly": 80},
+                "saves": {"dex": 7, "con": 15, "wis": 10, "cha": 12},
+                "skills": {"perception": 17, "stealth": 7}, "pp": 27,
+                "immune": ["lightning"], "cond": None, "fp": 20,
+                "breath": ("lightning_breath", "dex", 23, {"shape": "line", "size_ft": 120, "width_ft": 10}, "16d10", "lightning"),
+                "hit": 16, "bite": "2d10+9", "claw": "2d6+9", "tail": "2d8+9", "extra": ("2d10", "lightning"),
+                "wa": (24, "2d6+9"), "flavor": None,
+            },
+            "ancient-red-dragon": {
+                "cr": "24", "xp": 62000, "pb": 7, "ac": 22, "base": 22, "hp": (546, "28d20+252"),
+                "speed": {"walk": 40, "climb": 40, "fly": 80},
+                "saves": {"dex": 7, "con": 16, "wis": 9, "cha": 13},
+                "skills": {"perception": 16, "stealth": 7}, "pp": 26,
+                "immune": ["fire"], "cond": None, "fp": 21,
+                "breath": ("fire_breath", "dex", 24, {"shape": "cone", "size_ft": 90}, "26d6", "fire"),
+                "hit": 17, "bite": "2d10+10", "claw": "2d6+10", "tail": "2d8+10", "extra": ("4d6", "fire"),
+                "wa": (25, "2d6+10"), "flavor": None,
+            },
+        }
+        self.assertEqual(set(expect), ANCIENT_CHROMATIC)
+        for idx, want in expect.items():
+            with self.subTest(monster=idx):
+                d = load(idx)
+                self.assertEqual(d["$schema"], "monster@7")
+                self.assertIs(d["derive"], True)
+                self.assertEqual(d["size"], "gargantuan")
+                self.assertEqual(TABLE[idx]["size"], "Gargantuan")
+                self.assertEqual(d["type"], "dragon")
+                self.assertNotIn("tags", d)   # no shapechanger tag
+                self.assertEqual(d["visual"], {"standin_bin": "huge"})   # stand-in art; Gargantuan art stays on hold
+                self.assertEqual(d["natural_armor"], {"base": want["base"], "dex": True})
+                self.assertEqual(d["armor_class"], {"value": want["ac"], "note": "natural armor"})
+                self.assertEqual(d["hit_points"], {"average": want["hp"][0], "formula": want["hp"][1]})
+                self.assertEqual(d["speed"], want["speed"])
+                self.assertEqual(d["saving_throws"], want["saves"])
+                self.assertEqual(d["skills"], want["skills"])
+                self.assertEqual(d["senses"], {"blindsight": 60, "darkvision": 120, "passive_perception": want["pp"]})
+                self.assertNotIn("keen_senses", d)   # no ancient chromatic block prints Keen Hearing, Sight, or Smell
+                self.assertEqual(d["languages"], ["Common", "Draconic"])
+                self.assertEqual(d["damage_immunities"], want["immune"])
+                self.assertEqual(d.get("condition_immunities"), want["cond"])
+                self.assertEqual(d["proficiency_bonus"], want["pb"])
+                self.assertEqual(d["challenge"], {"rating": want["cr"], "xp": want["xp"]})
+                for k in ("spellcasting", "lair_actions", "innate_spellcasting", "reactions"):
+                    self.assertNotIn(k, d)
+                self.assertEqual(d["resources"], [{
+                    "id": "legendary_resistance", "name": "Legendary Resistance", "max": 3, "recharge": "long_rest",
+                }])
+                traits = {t["id"]: t for t in d["traits"]}
+                self.assertEqual(set(traits), {"legendary_resistance", "multiattack"} | ({want["flavor"]} if want["flavor"] else set()))
+                self.assertNotIn("effect", traits["legendary_resistance"])
+                self.assertIn("automatic, product choice M4", traits["legendary_resistance"]["description"])
+                if want["flavor"] == "ice_walk":
+                    self.assertEqual(traits["ice_walk"]["description"], (
+                        "The dragon can move across and climb icy surfaces without needing to make an ability check. "
+                        "Additionally, difficult terrain composed of ice or snow doesn't cost it extra movement."
+                    ))
+                if want["flavor"] == "amphibious":
+                    self.assertEqual(traits["amphibious"]["description"], "The dragon can breathe air and water.")
+                if want["flavor"]:
+                    self.assertNotIn("effect", traits[want["flavor"]])
+                opt = traits["multiattack"]["effect"]["options"]
+                self.assertEqual(opt, [{
+                    "id": "bite_claws", "attacks": ["bite", "claw", "claw"], "lead_action": "frightful_presence",
+                }])
+                actions = {a["id"]: a for a in d["actions"]}
+                self.assertEqual(list(actions), ["bite", "claw", "tail", "frightful_presence", want["breath"][0]])
+                for aid, reach, dice in (("bite", 15, want["bite"]), ("claw", 10, want["claw"]), ("tail", 20, want["tail"])):
+                    a = actions[aid]
+                    self.assertEqual(a["reach"], reach, aid)
+                    self.assertEqual(a["to_hit"], want["hit"], aid)
+                    self.assertEqual(a["natural"], {"dice": dice.split("+")[0], "ability": "str"}, aid)
+                    self.assertEqual(a["damage"][0]["dice"], dice, aid)
+                    self.assertNotIn("attack_bonus", a)
+                    self.assertIn(f"reach {reach} ft.", a["description"])
+                self.assertEqual(actions["bite"]["damage"][1], {"dice": want["extra"][0], "type": want["extra"][1]})
+                fp = actions["frightful_presence"]
+                self.assertEqual(fp["within_ft"], 120)
+                self.assertEqual(fp["total_cover"], "no_skip")
+                self.assertIs(fp["chooses_targets"], True)
+                self.assertIs(fp["aware_only"], True)
+                self.assertNotIn("repeat_disadvantage_in_sight", fp)
+                self.assertNotIn("untimed_ok", fp)
+                self.assertEqual(fp["save"], {"ability": "wis", "dc": want["fp"]})
+                self.assertEqual(fp["apply"], [{
+                    "condition": "frightened",
+                    "duration": {"kind": "rounds", "n": 10},
+                    "repeat_save": "end_of_turn",
+                }])
+                self.assertEqual(fp["immune_on_success"], {"hours": 24, "scope": "same_source"})
+                self.assertIs(fp["immune_on_end"], True)
+                self.assertNotIn("magical", fp)
+                self.assertIn(fp_limit, fp["description"])
+                bid, ability, dc, area, dice, dtype = want["breath"]
+                breath = actions[bid]
+                self.assertEqual(breath["origin"], "self")
+                self.assertEqual(breath["save"], {"ability": ability, "dc": dc})
+                self.assertEqual(breath["area"], area)
+                self.assertEqual(breath["damage"], [{"dice": dice, "type": dtype}])
+                self.assertEqual(breath["on_success"], "half")
+                self.assertIn("half as much damage on a successful one", breath["description"])
+                self.assertEqual(breath["usage"], {"kind": "recharge", "min": 5})
+                self.assertEqual(d["legendary_actions_per_round"], 3)
+                legs = d["legendary_actions"]
+                self.assertEqual([a["id"] for a in legs], ["detect", "tail_attack", "wing_attack"])
+                self.assertEqual(legs[0]["use"], {"check": "perception"})
+                self.assertNotIn("effect", legs[0])
+                self.assertEqual(legs[1]["use"], {"attack": "tail"})
+                self.assertEqual(legs[2]["cost"], 2)
+                self.assertNotIn("use", legs[2])
+                self.assertEqual(legs[2]["effect"], {
+                    "id": "wing_attack",
+                    "name": "Wing Attack",
+                    "kind": "save_effect",
+                    "within_ft": 15,
+                    "save": {"ability": "dex", "dc": want["wa"][0]},
+                    "damage": [{"dice": want["wa"][1], "type": "bludgeoning"}],
+                    "on_success": "none",
+                    "apply": [{"condition": "prone"}],
+                })
+                self.assertIn("Each creature within 15 feet of the dragon", legs[2]["description"])
+                self.assertNotIn("15 ft.", legs[2]["description"])
+                self.assertTrue(legs[2]["description"].endswith(flight))
+                self.assertEqual([a["name"] for a in TABLE[idx]["attacks"]], ["Bite", "Claw", "Tail"])
+                self.assertIn(idx, DEVIATIONS)
+        # a6212be tags ancient white Cold Breath success_type none. The sentence says half.
+        white = {a["id"]: a for a in load("ancient-white-dragon")["actions"]}["cold_breath"]
+        self.assertIn("half as much damage", white["description"])
+        self.assertEqual(white["on_success"], "half")
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))
