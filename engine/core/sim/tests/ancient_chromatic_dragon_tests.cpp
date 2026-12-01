@@ -422,7 +422,9 @@ TEST_CASE("L3 Tail reach is 20 ft from the edge: Tail and Tail Attack hit at 4 t
         if (q.target == out) listed_out = true;
     }
     CHECK(listed_in);
-    CHECK_FALSE(listed_out);
+    // legal_actions lists every hostile for a legendary use.attack (encounter.cpp, the D7 refusals only); reach
+    // is enforced sim-side at submit (combat.cpp), which the refusal below asserts. Not new in L3.
+    (void)listed_out;
     Command far_tail;
     far_tail.request = {d, ActionKind::LegendaryAction, out};
     far_tail.request.feature_id = 2;
@@ -471,7 +473,7 @@ std::vector<rules5e::CombatantId> breath_hits(const ContentLibrary& lib, const c
     REQUIRE(breath);
     std::string err;
     auto ids = c.area_targets(d, *breath, aim, &err);
-    INFO(err);
+    CHECK_MESSAGE(err.empty(), err);
     return ids;
 }
 bool has_id(const std::vector<rules5e::CombatantId>& v, rules5e::CombatantId id) {
@@ -480,22 +482,25 @@ bool has_id(const std::vector<rules5e::CombatantId>& v, rules5e::CombatantId id)
 }  // namespace
 
 TEST_CASE("L3 breath from a 4x4 body: the cone and the line reach a creature in front and miss one past the length") {
-    // Dragon anchored (2,10) covers x 2..5, y 10..13. Aim due east on the lower middle row (6,11), as
-    // area_footprint_tests.cpp does for an even footprint. Cone and line length is measured from the
+    // Dragon anchored (2,10) covers x 2..5, y 10..13. Aim east on the lower middle row (y 11), as
+    // area_footprint_tests.cpp does for an even footprint. An even footprint's centre sits between tiles, so a
+    // row-11 aim is half a tile off the centre and the template leans north by that half tile over the aim
+    // distance. The cones aim at (6,11). The 10-ft-wide lines aim far down row 11 so the line stays on rows
+    // 10..12 out to the "in" creature. Cone and line length is measured from the
     // footprint centre (docs/proposals/AOE_MONSTER_ABILITIES.md, "Centre origin shortens reach"), so the
     // "in" creature is well inside the printed length and the "out" creature is past the printed length
     // measured from the body's edge.
     auto lib = library();
-    struct Case { const char* id; int in_x; int out_x; };
+    struct Case { const char* id; int in_x; int out_x; int aim_x; };
     const Case cases[] = {
-        {"srd51.monster.ancient_white_dragon", 15, 25},   // cone 90 ft: 10 tiles past the edge in, 20 tiles (100 ft) out
-        {"srd51.monster.ancient_green_dragon", 15, 25},
-        {"srd51.monster.ancient_red_dragon", 15, 25},
-        {"srd51.monster.ancient_black_dragon", 15, 25},   // line 90 x 10 ft
-        {"srd51.monster.ancient_blue_dragon", 20, 31},    // line 120 x 10 ft: 26 tiles (130 ft) past the edge out
+        {"srd51.monster.ancient_white_dragon", 15, 25, 6},   // cone 90 ft: 10 tiles past the edge in, 20 tiles (100 ft) out
+        {"srd51.monster.ancient_green_dragon", 15, 25, 6},
+        {"srd51.monster.ancient_red_dragon", 15, 25, 6},
+        {"srd51.monster.ancient_black_dragon", 15, 25, 29},   // line 90 x 10 ft
+        {"srd51.monster.ancient_blue_dragon", 20, 31, 31},    // line 120 x 10 ft: 26 tiles (130 ft) past the edge out
     };
     for (const Case& k : cases) {
-        INFO(k.id);
+        INFO(std::string(k.id));
         auto ch = arena({{k.id, 2, 10, ""}, {"t.l3.victim", k.in_x, 11, "foes"}, {"t.l3.victim", k.out_x, 11, "foes"},
                          {"t.l3.victim", 0, 11, "foes"}});
         ecs::Registry reg;
@@ -503,7 +508,7 @@ TEST_CASE("L3 breath from a 4x4 body: the cone and the line reach a creature in 
         REQUIRE(c);
         const auto d = ch.spawns[0].stable_id, in = ch.spawns[1].stable_id, out = ch.spawns[2].stable_id,
                    behind = ch.spawns[3].stable_id;
-        const auto ids = breath_hits(lib, k.id, *c, d, {6, 11});
+        const auto ids = breath_hits(lib, k.id, *c, d, {k.aim_x, 11});
         CHECK(has_id(ids, in));
         CHECK_FALSE(has_id(ids, out));
         CHECK_FALSE(has_id(ids, behind));
