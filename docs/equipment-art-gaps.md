@@ -45,7 +45,7 @@ The only `attach.json` under `content/art/` is `content/art/paperdoll/medium/att
 
 ### Monster SRD bins
 
-Every directory under `content/art/monster_standins/srd/` is a medium bin and none contains `attach.json`. Those 37 slugs are: `azer`, `barbed-devil`, `basilisk`, `bearded-devil`, `blink-dog`, `couatl`, `death-dog`, `dryad`, `erinyes`, `ettercap`, `gargoyle`, `gray-ooze`, `green-hag`, `grick`, `harpy`, `hell-hound`, `invisible-stalker`, `lemure`, `medusa`, `night-hag`, `rust-monster`, `satyr`, `sea-hag`, `shrieker`, `succubus-incubus`, `swarm-of-bats`, `swarm-of-beetles`, `swarm-of-centipedes`, `swarm-of-insects`, `swarm-of-poisonous-snakes`, `swarm-of-quippers`, `swarm-of-rats`, `swarm-of-ravens`, `swarm-of-spiders`, `swarm-of-wasps`, `violet-fungus`, `xorn`.
+The original 37 directories under `content/art/monster_standins/srd/` are medium bins, and 17 further slugs also have a `huge/` bin; none contains `attach.json`. Those 37 slugs are: `azer`, `barbed-devil`, `basilisk`, `bearded-devil`, `blink-dog`, `couatl`, `death-dog`, `dryad`, `erinyes`, `ettercap`, `gargoyle`, `gray-ooze`, `green-hag`, `grick`, `harpy`, `hell-hound`, `invisible-stalker`, `lemure`, `medusa`, `night-hag`, `rust-monster`, `satyr`, `sea-hag`, `shrieker`, `succubus-incubus`, `swarm-of-bats`, `swarm-of-beetles`, `swarm-of-centipedes`, `swarm-of-insects`, `swarm-of-poisonous-snakes`, `swarm-of-quippers`, `swarm-of-rats`, `swarm-of-ravens`, `swarm-of-spiders`, `swarm-of-wasps`, `violet-fungus`, `xorn`.
 
 A stand-in of one of these bodies therefore does not load a per-monster attach table. The same test checks `content/art/monster_standins/srd/green-hag/medium/attach.json` is absent and that `srd51.monster.green_hag` at medium comes back unloaded.
 
