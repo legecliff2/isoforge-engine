@@ -26,16 +26,19 @@ TEST_CASE("clip registry: packed kit membership, including hard-land -> prone_id
     const ClipRegistry* stand = nullptr;
     const ClipRegistry* large = nullptr;
     const ClipRegistry* huge = nullptr;
+    const ClipRegistry* garg = nullptr;
     for (const ClipRegistry& k : file.kits) {
         if (k.id == "paperdoll") doll = &k;
         if (k.id == "standin.medium") stand = &k;
         if (k.id == "standin.large") large = &k;
         if (k.id == "standin.huge") huge = &k;
+        if (k.id == "standin.gargantuan") garg = &k;
     }
     REQUIRE(doll);
     REQUIRE(stand);
     REQUIRE(large);
     REQUIRE(huge);
+    REQUIRE(garg);
     CHECK(doll->resolve("hard-land") == "prone_idle");
     CHECK(doll->resolve("hard_land") == "prone_idle");
     CHECK(doll->resolve("dodge") == "guard");
@@ -60,6 +63,10 @@ TEST_CASE("clip registry: packed kit membership, including hard-land -> prone_id
     CHECK(huge->bin == "huge");
     CHECK(huge->clips.size() == 9);
     CHECK(same_draw(*huge, *large));
+    CHECK(garg->id == "standin.gargantuan");
+    CHECK(garg->bin == "gargantuan");
+    CHECK(garg->clips.size() == 9);
+    CHECK(same_draw(*garg, *huge));
 }
 
 TEST_CASE("clip registry: an alias target that is not a clip is refused") {
@@ -79,7 +86,7 @@ TEST_CASE("clip registry: alias keys that are clips, duplicate kits, and unknown
     ClipFile file;
     CHECK(load_clip_file(Json::parse(R"({"kits":[{"id":"k","kind":"paperdoll","clips":[{"id":"idle"}],"aliases":{"idle":"idle"}}]})"), file));
     CHECK(load_clip_file(Json::parse(R"({"kits":[{"id":"k","kind":"paperdoll","clips":[{"id":"a"}]},{"id":"k","kind":"paperdoll","clips":[{"id":"b"}]}]})"), file));
-    CHECK(load_clip_file(Json::parse(R"({"kits":[{"id":"standin","kind":"standin","bins":["gargantuan"],"clips":[{"id":"idle"}]}]})"), file));
+    CHECK(load_clip_file(Json::parse(R"({"kits":[{"id":"standin","kind":"standin","bins":["colossal"],"clips":[{"id":"idle"}]}]})"), file));
     CHECK_FALSE(load_clip_file(Json::parse(R"({"kits":[{"id":"standin","kind":"standin","bins":["tiny","small","huge"],"clips":[{"id":"idle"}],"fallback":"idle"}]})"), file));
     CHECK(file.kits.size() == 3);
     CHECK(file.kits[0].id == "standin.tiny");

@@ -765,7 +765,7 @@ class VisualSchemaV6(unittest.TestCase):
         huge = dict(wolf)
         huge["visual"] = dict(wolf["visual"], standin_bin="huge", kit="standin.huge")
         self.assertEqual(h.validate_in_memory(huge)[0], [])
-        for vis in ({"kind": "dragon"}, {"standin_bin": "gargantuan"}, {"bin": "medium"}, {"scale": 1}, {"art_root": "../x"}):
+        for vis in ({"kind": "dragon"}, {"standin_bin": "colossal"}, {"bin": "medium"}, {"scale": 1}, {"art_root": "../x"}):
             bad = dict(wolf, visual=vis)
             self.assertTrue(h.validate_in_memory(bad)[0], vis)
 
