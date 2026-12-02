@@ -10,7 +10,7 @@ The generic silhouette stand-ins stay at:
 
 `content/art/monster_standins/frames/{bin}/{facing}/mon_{bin}_{facing}_{clip}_{ff:02d}.png`
 
-This tree does not overwrite them, and it does not change `content/packs/srd51.core/art/clips.json` or any monster content row. The renderer loads a creature from `srd/{slug}/{bin}/` when that directory exists, and otherwise keeps the generic bin kit. There is still no shared `frames/huge/` fallback; these 17 per-monster kits are what replace the magenta checkers for pack Huges.
+This tree does not overwrite them, and it does not change `content/packs/srd51.core/art/clips.json` or any monster content row. The renderer loads a creature from `srd/{slug}/{bin}/` when that directory exists, and otherwise keeps the generic bin kit. There is still no shared `frames/huge/` fallback; these 22 per-monster Huge kits are what replace the magenta checkers for pack Huges.
 
 ## Layout
 
@@ -71,7 +71,7 @@ Softs: white and green NE/NW are SE-as-NE copies (byte-identical to the front fa
 
 ## Held back (kept local, not in this tree)
 
-`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. Gargantuan stays unbinned.
+`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. The gargantuan bin is in the engine (96×128, pivot (48, 127); added in [PR #484](https://github.com/legecliff2/isoforge-engine/pull/484)), but there is no per-monster Gargantuan art yet.
 
 ## Facings / mirrors
 
