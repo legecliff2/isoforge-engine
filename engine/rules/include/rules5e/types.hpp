@@ -364,6 +364,9 @@ enum class PredicateKind : uint8_t {
     // appended (7.2zb, T&C Open Hand Technique): the hit comes from the compiled bonus attack whose BonusAttack::id is `mask`
     // (Flurry of Blows: spell_id_of("<archetype>#bonus#flurry_of_blows")). False for every other attack and outside hits.
     AttackFromFeature,
+    // appended (C-CHG, CONTENT_CONVENTIONS §74): the hit is the turn body's own attack after a straight final stretch toward
+    // the creature hit of at least `a` feet (sim's ActionRequest::charge_straight_ft). The stretch fact beside MovedAtLeastFt.
+    ChargedStraight,
 };
 enum class WeaponIs : uint8_t { Melee, Ranged, Finesse, FinesseOrRanged };
 struct Predicate { PredicateKind kind = PredicateKind::NotCrit; int16_t a = 0, b = 0; uint32_t mask = 0; };

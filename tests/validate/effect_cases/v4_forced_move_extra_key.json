@@ -62,5 +62,5 @@
     ]
   ],
   "severity": "error",
-  "expect": "on_event effect is invalid: /effects/1: 'apply' is not one of ['kind', 'save', 'mode', 'feet', 'when']"
+  "expect": "on_event effect is invalid: /effects/1: 'apply' is not one of ['kind', 'save', 'mode', 'feet', 'when', 'up_to', 'then_prone']"
 }

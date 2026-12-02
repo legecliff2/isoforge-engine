@@ -254,16 +254,22 @@ std::optional<std::string> compile_rider(const std::string& where, const Json& r
     }
     if (k == "forced_move") {   // 7.2zb Open Hand: a synthetic SpellDef: [Save (fixed DC) ->] ForcedMove push (forced-movement path)
         for (auto it = r.begin(); it != r.end(); ++it)
-            if (it.key() != "kind" && it.key() != "save" && it.key() != "mode" && it.key() != "feet" && it.key() != "when")
+            if (it.key() != "kind" && it.key() != "save" && it.key() != "mode" && it.key() != "feet" && it.key() != "when" &&
+                it.key() != "up_to" && it.key() != "then_prone")   // C-CHG §74: up_to / then_prone (minotaur Charge)
                 return where + ": forced_move: unknown key '" + it.key() + "'";
         if (r.value("mode", "") != "push") return where + ": forced_move: mode must be push";
         const int ft = geti(r, "feet");
         if (ft < 5 || ft > 60 || ft % 5 != 0) return where + ": forced_move: feet must be 5..60, a multiple of 5";
+        for (const char* b : {"up_to", "then_prone"})
+            if (auto bv = r.find(b); bv != r.end() && !bv->is_boolean()) return where + ": forced_move: " + b + " must be a boolean";
+        const bool then_prone = r.value("then_prone", false);
+        if (then_prone && !r.contains("save")) return where + ": forced_move: then_prone needs a save";
         rules5e::SpellDef d;
         d.content_id = rc.arch + "#forced_move." + std::to_string(rc.synth.size());
         d.id = rules5e::spell_id_of(d.content_id);
         d.level = 0; d.casting_time = rules5e::CastingTime::Action; d.is_spell = false; d.magical = false; d.targets = 1;
         rules5e::ForcedMoveSpec fm{}; fm.mode = 1; fm.feet = uint16_t(ft);
+        fm.up_to = r.value("up_to", false); fm.then_prone = then_prone;
         if (auto sv = r.find("save"); sv != r.end()) {
             const auto ab = sv->is_object() ? ability_of(sv->value("ability", "")) : std::nullopt;
             const int dc = sv->is_object() ? geti(*sv, "dc") : 0;
