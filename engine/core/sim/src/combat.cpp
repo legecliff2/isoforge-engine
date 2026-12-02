@@ -2685,14 +2685,15 @@ void Combat::charge_end(const rules5e::LoggedStep& ls, const std::vector<rules5e
     int dir = -1;
     for (int i = 0; i < 8; ++i) if (kChargeDirs[i] == d) dir = i;
     // C-CHG: append only a willing, uninterrupted, same-footprint, same-altitude one-tile Move by the
-    // turn body (move_tiles == 1 and one of the eight adjacent steps). A multi-tile own-turn Move (the
-    // corpse exit sets move_tiles to the Chebyshev distance) is not that step: the pose change clears
-    // the trail, and that distance is never appended. A forced move, or any other non-step that changes
-    // the body's pose, clears the trail the same way. A qualifying one-tile step changes pose and is
-    // appended. A legendary move is a LegendaryAction by a creature who is not the turn body, so it does
-    // not clear this body's trail. A readied move fires inside another step and does not clear the turn
-    // body's trail unless that body is the one who moved. Under-count only: the trail cannot record a
-    // charge the creature did not take one tile at a time.
+    // turn body (move_tiles == 1 and one of the eight adjacent steps). A multi-tile (>1) own-turn Move,
+    // for example a corpse or containment exit of more than one tile (move_tiles is the Chebyshev
+    // distance), clears the trail and is never appended. A corpse exit of exactly one tile has
+    // move_tiles == 1 and is appended like any other one-tile step. A forced move, or any other non-step
+    // that changes the body's pose, clears the trail the same way. A qualifying one-tile step changes
+    // pose and is appended. A legendary move is a LegendaryAction by a creature who is not the turn
+    // body, so it does not clear this body's trail. A readied move fires inside another step and does
+    // not clear the turn body's trail unless that body is the one who moved. Under-count only: the trail
+    // cannot record a charge the creature did not take one tile at a time.
     const bool step = q.kind == ActionKind::Move && q.actor == body && q.move_tiles == 1 && q.alt_to == 0 && willing &&
                       !forced && !interrupted && to && post->p == *to && post->n == pre->pose.n && post->alt == pre->pose.alt &&
                       dir >= 0;

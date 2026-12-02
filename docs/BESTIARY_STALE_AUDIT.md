@@ -158,7 +158,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * SRD: "A lemure that dies in the Nine Hells comes back to life with all its hit points in 1d10 days." The plane and the multi-day timescale are outside any encounter. It is non-combat text.
 * Verdict: accept-as-final for this clause, as Zach approved. The row is partial for other reasons (`lemure.json:61` Devil's Sight), so the ledger text is left as is. Apply when the other gaps close.
 
-### 2.17 Water Elemental 1-inch gap and squeeze (L228): 1-inch accept-as-final (clause); squeeze is a real gap; ledger row not edited
+### 2.17 Water Elemental 1-inch gap and squeeze (L228): 1-inch accept-as-final (clause); squeeze is a real gap; ledger row later updated
 
 * Water Form (SRD 5.1 p.307): "It can move through a space as narrow as 1 inch wide without squeezing." The wording is the same as Air Form (p.306). The trait id `water_form` only sets `enter_hostile_space` (`engine/core/sim/src/content.cpp:2947`), the same path as `air_form`.
 * Sub-tile 1-inch gap: the sim is tile-granular. There are no sub-tile openings, so no 1-inch gap exists to pass through. It is a permanent grid-model limit. Zach accepted this clause as final (Dec 1 2026, 3:50 PM CT, Producer widget t871s3469), same reason as 2.3.
