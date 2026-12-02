@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://isoforge.dev/schemas/equip_kit/v1.schema.json",
   "title": "equip_kit@1",
-  "description": "Equipment art kit manifest (presentation only). equip_kit@1 is the first version of this document: there is no earlier body to migrate, the same way item@1, spell@1 and manifest@1 have no inbound migration. It is not a sim content document, it is not registered in the engine schema registry, and it is not folded into Combat::hash, log_hash, or chunk content_hash. A later mechanical change to an existing field would be equip_kit@2 with an identity migration of this body. Loose PNGs stay in the PR A layout under the kit root ({content_id}/{part}.{view}.png, optional {content_id}/{bin}/ for a size override, _kind/{weapon|shield|light|other}/ for the kind fallback). view is se (toward) or ne (away). West is an engine mirror and has no file or field. One pivot per sprite; absent means bottom-centre of the cell (width/2, height-1). H4 cells are 24x24 and H4's provisional pivot is [12, 20] where that art names one. Do not author a non-medium bin until that art exists. back_role is optional per content_id (quiver, bolt_case, pack, other). Shields and two-handed weapons omit it. neck is the holy-symbol amulet part and has the toward view only. Per-body attach tables are not this file.",
+  "description": "Equipment art kit manifest (presentation only). equip_kit@1 is the first version of this document: there is no earlier body to migrate, the same way item@1, spell@1 and manifest@1 have no inbound migration. It is not a sim content document, it is not registered in the engine schema registry, and it is not folded into Combat::hash, log_hash, or chunk content_hash. A later mechanical change to an existing field would be equip_kit@2 with an identity migration of this body. Loose PNGs stay in the PR A layout under the kit root ({content_id}/{part}.{view}.png, optional {content_id}/{bin}/ for a size override, _kind/{weapon|shield|light|other}/ for the kind fallback). view is se (toward) or ne (away). West is an engine mirror and has no file or field. One pivot per sprite; absent means bottom-centre of the cell (width/2, height-1). H4 cells are 24x24. H4 art declares pivot [12, 12]. [12, 20] is not a default. A size bin is authored only when that art exists; the H4 kit authors small at {content_id}/small/. back_role is optional per content_id (quiver, bolt_case, pack, other). Shields and two-handed weapons omit it. neck is the holy-symbol amulet part and has the toward view only. Per-body attach tables are not this file.",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "cell"],
@@ -20,7 +20,7 @@
     },
     "bin_name": {
       "enum": ["tiny", "small", "medium", "large", "huge"],
-      "description": "Optional size-bin override. Omitted means the flat medium file. A non-medium bin is the second key and falls back to medium in the loader. Do not populate one until that art exists."
+      "description": "Optional size-bin override. Omitted means the flat medium file. A non-medium bin is the second key and falls back to medium in the loader. Populate one only when that art exists. The H4 kit authors small."
     },
     "pivot": {
       "type": "array",
@@ -36,7 +36,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y", "w", "h"],
-      "description": "Rectangle in the optional atlas. The loader still reads the loose PNG. name, when set, is the content id's last segment plus the view (quiver.se), matched whole, not as a substring.",
+      "description": "Rectangle in the optional atlas. The loader still reads the loose PNG. name, when set, is {slug}_{part}.{view} (quiver_back.se). A size bin on the sprite is part of the name (quiver_back_small.se). Matched whole, not as a substring.",
       "properties": {
         "name": {"type": "string", "pattern": "^[a-z0-9_]+\\.(se|ne)$"},
         "x": {"type": "integer", "minimum": 0},

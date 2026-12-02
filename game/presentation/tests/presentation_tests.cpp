@@ -4,11 +4,14 @@
 #include "presentation/png.hpp"
 #include "presentation/standin.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <span>
+#include <string>
+#include <system_error>
 #include <vector>
 
 using namespace eng::presentation;
@@ -294,47 +297,6 @@ TEST_CASE("stand-in kit: per-monster directory, then the shared bin") {
 }
 
 TEST_CASE("stand-in kit: shipped medium kits resolve, and west frames are the authored files") {
-    struct Creature { const char* id; const char* dir; };
-    const Creature roster[] = {
-        {"srd51.monster.basilisk", "basilisk"},
-        {"srd51.monster.blink_dog", "blink-dog"},
-        {"srd51.monster.death_dog", "death-dog"},
-        {"srd51.monster.dryad", "dryad"},
-        {"srd51.monster.ettercap", "ettercap"},
-        {"srd51.monster.gargoyle", "gargoyle"},
-        {"srd51.monster.gray_ooze", "gray-ooze"},
-        {"srd51.monster.green_hag", "green-hag"},
-        {"srd51.monster.grick", "grick"},
-        {"srd51.monster.harpy", "harpy"},
-        {"srd51.monster.hell_hound", "hell-hound"},
-        {"srd51.monster.invisible_stalker", "invisible-stalker"},
-        {"srd51.monster.medusa", "medusa"},
-        {"srd51.monster.rust_monster", "rust-monster"},
-        {"srd51.monster.satyr", "satyr"},
-        {"srd51.monster.sea_hag", "sea-hag"},
-        {"srd51.monster.shrieker", "shrieker"},
-        {"srd51.monster.succubus", "succubus-incubus"},
-        {"srd51.monster.swarm_of_bats", "swarm-of-bats"},
-        {"srd51.monster.swarm_of_insects", "swarm-of-insects"},
-        {"srd51.monster.swarm_of_poisonous_snakes", "swarm-of-poisonous-snakes"},
-        {"srd51.monster.swarm_of_quippers", "swarm-of-quippers"},
-        {"srd51.monster.swarm_of_rats", "swarm-of-rats"},
-        {"srd51.monster.swarm_of_ravens", "swarm-of-ravens"},
-        {"srd51.monster.violet_fungus", "violet-fungus"},
-        {"srd51.monster.xorn", "xorn"},
-    };
-    for (const Creature& c : roster) {
-        CAPTURE(c.id);
-        const StandinKitLoc loc = resolve_standin_kit(root(), c.id, "medium");
-        CHECK(loc.per_monster);
-        CHECK(loc.slug == c.dir);
-        CHECK(loc.root == root() / "srd" / c.dir);
-        CHECK(std::filesystem::is_directory(loc.root / "medium" / "sw"));
-        CHECK(std::filesystem::is_directory(loc.root / "medium" / "nw"));
-    }
-
-    // Basilisk stands in for the pixel check. Every sw/nw frame must be the file
-    // on disk. At least one of each west facing must differ from a flip of east.
     const KitClip clips[] = {
         {"idle", 4, 6, ClipMode::Loop},
         {"walk", 6, 10, ClipMode::Loop},
@@ -346,6 +308,47 @@ TEST_CASE("stand-in kit: shipped medium kits resolve, and west frames are the au
         {"fall", 3, 12, ClipMode::Loop},
         {"fall_impact", 3, 12, ClipMode::Once},
     };
+    // Expected count is the medium kit directories on disk. Adding a kit does not
+    // need a new constant. A directory that fails to load still fails this test.
+    std::vector<std::string> kits;
+    std::error_code ec;
+    for (const auto& ent : std::filesystem::directory_iterator(root() / "srd", ec)) {
+        std::error_code dir_ec;
+        if (!ent.is_directory(dir_ec)) continue;
+        if (!std::filesystem::is_directory(ent.path() / "medium", dir_ec)) continue;
+        kits.push_back(ent.path().filename().string());
+    }
+    REQUIRE_FALSE(ec);
+    std::sort(kits.begin(), kits.end());
+    const std::size_t expected = kits.size();
+    REQUIRE(expected > 0);
+    std::size_t loaded = 0;
+    for (const std::string& dir : kits) {
+        CAPTURE(dir);
+        std::string id = "srd51.monster.";
+        // monster_art_dir maps the succubus stat block onto the succubus-incubus kit.
+        if (dir == "succubus-incubus") id += "succubus";
+        else {
+            std::string slug = dir;
+            for (char& c : slug)
+                if (c == '-') c = '_';
+            id += slug;
+        }
+        const StandinKitLoc loc = resolve_standin_kit(root(), id, "medium");
+        CHECK(loc.per_monster);
+        CHECK(loc.slug == dir);
+        CHECK(loc.root == root() / "srd" / dir);
+        CHECK(std::filesystem::is_directory(loc.root / "medium" / "sw"));
+        CHECK(std::filesystem::is_directory(loc.root / "medium" / "nw"));
+        const auto kit = MonsterStandinKit::load(loc.root, "medium", clips, loc.slug);
+        CHECK(kit.has_value());
+        if (kit && kit->missing_count() == 0) ++loaded;
+        if (kit) CHECK(kit->missing_count() == 0);
+    }
+    CHECK(loaded == expected);
+
+    // Basilisk stands in for the pixel check. Every sw/nw frame must be the file
+    // on disk. At least one of each west facing must differ from a flip of east.
     const StandinKitLoc basilisk = resolve_standin_kit(root(), "srd51.monster.basilisk", "medium");
     REQUIRE(basilisk.per_monster);
     const auto kit = MonsterStandinKit::load(basilisk.root, "medium", clips, basilisk.slug);

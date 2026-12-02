@@ -1,4 +1,5 @@
 #include "equip_visuals.hpp"
+#include "../tests/short_body_hook_force.hpp"
 
 #include "presentation/equip_art.hpp"
 #include "presentation/standin.hpp"
