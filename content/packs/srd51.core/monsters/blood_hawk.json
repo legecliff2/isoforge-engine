@@ -46,7 +46,11 @@
     {
       "id": "keen_sight",
       "name": "Keen Sight",
-      "description": "The hawk has advantage on Wisdom (Perception) checks that rely on sight."
+      "description": "The hawk has advantage on Wisdom (Perception) checks that rely on sight.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["sight"]
+      }
     },
     {
       "id": "pack_tactics",

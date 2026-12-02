@@ -364,13 +364,18 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((bite["on_hit"][0]["save"], bite["on_hit"][0]["on_success"]), ({"ability": "con", "dc": 11}, "half"))
         self.assertEqual(load("skeleton")["damage_vulnerabilities"], ["bludgeoning"])
         # Pack Tactics (common@1 open kind pack_tactics, sim #127): one declaration, no fields.
-        # Wolf also stamps Keen Hearing and Smell (CONTENT_CONVENTIONS §30); the others stay description-only.
-        for idx in ("jackal", "kobold", "dire-wolf", "hyena", "tribal-warrior", "vulture", "blood-hawk", "lion"):
+        # Wolf, dire wolf, and blood hawk also stamp keen_senses (CONTENT_CONVENTIONS §30) in trait order.
+        # The others stay description-only.
+        for idx in ("jackal", "kobold", "hyena", "tribal-warrior", "vulture", "lion"):
             with self.subTest(monster=idx):
                 effs = [t["effect"] for t in load(idx)["traits"] if "effect" in t]
                 self.assertEqual(effs, [{"kind": "pack_tactics"}])
         self.assertEqual([t["effect"] for t in load("wolf")["traits"] if "effect" in t],
                          [{"kind": "keen_senses", "senses": ["hearing", "smell"]}, {"kind": "pack_tactics"}])
+        self.assertEqual([t["effect"] for t in load("dire-wolf")["traits"] if "effect" in t],
+                         [{"kind": "keen_senses", "senses": ["hearing", "smell"]}, {"kind": "pack_tactics"}])
+        self.assertEqual([t["effect"] for t in load("blood-hawk")["traits"] if "effect" in t],
+                         [{"kind": "keen_senses", "senses": ["sight"]}, {"kind": "pack_tactics"}])
         # bite knock-prone rider (sim #133): on_hit save_condition, Str DC 11 / 13, prone untimed (ends when the target
         # stands up; applied untracked like Shove)
         for idx, dc in (("wolf", 11), ("dire-wolf", 13), ("mastiff", 11)):
@@ -454,14 +459,17 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("effect", {t["id"]: t for t in load("owl")["traits"]}["flyby"])
         self.assertNotIn("effect", {t["id"]: t for t in load("flying-snake")["traits"]}["flyby"])
         self.assertNotIn("effect", {t["id"]: t for t in load("giant-owl")["traits"]}["flyby"])
-        self.assertNotIn("effect", {t["id"]: t for t in load("giant-owl")["traits"]}["keen_hearing_and_sight"])
+        self.assertEqual({t["id"]: t for t in load("giant-owl")["traits"]}["keen_hearing_and_sight"]["effect"],
+                         {"kind": "keen_senses", "senses": ["hearing", "sight"]})
         self.assertEqual(load("giant-owl")["skills"], {"perception": 5, "stealth": 4})
         self.assertEqual(load("giant-owl")["languages"],
                          ["Giant Owl", "understands Common, Elvish, and Sylvan but can't speak"])
         self.assertNotIn("effect", {t["id"]: t for t in load("giant-bat")["traits"]}["echolocation"])
-        self.assertNotIn("effect", {t["id"]: t for t in load("giant-bat")["traits"]}["keen_hearing"])
+        self.assertEqual({t["id"]: t for t in load("giant-bat")["traits"]}["keen_hearing"]["effect"],
+                         {"kind": "keen_senses", "senses": ["hearing"]})
         self.assertEqual(load("giant-bat")["actions"][0]["natural"]["ability"], "str")
-        self.assertNotIn("effect", {t["id"]: t for t in load("giant-badger")["traits"]}["keen_smell"])
+        self.assertEqual({t["id"]: t for t in load("giant-badger")["traits"]}["keen_smell"]["effect"],
+                         {"kind": "keen_senses", "senses": ["smell"]})
         self.assertNotIn("effect", {t["id"]: t for t in load("giant-frog")["traits"]}["amphibious"])
         self.assertNotIn("effect", {t["id"]: t for t in load("giant-frog")["traits"]}["standing_leap"])
         # Flying Snake: automatic poison is a second damage component, not a save (SRD: no save)
@@ -1029,10 +1037,13 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(load("tiger")["senses"]["darkvision"], 60)
         self.assertNotIn("flyby", {t["id"] for t in load("lion")["traits"]})
         self.assertNotIn("flyby", {t["id"] for t in load("tiger")["traits"]})
-        for idx in ("giant-eagle", "giant-vulture", "hippogriff"):
+        for idx in ("giant-vulture", "hippogriff"):
             ids = {t["id"] for t in load(idx)["traits"]}
             self.assertNotIn("flyby", ids)
             self.assertNotIn("effect", trait(idx, "keen_sight" if idx != "giant-vulture" else "keen_sight_and_smell"))
+        self.assertNotIn("flyby", {t["id"] for t in load("giant-eagle")["traits"]})
+        self.assertEqual(trait("giant-eagle", "keen_sight")["effect"],
+                         {"kind": "keen_senses", "senses": ["sight"]})
         self.assertEqual(load("giant-eagle")["speed"], {"walk": 10, "fly": 80})
         self.assertEqual(load("giant-eagle")["languages"],
                          ["Giant Eagle", "understands Common and Auran but can't speak"])
