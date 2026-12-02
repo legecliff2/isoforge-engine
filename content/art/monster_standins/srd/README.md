@@ -1,8 +1,8 @@
 # SRD medium and Huge monster art
 
-This directory stores the canonical 4-facing, 9-clip kits for **37 medium** and **22 Huge** SRD creatures. The frames are Long Dusk Mapping B.
+This directory stores the canonical 4-facing, 9-clip kits for **37 medium** and **22 Huge** SRD creatures, plus **5 ancient chromatic dragons** on interim Huge kits (27 Huge-canvas kits in total). The frames are Long Dusk Mapping B.
 
-Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 22 Huge kits (every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`).
+Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 22 Huge kits (every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`). The five ancient chromatic dragons reuse the matching adult Huge kits as an interim stand-in until real Gargantuan art lands.
 
 ## Why not `frames/{bin}/{facing}/`
 
@@ -10,14 +10,14 @@ The generic silhouette stand-ins stay at:
 
 `content/art/monster_standins/frames/{bin}/{facing}/mon_{bin}_{facing}_{clip}_{ff:02d}.png`
 
-This tree does not overwrite them, and it does not change `content/packs/srd51.core/art/clips.json` or any monster content row. The renderer loads a creature from `srd/{slug}/{bin}/` when that directory exists, and otherwise keeps the generic bin kit. There is still no shared `frames/huge/` fallback; these 17 per-monster kits are what replace the magenta checkers for pack Huges.
+This tree does not overwrite them, and it does not change `content/packs/srd51.core/art/clips.json` or any monster content row. The renderer loads a creature from `srd/{slug}/{bin}/` when that directory exists, and otherwise keeps the generic bin kit. There is still no shared `frames/huge/` fallback; these 22 per-monster Huge kits (27 with the ancient interim copies) are what replace the magenta checkers for pack Huges. The gargantuan bin exists in the engine (96×128, pivot (48, 127)) but has no per-monster art yet.
 
 ## Layout
 
 ```
 content/art/monster_standins/srd/{slug}/medium/{facing}/mon_{slug}_medium_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/huge/{facing}/mon_{slug}_huge_{facing}_{clip}_{ff:02d}.png
-content/art/monster_standins/srd/clips.json          # art manifest for the 37 medium + 22 Huge kits
+content/art/monster_standins/srd/clips.json          # art manifest for the 37 medium + 22 Huge + 5 ancient interim Huge kits
 content/art/monster_standins/srd/SMOKE21.md … SMOKE30.md
 ```
 
@@ -59,9 +59,15 @@ adult-black-dragon, adult-blue-dragon, adult-brass-dragon, adult-bronze-dragon, 
 
 These are every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics. Local animation notes stay local; fps and mode in `clips.json` follow the engine 9-clip template.
 
+## Added (5 ancient chromatic interim Huge)
+
+ancient-black-dragon, ancient-blue-dragon, ancient-green-dragon, ancient-red-dragon, ancient-white-dragon.
+
+Each kit is a byte-identical copy of the matching adult chromatic Huge kit, with slugs renamed to `ancient-<color>-dragon` so the loader's `monster_art_dir` (`srd51.monster.ancient_<color>_dragon` → `ancient-<color>-dragon`) finds frames instead of a magenta checker. These are interim until real Gargantuan art lands on the 96×128, pivot (48, 127) bin.
+
 ## Held back (kept local, not in this tree)
 
-`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. Gargantuan stays unbinned.
+`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. The gargantuan bin is in the engine (96×128, pivot (48, 127); added in [PR #484](https://github.com/legecliff2/isoforge-engine/pull/484)). There is no Gargantuan art yet. The five ancient chromatic dragons use interim Huge kits until real Gargantuan art lands.
 
 ## Facings / mirrors
 
@@ -71,8 +77,8 @@ SW/NW are not exact mirrors of SE/NE. A pixel comparison of all 1,976 west frame
 - 890 / 1,976 differ further (hand-retouched flips: many walk, attack, and death frames have large deltas; a smaller set are 2px-class edge or bridge touch-ups).
 - No kit is an exact `hflip_pivot` match on every west frame. `swarm-of-bats` is the only kit whose 76 west frames are all exact under the clear-edges variant.
 
-The 11 added medium kits and the 22 Huge kits also leave `mirrored_from` null, so a lookup will not treat SW/NW as derived; those west frames are hand-retouched flips rather than exact mirrors.
+The 11 added medium kits, the 22 Huge kits, and the 5 ancient interim copies also leave `mirrored_from` null, so a lookup will not treat SW/NW as derived; those west frames are hand-retouched flips rather than exact mirrors.
 
 ## Source
 
-The original 26 grey medium kits were copied from `/workspace/isoforge-default-art/monster-srd/` after the 2026-11-24 tiny/small/medium/large dedupe, then remapped to Long Dusk Mapping B. The 11 added medium kits were copied from the verified Mapping B tree `/workspace/isoforge-default-art/monster-srd/frames_long_dusk/`. The 22 Huge kits were remapped from the local construction-grey sources with `remap_long_dusk.py`'s Mapping B tables (`#1E2228→#2E1A24`, `#5C6370→#5C453E`, `#8C7A62→#7E6450`, `#828282→#A77C57`); alpha, canvas, and pivot were left unchanged. Original construction greys remain the local source, so the remap is reversible. Backups (`_v1`, `_v2`, `_v2_preplant`, `_soft`, `_soft2`) were not included.
+The original 26 grey medium kits were copied from `/workspace/isoforge-default-art/monster-srd/` after the 2026-11-24 tiny/small/medium/large dedupe, then remapped to Long Dusk Mapping B. The 11 added medium kits were copied from the verified Mapping B tree `/workspace/isoforge-default-art/monster-srd/frames_long_dusk/`. The 22 Huge kits were remapped from the local construction-grey sources with `remap_long_dusk.py`'s Mapping B tables (`#1E2228→#2E1A24`, `#5C6370→#5C453E`, `#8C7A62→#7E6450`, `#828282→#A77C57`); alpha, canvas, and pivot were left unchanged. Original construction greys remain the local source, so the remap is reversible. Backups (`_v1`, `_v2`, `_v2_preplant`, `_soft`, `_soft2`) were not included. The five ancient kits are copies of the shipped adult chromatic Huge frames; no new pixels and no fal.
