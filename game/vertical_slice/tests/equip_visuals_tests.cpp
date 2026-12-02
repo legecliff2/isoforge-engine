@@ -785,6 +785,25 @@ TEST_CASE("equip attach: per-body table, shared fallback, west mirrors x") {
 
     CHECK_FALSE(load_body_attach(root, "srd51.monster.wolf", "huge").loaded);
     CHECK(attach_points(load_body_attach(root, "srd51.monster.wolf", "nope"), Facing::SouthEast).main_hand.x == 9.f);
+    fs::create_directories(root / "srd" / "wolf" / "huge");
+    fs::create_directories(root / "srd" / "wolf" / "gargantuan");
+    fs::create_directories(root / "frames" / "gargantuan");
+    std::ofstream(root / "srd" / "wolf" / "huge" / "attach.json") << R"({"se": {"main": [11, 1]}})";
+    std::ofstream(root / "srd" / "wolf" / "gargantuan" / "attach.json") << R"({"se": {"main": [77, 1]}})";
+    std::ofstream(root / "frames" / "gargantuan" / "attach.json") << R"({"se": {"main": [88, 1]}})";
+    const BodyAttach huge_attach = load_body_attach(root, "srd51.monster.wolf", "huge");
+    CHECK(huge_attach.loaded);
+    CHECK(attach_points(huge_attach, Facing::SouthEast).main_hand.x == 11.f);
+    const BodyAttach garg_attach = load_body_attach(root, "srd51.monster.wolf", "gargantuan");
+    CHECK_FALSE(garg_attach.loaded);
+    CHECK(attach_points(garg_attach, Facing::SouthEast).main_hand.x == 9.f);
+    fs::create_directories(root / "srd" / "wolf" / "colossal");
+    fs::create_directories(root / "frames" / "colossal");
+    std::ofstream(root / "srd" / "wolf" / "colossal" / "attach.json") << R"({"se": {"main": [66, 1]}})";
+    std::ofstream(root / "frames" / "colossal" / "attach.json") << R"({"se": {"main": [55, 1]}})";
+    const BodyAttach colossal_attach = load_body_attach(root, "srd51.monster.wolf", "colossal");
+    CHECK_FALSE(colossal_attach.loaded);
+    CHECK(attach_points(colossal_attach, Facing::SouthEast).main_hand.x == 9.f);
     const BodyAttach none = load_body_attach(root / "missing", "srd51.monster.wolf", "medium");
     CHECK_FALSE(none.loaded);
     CHECK(attach_points(none, Facing::SouthEast).hip_main.x == 6.f);
