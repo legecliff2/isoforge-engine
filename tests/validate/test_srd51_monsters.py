@@ -465,7 +465,7 @@ class MonsterTable(unittest.TestCase):
         goat = {t["id"]: t for t in load("goat")["traits"]}
         self.assertEqual(goat["charge"]["effect"]["effects"][1], {"kind": "save_condition", "save": {"ability": "str", "dc": 10}, "apply": [{"condition": "prone"}]})
         self.assertEqual(load("giant-fire-beetle")["emits_light"], {"bright_ft": 10, "dim_ft": 10})
-        # partial, description only: Brave, Leadership, Shriek, Blood Frenzy, Mimicry. Flyby is live (id-only trait; the no-effect asserts below still hold).
+        # partial, description only: Brave, Leadership, Shriek, Mimicry; Blood Frenzy is blood_frenzy (§78). Flyby is live (id-only trait; the no-effect asserts below still hold).
         self.assertEqual(goat["sure_footed"]["effect"], {"kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"]})   # C-CHG §7.3 (Q13)
         for idx in ("knight", "gladiator"):
             self.assertNotIn("effect", {t["id"]: t for t in load(idx)["traits"]}["brave"])
@@ -500,7 +500,7 @@ class MonsterTable(unittest.TestCase):
                          ("blood_drain", 5, [{"dice": "1d4+3", "type": "piercing"}]))
         self.assertNotIn("on_hit", drain)
         self.assertNotIn("effect", drain)
-        self.assertNotIn("effect", {t["id"]: t for t in load("quipper")["traits"]}["blood_frenzy"])
+        self.assertEqual({t["id"]: t for t in load("quipper")["traits"]}["blood_frenzy"]["effect"], {"kind": "blood_frenzy"})   # §78
         self.assertNotIn("effect", {t["id"]: t for t in load("raven")["traits"]}["mimicry"])
         # Gladiator (CONTENT_CONVENTIONS 21): Shield Bash size-gated prone rider, thrown spear damage_override, Brute melee only
         gl = {a["id"]: a for a in load("gladiator")["actions"]}
@@ -724,7 +724,7 @@ class MonsterTable(unittest.TestCase):
     def test_cr_half_batch_e(self):
         # Bestiary v0.1 CR 1/2 batch E. Death Burst and innate stay descriptive (as steam mephit).
         # Dust Blinding Breath is a real save_effect apply (no damage). Cockatrice petrify is not an on_hit
-        # stand-in: escalates is gaze-only. Sahuagin Blood Frenzy is description only (as quipper).
+        # stand-in: escalates is gaze-only. Sahuagin Blood Frenzy is blood_frenzy (§78, as quipper).
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
@@ -775,7 +775,7 @@ class MonsterTable(unittest.TestCase):
         sah = load("sahuagin")
         self.assertEqual((sah["tags"], sah["speed"], sah["natural_armor"]),
                          (["sahuagin"], {"walk": 30, "swim": 40}, {"base": 12, "dex": True}))
-        self.assertNotIn("effect", trait("sahuagin", "blood_frenzy"))
+        self.assertEqual(trait("sahuagin", "blood_frenzy")["effect"], {"kind": "blood_frenzy"})   # §78
         self.assertNotIn("effect", trait("sahuagin", "limited_amphibiousness"))
         self.assertNotIn("effect", trait("sahuagin", "shark_telepathy"))
         self.assertIn("4 hours", trait("sahuagin", "limited_amphibiousness")["description"])
@@ -1069,7 +1069,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(bites["natural"], {"dice": "4d6", "ability": "dex", "damage_ability": "none"})
         self.assertEqual((bites["to_hit"], bites["reach"], bites["half_hp_damage"]), (5, 0, "2d6"))
         self.assertEqual(bites["damage"], [{"dice": "4d6", "type": "piercing"}])
-        self.assertNotIn("effect", trait("swarm-of-quippers", "blood_frenzy"))
+        self.assertEqual(trait("swarm-of-quippers", "blood_frenzy")["effect"], {"kind": "blood_frenzy"})   # §78
         self.assertNotIn("effect", trait("swarm-of-quippers", "swarm"))
         self.assertNotIn("effect", trait("swarm-of-quippers", "water_breathing"))
 
@@ -1296,7 +1296,7 @@ class MonsterTable(unittest.TestCase):
         # Cave Bear is an alias, not a file). Giant boar and rhinoceros are the boar/goat trait-level Charge.
         # Giant elk is the elk ram on_hit (not a trait on_event, so hooves do not charge). Saber-toothed tiger
         # is the tiger claw Pounce; printed damage +5 is a damage_override over Str 18. Hunter shark is the
-        # quipper Blood Frenzy partial with reef-shark swim-only speed and no Pack Tactics.
+        # quipper Blood Frenzy (blood_frenzy, §78) with reef-shark swim-only speed and no Pack Tactics.
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
@@ -1402,7 +1402,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(act("hunter-shark", "bite")["natural"], {"dice": "2d8", "ability": "str"})
         self.assertEqual((act("hunter-shark", "bite")["to_hit"], act("hunter-shark", "bite")["damage"]),
                          (6, [{"dice": "2d8+4", "type": "piercing"}]))
-        self.assertNotIn("effect", trait("hunter-shark", "blood_frenzy"))
+        self.assertEqual(trait("hunter-shark", "blood_frenzy")["effect"], {"kind": "blood_frenzy"})   # §78
         self.assertNotIn("effect", trait("hunter-shark", "water_breathing"))
         self.assertNotIn("pack_tactics", {t["id"] for t in shark["traits"]})
         self.assertFalse((PACK / "monsters" / "mimic.json").exists())
@@ -2220,7 +2220,7 @@ class MonsterTable(unittest.TestCase):
     def test_cr5_batch_q(self):
         # CR 5 batch Q. Triceratops follows elephant (Stomp description only). Giant crocodile
         # follows crocodile (bite grapple) plus a tail prone save; the not-grappled clause stays
-        # in the text. Giant shark follows hunter shark (Blood Frenzy description only, swim-only).
+        # in the text. Giant shark follows hunter shark (Blood Frenzy is blood_frenzy, §78; swim-only).
         # Bulette left this list (test_bulette). Otyugh left this list (test_otyugh). Troll left this list (test_troll_regen_content). The standing seven stay deferred.
 
         def trait(idx, tid):
@@ -2312,7 +2312,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(shark["senses"], {"blindsight": 60, "passive_perception": 13})
         self.assertEqual(shark["languages"], [])
         self.assertEqual(shark["proficiency_bonus"], 3)
-        self.assertNotIn("effect", trait("giant-shark", "blood_frenzy"))
+        self.assertEqual(trait("giant-shark", "blood_frenzy")["effect"], {"kind": "blood_frenzy"})   # §78
         self.assertNotIn("effect", trait("giant-shark", "water_breathing"))
         self.assertIn("doesn't have all its hit points", trait("giant-shark", "blood_frenzy")["description"])
         self.assertEqual([a["id"] for a in shark["actions"]], ["bite"])

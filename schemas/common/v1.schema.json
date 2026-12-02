@@ -172,7 +172,7 @@
       "required": ["kind"],
       "description": "Machine-readable feature effect, tagged by kind (contract: docs/CONTENT_EFFECTS.md). The engine FeatureRegistry maps kind to a hook. Unknown kinds are allowed: the validator warns and the engine reports them as unsupported and ignores them. Known kinds have their fields checked below. The object stays open (no additionalProperties: false), so v1 remains append-only and extra fields are ignored by the engine.",
       "properties": {
-        "kind": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "Hook id. Known: damage_bonus, bonus_action_grant, self_heal, damage_mitigation, magic_weapons, multiattack, reroll_ones, great_weapon_fighting, evasion, pack_tactics, aggressive, reckless_attack, metamagic, sculpt_spells, slot_recovery, font_of_magic." },
+        "kind": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "Hook id. Known: damage_bonus, bonus_action_grant, self_heal, damage_mitigation, magic_weapons, multiattack, reroll_ones, great_weapon_fighting, evasion, pack_tactics, blood_frenzy, aggressive, reckless_attack, metamagic, sculpt_spells, slot_recovery, font_of_magic." },
         "cost": { "$ref": "#/$defs/effect_cost" }
       },
       "allOf": [

@@ -1188,6 +1188,31 @@ class SunlightSensitivity(unittest.TestCase):
         self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
 
 
+class BloodFrenzy(unittest.TestCase):
+    """C-BF (CONTENT_CONVENTIONS §78): open kind blood_frenzy. No parameters; monsters only. The duplicate warning is the shared
+    NO_STACK_EFFECT_KINDS one (validate_packs.effect_findings)."""
+
+    def doc(self, schema="monster@5", effects=None, key="traits"):
+        if effects is None:
+            effects = [{"kind": "blood_frenzy"}]
+        return {"$schema": schema, "id": "t.quipper",
+                key: [{"id": f"bf_{i}", "name": "Blood Frenzy", "description": "x", "effect": e} for i, e in enumerate(effects)]}
+
+    def test_ok_and_refusals(self):
+        for tag in ("monster@3", "monster@4", "monster@5", "monster@7"):
+            self.assertEqual(checks_v4.check_blood_frenzy(self.doc(tag), tag), ([], []), tag)
+        errs, _ = checks_v4.check_blood_frenzy(self.doc(effects=[{"kind": "blood_frenzy", "note": 1}]), "monster@5")
+        self.assertTrue(any("blood_frenzy: unknown key 'note'" in e for e in errs), errs)
+        errs, _ = checks_v4.check_blood_frenzy(self.doc("character@3", key="features"), "character@3")
+        self.assertTrue(any("blood_frenzy: only valid on monsters" in e for e in errs), errs)
+
+    def test_open_no_stack_kind(self):
+        self.assertIn("blood_frenzy", checks_v4.OPEN_EFFECT_KINDS_RG7)
+        self.assertIn("blood_frenzy", checks_v4.NO_STACK_EFFECT_KINDS)
+        for tag in ("monster@3", "monster@4", "monster@5", "monster@6", "monster@7"):
+            self.assertIn("blood_frenzy", checks_v4.TAG_TABLE[tag].effect_kinds, tag)
+
+
 class HorrificAppearance(unittest.TestCase):
     """B15: monster@5 trait horrific_appearance. An identical second declaration warns."""
 

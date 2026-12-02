@@ -29,12 +29,102 @@ TEST_CASE("roll traits: Pack Tactics needs the ally fact") {
     CHECK(mode_of(pc_, wolf, true) == RollMode::Normal);   // the trait belongs to the wolf
 }
 
-TEST_CASE("roll traits: Blood Frenzy reads the target's hit points") {
+TEST_CASE("roll traits: kWhenTargetDamaged reads hp against the target's current maximum") {
     Combatant shark = monster(1), pc_ = pc(2, 28);
     shark.roll_traits = {atk_trait(RollMode::Advantage, kWhenTargetDamaged)};
     CHECK(mode_of(shark, pc_) == RollMode::Normal);
     pc_.hp = 27;
     CHECK(mode_of(shark, pc_) == RollMode::Advantage);
+    pc_.hp_max_reduction = 1;                         // effective_hp_max 27: at its current maximum
+    CHECK(effective_hp_max(pc_) == 27);
+    CHECK(mode_of(shark, pc_) == RollMode::Normal);
+}
+
+// Blood Frenzy (CONTENT_CONVENTIONS §78; SRD 5.1 quipper, sahuagin, swarm of quippers, hunter shark, giant shark): "advantage
+// on melee attack rolls against any creature that doesn't have all its hit points". The loader's mask is
+// kWhenTargetDamaged | kWhenMeleeAttack.
+namespace {
+Combatant frenzied() {
+    Combatant shark = monster(1);
+    shark.roll_traits = {atk_trait(RollMode::Advantage, kWhenTargetDamaged | kWhenMeleeAttack)};
+    return shark;
+}
+}  // namespace
+
+TEST_CASE("Blood Frenzy: melee against a target below its current maximum; full HP is a normal roll") {
+    Combatant shark = frenzied(), t = pc(2, 28);
+    CHECK(mode_of(shark, t) == RollMode::Normal);     // hp == effective_hp_max
+    t.hp = 27;
+    CHECK(mode_of(shark, t) == RollMode::Advantage);
+    t.hp = 0;                                         // 0 HP is below the maximum too
+    CHECK(mode_of(shark, t) == RollMode::Advantage);
+}
+
+TEST_CASE("Blood Frenzy: ranged attacks never get it") {
+    Combatant shark = frenzied(), t = pc(2, 28);
+    t.hp = 10;
+    CHECK(mode_of(shark, t, false, true) == RollMode::Normal);    // ranged (incl. a thrown spear): not a melee attack roll
+    CHECK(mode_of(shark, t, false, false) == RollMode::Advantage);
+}
+
+TEST_CASE("Blood Frenzy: temporary hit points are not hit points") {
+    Combatant shark = frenzied(), t = pc(2, 28);
+    t.temp_hp = 5;                                    // full HP plus temp HP: has all its hit points
+    CHECK(mode_of(shark, t) == RollMode::Normal);
+    t.hp = 25; t.temp_hp = 10;                        // damaged; hp + temp_hp >= hp_max does not matter
+    CHECK(mode_of(shark, t) == RollMode::Advantage);
+}
+
+TEST_CASE("Blood Frenzy: a reduced maximum (Life Drain, disease, exhaustion 4) is the creature's maximum") {
+    Combatant shark = frenzied();
+    {
+        Combatant t = pc(2, 28);
+        t.hp_max_reduction = 8; t.hp = 20;            // Life Drain: effective max 20
+        CHECK(mode_of(shark, t) == RollMode::Normal);
+        t.hp = 19;
+        CHECK(mode_of(shark, t) == RollMode::Advantage);
+    }
+    {
+        Combatant t = pc(2, 28);
+        t.disease_hp_max_reduction = 3; t.hp = 25;    // bite disease: effective max 25
+        CHECK(mode_of(shark, t) == RollMode::Normal);
+        t.hp = 24;
+        CHECK(mode_of(shark, t) == RollMode::Advantage);
+    }
+    {
+        Combatant t = pc(2, 28);
+        t.exhaustion_level = 4; t.hp = 14;            // exhaustion 4 halves the maximum: 14
+        REQUIRE(effective_hp_max(t) == 14);
+        CHECK(mode_of(shark, t) == RollMode::Normal);
+        t.hp = 13;
+        CHECK(mode_of(shark, t) == RollMode::Advantage);
+    }
+}
+
+TEST_CASE("Blood Frenzy: constructs and undead count (no type filter)") {
+    Combatant shark = frenzied();
+    for (CreatureType ct : {CreatureType::Construct, CreatureType::Undead, CreatureType::Beast, CreatureType::Humanoid}) {
+        Combatant t = pc(2, 28);
+        t.creature_type = ct;
+        CHECK(mode_of(shark, t) == RollMode::Normal);
+        t.hp = 27;
+        CHECK(mode_of(shark, t) == RollMode::Advantage);
+    }
+}
+
+TEST_CASE("Blood Frenzy: cancels with disadvantage; a second advantage source stays advantage") {
+    Combatant shark = frenzied(), t = pc(2, 28);
+    t.hp = 27;
+    add_condition(shark, Condition::Poisoned);        // attacker disadvantage + Blood Frenzy: normal
+    CHECK(mode_of(shark, t) == RollMode::Normal);
+    shark.conditions = 0;
+    t.dodging = true;                                 // target's Dodge: normal
+    CHECK(mode_of(shark, t) == RollMode::Normal);
+    t.dodging = false;
+    shark.roll_traits.push_back(atk_trait(RollMode::Advantage, kWhenAllyNearTarget));   // + Pack Tactics
+    CHECK(mode_of(shark, t, true) == RollMode::Advantage);
+    add_condition(shark, Condition::Poisoned);        // two advantage sources and one disadvantage: still normal
+    CHECK(mode_of(shark, t, true) == RollMode::Normal);
 }
 
 TEST_CASE("roll traits: Reckless (melee only, both directions) and cancellation") {

@@ -145,6 +145,17 @@ declaration adds nothing (the validator warns).
 
 Example: `{ "kind": "pack_tactics" }`
 
+### `blood_frenzy` (static, open kind)
+
+No fields. SRD Blood Frenzy (quipper, sahuagin, swarm of quippers, hunter shark, giant shark; CONTENT_CONVENTIONS §78):
+advantage on melee attack rolls against any creature that doesn't have all its hit points (rules5e
+`RollTrait {Attack, Advantage, kWhenTargetDamaged | kWhenMeleeAttack}`; current hit points below `effective_hp_max`,
+temporary hit points do not count, no creature-type filter; ranged and thrown attacks roll normally). Open kind like
+`pack_tactics` (live at @3 and above). Refused on a character; any key other than `kind` is a load error. A second
+declaration adds nothing (the validator warns). No `SIM_EVENTS` tag.
+
+Example: `{ "kind": "blood_frenzy" }`
+
 ### `keen_senses` (static, monster@5)
 
 `senses` (required): a non-empty unique list of `sight`, `hearing`, `smell`. SRD Keen Hearing and Smell and the other named-sense traits (CONTENT_CONVENTIONS §30). The loader ORs the bits into `Combatant::keen_senses`. Advantage on a Wisdom (Perception) check that relies on a listed sense; the printed passive is not increased. A second declaration that adds no new sense does nothing (the validator warns). Refused below monster@5 and on a character. No `SIM_EVENTS` tag.

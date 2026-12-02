@@ -63,7 +63,10 @@
     {
       "id": "blood_frenzy",
       "name": "Blood Frenzy",
-      "description": "The sahuagin has advantage on melee attack rolls against any creature that doesn't have all its hit points."
+      "description": "The sahuagin has advantage on melee attack rolls against any creature that doesn't have all its hit points.",
+      "effect": {
+        "kind": "blood_frenzy"
+      }
     },
     {
       "id": "limited_amphibiousness",

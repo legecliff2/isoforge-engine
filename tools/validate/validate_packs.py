@@ -768,6 +768,9 @@ def effect_findings(rel: str, doc: dict, tag: str, registry: Registry, on_disk: 
         warns += [f"{rel}: {m}" for m in ii_warns]
         errs += [f"{rel}: {m}" for m in sn_errs]
         warns += [f"{rel}: {m}" for m in sn_warns]
+        bf_errs, bf_warns = c4.check_blood_frenzy(doc, tag)   # Blood Frenzy (CONTENT_CONVENTIONS §78, open kind, monsters only)
+        errs += [f"{rel}: {m}" for m in bf_errs]
+        warns += [f"{rel}: {m}" for m in bf_warns]
         errs += [f"{rel}: {m}" for m in ha_errs]
         warns += [f"{rel}: {m}" for m in ha_warns]
         errs += [f"{rel}: {m}" for m in dg_errs]

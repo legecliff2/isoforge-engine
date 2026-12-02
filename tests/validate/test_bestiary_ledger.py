@@ -104,6 +104,9 @@ class LedgerTests(unittest.TestCase):
         self.assertIn("srd51.monster.drow", partial_ids)
         self.assertNotIn("srd51.monster.kobold", partial_ids)   # Sunlight Sensitivity wired (CONTENT_CONVENTIONS §73)
         self.assertNotIn("srd51.monster.wight", partial_ids)    # accepted as final: zombie rising is out-of-encounter text
+        for cleared in ("quipper", "swarm_of_quippers", "hunter_shark", "giant_shark"):   # Blood Frenzy wired (CONTENT_CONVENTIONS §78)
+            self.assertNotIn(f"srd51.monster.{cleared}", partial_ids)
+        self.assertIn("srd51.monster.sahuagin", partial_ids)   # Shark Telepathy and Limited Amphibiousness stay descriptive
         self.assertNotIn("srd51.monster.wolf", partial_ids)
         for row in self.book.authored:
             self.assertEqual(row.partial, ledger.PARTIAL_MARK in row.notes)

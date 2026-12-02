@@ -2341,3 +2341,41 @@ Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex],
 ```
 
 Elk and giant elk take the same Charge conjunct on the ram's `on_hit`; their hooves "one prone creature" gate is still description only. Trampling Charge, Pounce, wereboar, weretiger and the unicorn print a "straight toward" clause and still use `moved_at_least_ft` alone; they are not this section. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.
+
+## 78. Blood Frenzy (monster trait `blood_frenzy`)
+
+Contract: C-BF v1.0 (`/workspace/contracts/c-bf-blood-frenzy-v1.0.md`). Section 78 is taken from the Mechanics #2 block (73–82); 75–77 are left to the PRs that hold them (77 is the prone-target gate).
+
+SRD 5.1 Blood Frenzy (SRD 5.1 print, quipper p.387, sahuagin p.343, swarm of quippers p.390, hunter shark p.382, giant shark p.379; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`):
+
+"Blood Frenzy. The quipper has advantage on melee attack rolls against any creature that doesn't have all its hit points."
+
+The sahuagin, the swarm ("The swarm") and both sharks ("The shark") print the same sentence with their own subject. The PDF prints a typographic apostrophe; the pack descriptions keep the a6212be ASCII apostrophe and are not rewritten. No other SRD 5.1 monster prints Blood Frenzy. Reef Shark has Pack Tactics, not this trait.
+
+```json
+{ "id": "blood_frenzy", "name": "Blood Frenzy", "description": "...", "effect": { "kind": "blood_frenzy" } }
+```
+
+| key | rule | loader error |
+|---|---|---|
+| (none) | `kind` only. The sentence has no parameters | `blood_frenzy: unknown key '...'` |
+
+An open kind, like `pack_tactics` (common@1 `$defs/effect`; no monster-local schema arm): live at `@3` and above, inert at `@1` / `@2`. On a character the loader says `blood_frenzy: only valid on monsters`. A second declaration adds nothing (validator warning, `NO_STACK_EFFECT_KINDS`). The loader fills one rules5e `RollTrait {Attack, Advantage, when = kWhenTargetDamaged | kWhenMeleeAttack}` on the creature, copied at spawn. It is static content, not hashed.
+
+What the sentence fixes:
+
+* **Melee attack rolls only.** `kWhenMeleeAttack` fails when the attack is ranged (`Attack::ranged`). A thrown weapon is a ranged attack, so the sahuagin's `spear_thrown` rolls normally against a damaged target while its bite, claws and spear in melee get advantage. A melee spell attack would qualify and a ranged one would not (none of these monsters has one). Saving throws, ability checks and grapple contests are not attack rolls and are not touched.
+* **"Doesn't have all its hit points."** The target's current hit points are below its current hit point maximum, `effective_hp_max` (Life Drain `hp_max_reduction`, bite-disease `disease_hp_max_reduction`, exhaustion 4 halving). A creature at its reduced maximum has all its hit points. Temporary hit points are not hit points: a full-HP creature with temporary hit points rolls normally against it, and a damaged one with temporary hit points still grants advantage. A creature at 0 hit points is below its maximum.
+* **Any creature.** No creature-type filter. Constructs and undead count.
+* **One advantage source.** It joins the other advantage and disadvantage sources in one resolution: any disadvantage (poisoned attacker, Dodge, an invisible target, and so on) cancels it to a normal roll, and a second advantage source changes nothing.
+
+Rules correction in the same change: `attack_trait_modes` compared the target's `hp` to raw `hp_max` for `kWhenTargetDamaged`; it now compares to `effective_hp_max`. No content used that predicate before this section, so no golden or pin moves.
+
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**.
+
+Limitations (not approximated):
+
+* **Forms.** The roll trait lives on the creature's base data. None of the five monsters changes shape.
+* **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
+
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 231 authored and 4 deferred.
