@@ -1,7 +1,5 @@
 #include "presentation/equip_art.hpp"
 
-#include "presentation/standin.hpp"
-
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -27,7 +25,11 @@ std::optional<ImageRgba> read_png(const std::filesystem::path& path) {
     return decode_png(std::as_bytes(std::span<const char>(bytes.data(), bytes.size())));
 }
 
-bool known_bin(std::string_view bin) { return standin_canvas(bin).w != 0; }
+// equip_kit@1 stops at huge. A stand-in canvas (gargantuan, or anything past
+// huge) is not an equip bin.
+bool known_bin(std::string_view bin) {
+    return bin == "tiny" || bin == "small" || bin == "medium" || bin == "large" || bin == "huge";
+}
 
 std::optional<EquipArtPart> parse_part(std::string_view s) {
     if (s == "back") return EquipArtPart::Back;

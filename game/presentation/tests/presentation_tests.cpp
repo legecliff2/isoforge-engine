@@ -542,6 +542,39 @@ TEST_CASE("equipment art: content id, then medium, then kind, then nothing") {
     std::filesystem::remove_all(kit);
 }
 
+TEST_CASE("equipment art: a gargantuan bin is ignored and huge still loads") {
+    const auto kit = std::filesystem::temp_directory_path() / "isoforge-equip-bin-cap";
+    std::filesystem::remove_all(kit);
+    const auto item = kit / "srd51.item.backpack";
+    std::filesystem::create_directories(item / "huge");
+    std::filesystem::create_directories(item / "gargantuan");
+    std::filesystem::copy_file(root() / "frames/medium/se/mon_medium_se_idle_00.png", item / "back.se.png");
+    std::filesystem::copy_file(root() / "frames/large/se/mon_large_se_idle_00.png", item / "huge" / "back.se.png");
+    std::filesystem::copy_file(root() / "frames/small/se/mon_small_se_idle_00.png",
+                               item / "gargantuan" / "back.se.png");
+
+    const EquipArtTable table = EquipArtTable::load(kit);
+    // Flat medium plus the huge override. The gargantuan directory is not a sprite.
+    CHECK(table.size() == 2);
+
+    EquipArtQuery q;
+    q.content_id = "srd51.item.backpack";
+    q.part = EquipArtPart::Back;
+    q.view = EquipArtView::Toward;
+    q.size_bin = "huge";
+    const EquipArtSprite* huge = table.find(q);
+    REQUIRE(huge);
+    CHECK(huge->image.w == 48);
+
+    q.size_bin = "gargantuan";
+    const EquipArtSprite* ignored = table.find(q);
+    REQUIRE(ignored);
+    CHECK(ignored->image.w == 32);
+    CHECK(ignored != huge);
+
+    std::filesystem::remove_all(kit);
+}
+
 TEST_CASE("equipment art: neck.se loads and neck.ne is rejected") {
     const auto kit = std::filesystem::temp_directory_path() / "isoforge-equip-neck";
     std::filesystem::remove_all(kit);
