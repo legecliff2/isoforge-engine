@@ -657,7 +657,7 @@ All 33 srd51.core monster@4 files are now monster@5 with `derive: true`. `goblin
 - **Natural attacks:** `natural {dice, ability}`. Gelatinous Cube Pseudopod has `damage_ability: "none"`.
 - **Local weapons:** lizardfolk Heavy Club 1d6 and Spiked Shield 1d6, grimlock Spiked Bone Club 1d4. The 1d4 rider stays as `damage[1]`, unchecked.
 - **Structure:**
-  - `natural_armor`: animated armor 18, basilisk 13, black bear 11, black dragon wyrmling 15, boar 11, dire wolf 12, gargoyle 15, giant spider 11, lizardfolk 13, medusa 13, wolf 11.
+  - `natural_armor`: animated armor 18, basilisk 13, black bear 11, black dragon wyrmling 15, blue dragon wyrmling 17, boar 11, dire wolf 12, gargoyle 15, giant spider 11, green dragon wyrmling 16, lizardfolk 13, medusa 13, red dragon wyrmling 17, white dragon wyrmling 16, wolf 11.
   - Ogre: `weapon_dice_multiplier: 2`.
   - Bugbear Brute: `{kind: weapon_extra_dice, dice: 1, melee_only: true}`. It is read only by the derivation, so the sim still uses the printed dice.
 - **`hands`** is explicit: 0 for beasts, the dragon, the cube, the gargoyle, the swarm, the toad and the spider; 2 otherwise.
@@ -874,7 +874,9 @@ Parked monsters are soft-blocked from these playable encounters. A roster `arche
   +5 only on a Wisdom (Perception) check that relies on a listed sense, and on the Hide / surprise passives described there.
   It never changes `passive_perception` or the printed number.
 - SRD 5.1 data blocks whose printed passive differs from 10 + Perception (5e-database copy): black bear, blink dog,
-  half-red dragon veteran, spider, swarm of ravens. Blink dog carries the reason (`srd_printed`, Perception +3, passive 10); the others are not authored.
+  half-red dragon veteran, spider, swarm of ravens. Blink dog carries the reason (`srd_printed`, Perception +3, passive 10).
+  The half-red dragon veteran is authored: its printed Perception +2 and passive 12 already match (10 + the printed skill
+  total), so it does not need `passive_perception_reason`. The others are not authored.
 
 ## 26. Save-effect fail-by margin, success immunity, must see (monster@5, Tier-A)
 
@@ -946,7 +948,7 @@ Author it on a monster@5 trait:
 "effect": { "kind": "keen_senses", "senses": ["hearing", "smell"] }
 ```
 
-`senses` is a non-empty set of `sight`, `hearing`, and `smell` (unique). Several traits on one creature union the bits. A second trait that adds no new sense does nothing (validator warning). The loader refuses the kind on a character and on a file below monster@5. Wolf is stamped (`hearing`, `smell`). Other stat blocks that still carry the sentence as description only do not gain the bonus until an author adds the effect. Hell hound and winter wolf are in the pack with that sentence and no effect (the monster tests pin it); their printed passives, like the wolf's, are 10 + Perception and stay that.
+`senses` is a non-empty set of `sight`, `hearing`, and `smell` (unique). Several traits on one creature union the bits. A second trait that adds no new sense does nothing (validator warning). The loader refuses the kind on a character and on a file below monster@5. Wolf is stamped (`hearing`, `smell`). Batch 1 also stamps badger, black bear, brown bear, cat, and giant badger (`smell`); blink dog and dire wolf (`hearing`, `smell`); blood hawk, eagle, and giant eagle (`sight`); giant bat (`hearing`); and giant owl (`hearing`, `sight`). Batch 2 also stamps giant rat and lion (`smell`); killer whale (`hearing`); griffon and hippogriff (`sight`); giant vulture and owlbear (`sight`, `smell`); giant weasel, grimlock, hell hound, jackal, and mastiff (`hearing`, `smell`); and owl (`hearing`, `sight`). Stat blocks that still carry the sentence as description only do not gain the bonus until an author adds the effect. Winter wolf is in the pack with that sentence and no effect (the monster tests pin it); its printed passive, like the wolf's, is 10 + Perception and stays that.
 
 The loader stores `Combatant::keen_senses` (bits `kKeenSight` 1, `kKeenHearing` 2, `kKeenSmell` 4). Static content, not hashed. No `SIM_EVENTS` tag. `perception_senses` on an ability check is not folded into `log_hash` (same as `skill`, `dc`, and `check_mode`). Replay stores the request. A fight that never sets the mask hashes as before. When the mask changes who is hidden, that is the existing 0xC5 fold.
 
@@ -965,7 +967,7 @@ Hearing can be used when the subject is audible and the viewer is not Deafened. 
 
 **Surprise.** `surprised_by_stealth` has no per-pair light or audible fact. Keen Hearing (unless Deafened) and Keen Smell add +5 to the passive it compares, still not stacked, and still not written into the printed passive. Keen Sight does not: there is no light fact, and dim light might have cancelled it. Audible gating is the Hide hook only.
 
-**Active Perception.** `ActionKind::AbilityCheck` with `skill` Perception and `perception_senses` naming the senses that check relies on (the same bits). Zero means the check names no sense, and Keen Senses does not apply; the caller may still pass `check_mode`. With a target, light, sunlight, and whether sight works come from `sight(actor, target)` (no sight hook: everyone sees everyone, as today). With no target there is no light penalty, and a named sight check is treated as sight working. The field is refused on any other action or skill, and if any other bit is set. Active Search as its own action stays unmodelled; this is the roll.
+**Active Perception.** `ActionKind::AbilityCheck` with `skill` Perception and `perception_senses` naming the senses that check relies on (the same bits). Zero means the check names no sense, and Keen Senses does not apply; the caller may still pass `check_mode`. With a target, light, sunlight, and whether sight works come from `sight(actor, target)` (no sight hook: everyone sees everyone, as today). With no target there is no light penalty (the one exception is Sunlight Sensitivity, §73: the creature's own tile still says whether it is in sunlight), and a named sight check is treated as sight working. The field is refused on any other action or skill, and if any other bit is set. Active Search as its own action stays unmodelled; this is the roll.
 
 **Forms.** Wild Shape and Polymorph copy the beast's `keen_senses` through `FormStats` and restore the creature's own on revert. A druid in wolf form uses the wolf's hearing and smell. The druid's Wisdom is still the one Wild Shape keeps.
 
@@ -1708,7 +1710,7 @@ Product calls, not decided here:
 * **The built-in AI.** It uses the existing area-save policy: it will not catch an ally, and it wants two hostiles, or one when no attack is legal. The sentence does affect allies. Whether the AI should, and whether it should ignore undead when it counts hostiles, is not decided here.
 * **`aged_years` is not hashed.** A fight that differs only in the year counter hashes the same. The d4 still consumes the encounter RNG, which is already hashed.
 
-`srd51.monster.ghost` authors this action with those keys. Greater restoration does not reverse the years. No ability-score aging. `aged_years` is not hashed. Not magical. The built-in AI uses the existing area-save policy. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Etherealness is §51. Not full Ghost support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.ghost` authors this action with those keys. Greater restoration does not reverse the years. No ability-score aging. `aged_years` is not hashed. Not magical. The built-in AI uses the existing area-save policy. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Etherealness is §51. Not full Ghost support. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this action:
 
 * Possession is §59. `srd51.monster.ghost` authors it as a live `save_effect`. It is not succubus `charm_command`.
@@ -1752,7 +1754,7 @@ Product calls, not decided here:
 * **Two guardians, one wearer.** Sequential half-up of the remainder is what keeps "transferred" from handing out more hit points than the wearer took. A ruling that only the first guardian receives the half is not taken.
 * **No sight hook.** Nothing is transferred. A ruling that missing positions count as within 60 feet is not taken.
 
-`srd51.monster.shield_guardian` authors this trait (`radius_ft` 60) with the printed construct stat block. The damage sentence is the trait. Same plane, the telepathic call, and the distance and direction stay descriptive. There is no amulet item. Spell Storing stays description only (HOLD). The Shield reaction is §54. Regeneration is §55 (`regain`). Multiattack is two fist attacks. Not full Shield Guardian support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this trait (`radius_ft` 60) with the printed construct stat block. The damage sentence is the trait. Same plane, the telepathic call, and the distance and direction stay descriptive. There is no amulet item. Spell Storing stays description only (HOLD). The Shield reaction is §54. Regeneration is §55 (`regain`). Multiattack is two fist attacks. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this trait:
 
 * Spell Storing. `srd51.monster.shield_guardian` carries the SRD sentences as a description-only trait. No stored spell and no cast.
@@ -1800,7 +1802,7 @@ Product calls, not decided here:
 * **Incorporeal Movement** is not this action. The creature does not move through creatures or objects.
 * **The built-in AI** does not use the action. Whether it should is not decided here.
 
-`srd51.monster.ghost` authors this action (`kind: etherealness`). Deep Ethereal is not a value. The built-in AI does not use it. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Not full Ghost support. Hash 0xE6 only while some combatant is not Material. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.ghost` authors this action (`kind: etherealness`). Deep Ethereal is not a value. The built-in AI does not use it. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Not full Ghost support. Hash 0xE6 only while some combatant is not Material. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this action:
 
 * Possession is §59. `srd51.monster.ghost` authors it as a live `save_effect`. It is not succubus `charm_command`.
@@ -1947,7 +1949,7 @@ Product calls, not decided here:
 * **The reactor does not see the d20.** The sentence says "makes an attack", not "makes an attack roll" and not "when hit". `AttackRolled` is the later window.
 * **No sight hook.** The reaction is not offered.
 
-`srd51.monster.shield_guardian` authors this reaction (`ally_attacked`, `ac_bonus` 2) with the `bound` trait. The bonus is for the triggering attack only. A natural 20 still hits. Product choice, separate from the SRD sentence: after one guardian grants +2, later guardians are not offered and do not spend for that attack. A decline offers the next. The bonus is 2 or 0. The wearer is spawn override `bound_wearer`, not an amulet item. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive on Bound. Regeneration is §55. Not full Shield Guardian support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this reaction (`ally_attacked`, `ac_bonus` 2) with the `bound` trait. The bonus is for the triggering attack only. A natural 20 still hits. Product choice, separate from the SRD sentence: after one guardian grants +2, later guardians are not offered and do not spend for that attack. A decline offers the next. The bonus is 2 or 0. The wearer is spawn override `bound_wearer`, not an amulet item. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive on Bound. Regeneration is §55. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this reaction:
 
 * Spell Storing. `srd51.monster.shield_guardian` carries the SRD sentences as a description-only trait. No stored spell and no cast.
@@ -1985,7 +1987,7 @@ Nothing authors `regen` (§31) and `regain` on the same creature. The loader doe
 
 No new `Combat::hash` tag and no new `SIM_EVENTS` tag. `regain` is static. Hit points and `Healed` are already hashed. Next free stays **0xE8**. Replay re-runs the turn. `FormStats` does not carry it. Shapechange is not this trait.
 
-`srd51.monster.shield_guardian` authors this trait (`amount` 10). The a6212be mirror prints "1 hit. point."; that period is a mirror typo. The authored sentence is "at least 1 hit point." Oni prints the same one-sentence shape and is not authored here. Vampire spawn is not this sentence. Spell Storing is not this trait. It stays description only (HOLD) on the shield guardian row. Not full Shield Guardian support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this trait (`amount` 10). The a6212be mirror prints "1 hit. point."; that period is a mirror typo. The authored sentence is "at least 1 hit point." Oni prints the same one-sentence shape and is not authored here. Vampire spawn is not this sentence. Spell Storing is not this trait. It stays description only (HOLD) on the shield guardian row. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
 ## 56. Healing Touch (monster@5 action `healing_touch`)
 
 SRD 5.1 unicorn Healing Touch. Verified against 5e-bits/5e-database commit a6212be (`src/2014/en/5e-SRD-Monsters.json`, index `unicorn`, `actions` entry Healing Touch). The description:
@@ -2024,7 +2026,7 @@ No new `Combat::hash` tag and no new `SIM_EVENTS` tag. The dice and the three us
 * A general cure for Lesser Restoration, Lay on Hands, or Greater Restoration. They do not call this cure. Lesser Restoration still ends one listed condition and does not cure a bite disease. Lay on Hands still does not spend 5 points to cure a disease or neutralize a poison. Greater Restoration's hit point maximum option still clears Life Drain only.
 * Legendary actions, including Heal Self. Spell Storing. `unicorn.json`.
 
-This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 226 authored and 4 deferred.
+This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 231 authored and 4 deferred.
 ## 57. Legendary actions (monster@7)
 
 A monster@7 file may declare `legendary_actions_per_round` (1-5) and `legendary_actions`. Each option has `id`, `name`, `cost` (1-3, default 1, at most the pool), `description`, and exactly one of `use` or `effect`. On a file that declared monster@1 through monster@6 the same array stays descriptive: the loader ignores an entry that has neither `use` nor `effect`, and a mechanical entry is a load error. The pool starts full (`la_cur` = `la_max`) and is not `Combatant::legendary_pool` (that pool is Legendary Resistance).
@@ -2217,9 +2219,9 @@ Frightful Presence and Wing Attack. The five adult chromatic dragons are authore
 
 The flight is not taken. Wing Attack resolves the save, damage and prone only; the dragon does not fly afterward. Deferred (legendary fly move, Q4).
 
-**L1.** The five adult chromatic dragons use these keys. Frightful Presence is a `save_effect` (`within_ft` 120, `total_cover` `no_skip`, `chooses_targets`, `aware_only`, the row's Wisdom DC, frightened 10 rounds, `repeat_save` `end_of_turn`, `immune_on_success` 24 hours `same_source`, `immune_on_end`). It is not magical. Multiattack's one option sets `lead_action` to that action. Legendary actions are Detect (`use.check` `perception`), Tail Attack (`use.attack` `tail`), and Wing Attack (cost 2, the D8 `save_effect`, untimed prone). Legendary Resistance is a `resources[]` pool whose id is `legendary_resistance`, max 3, recharge `long_rest`. The loader sets `Combatant::legendary_pool` from that id. The spend is still automatic (product choice M4). The trait text has no effect. Ice Walk and Amphibious stay descriptive. Lair actions and regional effects are not authored: monster@7 carries no lair key, and they are not stubbed. Counts are 226 authored and 4 deferred.
+**L1.** The five adult chromatic dragons use these keys. Frightful Presence is a `save_effect` (`within_ft` 120, `total_cover` `no_skip`, `chooses_targets`, `aware_only`, the row's Wisdom DC, frightened 10 rounds, `repeat_save` `end_of_turn`, `immune_on_success` 24 hours `same_source`, `immune_on_end`). It is not magical. Multiattack's one option sets `lead_action` to that action. Legendary actions are Detect (`use.check` `perception`), Tail Attack (`use.attack` `tail`), and Wing Attack (cost 2, the D8 `save_effect`, untimed prone). Legendary Resistance is a `resources[]` pool whose id is `legendary_resistance`, max 3, recharge `long_rest`. The loader sets `Combatant::legendary_pool` from that id. The spend is still automatic (product choice M4). The trait text has no effect. Ice Walk and Amphibious stay descriptive. Lair actions and regional effects are not authored: monster@7 carries no lair key, and they are not stubbed. Counts are 231 authored and 4 deferred.
 
-**L2.** The five adult metallic dragons use the same keys. The damage breath is the mechanical `save_effect` (recharge min 5, `on_success` half): adult brass Fire Breath (60-foot line; the SRD prints "an 60-foot line"), adult copper Acid Breath (60-foot line; the SRD prints "an 60-foot line"), adult bronze Lightning Breath (90-foot line), adult silver Cold Breath (60-foot cone), and adult gold Fire Breath (60-foot cone). The second breath is `kind: special` with no `usage`: Sleep Breath, Slowing Breath, Repulsion Breath, Paralyzing Breath, and Weakening Breath. Shared recharge is not two actions (CONTENT_CONVENTIONS 29). Change Shape on adult bronze, adult silver, and adult gold is a description-only action (no effect; REPLACE profile, CONTENT_CONVENTIONS §58). Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11). Adult brass and adult copper have no Change Shape. Amphibious on adult bronze and adult gold is descriptive. Adult silver Wing Attack is Dex DC 21 (a6212be's legendary text says DC 22; SRD 5.1 prints DC 21). Adult brass burrow speed is 30 (a6212be lists 40; SRD 5.1 prints 30). Counts are 226 authored and 4 deferred.
+**L2.** The five adult metallic dragons use the same keys. The damage breath is the mechanical `save_effect` (recharge min 5, `on_success` half): adult brass Fire Breath (60-foot line; the SRD prints "an 60-foot line"), adult copper Acid Breath (60-foot line; the SRD prints "an 60-foot line"), adult bronze Lightning Breath (90-foot line), adult silver Cold Breath (60-foot cone), and adult gold Fire Breath (60-foot cone). The second breath is `kind: special` with no `usage`: Sleep Breath, Slowing Breath, Repulsion Breath, Paralyzing Breath, and Weakening Breath. Shared recharge is not two actions (CONTENT_CONVENTIONS 29). Change Shape on adult bronze, adult silver, and adult gold is a description-only action (no effect; REPLACE profile, CONTENT_CONVENTIONS §58). Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11). Adult brass and adult copper have no Change Shape. Amphibious on adult bronze and adult gold is descriptive. Adult silver Wing Attack is Dex DC 21 (a6212be's legendary text says DC 22; SRD 5.1 prints DC 21). Adult brass burrow speed is 30 (a6212be lists 40; SRD 5.1 prints 30). Counts are 231 authored and 4 deferred.
 
 **AI (D10).** The built-in policy uses a `chooses_targets` `within_ft` save when at least one hostile is in range and aware, and is neither immune nor already frightened by this user. `zone_excluded` lists every non-hostile in that derived set. That cast arms the `lead_action` sequence. Otherwise the plain option is used. The policy still never spends legendary actions.
 
@@ -2267,3 +2269,39 @@ There is no nested or recursive swallow footprint. A swallowed creature that is 
 
 **Not this section.** Swallowing a creature the bite's damage kills stays deferred: the attack's after-riders do not run on a dead target. Giant toad (`srd51.monster.giant_toad`) and giant frog (`srd51.monster.giant_frog`) are this weapon-attack Swallow: `variant_of` the bite, `grappled_by_self`, `target_max_size` medium or small, `capacity` one, acid 3d6 or 2d4, `exit_ft` 5, and no `regurgitate`. Line of sight, zones, and outbound targeting from inside are not given a new rule. Reflective Carapace, Siege Monster, and the tarrasque statistics row are not ruled here. A map with no walkable tile at all is not given a placement.
 
+## 73. Sunlight Sensitivity (monster@5 trait `sunlight_sensitivity`)
+
+SRD 5.1 Kobold and Wight Sunlight Sensitivity, the whole trait (SRD 5.1 print, kobold p.324 and wight p.354; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
+
+"Sunlight Sensitivity. While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
+
+The wight prints the same sentence with "the wight". The condition is the creature itself being in sunlight. It is not the creature's target, and not what it tries to perceive.
+
+```json
+{ "id": "sunlight_sensitivity", "name": "Sunlight Sensitivity", "description": "...", "effect": { "kind": "sunlight_sensitivity" } }
+```
+
+| key | rule | loader error |
+|---|---|---|
+| (none) | `kind` only. The sentence has no parameters | `sunlight_sensitivity: unknown key '...'` |
+
+Below monster@5 the loader says `sunlight_sensitivity needs a monster@5 file`. On a character it says `sunlight_sensitivity: only valid on monsters`. An identical second declaration adds nothing (validator warning). The loader sets `Combatant::sunlight_sensitive`, copied onto the combatant at spawn. It is static content, not hashed. `FormStats` does not carry it.
+
+What the sentence fixes:
+
+* **The creature in sunlight.** Rules read `Sight::viewer_in_sunlight`: the viewer's own tile, from sim's `TileLight.sunlight` (`LightSample` flag `kSunlight`). A sunlit target or subject does not count. Before this section the existing helper also fired when the subject tile was in sunlight, which the SRD sentence does not say. `sunlight_disadvantage(sensitive, sight)` is now `sensitive && viewer_in_sunlight`. No content set the flag before this section, so only tests exercised the old rule.
+* **Attack rolls.** Every attack roll by that creature, weapon or spell, melee or ranged, has disadvantage. It joins the other disadvantage sources in one resolution, so it cancels advantage and never stacks. Saving throws and ability checks other than the one below are not touched.
+* **Wisdom (Perception) checks that rely on sight.** A `perception_senses` check that names sight (§30) is at disadvantage. With a target the viewer tile comes from `sight(actor, target)`. With no target the creature's own tile is read (`sight(actor, actor)`), because the sentence needs only where the creature stands. A check that names no sight (hearing or smell only) is not affected, and a check that names no sense (`perception_senses` 0) is not a named sight check and is not affected. Passive Perception on the Hide path already takes the same -5 (`passive_sight_penalty`) and does not stack with dim light.
+* **No sunlight, no effect.** With no light driver (everyone is lit and nothing is sunlit) there is no sunlight fact and the creature rolls normally. A scenario must configure sunlight (an `Ambient` of kind `Sun`, or a `kSunlight` source such as Daylight).
+
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Replay re-runs the attack and the check.
+
+Limitations (not approximated):
+
+* **Surprise.** `surprised_by_stealth` has no per-pair light fact (§30), so a sunlit creature's passive Perception at the start of an encounter is not reduced. This is the same limit dim light has.
+* **Active Perception without a subject** is the one place a light fact is read with no target. A check that names sight but is not about a subject uses the creature's own sunlight only.
+* **Other rows.** Drow, drider, duergar, specter and wraith print the same sentence and still carry it as a description-only trait, as does the shadow's wider Sunlight Weakness (attack rolls, ability checks and saving throws; not this kind). They stay as they are until their own content change.
+* **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity.
+* **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
+
+`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 231 authored and 4 deferred.

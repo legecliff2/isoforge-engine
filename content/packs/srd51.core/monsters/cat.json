@@ -47,7 +47,11 @@
     {
       "id": "keen_smell",
       "name": "Keen Smell",
-      "description": "The cat has advantage on Wisdom (Perception) checks that rely on smell."
+      "description": "The cat has advantage on Wisdom (Perception) checks that rely on smell.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["smell"]
+      }
     }
   ],
   "actions": [
