@@ -242,10 +242,19 @@ class MonsterTable(unittest.TestCase):
                         self.assertTrue(
                             any(a["to_hit"] == ta["attack_bonus"] and a["damage"] == want for a in attacks),
                             f"no action with to_hit {ta['attack_bonus']} and damage {want}")
-            # no invented attack: every authored attack action matches some table option
+            # no invented attack: every authored attack action matches some table option.
+            # A variant_of row copies to_hit and damage from the named attack (§62), so the table
+            # match is that source, not a second line on the variant.
             known = [(ta["attack_bonus"], [dmg(x, y) for x, y in opt]) for ta in t["attacks"] for opt in ta["damage_options"]]
+            by_id = {a["id"]: a for a in attacks}
             for a in attacks:
                 if (idx, a["id"]) in EXTRA_ATTACKS:
+                    continue
+                if a.get("variant_of"):
+                    src = by_id.get(a["variant_of"])
+                    with self.subTest(monster=idx, action=a["id"]):
+                        self.assertIsNotNone(src, a["variant_of"])
+                        self.assertIn((src["to_hit"], src["damage"]), known)
                     continue
                 if "damage" not in a:
                     with self.subTest(monster=idx, action=a["id"]):
@@ -260,8 +269,19 @@ class MonsterTable(unittest.TestCase):
 
     def test_attack_shapes(self):
         for idx in AUTHORED:
-            for a in load(idx)["actions"]:
+            actions = load(idx)["actions"]
+            by_id = {a["id"]: a for a in actions}
+            for a in actions:
                 with self.subTest(monster=idx, action=a["id"]):
+                    if a.get("variant_of"):
+                        src = by_id.get(a["variant_of"])
+                        self.assertIsNotNone(src, a["variant_of"])
+                        self.assertEqual(src["kind"], a["kind"])
+                        if a["kind"] == "melee_weapon_attack":
+                            self.assertIn("reach", src)
+                        if a["kind"] == "ranged_weapon_attack":
+                            self.assertIn("range", src)
+                        continue
                     if a["kind"] == "melee_weapon_attack":
                         self.assertIn("reach", a)
                     if a["kind"] == "ranged_weapon_attack":
@@ -1055,20 +1075,32 @@ class MonsterTable(unittest.TestCase):
                                         "contain": {"kind": "engulf", "damage": {"dice": "6d6", "type": "acid"}}}])
         self.assertEqual({t["id"]: t.get("effect") for t in cube["traits"]},
                          {"ooze_cube": None, "transparent": {"kind": "transparent", "dc": 15}})
-        # Swallow (attack_effect + contain swallow: blinded, total cover, no escape; Medium or smaller); bite grapples (escape DC 13)
+        # Swallow is the bite's weapon-attack variant (§62). The bite still grapples (escape DC 13).
         toad = {a["id"]: a for a in load("giant-toad")["actions"]}
         self.assertEqual(toad["bite"]["on_hit"], [{"kind": "grapple", "escape_dc": 13, "restrains": True, "exclusive": True}])
         sw = toad["swallow"]
-        self.assertEqual((sw["kind"], sw["attack"], sw["to_hit"], sw["range_ft"]), ("attack_effect", "melee", 4, 5))
-        self.assertEqual(sw["apply"], [{"condition": "restrained", "max_size": "medium",
-                                        "contain": {"kind": "swallow", "damage": {"dice": "3d6", "type": "acid"}}}])
-        # Giant Frog: the toad pattern (Rules #189), Small or smaller, 5 (2d4) acid, bite grapple DC 11
+        self.assertEqual(sw["kind"], "melee_weapon_attack")
+        self.assertEqual(sw["variant_of"], "bite")
+        self.assertEqual(sw["target_requires_any"], ["grappled_by_self"])
+        self.assertEqual(sw["target_max_size"], "medium")
+        self.assertNotIn("to_hit", sw)
+        self.assertNotIn("damage", sw)
+        self.assertNotIn("apply", sw)
+        self.assertEqual(sw["on_hit"], [{"kind": "swallow", "damage": {"dice": "3d6", "type": "acid"},
+                                         "capacity": "one", "exit_ft": 5}])
+        # Giant Frog: the same variant, Small or smaller, 5 (2d4) acid, bite grapple DC 11.
         frog = {a["id"]: a for a in load("giant-frog")["actions"]}
         self.assertEqual(frog["bite"]["on_hit"], [{"kind": "grapple", "escape_dc": 11, "restrains": True, "exclusive": True}])
         fr = frog["swallow"]
-        self.assertEqual((fr["kind"], fr["attack"], fr["to_hit"], fr["range_ft"]), ("attack_effect", "melee", 3, 5))
-        self.assertEqual(fr["apply"], [{"condition": "restrained", "max_size": "small",
-                                        "contain": {"kind": "swallow", "damage": {"dice": "2d4", "type": "acid"}}}])
+        self.assertEqual(fr["kind"], "melee_weapon_attack")
+        self.assertEqual(fr["variant_of"], "bite")
+        self.assertEqual(fr["target_requires_any"], ["grappled_by_self"])
+        self.assertEqual(fr["target_max_size"], "small")
+        self.assertNotIn("to_hit", fr)
+        self.assertNotIn("damage", fr)
+        self.assertNotIn("apply", fr)
+        self.assertEqual(fr["on_hit"], [{"kind": "swallow", "damage": {"dice": "2d4", "type": "acid"},
+                                         "capacity": "one", "exit_ft": 5}])
 
     def test_cr2_batch_j(self):
         # CR 2 batch J. Centaur Charge is pike on_hit only (extra 3d6 piercing after 30 ft; no prone, no melee
