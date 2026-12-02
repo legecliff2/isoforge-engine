@@ -304,14 +304,31 @@ TEST_CASE("vision lighting: Sunlight Sensitivity (SRD 5.1: the creature itself i
 }
 
 TEST_CASE("vision lighting: Sunlight Sensitivity attack rolls (disadvantage only while the attacker is in sunlight)") {
-    SightFacts in_sun; in_sun.distance_ft = 5; in_sun.viewer.sunlight = true;
-    SightFacts target_sun; target_sun.distance_ft = 5; target_sun.subject.sunlight = true;
+    // (a) creature in sunlight, target in darkness. Darkvision keeps the target visible, so the only
+    // attack-roll disadvantage is Sunlight Sensitivity (dim light does not impose it).
+    SightFacts in_sun; in_sun.distance_ft = 5;
+    in_sun.viewer.sunlight = true;  in_sun.viewer.light = Light::Bright;
+    in_sun.subject.sunlight = false; in_sun.subject.light = Light::Dark;
+    // (b) creature in darkness, target in sunlight. The target is visible (bright); no disadvantage.
+    SightFacts target_sun; target_sun.distance_ft = 5;
+    target_sun.viewer.sunlight = false; target_sun.viewer.light = Light::Dark;
+    target_sun.subject.sunlight = true;  target_sun.subject.light = Light::Bright;
+    {
+        Combatant dv = pc(1); dv.sunlight_sensitive = true; dv.darkvision_ft = 60;
+        const auto a = derive_sight(dv, in_sun);
+        CHECK(a.viewer_in_sunlight); CHECK_FALSE(a.subject_in_sunlight);
+        CHECK(a.can_see); CHECK(sunlight_disadvantage(true, a));
+        const auto b = derive_sight(dv, target_sun);
+        CHECK_FALSE(b.viewer_in_sunlight); CHECK(b.subject_in_sunlight);
+        CHECK(b.can_see); CHECK_FALSE(sunlight_disadvantage(true, b));
+    }
     auto m = std::make_shared<SightMap>(SightMap{{{1, 2}, in_sun}});
     auto t = std::make_shared<SightMap>(SightMap{{{1, 2}, target_sun}});
     // One attack by creature 1 at a fixed seed (a fresh encounter each time: a step changes the state).
     auto swing = [&](uint64_t seed, std::shared_ptr<SightMap> facts, bool sensitive, bool blinded = false) {
         auto s = fresh(seed, facts);
         mut(s, 1).sunlight_sensitive = sensitive;
+        mut(s, 1).darkvision_ft = 60;   // see the (a) target in darkness
         if (blinded) add_condition(mut(s, 1), Condition::Blinded);   // attacks at disadvantage from another source
         return step(s, attack(1, 2));
     };
@@ -339,7 +356,7 @@ TEST_CASE("vision lighting: Sunlight Sensitivity Wisdom (Perception) checks that
         const auto normal = perception(seed, false, nullptr, kKeenSight, 2);
         const auto dis = perception(seed, false, nullptr, kKeenSight, 2, RollMode::Disadvantage);
         differ += int(!same(normal, dis));
-        // In sunlight with a subject: disadvantage, as a caller-set one.
+        // (c) sight-based Wisdom (Perception): disadvantage while the creature is in sunlight, none when it isn't.
         CHECK(same(perception(seed, true, viewer_sun, kKeenSight, 2), dis));
         // ... and with no subject: the creature's own tile still says it is in sunlight.
         CHECK(same(perception(seed, true, viewer_sun, kKeenSight, 0), dis));
