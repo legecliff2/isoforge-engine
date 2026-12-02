@@ -71,7 +71,7 @@ Softs: white and green NE/NW are SE-as-NE copies (byte-identical to the front fa
 
 ## Held back (kept local, not in this tree)
 
-`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. The gargantuan bin is in the engine (96×128, pivot (48, 127); added in [PR #484](https://github.com/legecliff2/isoforge-engine/pull/484)), but there is no per-monster Gargantuan art yet.
+`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. The gargantuan bin is in the engine (96×128, pivot (48, 127); added in [PR #484](https://github.com/legecliff2/isoforge-engine/pull/484)); the five ancient chromatic dragons are its first per-monster kits (see Added above).
 
 ## Facings / mirrors
 
