@@ -996,9 +996,8 @@ At the start of the creature's turn, a listed damage type taken since its previo
 | Authored | Resolved |
 |---|---|
 | `visual` absent, `type` `humanoid` | `kind` paperdoll, `kit` `paperdoll`, empty `standin_bin` |
-| `visual` absent, any other type, size tiny / small / medium / large / huge | `kind` standin, `standin_bin` from size, `kit` `standin.<standin_bin>` |
-| `visual` absent, size gargantuan | `kind` unbinned, empty `kit` (no art bin) |
-| `visual.kind` / `visual.standin_bin` | override the default. `standin_bin` is `tiny`, `small`, `medium`, `large`, or `huge` |
+| `visual` absent, any other type, size tiny / small / medium / large / huge / gargantuan | `kind` standin, `standin_bin` from size, `kit` `standin.<standin_bin>` |
+| `visual.kind` / `visual.standin_bin` | override the default. `standin_bin` is `tiny`, `small`, `medium`, `large`, `huge`, or `gargantuan` |
 | `visual.kit` | kit id. Wins over `presentation.sprite` |
 | `presentation.sprite` | kit id when `visual.kit` is absent |
 | `visual.art_root` | pack-relative directory under `art/`. When `ContentLibrary::add` is given the pack directory, the directory must exist. `..` is refused |
@@ -1006,9 +1005,9 @@ At the start of the creature's turn, a listed damage type taken since its previo
 
 `CreatureVisual` sits on `Archetype`. `ActorView` copies `visual_kind` (`"paperdoll"` / `"standin"` / `"unbinned"`), `kit`, `standin_bin`, `art_root`, and `size_short`. `ActorView::clip` is the clip-clock request (Render & Platform). There is no `hard_land` field; that name is only a registry alias. None of these fields are written back into sim, and none are folded into `Combat::hash` or `log_hash`. No new `SIM_EVENTS` tag. A humanoid with no visual block, including the sample goblin, resolves to paperdoll, not `standin.<size>`.
 
-The clip registry is `content/packs/srd51.core/art/clips.json` (not a manifest content document; `validate_packs` skips `art/`). `ContentLibrary::load` reads `<pack>/art/clips.json` when the file is present. Every alias target must be a clip id in that kit. `ClipRegistry::resolve` maps `-` to `_` and is the only alias path. The paperdoll kit resolves `hard_land` / `hard-land` to `prone_idle`, `dodge` to `guard`, `knockback` to `react`, and swim / fly idle and move to `idle` / `walk`. The stand-in kits (`standin.tiny` through `standin.huge`) resolve `climb` and `crawl` to `walk`, `hide` to `idle`, `melee` / `melee_near` / `melee_far` to `attack`, `hard_land` / `hard-land` to `fall_impact` (not `prone_idle`), and an unknown name to `idle`.
+The clip registry is `content/packs/srd51.core/art/clips.json` (not a manifest content document; `validate_packs` skips `art/`). `ContentLibrary::load` reads `<pack>/art/clips.json` when the file is present. Every alias target must be a clip id in that kit. `ClipRegistry::resolve` maps `-` to `_` and is the only alias path. The paperdoll kit resolves `hard_land` / `hard-land` to `prone_idle`, `dodge` to `guard`, `knockback` to `react`, and swim / fly idle and move to `idle` / `walk`. The stand-in kits (`standin.tiny` through `standin.gargantuan`) resolve `climb` and `crawl` to `walk`, `hide` to `idle`, `melee` / `melee_near` / `melee_far` to `attack`, `hard_land` / `hard-land` to `fall_impact` (not `prone_idle`), and an unknown name to `idle`. `standin.gargantuan` copies `standin.huge`'s nine clips and aliases. Frames are `srd/{slug}/gargantuan/{facing}/mon_{slug}_gargantuan_{facing}_{clip}_{ff}.png` when that directory exists, otherwise the shared bin kit.
 
-Facing stays the four iso values `SouthEast`, `SouthWest`, `NorthEast`, `NorthWest`. Art still authors eight. A committed `TileMoved` or a later aim / attack sets `ActorView::facing` from the tile step (`+x` SouthEast, `+y` SouthWest). That state lives on the presentation feed, not on the combatant. `SouthWest` and `NorthWest` are the west mirror. Gargantuan stays unbinned. `size_short` runtime and an 8-value facing enum are not M0.
+Facing stays the four iso values `SouthEast`, `SouthWest`, `NorthEast`, `NorthWest`. Art still authors eight. A committed `TileMoved` or a later aim / attack sets `ActorView::facing` from the tile step (`+x` SouthEast, `+y` SouthWest). That state lives on the presentation feed, not on the combatant. `SouthWest` and `NorthWest` are the west mirror. Gargantuan is drawn 1:1 on a 96×128 canvas, feet pivot (48, 127). `size_short` runtime and an 8-value facing enum are not M0.
 
 ## 33. Save grappled by the user, and grapple `max_size` (monster@5)
 
@@ -1018,7 +1017,7 @@ Chuul Tentacles and Otyugh Tentacle Slam name creatures the monster has grappled
 
 Grapple `max_size` is §5. Chuul's pincer is Large or smaller; an otyugh's tentacle is Medium or smaller.
 
-**Not this key.** A negative gate ("one target not grappled by the user", giant crocodile tail, ankheg Acid Spray) is not `grappled_by_self`. `attack_effect` still has no such gate (giant toad / giant frog Swallow). Swallow's `grappled_by_self` gate and `target_max_size` are on the weapon-attack row (§62), not on `attack_effect`. Otyugh Tentacle Slam is that standalone save on `srd51.monster.otyugh` (`targets` 2, `range_ft` 10, half damage, stunned until the end of the otyugh's next turn). It is not a free rider.
+**Not this key.** A negative gate ("one target not grappled by the user", giant crocodile tail, ankheg Acid Spray) is not `grappled_by_self`. `attack_effect` still has no such gate. Swallow's `grappled_by_self` gate and `target_max_size` are on the weapon-attack row (§62), which is how giant toad and giant frog Swallow are authored. Otyugh Tentacle Slam is that standalone save on `srd51.monster.otyugh` (`targets` 2, `range_ft` 10, half damage, stunned until the end of the otyugh's next turn). It is not a free rider.
 
 **Multiattack free rider (B3b, chuul Tentacles).** A monster@5 multiattack option may set `free_rider` to the id of a `rider_only: true` save_effect on the same creature. The option is still two (or more) attack indices. When those attacks finish, `TurnBudget::free_rider` is that save's spell id until it is used or another action is spent. The cast does not spend an action. The save's `grappled_by_self` gate is checked at that moment, so a pincer in this same Multiattack that just established the grapple counts, and so does a grapple already held. One use; one named target (`targets` stays 1 for chuul). It is not listed in `legal_actions` and the built-in AI does not cast it as its own action. Outside that window the cast is refused (`only a multiattack rider`) and the action is not spent. A refused target does not consume the use. `count_dice` cannot be combined with `free_rider`. A `rider_only` save that no option names, or a `free_rider` that does not name one, is a load error. Below monster@5 the loader says `multiattack free_rider needs a monster@5 file` or `rider_only needs a monster@5 file`. Not hashed: the cast is an ordinary `CastSpell` in the log, and replay re-arms the window. No new `SIM_EVENTS` tag.
 
@@ -2236,9 +2235,9 @@ Extends 7.2w. No tarrasque JSON is authored here. The keys are static content an
 
 **`on_hit` `swallow` (T3–T6, T8 rules).** Only on a monster@5 melee weapon attack. Keys: `damage {dice, type}`, `capacity` (`one` or `unlimited`, required), `regurgitate {dc, damage, all}` and `exit_ft`. It compiles to an ApplyCondition of restrained with `contain` 2. It resolves after the attack's damage, and only if the target is still alive. A `contain_ends_grapple` row then calls `end_grapple_pair`. The swallow's restrained keeps the condition when that grapple had been the other restraint. Loader errors: `swallow rider needs a melee weapon attack`, `swallow rider needs a monster@5 file`, `swallow rider: capacity is required`.
 
-Immunity to restrained skips only adding Restrained (T4). The creature is still swallowed: blinded unless immune or already blinded, total cover, acid. An `attack_effect` swallow (toad, frog) uses the same ApplyCondition rule. It does not gain `variant_of`, the gate, or `exit_ft`.
+Immunity to restrained skips only adding Restrained (T4). The creature is still swallowed: blinded unless immune or already blinded, total cover, acid. An `attack_effect` swallow uses the same ApplyCondition rule and does not gain `variant_of`, the gate, or `exit_ft`. Giant toad and giant frog Swallow are the bite-variant rider: `variant_of` the bite, `grappled_by_self`, `target_max_size`, `capacity` one, acid, and `exit_ft` 5.
 
-`capacity: "unlimited"` sets `SpellDef::contain_unlimited` (T5). `contain_refused` applies the one-at-a-time test only when that flag is false. Omitted on `attack_effect`, so toad, frog and behir stay one.
+`capacity: "unlimited"` sets `SpellDef::contain_unlimited` (T5). `contain_refused` applies the one-at-a-time test only when that flag is false. Omitted on an `attack_effect` swallow, that path stays one. Giant toad and giant frog set `capacity: "one"` on the bite-variant swallow rider, so they stay one the same way.
 
 `regurgitate.all` (T6) ends every `contain == 2` effect of that container on a failed Con save, in effect order, each prone unless immune, each a kind-2 exit. The trigger stays one creature's `container_damage`. The save is not against a spell, so Magic Resistance does not apply. `all` defaults false.
 
@@ -2256,7 +2255,7 @@ On its own turn a Move whose `move_ft` is not `exit_ft` is refused: `inside a co
 
 **Corpse exit (T8, Q-T3).** A Step whose `to` is an unoccupied walkable tile in the corpse's footprint or within 5 ft (1 tile, the same 3D distance) is one Move with `move_ft` = `exit_ft`, whatever the tile. The logged `to` is that tile. Any other Step is refused: `inside a corpse: exit with exit_ft of movement`. Rules then spend that budget, end the effect, add Prone unless immune, and push kind 4.
 
-**AI (T12).** In a multiattack slot that has a `grappled_by_self` alternate, the built-in policy uses that alternate when the target is grappled by the user, Large or smaller (and not above the alternate's `target_max_size`), and alive. Otherwise it uses the listed attack. It still never spends a legendary action.
+**AI (T12).** In a multiattack slot that has a `grappled_by_self` alternate, the built-in policy uses that alternate when the target is grappled by the user, Large or smaller (and not above the alternate's `target_max_size`), and alive. Otherwise it uses the listed attack. It still never spends a legendary action. The built-in AI does not use a standalone Swallow (description only; no AI hook). `driver.cpp` `swallow_slot` and `legal_swallow_target` only look inside a Multiattack. Giant toad and giant frog have no Multiattack, so the built-in AI does not use their Swallow.
 
 **Limitations.**
 
@@ -2266,5 +2265,5 @@ The built-in policy does not shove a held creature prone when a legal Swallow ta
 
 There is no nested or recursive swallow footprint. A swallowed creature that is itself a container gets none.
 
-**Not this section.** Swallowing a creature the bite's damage kills stays deferred: the attack's after-riders do not run on a dead target. Giant toad and giant frog stay `attack_effect` until a follow-up content PR. Line of sight, zones, and outbound targeting from inside are not given a new rule. Reflective Carapace, Siege Monster, and the tarrasque statistics row are not ruled here. A map with no walkable tile at all is not given a placement.
+**Not this section.** Swallowing a creature the bite's damage kills stays deferred: the attack's after-riders do not run on a dead target. Giant toad (`srd51.monster.giant_toad`) and giant frog (`srd51.monster.giant_frog`) are this weapon-attack Swallow: `variant_of` the bite, `grappled_by_self`, `target_max_size` medium or small, `capacity` one, acid 3d6 or 2d4, `exit_ft` 5, and no `regurgitate`. Line of sight, zones, and outbound targeting from inside are not given a new rule. Reflective Carapace, Siege Monster, and the tarrasque statistics row are not ruled here. A map with no walkable tile at all is not given a placement.
 

@@ -123,10 +123,10 @@ TEST_CASE("stand-in kit: loads authored frames and a missing file is a checker")
     CHECK(huge.pivot_x == 36);
     CHECK(huge.pivot_y == 95);
     const StandinCanvas gargantuan = standin_canvas("gargantuan");
-    CHECK(gargantuan.w == 0);
-    CHECK(gargantuan.h == 0);
-    CHECK(gargantuan.pivot_x == 0);
-    CHECK(gargantuan.pivot_y == 0);
+    CHECK(gargantuan.w == 96);
+    CHECK(gargantuan.h == 128);
+    CHECK(gargantuan.pivot_x == 48);
+    CHECK(gargantuan.pivot_y == 127);
 
     // Frame counts match Core's stand-in registry. Aliases are not applied here.
     const KitClip clips[] = {
@@ -162,7 +162,14 @@ TEST_CASE("stand-in kit: loads authored frames and a missing file is a checker")
     CHECK(tiny->frame_at(0).image->w == 16);
     CHECK(tiny->frame_at(0).pivot_x == 8);
     CHECK(tiny->frame_at(0).pivot_y == 15);
-    CHECK_FALSE(MonsterStandinKit::load(root(), "gargantuan", idle_only));
+    const auto garg_kit = MonsterStandinKit::load(root(), "gargantuan", idle_only);
+    REQUIRE(garg_kit);
+    CHECK(garg_kit->frame_at(0).image->w == 96);
+    CHECK(garg_kit->frame_at(0).image->h == 128);
+    CHECK(garg_kit->frame_at(0).pivot_x == 48);
+    CHECK(garg_kit->frame_at(0).pivot_y == 127);
+    CHECK(garg_kit->missing_count() == garg_kit->frame_count());
+    CHECK_FALSE(MonsterStandinKit::load(root(), "colossal", idle_only));
 
     const auto dir = std::filesystem::temp_directory_path() / "isoforge-standin-missing";
     std::filesystem::remove_all(dir);
@@ -202,6 +209,7 @@ TEST_CASE("stand-in kit: per-monster directory, then the shared bin") {
     std::filesystem::create_directories(wolf_sw);
     std::filesystem::create_directories(ogre);
     std::filesystem::create_directories(dog);
+    std::filesystem::create_directories(base / "srd" / "wolf" / "gargantuan");
     std::filesystem::copy_file(root() / "frames/medium/se/mon_medium_se_idle_00.png", shared / "mon_medium_se_idle_00.png");
     std::filesystem::copy_file(root() / "frames/medium/se/mon_medium_se_idle_01.png", wolf_se / "mon_wolf_medium_se_idle_00.png");
     // Authored SW is a different frame, not hflip_pivot(SE). clips.json matches the art manifest:
@@ -234,7 +242,11 @@ TEST_CASE("stand-in kit: per-monster directory, then the shared bin") {
     CHECK(dog_loc.slug == "blink-dog");
     CHECK_FALSE(resolve_standin_kit(base, "srd51.monster.ogre", "medium").per_monster);
     CHECK_FALSE(resolve_standin_kit(base, "", "medium").per_monster);
-    CHECK_FALSE(resolve_standin_kit(base, "srd51.monster.wolf", "gargantuan").per_monster);
+    const StandinKitLoc garg_loc = resolve_standin_kit(base, "srd51.monster.wolf", "gargantuan");
+    CHECK(garg_loc.per_monster);
+    CHECK(garg_loc.slug == "wolf");
+    CHECK(garg_loc.root == base / "srd" / "wolf");
+    CHECK_FALSE(resolve_standin_kit(base, "srd51.monster.wolf", "colossal").per_monster);
     CHECK_FALSE(resolve_standin_kit(root(), "srd51.monster.wolf", "medium").per_monster);
     CHECK_FALSE(resolve_standin_kit(root(), "srd51.monster.ogre", "huge").per_monster);
 

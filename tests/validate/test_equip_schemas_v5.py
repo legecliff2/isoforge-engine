@@ -435,6 +435,15 @@ class DeriveCheck(unittest.TestCase):
                 for a in d["actions"]:
                     if a["kind"] in ("melee_weapon_attack", "ranged_weapon_attack"):
                         if "damage" not in a:
+                            if a.get("variant_of"):
+                                # C-T T1: variant_of copies damage (and to_hit, reach, natural) from the named attack.
+                                src = next((s for s in d["actions"] if s.get("id") == a["variant_of"]), None)
+                                self.assertIsNotNone(src, f"{f.name}: {a['id']} variant_of names no attack")
+                                self.assertTrue("damage" in src or "natural" in src or "weapon" in src,
+                                                f"{f.name}: {a['id']} variant_of copies no damage")
+                                for copied in ("to_hit", "reach", "range", "natural", "damage"):
+                                    self.assertNotIn(copied, a, f"{f.name}: {a['id']} repeats {copied}")
+                                continue
                             # B5: a no_damage grapple lists no damage array and no natural die (roper Tendril).
                             self.assertTrue(
                                 any(isinstance(r, dict) and r.get("kind") == "grapple" and r.get("no_damage") is True
@@ -765,7 +774,17 @@ class VisualSchemaV6(unittest.TestCase):
         huge = dict(wolf)
         huge["visual"] = dict(wolf["visual"], standin_bin="huge", kit="standin.huge")
         self.assertEqual(h.validate_in_memory(huge)[0], [])
-        for vis in ({"kind": "dragon"}, {"standin_bin": "gargantuan"}, {"bin": "medium"}, {"scale": 1}, {"art_root": "../x"}):
+        garg = dict(wolf)
+        garg["visual"] = dict(wolf["visual"], standin_bin="gargantuan", kit="standin.gargantuan")
+        self.assertEqual(h.validate_in_memory(garg)[0], [])
+        m7 = dict(garg)
+        m7["$schema"] = "monster@7"
+        self.assertEqual(h.validate_in_memory(m7)[0], [])
+        fighter = json.loads((ROOT / "content/packs/sample.vertical_slice/characters/fighter_1.json").read_text(encoding="utf-8"))
+        fighter["$schema"] = "character@6"
+        fighter["visual"] = {"kind": "standin", "kit": "standin.gargantuan", "standin_bin": "gargantuan", "art_root": "art/standin", "size_short": False}
+        self.assertEqual(h.validate_in_memory(fighter)[0], [])
+        for vis in ({"kind": "dragon"}, {"standin_bin": "colossal"}, {"bin": "medium"}, {"scale": 1}, {"art_root": "../x"}):
             bad = dict(wolf, visual=vis)
             self.assertTrue(h.validate_in_memory(bad)[0], vis)
 
