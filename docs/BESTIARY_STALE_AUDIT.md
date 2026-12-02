@@ -183,7 +183,7 @@ The plan listed 13 SNG rows: Shrieker, Knight, Priest, Ghast, Blink Dog, Bulette
 |---|---|---|
 | Shrieker (L78) | real gap, flagged | Shriek is a 300 ft alarm. `reactions[]` has no window for it and there is no noise model (`content.cpp:1973-1980`). I did not accept it as final: an alarm that alerts other monsters may matter in combat. Zach should decide. |
 | Priest (L178) | real gap | Divine Eminence needs a slot-spend shape. |
-| Blink Dog (L97) | real gap | Bite-then-teleport ordering (ledger). Keen Hearing and Smell is content-only: `keen_senses` exists (section 30, `:937`) and is not stamped on the file. |
+| Blink Dog (L97) | real gap | Bite-then-teleport ordering (ledger). Keen Hearing and Smell is wired as `keen_senses` (hearing, smell) on the file. |
 | Bulette (L223) | real gap | Standing Leap is description only (jump limits, running start, high jump). Deadly Leap (section 38, `:1154`) is a different feature. |
 | Invisible Stalker (L226) | real gap | Faultless Tracker has no model, plus the open Invisible questions in the note. |
 | Merrow (L179) | real gap | Pull needs a Strength contest and a pull; `forced_move` is push-only (ledger). |
