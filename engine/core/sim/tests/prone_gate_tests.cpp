@@ -1,6 +1,6 @@
 // C-PG (CONTENT_CONVENTIONS §75): prone target gate and the hit-position bonus attack
 // (Pounce / Trampling Charge, "if the target is prone ... as a bonus action").
-// Tests 1-18. Test 19 replaces C-CHG 28 in charge_straight_tests.cpp.
+// Tests 1-18 and 20. Test 19 replaces C-CHG 28 in charge_straight_tests.cpp.
 #include <doctest/doctest.h>
 
 #include <fstream>
@@ -212,6 +212,7 @@ struct Fight {
         return r;
     }
     void prone(std::size_t i) { who(i).conditions |= rules5e::bit(Condition::Prone); }
+    void stand(std::size_t i) { who(i).conditions &= ~rules5e::bit(Condition::Prone); }
     int offers(std::size_t attacker, std::string_view aid, std::size_t target) {
         const uint8_t ix = attack_index(attacker, aid);
         int n = 0;
@@ -894,4 +895,59 @@ TEST_CASE("C-PG 18: a Huge elephant's stomp reach is the footprint distance") {
         REQUIRE_MESSAGE(b.ok, b.error);
     }
     CHECK(saw);
+}
+
+// Spend time reads has(Prone), not the save result. Standing up after the grant, or a prone immunity
+// that blocks the condition even when the save fails, refuses the bonus attack and leaves the grant.
+// A Sure-Footed pass is the same outcome: the save succeeds and the target has no Prone (C-PG 2-5).
+TEST_CASE("C-PG 20: the spend-time prone check is has(Prone)") {
+    bool stood = false;
+    for (uint64_t seed = 1; seed < 20 && !stood; ++seed) {
+        Fight f({{"t.panther", {6, 10}, "a"}, {"t.dummy", {11, 10}, "b"}}, seed);
+        f.to_actor(0);
+        f.walk({6, 10}, rep(E, 4));
+        auto o = f.attack(0, 1, "claw");
+        if (!o.hit) continue;
+        stood = true;
+        CHECK(o.saves == 1);
+        CHECK(f.who(1).has(Condition::Prone));
+        const auto& b = f.c->state().budget;
+        const uint8_t grant = b.bonus_attack_grant;
+        const auto bound = b.bonus_attack_target;
+        CHECK(grant == uint8_t(f.attack_index(0, "bite") + 1));
+        CHECK(bound == f.id(1));
+        CHECK(b.bonus_action);
+        f.stand(1);
+        CHECK_FALSE(f.who(1).has(Condition::Prone));
+        auto r = f.bonus(0, 1, "bite");
+        CHECK_FALSE(r.ok);
+        CHECK(r.error.find("needs a prone target") != std::string::npos);
+        CHECK(f.c->state().budget.bonus_attack_grant == grant);
+        CHECK(f.c->state().budget.bonus_attack_target == bound);
+        CHECK(f.c->state().budget.bonus_action);
+    }
+    CHECK(stood);
+
+    bool immune = false;
+    for (uint64_t seed = 1; seed < 20 && !immune; ++seed) {
+        Fight f({{"t.panther", {6, 10}, "a"}, {"t.dummy", {11, 10}, "b"}}, seed);
+        f.who(1).condition_immunities |= rules5e::bit(Condition::Prone);
+        f.to_actor(0);
+        f.walk({6, 10}, rep(E, 4));
+        auto o = f.attack(0, 1, "claw");
+        if (!o.hit) continue;
+        immune = true;
+        CHECK(o.saves == 1);
+        CHECK_FALSE(f.who(1).has(Condition::Prone));
+        const uint8_t grant = f.c->state().budget.bonus_attack_grant;
+        CHECK(grant != 0);
+        CHECK(f.c->state().budget.bonus_action);
+        auto r = f.bonus(0, 1, "bite");
+        CHECK_FALSE(r.ok);
+        CHECK(r.error.find("needs a prone target") != std::string::npos);
+        CHECK(f.c->state().budget.bonus_attack_grant == grant);
+        CHECK(f.c->state().budget.bonus_attack_target == f.id(1));
+        CHECK(f.c->state().budget.bonus_action);
+    }
+    CHECK(immune);
 }
