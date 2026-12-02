@@ -1101,6 +1101,10 @@
         "attack_id": {
           "$ref": "../common/v1.schema.json#/$defs/local_id"
         },
+        "if_target_prone": {
+          "const": true,
+          "description": "C-PG (CONTENT_CONVENTIONS §75): bonus_attack on a hit trigger only. The grant is bound to the creature just hit, and the bonus attack is refused unless that creature is prone when it is declared."
+        },
         "area": {
           "$ref": "#/$defs/area"
         },
@@ -1454,7 +1458,8 @@
               "enum": [
                 "kind",
                 "attack_id",
-                "when"
+                "when",
+                "if_target_prone"
               ]
             }
           }

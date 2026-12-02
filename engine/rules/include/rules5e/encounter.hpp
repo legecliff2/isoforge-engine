@@ -37,6 +37,9 @@ struct TurnBudget {
     // Row 9b: a trigger granted a bonus-action attack (Rampage): Combatant::attacks index + 1, 0 = none. Spent by
     // Attack with as_bonus_action; gone with the turn.
     uint8_t bonus_attack_grant = 0;
+    // C-PG: the creature the hit-position grant is bound to (0 = unbound, Rampage). Set with the grant, cleared
+    // where the grant is cleared. Not hashed, not serialized: replay re-runs the hit and rebuilds it.
+    CombatantId bonus_attack_target = 0;
     // Row 13: further actions granted this turn (Action Surge). spend_action takes one when the action is spent.
     uint8_t extra_actions = 0;
     // R-G6: bitmask over Combatant::attacks indices used by the Attack action this turn (not bonus attacks), and a bonus

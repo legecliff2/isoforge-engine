@@ -284,7 +284,8 @@
       "on_hit": [
         {
           "kind": "bonus_attack",
-          "attack_id": "claw"
+          "attack_id": "claw",
+          "if_target_prone": true
         }
       ]
     },
