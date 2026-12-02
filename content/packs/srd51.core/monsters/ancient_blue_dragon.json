@@ -9,9 +9,6 @@
   },
   "size": "gargantuan",
   "type": "dragon",
-  "visual": {
-    "standin_bin": "huge"
-  },
   "alignment": "lawful evil",
   "armor_class": {
     "value": 22,

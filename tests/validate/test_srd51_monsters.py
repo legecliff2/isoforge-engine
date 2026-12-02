@@ -39,7 +39,7 @@ ADULT_METALLIC = {
     "adult-silver-dragon",
     "adult-gold-dragon",
 }
-# L3 ancient chromatic dragons. monster@7, Gargantuan, stand-in art via visual.standin_bin "huge".
+# L3 ancient chromatic dragons. monster@7, Gargantuan. No visual key: bin_of resolves size to standin.gargantuan (#484).
 ANCIENT_CHROMATIC = {
     "ancient-white-dragon",
     "ancient-black-dragon",
@@ -5026,7 +5026,7 @@ class MonsterTable(unittest.TestCase):
                 self.assertEqual(TABLE[idx]["size"], "Gargantuan")
                 self.assertEqual(d["type"], "dragon")
                 self.assertNotIn("tags", d)   # no shapechanger tag
-                self.assertEqual(d["visual"], {"standin_bin": "huge"})   # stand-in art; Gargantuan art stays on hold
+                self.assertNotIn("visual", d)   # default bin_of: size gargantuan -> standin.gargantuan (#484)
                 self.assertEqual(d["natural_armor"], {"base": want["base"], "dex": True})
                 self.assertEqual(d["armor_class"], {"value": want["ac"], "note": "natural armor"})
                 self.assertEqual(d["hit_points"], {"average": want["hp"][0], "formula": want["hp"][1]})

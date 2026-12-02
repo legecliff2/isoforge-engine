@@ -340,14 +340,14 @@ TEST_CASE("L3 Legendary Resistance spends the pool and turns a failed save into 
 // ---- Gargantuan (new in L3). The dragon at anchor (x, y) covers x..x+3, y..y+3. Distances are
 // rect_distance tiles from the nearest tile of the 4x4 body (1 tile = 5 ft, adjacent = 1).
 
-TEST_CASE("L3 ancient chromatic dragons load Gargantuan with a 4x4 footprint and the Huge stand-in kit") {
+TEST_CASE("L3 ancient chromatic dragons load Gargantuan with a 4x4 footprint and the default gargantuan stand-in kit (bin_of)") {
     auto lib = library();
     for (const Row& row : kRows) {
         const auto* arch = lib.find(row.id);
         REQUIRE(arch);
         CHECK(arch->visual.kind == VisualKind::Standin);
-        CHECK(arch->visual.standin_bin == "huge");
-        CHECK(arch->visual.kit == "standin.huge");
+        CHECK(arch->visual.standin_bin == "gargantuan");  // bin_of(Gargantuan), #484
+        CHECK(arch->visual.kit == "standin.gargantuan");
         auto ch = arena({{row.id, 6, 6, ""}});
         ecs::Registry reg;
         auto c = Combat::create(reg, ch, lib, 7);
