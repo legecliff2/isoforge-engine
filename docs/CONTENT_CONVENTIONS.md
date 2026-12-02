@@ -1,7 +1,7 @@
 # Content conventions the sim compiles (timed modifiers, bonus-attack options, R-G7 reactions and feature kinds, R-G11 zones, R-G8 grapple rider, R-G15 spell kinds, priced materials, R-G16 encounter surprise, slot recovery, headless scenario@1)
 
 Owner: Tools & Content. Source of truth is the C++ loader; this file records what it reads and what the validator checks.
-All numbers are integers.
+All numbers are integers. Section numbers jump from 62 to 73 on purpose. Sections 63 through 72 are unused.
 
 ## 1. Timed modifier properties (`common@2 $defs/modifier`, spell@1 `apply_modifier`)
 
@@ -1225,7 +1225,7 @@ Product calls:
 
 `fire_form` on the authored fire elemental includes the enter-and-stop clause and also the 1d10 contact fire. This flag does not apply that damage, so `fire_form` is not this id. The fire row stays partial. Whirlwind is §40. Whelm is §41. Freeze is §42.
 
-`srd51.monster.air_elemental` authors Air Form with this id. `srd51.monster.water_elemental` authors Water Form with `water_form`. The 1-inch gap stays description only on both. Counts are 204 authored and 6 deferred.
+`srd51.monster.air_elemental` authors Air Form with this id. `srd51.monster.water_elemental` authors Water Form with `water_form`. The 1-inch gap is unmodelled on both and accepted as final (a permanent grid-model limit; `docs/BESTIARY_STALE_AUDIT.md` §2.3 and §2.17). Counts are 204 authored and 6 deferred.
 
 ## 40. Whirlwind (monster@5 action `whirlwind`)
 
@@ -2269,6 +2269,8 @@ There is no nested or recursive swallow footprint. A swallowed creature that is 
 
 **Not this section.** Swallowing a creature the bite's damage kills stays deferred: the attack's after-riders do not run on a dead target. Giant toad (`srd51.monster.giant_toad`) and giant frog (`srd51.monster.giant_frog`) are this weapon-attack Swallow: `variant_of` the bite, `grappled_by_self`, `target_max_size` medium or small, `capacity` one, acid 3d6 or 2d4, `exit_ft` 5, and no `regurgitate`. Line of sight, zones, and outbound targeting from inside are not given a new rule. Reflective Carapace, Siege Monster, and the tarrasque statistics row are not ruled here. A map with no walkable tile at all is not given a placement.
 
+Sections 63 through 72 are not used. The jump from §62 to §73 is intentional.
+
 ## 73. Sunlight Sensitivity (monster@5 trait `sunlight_sensitivity`)
 
 SRD 5.1 Kobold and Wight Sunlight Sensitivity, the whole trait (SRD 5.1 print, kobold p.324 and wight p.354; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
@@ -2340,4 +2342,4 @@ Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex],
 { "kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"] }
 ```
 
-Elk and giant elk take the same Charge conjunct on the ram's `on_hit`; their hooves "one prone creature" gate is still description only. Trampling Charge, Pounce, wereboar, weretiger and the unicorn print a "straight toward" clause and still use `moved_at_least_ft` alone; they are not this section. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.
+Elk and giant elk take the same Charge conjunct on the ram's `on_hit`; their hooves "one prone creature" gate is still description only. These authored rows still print "moves at least N feet straight toward" and still gate the rider with `moved_at_least_ft` alone, so the straight-toward clause stays open. Pounce: panther, lion, tiger, and saber-toothed tiger (20 feet, claw `on_hit`), and weretiger (15 feet, claw `on_hit`, HOLD). Trampling Charge: warhorse (20 feet, trait `on_event`), elephant, triceratops, mammoth, and gorgon (20 feet). Charge, the same sentence, not under those names: wereboar (15 feet, tusks `on_hit`, HOLD). Giant sea horse already uses `charged_straight` and is not in this list. Unicorn prints Charge and is deferred, with no `unicorn.json`. Adding `{kind: charged_straight, ft}` beside `moved_at_least_ft` on these when-lists is a content edit: `charged_straight` already loads for any when-list (`engine/rules/content/src/spell_loader.cpp`) and the sim already sets `ActionRequest::charge_straight_ft` on an own-turn Attack (`engine/core/sim/src/combat.cpp` `charge_for_request`, copied in `engine/rules/src/encounter.cpp`). The bonus-action bite, stomp, or hooves against a prone target is a separate gap (no prone-target gate) and is not that predicate. They are not the rows this section authors. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.
