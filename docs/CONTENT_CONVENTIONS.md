@@ -2256,7 +2256,7 @@ On its own turn a Move whose `move_ft` is not `exit_ft` is refused: `inside a co
 
 **Corpse exit (T8, Q-T3).** A Step whose `to` is an unoccupied walkable tile in the corpse's footprint or within 5 ft (1 tile, the same 3D distance) is one Move with `move_ft` = `exit_ft`, whatever the tile. The logged `to` is that tile. Any other Step is refused: `inside a corpse: exit with exit_ft of movement`. Rules then spend that budget, end the effect, add Prone unless immune, and push kind 4.
 
-**AI (T12).** In a multiattack slot that has a `grappled_by_self` alternate, the built-in policy uses that alternate when the target is grappled by the user, Large or smaller (and not above the alternate's `target_max_size`), and alive. Otherwise it uses the listed attack. It still never spends a legendary action.
+**AI (T12).** In a multiattack slot that has a `grappled_by_self` alternate, the built-in policy uses that alternate when the target is grappled by the user, Large or smaller (and not above the alternate's `target_max_size`), and alive. Otherwise it uses the listed attack. It still never spends a legendary action. The built-in AI does not use a standalone Swallow (description only; no AI hook). `driver.cpp` `swallow_slot` and `legal_swallow_target` only look inside a Multiattack. Giant toad and giant frog have no Multiattack, so the built-in AI does not use their Swallow.
 
 **Limitations.**
 
