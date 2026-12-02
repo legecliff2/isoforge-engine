@@ -1,8 +1,8 @@
 # SRD medium and Huge monster art
 
-This directory stores the canonical 4-facing, 9-clip kits for **37 medium** and **17 Huge** SRD creatures. The frames are Long Dusk Mapping B.
+This directory stores the canonical 4-facing, 9-clip kits for **37 medium** and **22 Huge** SRD creatures. The frames are Long Dusk Mapping B.
 
-Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 17 Huge kits (the creatures srd51.core already binds as `standin.huge`) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`).
+Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 22 Huge kits (every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`).
 
 ## Why not `frames/{bin}/{facing}/`
 
@@ -17,7 +17,7 @@ This tree does not overwrite them, and it does not change `content/packs/srd51.c
 ```
 content/art/monster_standins/srd/{slug}/medium/{facing}/mon_{slug}_medium_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/huge/{facing}/mon_{slug}_huge_{facing}_{clip}_{ff:02d}.png
-content/art/monster_standins/srd/clips.json          # art manifest for the 37 medium + 17 Huge kits
+content/art/monster_standins/srd/clips.json          # art manifest for the 37 medium + 22 Huge kits
 content/art/monster_standins/srd/SMOKE21.md … SMOKE30.md
 ```
 
@@ -53,15 +53,15 @@ content/art/monster_standins/srd/SMOKE21.md … SMOKE30.md
 | 30 | swarm-of-spiders, swarm-of-wasps |
 | 17 | couatl (no SMOKE17 note in this repo; the production record stays local) |
 
-## Added (17 Huge)
+## Added (22 Huge)
 
-adult-black-dragon, adult-blue-dragon, adult-green-dragon, adult-red-dragon, adult-white-dragon, awakened-tree, elephant, giant-ape, giant-constrictor-snake, giant-crocodile, giant-elk, giant-shark, hill-giant, killer-whale, mammoth, stone-giant, triceratops.
+adult-black-dragon, adult-blue-dragon, adult-brass-dragon, adult-bronze-dragon, adult-copper-dragon, adult-gold-dragon, adult-green-dragon, adult-red-dragon, adult-silver-dragon, adult-white-dragon, awakened-tree, elephant, giant-ape, giant-constrictor-snake, giant-crocodile, giant-elk, giant-shark, hill-giant, killer-whale, mammoth, stone-giant, triceratops.
 
-These are every `size: huge` row in srd51.core, including the five adult chromatics. Local animation notes stay local; fps and mode in `clips.json` follow the engine 9-clip template.
+These are every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics. Local animation notes stay local; fps and mode in `clips.json` follow the engine 9-clip template.
 
 ## Held back (kept local, not in this tree)
 
-`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 15 D-list Huge creatures (adult metallics, tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. Gargantuan stays unbinned.
+`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. Gargantuan stays unbinned.
 
 ## Facings / mirrors
 
@@ -71,8 +71,8 @@ SW/NW are not exact mirrors of SE/NE. A pixel comparison of all 1,976 west frame
 - 890 / 1,976 differ further (hand-retouched flips: many walk, attack, and death frames have large deltas; a smaller set are 2px-class edge or bridge touch-ups).
 - No kit is an exact `hflip_pivot` match on every west frame. `swarm-of-bats` is the only kit whose 76 west frames are all exact under the clear-edges variant.
 
-The 11 added medium kits and the 17 Huge kits also leave `mirrored_from` null, so a lookup will not treat SW/NW as derived; those west frames are hand-retouched flips rather than exact mirrors.
+The 11 added medium kits and the 22 Huge kits also leave `mirrored_from` null, so a lookup will not treat SW/NW as derived; those west frames are hand-retouched flips rather than exact mirrors.
 
 ## Source
 
-The original 26 grey medium kits were copied from `/workspace/isoforge-default-art/monster-srd/` after the 2026-11-24 tiny/small/medium/large dedupe, then remapped to Long Dusk Mapping B. The 11 added medium kits were copied from the verified Mapping B tree `/workspace/isoforge-default-art/monster-srd/frames_long_dusk/`. The 17 Huge kits were remapped from the local construction-grey sources with `remap_long_dusk.py`'s Mapping B tables (`#1E2228→#2E1A24`, `#5C6370→#5C453E`, `#8C7A62→#7E6450`, `#828282→#A77C57`); alpha, canvas, and pivot were left unchanged. Original construction greys remain the local source, so the remap is reversible. Backups (`_v1`, `_v2`, `_v2_preplant`, `_soft`, `_soft2`) were not included.
+The original 26 grey medium kits were copied from `/workspace/isoforge-default-art/monster-srd/` after the 2026-11-24 tiny/small/medium/large dedupe, then remapped to Long Dusk Mapping B. The 11 added medium kits were copied from the verified Mapping B tree `/workspace/isoforge-default-art/monster-srd/frames_long_dusk/`. The 22 Huge kits were remapped from the local construction-grey sources with `remap_long_dusk.py`'s Mapping B tables (`#1E2228→#2E1A24`, `#5C6370→#5C453E`, `#8C7A62→#7E6450`, `#828282→#A77C57`); alpha, canvas, and pivot were left unchanged. Original construction greys remain the local source, so the remap is reversible. Backups (`_v1`, `_v2`, `_v2_preplant`, `_soft`, `_soft2`) were not included.
