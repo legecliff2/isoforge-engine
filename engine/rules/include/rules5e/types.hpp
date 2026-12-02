@@ -161,7 +161,7 @@ struct Attack {
 inline constexpr int8_t kAttackAbilityFinesse = 6;
 inline constexpr int8_t kAttackAbilityNone = 7;
 inline constexpr uint8_t kTargetGateWilling = 1, kTargetGateGrappledBySelf = 2, kTargetGateIncapacitated = 4,
-                         kTargetGateRestrained = 8, kTargetGateCharmedBySelf = 16;
+                         kTargetGateRestrained = 8, kTargetGateCharmedBySelf = 16, kTargetGateProne = 32;
 constexpr int normal_range_ft(const Attack& a) { return a.range_ft ? a.range_ft : a.reach_or_range_ft; }
 constexpr int long_range_ft(const Attack& a) { return a.long_range_ft ? a.long_range_ft : normal_range_ft(a); }
 // Range facts for a ranged attack at `dist_ft`: out of reach entirely, or beyond normal range (disadvantage).
@@ -377,7 +377,10 @@ struct RiderEffect {
     DiceExpr dice{0, 0, 0};               // ExtraDamage: final dice (the loader resolves `scale.per_levels` for the owner's level)
     DamageType type = DamageType::Force;  // ExtraDamage: type, unless same_as_weapon
     bool same_as_weapon = false;          // ExtraDamage: use the attack's damage type
-    int16_t value = 0;                    // SetHp / amount rider kinds (9b)
+    int16_t value = 0;                    // SetHp / amount rider kinds (9b); BonusAttack: index into the owner's attacks
+    // C-PG (CONTENT_CONVENTIONS §75): a hit-position BonusAttack. The grant is bound to the creature just hit, and the
+    // bonus attack is refused unless that creature is Prone when it is declared. Static content. Not hashed.
+    bool if_target_prone = false;
     uint32_t spell_id = 0;                // SaveCondition / AreaSave: synthetic save spell (9b/9c)
     uint32_t pool = 0;                    // Spend: pool id (slot == 0)
     // 9c. Spend: slot 0 = pool `pool`, cost `value` (0 = 1); 1..9 = that slot level; 10 = any slot level (1..9).

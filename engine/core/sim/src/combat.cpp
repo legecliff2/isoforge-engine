@@ -2684,6 +2684,16 @@ void Combat::charge_end(const rules5e::LoggedStep& ls, const std::vector<rules5e
     const Vec2i d{post->p.x - pre->pose.p.x, post->p.y - pre->pose.p.y};
     int dir = -1;
     for (int i = 0; i < 8; ++i) if (kChargeDirs[i] == d) dir = i;
+    // C-CHG: append only a willing, uninterrupted, same-footprint, same-altitude one-tile Move by the
+    // turn body (move_tiles == 1 and one of the eight adjacent steps). A multi-tile (>1) own-turn Move,
+    // for example a corpse or containment exit of more than one tile (move_tiles is the Chebyshev
+    // distance), clears the trail and is never appended. A corpse exit of exactly one tile has
+    // move_tiles == 1 and is appended like any other one-tile step. A forced move, or any other non-step
+    // that changes the body's pose, clears the trail the same way. A qualifying one-tile step changes
+    // pose and is appended. A legendary move is a LegendaryAction by a creature who is not the turn
+    // body, so it does not clear this body's trail. A readied move fires inside another step and does
+    // not clear the turn body's trail unless that body is the one who moved. Under-count only: the trail
+    // cannot record a charge the creature did not take one tile at a time.
     const bool step = q.kind == ActionKind::Move && q.actor == body && q.move_tiles == 1 && q.alt_to == 0 && willing &&
                       !forced && !interrupted && to && post->p == *to && post->n == pre->pose.n && post->alt == pre->pose.alt &&
                       dir >= 0;
@@ -4049,10 +4059,11 @@ std::optional<rules5e::FormStats> Combat::build_form(const rules5e::Combatant& w
             // owner's attack rows) is unreachable: no pool form has one, and the couatl has none. The
             // AttackIs erase above drops that rider with the other own on_hit riders.
             // DEFERRED 15, the other case: an own on_event trigger that is not AttackIs, whose
-            // RiderKind::BonusAttack e.value indexes the live attacks (encounter.cpp:1718-1720, grant
-            // at :1794-1795). MERGE keeps that trigger, so the index addresses the form's rows.
-            // Unreachable today: no pool form has one, the couatl has none, and gnoll and
-            // giant_hyena Rampage are already out by D4(e).
+            // RiderKind::BonusAttack e.value indexes the live attacks (encounter.cpp effect_applies,
+            // and the grant that stores e.value + 1). MERGE keeps that trigger, so the index
+            // addresses the form's rows. The one shipped instance is the warhorse Trampling Charge
+            // trait (C-PG, CONTENT_CONVENTIONS §75): hooves is index 0 in the form, and a couatl in
+            // that form grants the bonus hooves. Gnoll and giant hyena Rampage stay out by D4(e).
             // Own-actions gate (R-a): only this creature's feature ids and its synthetic save-action spell ids.
             // Change Shape's own feature id is never on the list, so revert and switch still work. Real spells are not listed.
             f.own_actions_gate = true;

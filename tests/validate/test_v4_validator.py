@@ -1404,3 +1404,25 @@ class LoaderValidatorStrings(unittest.TestCase):
             self.assertIn(s, validator)
         for suffix in ("(7.2zb)", "(#214 follow-up)"):
             self.assertNotIn(suffix + '"', validator)
+
+
+class IfTargetProne(unittest.TestCase):
+    """C-PG: if_target_prone only on a hit-position bonus_attack, and every such rider has it."""
+
+    def test_positions(self):
+        def errs(doc):
+            out = []
+            checks_v4.check_if_target_prone(doc, out)
+            return out
+
+        hit = {"actions": [{"id": "claw", "on_hit": [{"kind": "bonus_attack", "attack_id": "bite", "if_target_prone": True}]}]}
+        self.assertEqual(errs(hit), [])
+        missing = {"actions": [{"id": "claw", "on_hit": [{"kind": "bonus_attack", "attack_id": "bite"}]}]}
+        self.assertTrue(any("needs if_target_prone" in e for e in errs(missing)))
+        for on in ("reduce_to_zero", "damage_dealt", "crit"):
+            doc = {"traits": [{"id": "bad", "effect": {"kind": "on_event", "on": on, "effects": [
+                {"kind": "bonus_attack", "attack_id": "bite", "if_target_prone": True}]}}]}
+            self.assertTrue(any("if_target_prone is a hit-trigger key" in e for e in errs(doc)), on)
+        crit = {"traits": [{"id": "bad", "effect": {"kind": "on_event", "on": "crit", "effects": [
+            {"kind": "bonus_attack", "attack_id": "bite"}]}}]}
+        self.assertTrue(any("crit trigger is refused" in e for e in errs(crit)))

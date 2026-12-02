@@ -54,7 +54,7 @@
     {
       "id": "trampling_charge",
       "name": "Trampling Charge",
-      "description": "If the gorgon moves at least 20 ft. straight toward a creature and then hits it with a gore attack on the same turn, that target must succeed on a DC 16 Strength saving throw or be knocked prone. If the target is prone, the gorgon can make one attack with its hooves against it as a bonus action. (Descriptive only: the bonus-action hooves against the prone target has no prone-target gate, same as lion and tiger Pounce. \"Straight toward\" isn't checked. Hooves remains an action. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "If the gorgon moves at least 20 ft. straight toward a creature and then hits it with a gore attack on the same turn, that target must succeed on a DC 16 Strength saving throw or be knocked prone. If the target is prone, the gorgon can make one attack with its hooves against it as a bonus action."
     }
   ],
   "actions": [
@@ -90,6 +90,25 @@
           "when": [
             {
               "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
+            }
+          ]
+        },
+        {
+          "kind": "bonus_attack",
+          "attack_id": "hooves",
+          "if_target_prone": true,
+          "when": [
+            {
+              "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
               "ft": 20
             }
           ]

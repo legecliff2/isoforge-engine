@@ -55,6 +55,10 @@
           {
             "kind": "moved_at_least_ft",
             "ft": 20
+          },
+          {
+            "kind": "charged_straight",
+            "ft": 20
           }
         ],
         "effects": [
@@ -69,6 +73,11 @@
                 "condition": "prone"
               }
             ]
+          },
+          {
+            "kind": "bonus_attack",
+            "attack_id": "hooves",
+            "if_target_prone": true
           }
         ]
       }

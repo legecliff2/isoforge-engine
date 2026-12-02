@@ -94,7 +94,15 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(len(book.authored), 231)
         self.assertEqual(book.parked_expected, 4)
         self.assertEqual(len(book.parked), 4)
+        self.assertEqual(len(book.partial), 97)   # C-BF: 101 partial, four rows clear (quipper, swarm of quippers, hunter shark, giant shark)
         self.assertEqual(book.count_errors(), ())
+        partial_ids = {row.monster_id for row in book.partial}
+        for mid in ("srd51.monster.panther", "srd51.monster.tiger", "srd51.monster.saber_toothed_tiger",
+                    "srd51.monster.warhorse", "srd51.monster.elephant", "srd51.monster.triceratops",
+                    "srd51.monster.mammoth"):
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.lion", "srd51.monster.gorgon", "srd51.monster.elk", "srd51.monster.giant_elk"):
+            self.assertIn(mid, partial_ids)
 
     def test_partial_is_subset_of_authored(self):
         authored_ids = [row.monster_id for row in self.book.authored]
