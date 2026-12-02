@@ -2782,7 +2782,10 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("upside down on ceilings", trait("drider", "spider_climb")["description"])
         self.assertIn("webbing", trait("drider", "web_walker")["description"])
         self.assertNotIn("effect", trait("drider", "sunlight_sensitivity"))
-        self.assertIn("R-G13", trait("drider", "sunlight_sensitivity")["description"])
+        desc = trait("drider", "sunlight_sensitivity")["description"]
+        self.assertIn("not yet wired", desc)
+        self.assertNotIn("R-G13", desc)
+        self.assertNotIn("no light/sunlight model", desc)
         self.assertEqual(opts("drider"), {
             "longsword_x3": ["longsword", "longsword", "longsword"],
             "longsword_x2_bite": ["longsword", "longsword", "bite"],
