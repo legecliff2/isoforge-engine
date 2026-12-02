@@ -20,6 +20,10 @@ public:
     explicit SliceView(eng::render::IRenderDevice&);
     // Loads `equip_kit_root` instead. Tests pass the empty kit or the H4 fixture.
     explicit SliceView(eng::render::IRenderDevice&, std::string_view equip_kit_root);
+    // Same, with a stand-in root and clip registry. Tests pass a fixture kit.
+    // The two-argument constructor keeps the shipped stand-in root and clip file.
+    explicit SliceView(eng::render::IRenderDevice&, std::string_view equip_kit_root,
+                       std::string_view standin_root, std::string_view clip_file);
     ~SliceView();
 
     // World px of the centre of tile (x, y) at elevation 0.
