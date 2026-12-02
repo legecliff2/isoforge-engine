@@ -71,6 +71,7 @@ StandinCanvas standin_canvas(std::string_view bin) {
     if (bin == "medium") return {32, 48, 16, 47};
     if (bin == "large") return {48, 64, 24, 63};
     if (bin == "huge") return {72, 96, 36, 95};
+    if (bin == "gargantuan") return {96, 128, 48, 127};
     return {};
 }
 

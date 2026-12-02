@@ -90,7 +90,7 @@ TEST_CASE("monster@7 / character@6: identity migration leaves the body unchanged
     CHECK_FALSE(kSizeShortRuntime);
 }
 
-TEST_CASE("visual defaults: humanoid paperdoll, beast stand-in bin, huge binned, gargantuan unbinned") {
+TEST_CASE("visual defaults: humanoid paperdoll, beast stand-in bin, huge and gargantuan binned") {
     ContentLibrary lib;
     auto gob = migrate(load_json("content/packs/srd51.core/monsters/goblin.json"));
     auto wolf = migrate(load_json("content/packs/srd51.core/monsters/wolf.json"));
@@ -128,9 +128,9 @@ TEST_CASE("visual defaults: humanoid paperdoll, beast stand-in bin, huge binned,
     REQUIRE_FALSE(lib.add(garg, "monster"));
     const Archetype* ga = lib.find("test.monster.gargantuan");
     REQUIRE(ga);
-    CHECK(ga->visual.kind == VisualKind::Unbinned);
-    CHECK(ga->visual.kit.empty());
-    CHECK(ga->visual.standin_bin.empty());
+    CHECK(ga->visual.kind == VisualKind::Standin);
+    CHECK(ga->visual.standin_bin == "gargantuan");
+    CHECK(ga->visual.kit == "standin.gargantuan");
 
     Json named = wolf.data;
     named["id"] = "test.monster.namedhuge";
@@ -141,6 +141,16 @@ TEST_CASE("visual defaults: humanoid paperdoll, beast stand-in bin, huge binned,
     CHECK(nh->visual.kind == VisualKind::Standin);
     CHECK(nh->visual.standin_bin == "huge");
     CHECK(nh->visual.kit == "standin.huge");
+
+    Json named_garg = wolf.data;
+    named_garg["id"] = "test.monster.namedgarg";
+    named_garg["visual"] = Json{{"standin_bin", "gargantuan"}};
+    REQUIRE_FALSE(lib.add(named_garg, "monster"));
+    const Archetype* ng = lib.find("test.monster.namedgarg");
+    REQUIRE(ng);
+    CHECK(ng->visual.kind == VisualKind::Standin);
+    CHECK(ng->visual.standin_bin == "gargantuan");
+    CHECK(ng->visual.kit == "standin.gargantuan");
 
     Json authored = gob.data;
     authored["id"] = "test.monster.kit";
@@ -178,10 +188,10 @@ TEST_CASE("visual defaults: humanoid paperdoll, beast stand-in bin, huge binned,
     CHECK(err->find("visual.kind") != std::string::npos);
     Json bad_bin = authored;
     bad_bin["id"] = "test.monster.badbin";
-    bad_bin["visual"] = Json{{"standin_bin", "gargantuan"}};
+    bad_bin["visual"] = Json{{"standin_bin", "colossal"}};
     err = lib.add(bad_bin, "monster");
     REQUIRE(err);
-    CHECK(err->find("visual.standin_bin must be tiny, small, medium, large, or huge") != std::string::npos);
+    CHECK(err->find("visual.standin_bin must be tiny, small, medium, large, huge, or gargantuan") != std::string::npos);
 }
 
 TEST_CASE("visual is inert: Combat::hash and log_hash match with and without it") {
@@ -221,12 +231,18 @@ TEST_CASE("ContentLibrary::load reads the packed clip registry") {
     const assets::ClipRegistry* doll = lib.clip_kit("paperdoll");
     const assets::ClipRegistry* med = lib.clip_kit("standin.medium");
     const assets::ClipRegistry* huge_kit = lib.clip_kit("standin.huge");
+    const assets::ClipRegistry* garg_kit = lib.clip_kit("standin.gargantuan");
     REQUIRE(doll);
     REQUIRE(med);
     REQUIRE(huge_kit);
+    REQUIRE(garg_kit);
     CHECK(huge_kit->bin == "huge");
     CHECK(huge_kit->resolve("climb") == "walk");
     CHECK(huge_kit->resolve("hard_land") == "fall_impact");
+    CHECK(garg_kit->bin == "gargantuan");
+    CHECK(garg_kit->clips.size() == 9);
+    CHECK(garg_kit->resolve("climb") == "walk");
+    CHECK(garg_kit->resolve("hard_land") == "fall_impact");
     CHECK(doll->resolve("hard-land") == "prone_idle");
     CHECK(doll->resolve("dodge") == "guard");
     CHECK(med->resolve("climb") == "walk");
