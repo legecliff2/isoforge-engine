@@ -286,6 +286,11 @@ struct ActionRequest {
     // speed and not a second spend (move_ft is the cost). 0 = this step is not a jump. Strength, a running start,
     // and high jump are not checked (CONTENT_CONVENTIONS §38).
     uint16_t jump_ft = 0;
+    // Appended (C-CHG, CONTENT_CONVENTIONS §74). Attack only, sim fact: the feet of the longest straight final stretch of
+    // this turn's own completed Moves toward `target` (S2), 0 when none or when the attack is not the turn body's own.
+    // Rules copies it into the hit's TrigCtx::charge_ft for PredicateKind::ChargedStraight. Not part of sim's log_hash;
+    // sim re-derives it on replay.
+    uint16_t charge_straight_ft = 0;
 };
 
 enum class EventKind : uint8_t {
@@ -689,6 +694,9 @@ struct ForcedMoveQuery {
     // Appended (B11 Whelm). The walk stops on the first step whose footprint does not overlap the source.
     // The source's tiles do not block it. feet is the cap (kWhelmPushCapFt). Not hashed. Replay re-runs the step.
     bool clear_of_source = false;
+    // Appended (C-CHG, minotaur Charge; ForcedMoveSpec::then_prone). After the push, and after any fall it causes, the
+    // mover is knocked prone (untimed) when alive, not already prone and not immune, whatever feet it moved. Not hashed.
+    bool prone_after = false;
 };
 // Cover (SRD 5.1 "Cover"; VERSION_BUMP_BATCH 7.2t). Rules never interpret positions: sim answers one query per source ->
 // target pair. Half = +2 to AC and Dex saves, ThreeQuarters = +5, Total = can't be targeted directly (an area effect skips
@@ -764,10 +772,11 @@ int duplicates_left(const EncounterState&, CombatantId id);
 constexpr bool sight_perception_disadvantage(const Sight& v) {
     return (v.sense == Sense::Sight || v.sense == Sense::None) && v.obscured == Obscured::Light;
 }
-// SRD Sunlight Sensitivity: in sunlight (the creature, or its target / what it tries to perceive), disadvantage on attack
-// rolls and on sight-based Perception.
+// SRD Sunlight Sensitivity: "While in sunlight, the <monster> has disadvantage on attack rolls, as well as on Wisdom
+// (Perception) checks that rely on sight." The condition is the creature itself in sunlight (the viewer's tile). A target or
+// subject in sunlight does not count (CONTENT_CONVENTIONS §73).
 constexpr bool sunlight_disadvantage(bool sensitive, const Sight& v) {
-    return sensitive && (v.viewer_in_sunlight || v.subject_in_sunlight);
+    return sensitive && v.viewer_in_sunlight;
 }
 // Passive Perception adjustment from sight: -5 for either disadvantage (they don't stack).
 constexpr int passive_sight_penalty(const Sight& v, bool sunlight_sensitive = false) {

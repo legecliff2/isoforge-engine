@@ -47,7 +47,11 @@
     {
       "id": "keen_hearing_and_smell",
       "name": "Keen Hearing and Smell",
-      "description": "The weasel has advantage on Wisdom (Perception) checks that rely on hearing or smell."
+      "description": "The weasel has advantage on Wisdom (Perception) checks that rely on hearing or smell.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["hearing", "smell"]
+      }
     }
   ],
   "actions": [

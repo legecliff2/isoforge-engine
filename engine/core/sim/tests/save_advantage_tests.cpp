@@ -104,3 +104,30 @@ TEST_CASE("save_advantage rules: magical vs nonmagical, condition gate, cancel w
     CHECK(c.disadvantage);   // both set: the roll is normal (SRD: "you don't roll more than one d20")
     CHECK(rules5e::combine_modes(c.advantage, c.disadvantage) == rules5e::RollMode::Normal);
 }
+
+// C-CHG SF2 / SF5 (CONTENT_CONVENTIONS §74): Sure-Footed on the pack goat, giant goat and mule is
+// {save_advantage, abilities [str, dex], save_vs_conditions [prone]}: Str and Dex saves against an effect that would
+// knock it prone. Any other ability, condition, or a damage-only source gets none.
+TEST_CASE("C-CHG SF2/SF5: Sure-Footed matches Str/Dex saves against prone only") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    for (const char* id : {"srd51.monster.goat", "srd51.monster.giant_goat", "srd51.monster.mule"}) {
+        INFO(id);
+        const auto* a = lib.find(id);
+        REQUIRE(a);
+        const rules5e::Combatant& c = a->base;
+        const rules5e::SaveSource prone{false, rules5e::bit(Condition::Prone), 0};
+        CHECK(rules5e::save_trait_modes(c, Ability::Str, prone).advantage);
+        CHECK(rules5e::save_trait_modes(c, Ability::Dex, prone).advantage);
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Str, prone).disadvantage);
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Con, prone).advantage);
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Wis, prone).advantage);
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Str, rules5e::SaveSource{false, rules5e::bit(Condition::Restrained), 0}).advantage);
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Dex, rules5e::SaveSource{false, rules5e::bit(Condition::Restrained), 0}).advantage);
+        // SF5: a Dex save against a fire-damage effect that does not knock prone.
+        const rules5e::SaveSource fire{false, 0, rules5e::bit(rules5e::DamageType::Fire)};
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Dex, fire).advantage);
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Str, rules5e::SaveSource{}).advantage);
+        CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Dex, rules5e::SaveSource{true, 0, 0}).advantage);   // magical alone
+    }
+}
