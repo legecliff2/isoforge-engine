@@ -68,7 +68,11 @@
     {
       "id": "keen_sight_and_smell",
       "name": "Keen Sight and Smell",
-      "description": "The owlbear has advantage on Wisdom (Perception) checks that rely on sight or smell."
+      "description": "The owlbear has advantage on Wisdom (Perception) checks that rely on sight or smell.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["sight", "smell"]
+      }
     }
   ],
   "actions": [
