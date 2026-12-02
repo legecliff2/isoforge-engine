@@ -58,7 +58,10 @@
     {
       "id": "sunlight_sensitivity",
       "name": "Sunlight Sensitivity",
-      "description": "While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight. (Descriptive only: the engine has no light/sunlight model yet, R-G13; see docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight.",
+      "effect": {
+        "kind": "sunlight_sensitivity"
+      }
     },
     {
       "id": "pack_tactics",
