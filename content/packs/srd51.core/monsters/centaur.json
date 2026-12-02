@@ -115,6 +115,10 @@
             {
               "kind": "moved_at_least_ft",
               "ft": 30
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 30
             }
           ]
         }

@@ -67,7 +67,11 @@
     {
       "id": "keen_hearing",
       "name": "Keen Hearing",
-      "description": "The swarm has advantage on Wisdom (Perception) checks that rely on hearing."
+      "description": "The swarm has advantage on Wisdom (Perception) checks that rely on hearing.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["hearing"]
+      }
     },
     {
       "id": "swarm",

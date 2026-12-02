@@ -263,6 +263,10 @@ public:
     // Active features (UseFeature): remaining uses (255 = unlimited), and whether usable now.
     // Would stepping `mover` from `from` to `to` leave some hostile's melee reach?
     bool would_leave_reach(CombatantId mover, Vec2i from, Vec2i to) const { return leaves_reach(mover, from, to); }
+    // C-CHG (CONTENT_CONVENTIONS §74): the feet of the longest straight final stretch of this turn's completed own-turn
+    // steps by `charger` toward `target` (S2), which an Attack request by it would carry as charge_straight_ft. 0 when
+    // `charger` is not the turn body, when it changed position since its last step, or when no stretch qualifies.
+    uint16_t charge_straight_ft(CombatantId charger, CombatantId target) const;
     // Ranged attack legality from the current positions: in long range and line of sight.
     bool can_shoot(CombatantId actor, uint8_t attack_index, CombatantId target) const;
     // Would that ranged attack roll with disadvantage (long range or a hostile within 5 ft)?
@@ -615,6 +619,23 @@ private:
     // R-G12: the stamp is the TurnKey (a summon inserted before the current actor shifts turn_index, not the key).
     struct AggressiveDash { TurnKey stamp{}; CombatantId actor = 0; int free_ft = 0; };
     std::optional<AggressiveDash> aggressive_;
+    // C-CHG (CONTENT_CONVENTIONS §74): the turn body's run of completed own-turn one-tile Move steps this turn, keyed to
+    // turn_key() and the body (sim-only, not hashed; replay rebuilds it from the replayed steps). charge_begin snapshots
+    // every living creature before a step; charge_end appends the step, or resets the run on any other change of the
+    // body's anchor, footprint side or altitude (and on any forced move or teleport of it).
+    struct ChargePose {
+        Vec2i p{}; int n = 0; int alt = 0;
+        friend bool operator==(const ChargePose&, const ChargePose&) = default;
+    };
+    struct ChargeSnap { CombatantId id = 0; ChargePose pose{}; };
+    struct ChargeStep { ChargePose from{}, to{}; uint8_t dir = 0; uint8_t mode = 0; std::vector<ChargeSnap> others{}; };
+    struct ChargeTrail { TurnKey key{}; CombatantId body = 0; std::vector<ChargeStep> steps{}; };
+    ChargeTrail charge_trail_{};
+    ChargeTrail charge_before_{};   // steps unused: the key, the body and (in a single step's others) every creature now
+    std::optional<ChargePose> charge_pose(CombatantId id) const;
+    void charge_begin();
+    void charge_end(const rules5e::LoggedStep& ls, const std::vector<rules5e::Event>& evs, std::optional<Vec2i> to);
+    uint16_t charge_for_request(const rules5e::ActionRequest& req) const;
     std::map<CombatantId, std::vector<EquipmentEntry>> equipment_;   // combat-local (priced materials)
     // R-G12 summons: the content (build_summon / summon options; outlives the combat like the archetypes), the number of
     // create-time slots (the untagged per-slot hash fold covers only those), TurnStarted events so far, and whether the

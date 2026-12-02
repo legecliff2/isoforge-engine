@@ -84,6 +84,10 @@ private:
                                  EquipArtView view) const;
 };
 
+// equip_kit@1 size bins: tiny, small, medium, large, huge. Gargantuan and any
+// other name, including colossal, are not equip bins.
+bool is_equip_bin(std::string_view bin);
+
 // Horizontal mirror about `pivot_x`. That column is copied onto itself. A column
 // whose source would fall outside the image stays clear. For an even width and
 // pivot w/2 this is the stand-in hflip_pivot (clear column 0, pivot stays).

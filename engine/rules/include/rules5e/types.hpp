@@ -364,6 +364,9 @@ enum class PredicateKind : uint8_t {
     // appended (7.2zb, T&C Open Hand Technique): the hit comes from the compiled bonus attack whose BonusAttack::id is `mask`
     // (Flurry of Blows: spell_id_of("<archetype>#bonus#flurry_of_blows")). False for every other attack and outside hits.
     AttackFromFeature,
+    // appended (C-CHG, CONTENT_CONVENTIONS §74): the hit is the turn body's own attack after a straight final stretch toward
+    // the creature hit of at least `a` feet (sim's ActionRequest::charge_straight_ft). The stretch fact beside MovedAtLeastFt.
+    ChargedStraight,
 };
 enum class WeaponIs : uint8_t { Melee, Ranged, Finesse, FinesseOrRanged };
 struct Predicate { PredicateKind kind = PredicateKind::NotCrit; int16_t a = 0, b = 0; uint32_t mask = 0; };
@@ -826,7 +829,7 @@ struct Combatant {
     // appended (vision 7.2x; static content, not folded): senses, in feet (0 = none). Rules derive can_see / perceives from
     // these, Blinded / Deafened and sim's per-pair SightFacts (per-tile light from any source; LIGHTING.md).
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
-    bool sunlight_sensitive = false;   // SRD Sunlight Sensitivity (drow, kobold...)
+    bool sunlight_sensitive = false;   // SRD Sunlight Sensitivity (kobold, wight)
     std::vector<SaveAdvantage> save_advantages;   // appended (7.2z, static content, not folded): Danger Sense
     // appended (7.2za, static content, not folded): Jack of All Trades. Bit 0: half the proficiency bonus (rounded down) on
     // ability checks without proficiency; bit 1: on initiative.

@@ -1165,6 +1165,29 @@ class InnateInvisibility(unittest.TestCase):
         self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
 
 
+class SunlightSensitivity(unittest.TestCase):
+    """SUN: monster@5 trait sunlight_sensitivity. No parameters. A second declaration warns."""
+
+    def doc(self, schema="monster@5", effects=None):
+        if effects is None:
+            effects = [{"kind": "sunlight_sensitivity"}]
+        return {"$schema": schema, "id": "t.kobold",
+                "traits": [{"id": f"sun_{i}", "name": "Sunlight Sensitivity", "description": "x", "effect": e}
+                           for i, e in enumerate(effects)]}
+
+    def test_ok_and_refusals(self):
+        self.assertEqual(checks_v4.check_sunlight_sensitivity(self.doc(), "monster@5"), ([], []))
+        errs, warns = checks_v4.check_sunlight_sensitivity(
+            self.doc(effects=[{"kind": "sunlight_sensitivity"}, {"kind": "sunlight_sensitivity"}]), "monster@6")
+        self.assertEqual(errs, [])
+        self.assertTrue(any("duplicate sunlight_sensitivity" in w for w in warns), warns)
+        errs, _ = checks_v4.check_sunlight_sensitivity(self.doc("monster@4"), "monster@4")
+        self.assertTrue(any("needs a monster@5 file" in e for e in errs), errs)
+        errs, _ = checks_v4.check_sunlight_sensitivity(
+            self.doc(effects=[{"kind": "sunlight_sensitivity", "note": 1}]), "monster@5")
+        self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
+
+
 class HorrificAppearance(unittest.TestCase):
     """B15: monster@5 trait horrific_appearance. An identical second declaration warns."""
 
