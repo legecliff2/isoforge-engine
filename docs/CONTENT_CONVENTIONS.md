@@ -2305,3 +2305,39 @@ Limitations (not approximated):
 * **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
 
 `srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 231 authored and 4 deferred.
+
+## 74. Charge, "straight toward" (`charged_straight`; `forced_move` `up_to` / `then_prone`; Sure-Footed)
+
+Contract: C-CHG v1.0 (`/workspace/contracts/c-chg-charge-straight-toward-v1.0.md`).
+
+SRD 5.1 Charge: "If the \<creature\> moves at least N feet straight toward a target and then hits it with a \<named\> attack on the same turn, …" N is 20 feet on boar, goat, giant goat, giant sea horse, giant boar, rhinoceros, elk and giant elk; 30 feet on the centaur (pike only, extra 3d6 piercing, no save); 10 feet on the minotaur and the minotaur skeleton (gore only). The print and the a6212be wording differ only in typography ("feet" / "ft.") except for Giant Sea Horse, whose print reads "It the target" (p.379). Pack descriptions are not rewritten in this section.
+
+`moved_at_least_ft` is still VERSION_BUMP_BATCH Q4: `TurnBudget::moved_ft` of the owner's own turn, `5 × move_tiles`, completed Moves only; it does not check direction. `charged_straight` (`{kind, ft}`, `ft` required and equal to the row's `moved_at_least_ft`) is the sim-derived fact that the **final stretch** of the turn's completed own-turn steps, of at least `ft` feet and ending at the attack tile, was a **Chebyshev-shortest path toward the creature hit**: every step strictly closes the planar footprint `rect_distance` to that creature's footprint as it stood at the start of the stretch, by exactly one tile, and the steps use at most two directions that are adjacent on the compass. **That is a shortest path, not a geometric straight line:** one 45° kink or an interleaving of two adjacent directions is accepted; a sideways step, a detour, or two non-adjacent directions is not. Diagonals are 5 ft (this is not 5/10/5). The same creature must still be in reach when the attack hits. Swim, jump and Dash tiles on completed own-turn Moves count; difficult terrain changes cost, not distance. **Any forced move, teleport, fall, size or footprint change, or vertical Move between the steps, including a shove after the last step, resets the stretch.** (Change Shape MERGE keeps the couatl's own size, §60, so taking a Large beast form does not change its footprint.) The fact is a derived, unhashed field on the Attack request (`ActionRequest::charge_straight_ft`, copied to the trigger context), re-derived from the replayed Moves; no new `EventKind`, no new hash tag, `kSimEventSchemaVersion` stays 14. An opportunity or readied attack off the owner's turn, or a reaction-depth attack, reads 0. **`charged_straight` is valid only on hit triggers and hit-time modifiers** (a melee `on_event` on `hit`, an attack-scoped `on_hit`, and the attack-roll and damage modifier contexts of that same attack); every other trigger context (`damage_dealt`, `reduce_to_zero`, any other event) does not carry the fact, reads 0 and never holds, so do not author it there. Both predicates appear in the same `when` list, for a trait-level melee `on_event` and for an attack-scoped `on_hit`.
+
+```json
+"when": [
+  { "kind": "weapon", "is": "melee" },
+  { "kind": "moved_at_least_ft", "ft": 20 },
+  { "kind": "charged_straight", "ft": 20 }
+]
+```
+
+The minotaur and minotaur skeleton failed-save clause is one DC 14 Strength save on an extended common@2 `forced_move` rider: `mode: push`, `feet: 10`, `up_to: true`, `then_prone: true`. On a failure the target is pushed up to 10 feet away and then knocked prone where it ends (`finalize_forced`: a new step after the push's `Moved` and after any fall it caused via `land_fall`; the existing `prone_if_blocked` step is unchanged). A 0-foot push still knocks prone; a creature immune to prone is pushed only; one already prone (or knocked prone by the landing) gets no second `ConditionAdded`; a creature the fall killed gets none. The rider's save reports prone to `SaveSource`, so save traits keyed to prone apply. `then_prone` needs a `save` (load error `forced_move: then_prone needs a save`); both keys are booleans. **The push is always the full 10 feet (or to the last free tile): the caller cannot choose a shorter push (`forced_feet` is not this action). That is a declared product call, not a partial (as Whirlwind, §40).** Open Hand riders without `up_to` / `then_prone` are unchanged.
+
+```json
+{ "kind": "forced_move", "save": { "ability": "str", "dc": 14 }, "mode": "push", "feet": 10,
+  "up_to": true, "then_prone": true,
+  "when": [ { "kind": "moved_at_least_ft", "ft": 10 }, { "kind": "charged_straight", "ft": 10 } ] }
+```
+
+Sure-Footed (SRD 5.1 print, goat p.381 and giant goat p.376, the same sentence including "The goat"; the mule p.384 prints it with "The mule" in place of "The goat"):
+
+"Sure-Footed. The goat has advantage on Strength and Dexterity saving throws made against effects that would knock it prone."
+
+Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex], save_vs_conditions: [prone]}`; the Charge riders and Whirlwind report prone to the save, so it applies exactly as printed.
+
+```json
+{ "kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"] }
+```
+
+Elk and giant elk take the same Charge conjunct on the ram's `on_hit`; their hooves "one prone creature" gate is still description only. Trampling Charge, Pounce, wereboar, weretiger and the unicorn print a "straight toward" clause and still use `moved_at_least_ft` alone; they are not this section. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.

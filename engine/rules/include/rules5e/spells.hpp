@@ -96,6 +96,7 @@ struct ForcedMoveSpec {
     bool     up_to = false;
     int8_t   max_size = -1;
     bool     provokes_oa = false;
+    bool     then_prone = false;   // appended (C-CHG): common@2 forced_move rider only; ForcedMoveQuery::prone_after
 };
 // R-G9 self-teleport (Misty Step 30, blink dog 40). Companions (Dimension Door) and the occupied-destination damage are deferred.
 struct TeleportSpec {

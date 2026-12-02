@@ -413,7 +413,8 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((rl["on"], rl["when"]), ("drop_to_zero", [{"kind": "damage_at_most", "amount": 7}]))
         self.assertEqual((rl["usage"], rl["effects"]), ({"kind": "per_rest", "uses": 1, "rest": "short"}, [{"kind": "set_hp", "value": 1}]))
         ch = eff("boar", "charge")
-        self.assertIn({"kind": "moved_at_least_ft", "ft": 20}, ch["when"])
+        self.assertEqual(ch["when"], [{"kind": "weapon", "is": "melee"}, {"kind": "moved_at_least_ft", "ft": 20},
+                                      {"kind": "charged_straight", "ft": 20}])   # C-CHG §74: the straight stretch beside the turn total
         self.assertEqual(ch["effects"][1], {"kind": "save_condition", "save": {"ability": "str", "dc": 11}, "apply": [{"condition": "prone"}]})
         # sim #170: ghoul claws (rider when[]: undead and elves exempt; a half-elf race has no "elf" tag), giant spider Web
         claws = {a["id"]: a for a in load("ghoul")["actions"]}["claws"]["on_hit"]
@@ -464,8 +465,8 @@ class MonsterTable(unittest.TestCase):
         goat = {t["id"]: t for t in load("goat")["traits"]}
         self.assertEqual(goat["charge"]["effect"]["effects"][1], {"kind": "save_condition", "save": {"ability": "str", "dc": 10}, "apply": [{"condition": "prone"}]})
         self.assertEqual(load("giant-fire-beetle")["emits_light"], {"bright_ft": 10, "dim_ft": 10})
-        # partial, description only: Sure-Footed, Brave, Leadership, Shriek, Blood Frenzy, Mimicry. Flyby is live (id-only trait; the no-effect asserts below still hold).
-        self.assertNotIn("effect", goat["sure_footed"])
+        # partial, description only: Brave, Leadership, Shriek, Blood Frenzy, Mimicry. Flyby is live (id-only trait; the no-effect asserts below still hold).
+        self.assertEqual(goat["sure_footed"]["effect"], {"kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"]})   # C-CHG §7.3 (Q13)
         for idx in ("knight", "gladiator"):
             self.assertNotIn("effect", {t["id"]: t for t in load(idx)["traits"]}["brave"])
         self.assertNotIn("effect", {t["id"]: t for t in load("owl")["traits"]}["flyby"])
@@ -506,7 +507,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(gl["shield_bash"]["on_hit"], [{"kind": "save_condition", "save": {"ability": "str", "dc": 15}, "apply": [{"condition": "prone", "max_size": "medium"}]}])
         self.assertEqual(gl["spear_thrown"]["damage_override"]["dice"], "2d6+4")
         self.assertEqual({t["id"]: t for t in load("gladiator")["traits"]}["brute"]["effect"], {"kind": "weapon_extra_dice", "dice": 1, "melee_only": True})
-        self.assertNotIn("effect", {t["id"]: t for t in load("mule")["traits"]}["sure_footed"])
+        self.assertEqual({t["id"]: t for t in load("mule")["traits"]}["sure_footed"]["effect"], {"kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"]})   # C-CHG §7.3 (Q14)
         # Mule: approved attack_bonus override, printed +2 over the derived +4 (DEVIATIONS)
         self.assertEqual({a["id"]: a for a in load("mule")["actions"]}["hooves"]["attack_bonus"]["value"], 2)
         self.assertEqual({a["id"]: a for a in load("knight")["actions"]}["leadership"]["kind"], "special")
@@ -540,9 +541,9 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("effect", trait("elk", "charge"))
         self.assertEqual(act("elk", "ram")["on_hit"], [
             {"kind": "extra_damage", "damage": [{"dice": "2d6", "type": "bludgeoning"}],
-             "when": [{"kind": "moved_at_least_ft", "ft": 20}]},
+             "when": [{"kind": "moved_at_least_ft", "ft": 20}, {"kind": "charged_straight", "ft": 20}]},
             {"kind": "save_condition", "save": {"ability": "str", "dc": 13}, "apply": [{"condition": "prone"}],
-             "when": [{"kind": "moved_at_least_ft", "ft": 20}]}])
+             "when": [{"kind": "moved_at_least_ft", "ft": 20}, {"kind": "charged_straight", "ft": 20}]}])
         hooves = act("elk", "hooves")
         self.assertNotIn("on_hit", hooves)
         self.assertNotIn("target_requires_any", hooves)
@@ -797,16 +798,17 @@ class MonsterTable(unittest.TestCase):
             return {a["id"]: a for a in load(idx)["actions"]}[aid]
 
         when = [{"kind": "weapon", "is": "melee"}, {"kind": "moved_at_least_ft", "ft": 20}]
+        charge_when = when + [{"kind": "charged_straight", "ft": 20}]   # C-CHG §74: Charge only; Trampling Charge keeps `when`
         goat = trait("giant-goat", "charge")["effect"]
-        self.assertEqual((goat["kind"], goat["on"], goat["limit"], goat["when"]), ("on_event", "hit", "once_per_turn", when))
+        self.assertEqual((goat["kind"], goat["on"], goat["limit"], goat["when"]), ("on_event", "hit", "once_per_turn", charge_when))
         self.assertEqual(goat["effects"], [
             {"kind": "extra_damage", "damage": [{"dice": "2d4", "type": "bludgeoning"}]},
             {"kind": "save_condition", "save": {"ability": "str", "dc": 13}, "apply": [{"condition": "prone"}]}])
-        self.assertNotIn("effect", trait("giant-goat", "sure_footed"))
+        self.assertEqual(trait("giant-goat", "sure_footed")["effect"], {"kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"]})   # C-CHG §7.3 (Q13)
         self.assertEqual(act("giant-goat", "ram")["natural"], {"dice": "2d4", "ability": "str"})
         self.assertNotIn("on_hit", act("giant-goat", "ram"))
         sea = trait("giant-sea-horse", "charge")["effect"]
-        self.assertEqual((sea["kind"], sea["on"], sea["limit"], sea["when"]), ("on_event", "hit", "once_per_turn", when))
+        self.assertEqual((sea["kind"], sea["on"], sea["limit"], sea["when"]), ("on_event", "hit", "once_per_turn", charge_when))
         self.assertEqual(sea["effects"], [
             {"kind": "extra_damage", "damage": [{"dice": "2d6", "type": "bludgeoning"}]},
             {"kind": "save_condition", "save": {"ability": "str", "dc": 11}, "apply": [{"condition": "prone"}]}])
@@ -1202,7 +1204,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((pike["to_hit"], pike["reach"]), (6, 10))
         self.assertEqual(pike["damage"], [{"dice": "1d10+4", "type": "piercing"}])
         self.assertEqual(pike["on_hit"], [{"kind": "extra_damage", "damage": [{"dice": "3d6", "type": "piercing"}],
-                                           "when": [{"kind": "moved_at_least_ft", "ft": 30}]}])
+                                           "when": [{"kind": "moved_at_least_ft", "ft": 30}, {"kind": "charged_straight", "ft": 30}]}])
         self.assertNotIn("save_condition", json.dumps(pike))
         self.assertNotIn("prone", json.dumps(pike))
         self.assertNotIn("on_hit", act("centaur", "hooves"))
@@ -1281,13 +1283,13 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("pushed up to 10 feet", trait("minotaur-skeleton", "charge")["description"])
         gore = act("minotaur-skeleton", "gore")
         self.assertEqual(gore["natural"], {"dice": "2d8", "ability": "str"})
-        self.assertEqual(gore["on_hit"], [
-            {"kind": "extra_damage", "damage": [{"dice": "2d8", "type": "piercing"}],
-             "when": [{"kind": "moved_at_least_ft", "ft": 10}]},
-            {"kind": "save_condition", "save": {"ability": "str", "dc": 14},
-             "apply": [{"condition": "prone"}], "when": [{"kind": "moved_at_least_ft", "ft": 10}]},
+        charge10 = [{"kind": "moved_at_least_ft", "ft": 10}, {"kind": "charged_straight", "ft": 10}]
+        self.assertEqual(gore["on_hit"], [   # C-CHG §7.1.3: one Str save, pushed up to 10 ft and then knocked prone
+            {"kind": "extra_damage", "damage": [{"dice": "2d8", "type": "piercing"}], "when": charge10},
+            {"kind": "forced_move", "save": {"ability": "str", "dc": 14}, "mode": "push", "feet": 10,
+             "up_to": True, "then_prone": True, "when": charge10},
         ])
-        self.assertNotIn("forced_move", json.dumps(sk))
+        self.assertNotIn("save_condition", json.dumps(gore))
 
     def test_cr2_batch_i(self):
         # CR 2 batch I. Polar bear is the brown-bear multiattack (printed +7 derives; Keen Smell wired as keen_senses;
@@ -1302,8 +1304,9 @@ class MonsterTable(unittest.TestCase):
         def act(idx, aid):
             return {a["id"]: a for a in load(idx)["actions"]}[aid]
 
-        when = [{"kind": "weapon", "is": "melee"}, {"kind": "moved_at_least_ft", "ft": 20}]
+        when = [{"kind": "weapon", "is": "melee"}, {"kind": "moved_at_least_ft", "ft": 20}, {"kind": "charged_straight", "ft": 20}]
         moved = [{"kind": "moved_at_least_ft", "ft": 20}]
+        charge_moved = moved + [{"kind": "charged_straight", "ft": 20}]   # C-CHG §74: the giant elk ram; Pounce keeps `moved`
 
         bear = load("polar-bear")
         self.assertEqual(bear["speed"], {"walk": 40, "swim": 30})
@@ -1342,8 +1345,8 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(ram["natural"], {"dice": "2d6", "ability": "str"})
         self.assertEqual((ram["to_hit"], ram["reach"]), (6, 10))
         self.assertEqual(ram["on_hit"], [
-            {"kind": "extra_damage", "damage": [{"dice": "2d6", "type": "bludgeoning"}], "when": moved},
-            {"kind": "save_condition", "save": {"ability": "str", "dc": 14}, "apply": [{"condition": "prone"}], "when": moved}])
+            {"kind": "extra_damage", "damage": [{"dice": "2d6", "type": "bludgeoning"}], "when": charge_moved},
+            {"kind": "save_condition", "save": {"ability": "str", "dc": 14}, "apply": [{"condition": "prone"}], "when": charge_moved}])
         hooves = act("giant-elk", "hooves")
         self.assertEqual(hooves["natural"], {"dice": "4d8", "ability": "str"})
         self.assertEqual((hooves["to_hit"], hooves["reach"]), (6, 5))
@@ -1662,7 +1665,7 @@ class MonsterTable(unittest.TestCase):
             return {o["id"]: o["attacks"] for t in load(idx)["traits"] if t.get("effect", {}).get("kind") == "multiattack"
                     for o in t["effect"]["options"]}
 
-        moved = [{"kind": "moved_at_least_ft", "ft": 10}]
+        moved = [{"kind": "moved_at_least_ft", "ft": 10}, {"kind": "charged_straight", "ft": 10}]   # C-CHG §74
 
         scorp = load("giant-scorpion")
         self.assertEqual((scorp["size"], scorp["type"], scorp["hands"]), ("large", "beast", 0))
@@ -1720,10 +1723,10 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(gore["on_hit"], act("minotaur-skeleton", "gore")["on_hit"])
         self.assertEqual(gore["on_hit"], [
             {"kind": "extra_damage", "damage": [{"dice": "2d8", "type": "piercing"}], "when": moved},
-            {"kind": "save_condition", "save": {"ability": "str", "dc": 14},
-             "apply": [{"condition": "prone"}], "when": moved},
+            {"kind": "forced_move", "save": {"ability": "str", "dc": 14}, "mode": "push", "feet": 10,
+             "up_to": True, "then_prone": True, "when": moved},
         ])
-        self.assertNotIn("forced_move", json.dumps(mino))
+        self.assertNotIn("save_condition", json.dumps(gore))
 
         hound = load("hell-hound")
         self.assertEqual((hound["size"], hound["type"]), ("medium", "fiend"))
@@ -5211,6 +5214,84 @@ class MonsterTable(unittest.TestCase):
     def test_goblin_untouched(self):
         g = json.loads((PACK / "monsters/goblin.json").read_text(encoding="utf-8"))
         self.assertEqual((g["$schema"], g["id"]), ("monster@3", "srd51.monster.goblin"))
+
+
+# C-CHG (CONTENT_CONVENTIONS §74): the eleven Charge rows and the `ft` of their charged_straight conjunct.
+CHARGE_STRAIGHT_ROWS = {"boar": 20, "goat": 20, "giant_goat": 20, "giant_sea_horse": 20, "giant_boar": 20, "rhinoceros": 20,
+                        "elk": 20, "giant_elk": 20, "centaur": 30, "minotaur_skeleton": 10, "minotaur": 10}
+
+
+def _when_lists(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "when" and isinstance(v, list):
+                yield v
+            else:
+                yield from _when_lists(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _when_lists(v)
+
+
+class ChargeStraight(unittest.TestCase):
+    """C-CHG test 27: the charged_straight lint over every monster document, and its common@2 schema arms."""
+
+    def test_lint_ft_equals_moved_at_least_ft(self):
+        seen = {}
+        for f in sorted((PACK / "monsters").glob("*.json")):
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            for when in _when_lists(doc):
+                cs = [p for p in when if isinstance(p, dict) and p.get("kind") == "charged_straight"]
+                if not cs:
+                    continue
+                moved = [p for p in when if isinstance(p, dict) and p.get("kind") == "moved_at_least_ft"]
+                self.assertEqual(len(cs), 1, f.stem)
+                self.assertEqual(len(moved), 1, f"{f.stem}: charged_straight without moved_at_least_ft in the same when")
+                self.assertEqual(set(cs[0]), {"kind", "ft"}, f.stem)
+                self.assertEqual(cs[0]["ft"], moved[0]["ft"], f"{f.stem}: charged_straight.ft != moved_at_least_ft.ft")
+                seen.setdefault(f.stem, set()).add(cs[0]["ft"])
+        self.assertEqual(seen, {k: {v} for k, v in CHARGE_STRAIGHT_ROWS.items()})
+        # Pounce, Trampling Charge and the lycanthropes keep moved_at_least_ft alone (not this section).
+        for idx in ("lion", "tiger", "panther", "saber_toothed_tiger", "warhorse", "elephant", "mammoth", "triceratops",
+                    "gorgon", "wereboar", "weretiger"):
+            self.assertNotIn("charged_straight", (PACK / "monsters" / f"{idx}.json").read_text(encoding="utf-8"), idx)
+        # Elk and giant elk: both ram riders carry it, the hooves nothing.
+        for idx in ("elk", "giant_elk"):
+            acts = {a["id"]: a for a in json.loads((PACK / "monsters" / f"{idx}.json").read_text(encoding="utf-8"))["actions"]}
+            self.assertEqual([[p["kind"] for p in r["when"]] for r in acts["ram"]["on_hit"]],
+                             [["moved_at_least_ft", "charged_straight"]] * 2)
+            self.assertNotIn("charged_straight", json.dumps(acts["hooves"]))
+
+    def _validator(self, ref):
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent))
+        import v4_helpers as h
+        from jsonschema import Draft202012Validator
+        reg, _ = h.registry()
+        return Draft202012Validator({"$ref": "https://isoforge.dev/schemas/common/v2.schema.json#/$defs/" + ref}, registry=reg)
+
+    def test_predicate_arm(self):
+        v = self._validator("predicate")
+        self.assertTrue(v.is_valid({"kind": "charged_straight", "ft": 20}))
+        self.assertTrue(v.is_valid({"kind": "moved_at_least_ft", "ft": 20}))   # test 28: the sibling is unchanged
+        for bad in ({"kind": "charged_straight"}, {"kind": "charged_straight", "ft": 7}, {"kind": "charged_straight", "ft": 0},
+                    {"kind": "charged_straight", "ft": 20, "target": "any"}, {"kind": "charged_straight", "ft": 20, "is": "melee"}):
+            self.assertFalse(v.is_valid(bad), bad)
+
+    def test_forced_move_rider_arm(self):
+        v = self._validator("rider")
+        save = {"ability": "str", "dc": 14}
+        mino = {"kind": "forced_move", "save": save, "mode": "push", "feet": 10, "up_to": True, "then_prone": True,
+                "when": [{"kind": "moved_at_least_ft", "ft": 10}, {"kind": "charged_straight", "ft": 10}]}
+        self.assertTrue(v.is_valid(mino))
+        self.assertTrue(v.is_valid({"kind": "forced_move", "save": save, "mode": "push", "feet": 15}))   # Open Hand (test 29)
+        self.assertTrue(v.is_valid({"kind": "forced_move", "mode": "push", "feet": 10, "up_to": True}))
+        self.assertTrue(v.is_valid({"kind": "forced_move", "mode": "push", "feet": 10, "then_prone": False}))
+        no_save = {k: x for k, x in mino.items() if k != "save"}
+        self.assertFalse(v.is_valid(no_save))   # then_prone needs a save
+        self.assertFalse(v.is_valid({**mino, "apply": [{"condition": "prone"}]}))   # v0.2's apply[] is not a key
+        self.assertFalse(v.is_valid({**mino, "then_prone": 1}))
+        self.assertFalse(v.is_valid({**mino, "up_to": "yes"}))
 
 
 if __name__ == "__main__":

@@ -76,6 +76,10 @@
             {
               "kind": "moved_at_least_ft",
               "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
             }
           ]
         },
@@ -93,6 +97,10 @@
           "when": [
             {
               "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
               "ft": 20
             }
           ]
