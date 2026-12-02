@@ -2402,7 +2402,7 @@ No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSi
 
 Limitations (not approximated):
 
-* **Forms.** Roll traits travel with a form's stats: `put_stats` copies `FormStats::roll_traits` onto the combatant (`encounter.cpp` ~9339), Wild Shape appends the beast's to its own (~9367), and a Change Shape form takes the roll traits of the creature it is built from (`combat.cpp` ~4045). A form that carries these roll traits therefore applies Blood Frenzy. None of the five monsters changes shape.
+* **Forms.** Roll traits travel with a form's stats: `put_stats` copies `FormStats::roll_traits` onto the combatant (`engine/rules/src/encounter.cpp` ~9339), Wild Shape appends the beast's to its own (~9367), and a Change Shape form takes the roll traits of the creature it is built from (`combat.cpp` ~4045). A form that carries these roll traits therefore applies Blood Frenzy. None of the five monsters changes shape.
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
 
 `srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 231 authored and 4 deferred. Derived partials are 97 (101 on main before this section clears quipper, swarm of quippers, hunter shark and giant shark).

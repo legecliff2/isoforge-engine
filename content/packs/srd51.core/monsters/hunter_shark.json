@@ -39,7 +39,7 @@
     "perception": 2
   },
   "senses": {
-    "darkvision": 30,
+    "blindsight": 30,
     "passive_perception": 12
   },
   "languages": [],
