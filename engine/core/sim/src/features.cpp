@@ -989,6 +989,28 @@ std::optional<std::string> apply_pack_tactics(Archetype& a, const FeatureDecl&, 
     return std::nullopt;
 }
 
+// blood_frenzy {} (CONTENT_CONVENTIONS §78; SRD 5.1 quipper, sahuagin, swarm of quippers, hunter shark, giant shark):
+// advantage on melee attack rolls against any creature that doesn't have all its hit points. Fills the rules5e roll trait
+// {Attack, Advantage, kWhenTargetDamaged | kWhenMeleeAttack}; rules compares hp to effective_hp_max (temporary hit points
+// do not count) and has no creature-type filter. Open kind (live at @3 and above, like pack_tactics). No fields; refused on
+// a character. A second declaration adds nothing. Static data, not state: no hash tag.
+std::optional<std::string> apply_blood_frenzy(Archetype& a, const FeatureDecl& f, uint32_t, const FeatureBuildCtx&) {
+    if (a.schema_type != "monster") return f.id + ": blood_frenzy: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind")
+            return f.id + ": blood_frenzy: unknown key '" + it.key() + "'";
+    rules5e::RollTrait t{};
+    t.roll = rules5e::TraitRoll::Attack;
+    t.mode = rules5e::RollMode::Advantage;
+    t.when = uint16_t(rules5e::kWhenTargetDamaged | rules5e::kWhenMeleeAttack);
+    for (const rules5e::RollTrait& have : a.base.roll_traits)
+        if (have.roll == t.roll && have.mode == t.mode && have.when == t.when && have.target_conditions == 0 &&
+            have.target_types == 0)
+            return std::nullopt;
+    a.base.roll_traits.push_back(t);
+    return std::nullopt;
+}
+
 // R-G12 transforms (VERSION_BUMP_BATCH 7.2q hand-off, sim side; docs/proposals/SUMMONS_TRANSFORMS.md). Keys exactly as
 // common@2 $defs/wild_shape_effect / shapechanger_effect (#163); any other key is a load error ("unknown key", like the
 // rules polymorph loader), so the old sim-only keys (uses, recharge, ai, max_cr_by_level[].cr, forms[].speed_walk) and a
@@ -1801,6 +1823,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("aggressive", {apply_aggressive});
     r.add_hook("reckless_attack", {apply_reckless_attack});
     r.add_hook("pack_tactics", {apply_pack_tactics});
+    r.add_hook("blood_frenzy", {apply_blood_frenzy});   // open kind (CONTENT_CONVENTIONS §78): monsters only, gated in the hook
     r.add_hook("metamagic", {apply_metamagic});
     r.add_hook("font_of_magic", {apply_font_of_magic});
     r.add_hook("sculpt_spells", {apply_sculpt_spells});

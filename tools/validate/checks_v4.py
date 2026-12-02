@@ -34,9 +34,11 @@ OPEN_EFFECT_KINDS_RG7 = frozenset({"reroll_ones", "great_weapon_fighting", "evas
                                    # 7.2n (sim #148): Arcane Recovery / Natural Recovery {class, max_slot_level, uses}
                                    "slot_recovery",
                                    # 7.2o (sim #152): Font of Magic {pool}, the sorcery-point pool without Metamagic
-                                   "font_of_magic"})
+                                   "font_of_magic",
+                                   # CONTENT_CONVENTIONS §78: SRD Blood Frenzy; no fields, monsters only, a duplicate adds nothing (warned)
+                                   "blood_frenzy"})
 # Open kinds whose second declaration in one document adds nothing (the sim dedupes): the validator warns.
-NO_STACK_EFFECT_KINDS = frozenset({"pack_tactics", "aggressive", "reckless_attack", "sculpt_spells"})
+NO_STACK_EFFECT_KINDS = frozenset({"pack_tactics", "aggressive", "reckless_attack", "sculpt_spells", "blood_frenzy"})
 # R-G14 (sim #143, features.cpp apply_metamagic kNames): the metamagic options, in rules5e kMeta* bit order.
 METAMAGIC_OPTIONS = ("careful", "distant", "empowered", "extended", "heightened", "quickened", "subtle", "twinned")
 # The kinds @4 adds; also the frozen literal list of the 3 -> 4 migration (VERSION_BUMP_BATCH 8.2 step 4).
@@ -1927,6 +1929,27 @@ def check_sunlight_sensitivity(doc: dict, tag: str) -> tuple[list[str], list[str
         else:
             seen = True
     return errs, warns
+
+
+BLOOD_FRENZY_KEYS = frozenset({"kind"})
+
+
+def check_blood_frenzy(doc: dict, tag: str) -> tuple[list[str], list[str]]:
+    """Blood Frenzy (CONTENT_CONVENTIONS §78; sim features.cpp apply_blood_frenzy). An open kind (live at @3 and above, like
+    pack_tactics). The loader's refusals as errors: a character document, and any key other than `kind`. The duplicate
+    warning is the shared NO_STACK_EFFECT_KINDS one."""
+    errs: list[str] = []
+    for path, _owner, eff in live_effects(doc):
+        if eff.get("kind") != "blood_frenzy":
+            continue
+        did = f"{path}: {doc.get('id', '?')}"
+        if not tag.startswith("monster@"):
+            errs.append(f"{did}: blood_frenzy: only valid on monsters")
+            continue
+        extra = sorted(k for k in eff if k not in BLOOD_FRENZY_KEYS)
+        if extra:
+            errs.append(f"{did}: blood_frenzy: unknown key '{extra[0]}'")
+    return errs, []
 
 
 HORRIFIC_KEYS = frozenset({"kind", "radius_ft", "save", "immunity_hours"})
