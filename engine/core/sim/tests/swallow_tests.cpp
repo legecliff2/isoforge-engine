@@ -393,34 +393,120 @@ TEST_CASE("TP2 invariants: schema 14, 0xEC free, wyrmling digest, pool 42") {
     CHECK(pool->forms.size() == 42);
 }
 
+TEST_CASE("toad and frog Swallow compile as the bite variant: size, one, acid, exit_ft 5, no regurgitate") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    const struct {
+        const char* id;
+        int to_hit;
+        int dice_count;
+        int dice_sides;
+        int dice_bonus;
+        int extra;
+        rules5e::Size cap;
+        int acid_count;
+        int acid_sides;
+    } rows[] = {
+        {"srd51.monster.giant_toad", 4, 1, 10, 2, 1, rules5e::Size::Medium, 3, 6},
+        {"srd51.monster.giant_frog", 3, 1, 6, 1, 0, rules5e::Size::Small, 2, 4},
+    };
+    for (const auto& row : rows) {
+        const Archetype* a = lib.find(row.id);
+        REQUIRE(a);
+        const auto& c = a->base;
+        const int bite = index_of(c, "bite"), swallow = index_of(c, "swallow");
+        REQUIRE(bite >= 0);
+        REQUIRE(swallow >= 0);
+        CHECK(c.attacks[swallow].to_hit == row.to_hit);
+        CHECK(c.attacks[swallow].to_hit == c.attacks[bite].to_hit);
+        CHECK(c.attacks[swallow].damage.count == row.dice_count);
+        CHECK(c.attacks[swallow].damage.sides == row.dice_sides);
+        CHECK(c.attacks[swallow].damage.bonus == row.dice_bonus);
+        CHECK(c.attacks[swallow].damage.count == c.attacks[bite].damage.count);
+        CHECK(c.attacks[swallow].type == rules5e::DamageType::Piercing);
+        CHECK(c.attacks[swallow].reach_or_range_ft == 5);
+        CHECK_FALSE(c.attacks[swallow].ranged);
+        CHECK(c.attacks[swallow].extra_damage.size() == std::size_t(row.extra));
+        if (row.extra == 1) {
+            CHECK(c.attacks[swallow].extra_damage[0].dice.count == 1);
+            CHECK(c.attacks[swallow].extra_damage[0].dice.sides == 10);
+            CHECK(c.attacks[swallow].extra_damage[0].type == rules5e::DamageType::Poison);
+        }
+        CHECK(c.attacks[swallow].target_requires_any == rules5e::kTargetGateGrappledBySelf);
+        CHECK(c.attacks[swallow].target_max_size == int8_t(row.cap));
+        CHECK(c.attacks[bite].target_max_size == -1);
+        CHECK(a->grapple_on_hit.count(uint8_t(bite)) == 1);
+        CHECK(a->grapple_on_hit.count(uint8_t(swallow)) == 0);
+        const rules5e::SpellDef* rider = nullptr;
+        for (uint32_t id : a->trigger_spell_ids) {
+            const auto* d = lib.spells()->find(id);
+            if (d && d->contain == 2) rider = d;
+        }
+        REQUIRE(rider);
+        CHECK(rider->kind == rules5e::SpellEffectKind::ApplyCondition);
+        CHECK(rider->condition == Condition::Restrained);
+        CHECK(rider->contain_dice.count == row.acid_count);
+        CHECK(rider->contain_dice.sides == row.acid_sides);
+        CHECK(rider->contain_damage_type == rules5e::DamageType::Acid);
+        CHECK_FALSE(rider->contain_unlimited);
+        CHECK(rider->regurgitate_dc == 0);
+        CHECK_FALSE(rider->regurgitate_all);
+        CHECK(rider->contain_exit_ft == 5);
+        CHECK(rider->contain_ends_grapple);
+    }
+}
+
 TEST_CASE("T9 and T11: toad and frog carry a swallowed creature; distance 0 and the old tile is free") {
     ContentLibrary lib;
     REQUIRE(lib.load(sample_set()).empty());
-    const struct { const char* box; const char* spell; Vec2i at; Vec2i prey_at; Vec2i witness_at; } rows[] = {
-        {"srd51.monster.giant_toad", "srd51.monster.giant_toad#swallow", {8, 8}, {10, 8}, {12, 9}},
-        {"srd51.monster.giant_frog", "srd51.monster.giant_frog#swallow", {8, 8}, {9, 8}, {12, 8}},
+    Json prey_doc = load_json("content/packs/srd51.core/monsters/goblin.json");
+    prey_doc["id"] = "t.swallow.prey";
+    prey_doc["hit_points"]["average"] = 80;
+    REQUIRE_FALSE(lib.add(std::move(prey_doc), "monster"));
+    // Large toad: prey sits one tile off the 2x2 footprint. Medium frog: prey is adjacent to the anchor.
+    const struct { const char* box; Vec2i at; Vec2i prey_at; Vec2i witness_at; } rows[] = {
+        {"srd51.monster.giant_toad", {8, 8}, {10, 8}, {12, 9}},
+        {"srd51.monster.giant_frog", {8, 8}, {9, 8}, {12, 8}},
     };
     for (const auto& row : rows) {
         bool carried = false;
         for (uint64_t seed = 1; seed < 24 && !carried; ++seed) {
-            auto ch = flat_chunk({{row.box, row.at}, {"srd51.monster.goblin", row.prey_at},
+            auto ch = flat_chunk({{row.box, row.at}, {"t.swallow.prey", row.prey_at},
                                   {"srd51.monster.goblin", row.witness_at}});
             ecs::Registry reg;
             auto c = Combat::create(reg, ch, lib, seed);
             REQUIRE(c);
+            wake(*c);
             const CombatantId box = ch.spawns[0].stable_id, prey = ch.spawns[1].stable_id, witness = ch.spawns[2].stable_id;
             REQUIRE(c->pos(box) == row.at);
             const Vec2i spawn = c->pos(prey);
-            to_actor(*c, box);
-            if (rules5e::find(c->state(), box)->surprised) {
+            const int swallow = index_of(*rules5e::find(c->state(), box), "swallow");
+            REQUIRE(swallow >= 0);
+            bool grappled = false;
+            for (int round = 0; round < 16 && !grappled; ++round) {
+                to_actor(*c, box);
+                Command bite;
+                bite.request = {box, ActionKind::Attack, prey, 0};
+                auto b = settled(*c, c->submit(bite));
+                grappled = b.ok && rules5e::find(c->state(), prey)->has(Condition::Grappled);
+                if (!grappled) end_turn(*c);
+            }
+            if (!grappled) continue;
+            if (!c->state().budget.action) {
                 end_turn(*c);
                 to_actor(*c, box);
             }
-            Command cast;
-            cast.request = {box, ActionKind::CastSpell, prey};
-            cast.request.spell_id = rules5e::spell_id_of(row.spell);
-            auto hit = settled(*c, c->submit(cast));
-            if (!hit.ok || !swallowed_by(*c, prey, box)) continue;
+            bool swallowed = false;
+            for (int round = 0; round < 12 && !swallowed; ++round) {
+                to_actor(*c, box);
+                if (!rules5e::find(c->state(), prey)->has(Condition::Grappled)) break;
+                Command swatk;
+                swatk.request = {box, ActionKind::Attack, prey, uint8_t(swallow)};
+                auto hit = settled(*c, c->submit(swatk));
+                swallowed = hit.ok && swallowed_by(*c, prey, box);
+                if (!swallowed) end_turn(*c);
+            }
+            if (!swallowed) continue;
             carried = true;
             CHECK(c->distance_tiles(box, prey) == 0);
             CHECK(c->pos(prey) == c->pos(box));
@@ -463,7 +549,7 @@ TEST_CASE("T9 and T11: toad and frog carry a swallowed creature; distance 0 and 
     }
 }
 
-TEST_CASE("T11: a toad's death frees the swallowed creature prone at the carried tile, kind 1") {
+TEST_CASE("T11: a toad's death drops restrained; 5 feet of movement leaves the corpse prone, kind 4") {
     ContentLibrary lib;
     REQUIRE(lib.load(sample_set()).empty());
     bool freed = false;
@@ -475,31 +561,40 @@ TEST_CASE("T11: a toad's death frees the swallowed creature prone at the carried
         REQUIRE(c);
         wake(*c);
         const CombatantId box = ch.spawns[0].stable_id, prey = ch.spawns[2].stable_id;
+        for (auto& k : CombatTestAccess::state(*c).combatants)
+            if (k.id == prey) { k.hp = 80; k.hp_max = 80; }
         to_actor(*c, box);
-        if (rules5e::find(c->state(), box)->surprised) {
-            end_turn(*c);
-            to_actor(*c, box);
-        }
-        Command cast;
-        cast.request = {box, ActionKind::CastSpell, prey};
-        cast.request.spell_id = rules5e::spell_id_of("srd51.monster.giant_toad#swallow");
-        if (!settled(*c, c->submit(cast)).ok || !swallowed_by(*c, prey, box)) continue;
-        const Vec2i inside = c->pos(prey);
+        const int swallow = index_of(*rules5e::find(c->state(), box), "swallow");
+        REQUIRE(swallow >= 0);
+        const Vec2i door = c->pos(prey);
+        hold(*c, box, prey);
+        Command atk;
+        atk.request = {box, ActionKind::Attack, prey, uint8_t(swallow)};
+        if (!settled(*c, c->submit(atk)).ok || !swallowed_by(*c, prey, box)) continue;
+        CHECK(c->pos(prey) == c->pos(box));
         for (auto& k : CombatTestAccess::state(*c).combatants)
             if (k.id == box) { k.hp = 0; k.dead = true; }
         end_turn(*c);
-        REQUIRE_FALSE(swallowed_by(*c, prey, box));
-        CHECK(rules5e::find(c->state(), prey)->has(Condition::Prone));
-        REQUIRE(c->state().contain_exits.size() == 1);
-        CHECK(c->state().contain_exits[0].kind == 1);
-        CHECK(c->pos(prey) == inside);
+        REQUIRE(swallowed_by(*c, prey, box));
+        CHECK(rules5e::find(c->state(), prey)->has(Condition::Blinded));
+        CHECK_FALSE(rules5e::find(c->state(), prey)->has(Condition::Restrained));
+        CHECK_FALSE(rules5e::find(c->state(), prey)->has(Condition::Prone));
+        CHECK(c->state().contain_exits.empty());
         to_actor(*c, prey);
         Command step;
         step.kind = CommandKind::Step;
-        step.to = {inside.x + 1, inside.y};
+        step.to = door;
         auto walked = settled(*c, c->submit(step));
         REQUIRE(walked.ok);
-        CHECK(c->log().back().step.request.move_ft != 30);
+        CHECK(c->log().back().step.request.move_ft == 5);
+        REQUIRE(c->log().back().to);
+        CHECK(*c->log().back().to == door);
+        CHECK(c->pos(prey) == door);
+        CHECK_FALSE(swallowed_by(*c, prey, box));
+        CHECK_FALSE(rules5e::find(c->state(), prey)->has(Condition::Blinded));
+        CHECK(rules5e::find(c->state(), prey)->has(Condition::Prone));
+        REQUIRE(c->state().contain_exits.size() == 1);
+        CHECK(c->state().contain_exits[0] == rules5e::ContainExit{box, prey, 4});
         freed = true;
     }
     REQUIRE(freed);
