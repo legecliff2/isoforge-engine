@@ -221,10 +221,7 @@ AttachPoints attach_points(const BodyAttach& body, Facing facing) {
 
 BodyAttach load_body_attach(const std::filesystem::path& standin_root, std::string_view monster_id, std::string_view bin,
                             std::string_view visual_kind) {
-    // Same cap as the equip kit: tiny through huge. Gargantuan, and any bin past
-    // huge, stays on the shared points.
-    const bool known = bin == "tiny" || bin == "small" || bin == "medium" || bin == "large" || bin == "huge";
-    if (!known) return shared_body_attach();
+    if (!eng::presentation::is_equip_bin(bin)) return shared_body_attach();
     const std::string bin_name(bin);
     if (visual_kind == "paperdoll") {
         if (auto body = read_attach_file(standin_root.parent_path() / "paperdoll" / bin_name / "attach.json")) return *body;

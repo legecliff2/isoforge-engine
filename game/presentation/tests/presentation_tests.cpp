@@ -548,13 +548,16 @@ TEST_CASE("equipment art: a gargantuan bin is ignored and huge still loads") {
     const auto item = kit / "srd51.item.backpack";
     std::filesystem::create_directories(item / "huge");
     std::filesystem::create_directories(item / "gargantuan");
+    std::filesystem::create_directories(item / "colossal");
     std::filesystem::copy_file(root() / "frames/medium/se/mon_medium_se_idle_00.png", item / "back.se.png");
     std::filesystem::copy_file(root() / "frames/large/se/mon_large_se_idle_00.png", item / "huge" / "back.se.png");
     std::filesystem::copy_file(root() / "frames/small/se/mon_small_se_idle_00.png",
                                item / "gargantuan" / "back.se.png");
+    std::filesystem::copy_file(root() / "frames/tiny/se/mon_tiny_se_idle_00.png",
+                               item / "colossal" / "back.se.png");
 
     const EquipArtTable table = EquipArtTable::load(kit);
-    // Flat medium plus the huge override. The gargantuan directory is not a sprite.
+    // Flat medium plus the huge override. Gargantuan and colossal are not sprites.
     CHECK(table.size() == 2);
 
     EquipArtQuery q;
@@ -571,6 +574,11 @@ TEST_CASE("equipment art: a gargantuan bin is ignored and huge still loads") {
     REQUIRE(ignored);
     CHECK(ignored->image.w == 32);
     CHECK(ignored != huge);
+    q.size_bin = "colossal";
+    const EquipArtSprite* colossal = table.find(q);
+    REQUIRE(colossal);
+    CHECK(colossal->image.w == 32);
+    CHECK(colossal == ignored);
 
     std::filesystem::remove_all(kit);
 }

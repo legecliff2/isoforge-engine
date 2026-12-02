@@ -10,6 +10,10 @@
 
 namespace eng::presentation {
 
+bool is_equip_bin(std::string_view bin) {
+    return bin == "tiny" || bin == "small" || bin == "medium" || bin == "large" || bin == "huge";
+}
+
 namespace {
 
 std::optional<ImageRgba> read_png(const std::filesystem::path& path) {
@@ -25,11 +29,7 @@ std::optional<ImageRgba> read_png(const std::filesystem::path& path) {
     return decode_png(std::as_bytes(std::span<const char>(bytes.data(), bytes.size())));
 }
 
-// equip_kit@1 stops at huge. A stand-in canvas (gargantuan, or anything past
-// huge) is not an equip bin.
-bool known_bin(std::string_view bin) {
-    return bin == "tiny" || bin == "small" || bin == "medium" || bin == "large" || bin == "huge";
-}
+bool known_bin(std::string_view bin) { return is_equip_bin(bin); }
 
 std::optional<EquipArtPart> parse_part(std::string_view s) {
     if (s == "back") return EquipArtPart::Back;

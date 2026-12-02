@@ -797,6 +797,13 @@ TEST_CASE("equip attach: per-body table, shared fallback, west mirrors x") {
     const BodyAttach garg_attach = load_body_attach(root, "srd51.monster.wolf", "gargantuan");
     CHECK_FALSE(garg_attach.loaded);
     CHECK(attach_points(garg_attach, Facing::SouthEast).main_hand.x == 9.f);
+    fs::create_directories(root / "srd" / "wolf" / "colossal");
+    fs::create_directories(root / "frames" / "colossal");
+    std::ofstream(root / "srd" / "wolf" / "colossal" / "attach.json") << R"({"se": {"main": [66, 1]}})";
+    std::ofstream(root / "frames" / "colossal" / "attach.json") << R"({"se": {"main": [55, 1]}})";
+    const BodyAttach colossal_attach = load_body_attach(root, "srd51.monster.wolf", "colossal");
+    CHECK_FALSE(colossal_attach.loaded);
+    CHECK(attach_points(colossal_attach, Facing::SouthEast).main_hand.x == 9.f);
     const BodyAttach none = load_body_attach(root / "missing", "srd51.monster.wolf", "medium");
     CHECK_FALSE(none.loaded);
     CHECK(attach_points(none, Facing::SouthEast).hip_main.x == 6.f);
