@@ -386,18 +386,34 @@ TEST_CASE("C-PG 6-7: sideways and an opportunity attack do not grant; a spent bo
     }
     CHECK(side);
 
-    Fight oa({{"t.panther", {5, 10}, "a"}, {"t.dummy", {6, 10}, "b"}}, 1);
-    oa.to_actor(1);
-    Command step;
-    step.kind = CommandKind::Step;
-    step.to = {7, 10};
-    auto left = oa.c->submit(step);
-    REQUIRE(left.status == StepStatus::NeedsDecision);
-    left = oa.c->settle([](const Combat&, const NeedsDecision& n) {
-        return ReactionDecision{n.window_seq, true, 1};   // claw, the second melee option
-    });
-    REQUIRE_MESSAGE(left.ok, left.error);
-    CHECK(oa.c->state().budget.bonus_attack_grant == 0);
+    bool oa_hit = false;
+    for (uint64_t seed = 1; seed < 20 && !oa_hit; ++seed) {
+        Fight oa({{"t.panther", {5, 10}, "a"}, {"t.dummy", {6, 10}, "b"}}, seed);
+        oa.to_actor(1);
+        Command step;
+        step.kind = CommandKind::Step;
+        step.to = {7, 10};
+        auto left = oa.c->submit(step);
+        REQUIRE(left.status == StepStatus::NeedsDecision);
+        left = oa.c->settle([](const Combat&, const NeedsDecision& n) {
+            return ReactionDecision{n.window_seq, true, 1};   // claw, the second melee option
+        });
+        REQUIRE_MESSAGE(left.ok, left.error);
+        bool hit = false;
+        int saves = 0, fired = 0;
+        for (const auto& e : oa.c->events()) {
+            if (e.kind != SimEvent::Kind::Rules) continue;
+            if (e.rules.kind == EventKind::AttackResolved && e.rules.actor == oa.id(0)) hit = (e.rules.c & 1) != 0;
+            if (e.rules.kind == EventKind::SavingThrowRolled && e.rules.actor == oa.id(1)) ++saves;
+            if (e.rules.kind == EventKind::FeatureTriggered && e.rules.actor == oa.id(0) && e.rules.c == 1) ++fired;
+        }
+        if (!hit) continue;
+        oa_hit = true;
+        const bool rider_accounted = saves > 0 || fired == 0;   // hit landed; a miss must not be what leaves the grant at 0
+        CHECK(rider_accounted);
+        CHECK(oa.c->state().budget.bonus_attack_grant == 0);
+    }
+    CHECK(oa_hit);
 
     bool spent = false;
     for (uint64_t seed = 1; seed < 20 && !spent; ++seed) {
@@ -853,22 +869,24 @@ TEST_CASE("C-PG 17: the AI spends a bound stomp, skips a standing target, and a 
     }
     CHECK(stomp);
     CHECK(standing);
-    {
-        Fight f({{"t.elephant", {1, 10}, "a"}, {"t.dummy_1hp", {8, 10}, "b"}, {"t.dummy", {8, 11}, "b"}}, 1);
+    bool dead_bound = false;
+    for (uint64_t seed = 1; seed < 20 && !dead_bound; ++seed) {
+        Fight f({{"t.elephant", {1, 10}, "a"}, {"t.dummy_1hp", {8, 10}, "b"}, {"t.dummy", {8, 11}, "b"}}, seed);
         f.to_actor(0);
         f.walk({1, 10}, rep(E, 4));
         auto o = f.attack(0, 1, "gore");
-        if (o.hit && f.c->state().budget.bonus_attack_grant != 0) {
-            f.who(1).hp = 0;
-            f.who(1).dead = true;
-            f.prone(2);
-            const Command sticky = next_command(*f.c, f.id(1));
-            const Command open = next_command(*f.c, std::nullopt);
-            CHECK_FALSE(sticky.request.as_bonus_action);
-            CHECK_FALSE(open.request.as_bonus_action);
-            CHECK(f.c->state().budget.bonus_attack_grant != 0);   // unused, not retargeted
-        }
+        if (!(o.hit && f.c->state().budget.bonus_attack_grant != 0)) continue;
+        dead_bound = true;
+        f.who(1).hp = 0;
+        f.who(1).dead = true;
+        f.prone(2);
+        const Command sticky = next_command(*f.c, f.id(1));
+        const Command open = next_command(*f.c, std::nullopt);
+        CHECK_FALSE(sticky.request.as_bonus_action);
+        CHECK_FALSE(open.request.as_bonus_action);
+        CHECK(f.c->state().budget.bonus_attack_grant != 0);   // unused, not retargeted
     }
+    CHECK(dead_bound);
     Fight p({{"t.panther", {10, 10}, "a"}, {"t.dummy", {11, 10}, "b"}}, 1);
     p.to_actor(0);
     const Command bite = next_command(*p.c, p.id(1));
