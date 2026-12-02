@@ -60,12 +60,19 @@ SKILL_ABILITY = {"athletics": "str", "acrobatics": "dex", "sleight_of_hand": "de
 # Night hag: each printed total is the ability modifier + PB + 1 (CR 5, PB 3). Deception is
 # Cha +3 (proficiency +6, expertise +9, printed +7). Insight and Perception are Wis +2
 # (proficiency +5, expertise +8, printed +6). Stealth is Dex +2 (same +5 / +8, printed +6).
+# Half-red dragon veteran (SRD 5.1 Half-Dragon template, CR 5, PB 3): the printed totals are
+# neither proficiency (mod + PB) nor expertise (mod + 2*PB). They keep the CR 3 veteran's +2
+# term (its old proficiency bonus) rather than the current PB 3. Athletics is Str +3
+# (proficiency +6, expertise +9, printed +5). Perception is Wis +0 (proficiency +3,
+# expertise +6, printed +2); passive Perception 12 = 10 + 2.
 PRINTED_SKILL_TOTALS = {
     ("srd51.monster.priest", "religion"): 4,
     ("srd51.monster.night_hag", "deception"): 7,
     ("srd51.monster.night_hag", "insight"): 6,
     ("srd51.monster.night_hag", "perception"): 6,
     ("srd51.monster.night_hag", "stealth"): 6,
+    ("srd51.monster.half_red_dragon_veteran", "athletics"): 5,
+    ("srd51.monster.half_red_dragon_veteran", "perception"): 2,
 }
 
 
