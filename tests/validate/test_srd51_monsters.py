@@ -593,6 +593,21 @@ class MonsterTable(unittest.TestCase):
         # Sunlight Sensitivity / Keen Hearing and Smell: descriptive (no light model, no perception checks in the sim)
         self.assertNotIn("effect", {t["id"]: t for t in load("kobold")["traits"]}["sunlight_sensitivity"])
 
+    def test_keen_senses_batch_1(self):
+        # Batch 1 stamps keen_senses on the existing Keen trait. Senses follow the SRD sentence.
+        want = {
+            "badger": ("keen_smell", ["smell"]),
+            "black-bear": ("keen_smell", ["smell"]),
+            "blink-dog": ("keen_hearing_and_smell", ["hearing", "smell"]),
+            "brown-bear": ("keen_smell", ["smell"]),
+            "cat": ("keen_smell", ["smell"]),
+            "eagle": ("keen_sight", ["sight"]),
+        }
+        for idx, (tid, senses) in want.items():
+            with self.subTest(monster=idx):
+                trait = {t["id"]: t for t in load(idx)["traits"]}[tid]
+                self.assertEqual(trait["effect"], {"kind": "keen_senses", "senses": senses})
+
     def test_cr_quarter_batch_c(self):
         # Bestiary v0.1 CR 1/4 batch C. Poison fail-by-5 / result-5 unconscious stays in the description:
         # also_on_fail_by is save_effect-only (CONTENT_CONVENTIONS 26). Innate casting is not a slot spellcasting entry.
