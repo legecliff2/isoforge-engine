@@ -435,6 +435,15 @@ class DeriveCheck(unittest.TestCase):
                 for a in d["actions"]:
                     if a["kind"] in ("melee_weapon_attack", "ranged_weapon_attack"):
                         if "damage" not in a:
+                            if a.get("variant_of"):
+                                # C-T T1: variant_of copies damage (and to_hit, reach, natural) from the named attack.
+                                src = next((s for s in d["actions"] if s.get("id") == a["variant_of"]), None)
+                                self.assertIsNotNone(src, f"{f.name}: {a['id']} variant_of names no attack")
+                                self.assertTrue("damage" in src or "natural" in src or "weapon" in src,
+                                                f"{f.name}: {a['id']} variant_of copies no damage")
+                                for copied in ("to_hit", "reach", "range", "natural", "damage"):
+                                    self.assertNotIn(copied, a, f"{f.name}: {a['id']} repeats {copied}")
+                                continue
                             # B5: a no_damage grapple lists no damage array and no natural die (roper Tendril).
                             self.assertTrue(
                                 any(isinstance(r, dict) and r.get("kind") == "grapple" and r.get("no_damage") is True
