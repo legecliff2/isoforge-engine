@@ -49,7 +49,11 @@
     {
       "id": "keen_hearing",
       "name": "Keen Hearing",
-      "description": "The bat has advantage on Wisdom (Perception) checks that rely on hearing."
+      "description": "The bat has advantage on Wisdom (Perception) checks that rely on hearing.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["hearing"]
+      }
     }
   ],
   "actions": [
