@@ -754,6 +754,7 @@ def effect_findings(rel: str, doc: dict, tag: str, registry: Registry, on_disk: 
         errs += [f"{rel}: {m}" for m in ab_errs]
         warns += [f"{rel}: {m}" for m in ab_warns]
         ii_errs, ii_warns = c4.check_innate_invisibility(doc, tag)   # Innate Invisibility (CONTENT_CONVENTIONS §44, monster@5 only)
+        sn_errs, sn_warns = c4.check_sunlight_sensitivity(doc, tag)   # Sunlight Sensitivity (CONTENT_CONVENTIONS §73, monster@5 only)
         ha_errs, ha_warns = c4.check_horrific_appearance(doc, tag)   # Horrific Appearance (CONTENT_CONVENTIONS §45, monster@5 only)
         dg_errs, dg_warns = c4.check_death_glare(doc, tag)   # Death Glare (CONTENT_CONVENTIONS §46, monster@5 save_effect)
         ch_errs, ch_warns = c4.check_charm_command(doc, tag)   # Charm (CONTENT_CONVENTIONS §47, monster@5 save_effect)
@@ -765,6 +766,8 @@ def effect_findings(rel: str, doc: dict, tag: str, registry: Registry, on_disk: 
         sh_errs, sh_warns = c4.check_shield_reaction(doc, tag)   # Shield reaction (CONTENT_CONVENTIONS §54)
         errs += [f"{rel}: {m}" for m in ii_errs]
         warns += [f"{rel}: {m}" for m in ii_warns]
+        errs += [f"{rel}: {m}" for m in sn_errs]
+        warns += [f"{rel}: {m}" for m in sn_warns]
         errs += [f"{rel}: {m}" for m in ha_errs]
         warns += [f"{rel}: {m}" for m in ha_warns]
         errs += [f"{rel}: {m}" for m in dg_errs]

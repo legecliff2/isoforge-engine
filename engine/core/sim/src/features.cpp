@@ -1644,6 +1644,19 @@ std::optional<std::string> apply_innate_invisibility(Archetype& a, const Feature
     return std::nullopt;
 }
 
+// sunlight_sensitivity {} (CONTENT_CONVENTIONS §73). Sets Combatant::sunlight_sensitive. Static config, copied at spawn,
+// not hashed. An identical second declaration adds nothing. SRD Kobold and Wight: while the creature itself is in sunlight
+// it has disadvantage on attack rolls and on sight-based Wisdom (Perception) checks. Rules reads the flag.
+std::optional<std::string> apply_sunlight_sensitivity(Archetype& a, const FeatureDecl& f, uint32_t, const FeatureBuildCtx& ctx) {
+    if (ctx.declared_version != 0 && ctx.declared_version < 5) return f.id + ": sunlight_sensitivity needs a monster@5 file";
+    if (a.schema_type != "monster") return f.id + ": sunlight_sensitivity: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind")
+            return f.id + ": sunlight_sensitivity: unknown key '" + it.key() + "'";
+    a.base.sunlight_sensitive = true;
+    return std::nullopt;
+}
+
 // horrific_appearance {radius_ft, save, immunity_hours} (CONTENT_CONVENTIONS §45). A feature aura (the ghast Stench
 // peer) whose StartTurn row is deferred for AppearanceResponse. Humanoid, sight, 1 minute frightened, end-of-turn
 // repeat at disadvantage in line of sight, immunity on success or when the effect ends, and avert-eyes are the kind.
@@ -1805,6 +1818,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("bound", {apply_bound});                     // monster@5 (CONTENT_CONVENTIONS §50): gated in the hook
     r.add_hook("absorb", {apply_absorb});                   // monster@5 (CONTENT_CONVENTIONS §43): gated in the hook
     r.add_hook("innate_invisibility", {apply_innate_invisibility});   // monster@5 (CONTENT_CONVENTIONS §44): gated in the hook
+    r.add_hook("sunlight_sensitivity", {apply_sunlight_sensitivity});   // monster@5 (CONTENT_CONVENTIONS §73): gated in the hook
     r.add_hook("horrific_appearance", {apply_horrific_appearance});   // monster@5 (CONTENT_CONVENTIONS §45): gated in the hook
     r.add_hook("aura", {apply_aura});                       // monster@5 (batch 3 ghast Stench): gated in the hook
     r.add_hook("grant_die", {apply_grant_die});         // 7.2za Bardic Inspiration: gated in the hook
