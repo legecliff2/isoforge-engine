@@ -183,6 +183,36 @@ TEST_CASE("Haste, Slow, Command and moved_at_least_ft follow the body on the gho
     CHECK(count(pounced.events, EventKind::FeatureTriggered) == 1);
 }
 
+TEST_CASE("C-CHG: charged_straight follows the body on the ghost's turn") {
+    Trigger charge; charge.id = kPounce; charge.on = TriggerOn::Hit; charge.limit = TriggerLimit::OncePerTurn;
+    Predicate moved; moved.kind = PredicateKind::MovedAtLeastFt; moved.a = 20;
+    Predicate straight; straight.kind = PredicateKind::ChargedStraight; straight.a = 20;
+    charge.when = {moved, straight};
+    RiderEffect extra; extra.kind = RiderKind::ExtraDamage; extra.dice = {1, 4, 0}; extra.same_as_weapon = true;
+    charge.effects = {extra};
+    auto host = host_of(1);
+    host.triggers = {charge};
+    host.attacks[0].to_hit = 40;
+    host.attacks[0].pb_in_to_hit = 2;
+    for (uint16_t ft : {uint16_t(15), uint16_t(20)}) {
+        auto s = begin_encounter({host, ghost_of(2), ally_of(3)}, 4, nullptr, spell_hooks());
+        link(s, 2, 1);
+        if (current_actor(s) == 2) REQUIRE(step(s, ActionRequest{2, ActionKind::EndTurn}).ok);
+        end_turns_until(s, 2);   // the ghost's turn drives the body (turn_body == 1)
+        REQUIRE(turn_body(s) == 1);
+        s.budget.movement_ft = 60;
+        for (int i = 0; i < 4; ++i) {
+            ActionRequest m{1, ActionKind::Move}; m.move_ft = 5; m.move_tiles = 1;
+            REQUIRE(step(s, m).ok);
+        }
+        ActionRequest a{1, ActionKind::Attack, 3, 0};
+        a.charge_straight_ft = ft;
+        auto r = step(s, a);
+        CHECK(r.ok);
+        CHECK(count(r.events, EventKind::FeatureTriggered) == (ft == 20 ? 1 : 0));
+    }
+}
+
 TEST_CASE("a printed attack is refused; a derived attack drops the proficiency bonus") {
     auto host = host_of(1);
     host.attacks = {printed_sword(), derived_sword()};

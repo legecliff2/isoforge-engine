@@ -586,7 +586,8 @@
             "owner_creature_type",
             "subject_hostile",
             "target_below_max_hp",
-            "attack_from_feature"
+            "attack_from_feature",
+            "charged_straight"
           ]
         },
         "is": {
@@ -795,6 +796,30 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "charged_straight"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "ft"
+            ],
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "ft"
+              ]
+            }
+          },
+          "description": "C-CHG (CONTENT_CONVENTIONS §74): the hit is the turn body's own attack after a straight final stretch toward the creature hit of at least ft feet (S2). Authored beside moved_at_least_ft with the same ft."
         },
         {
           "if": {
@@ -1229,6 +1254,16 @@
           "multipleOf": 5,
           "description": "7.2zb forced_move: distance in feet."
         },
+        "up_to": {
+          "type": "boolean",
+          "default": false,
+          "description": "C-CHG forced_move: feet is a maximum (spell@1 ForcedMoveSpec.up_to). The push still walks the full feet to the last free tile; ActionRequest::forced_feet is CastSpell only (CONTENT_CONVENTIONS §74)."
+        },
+        "then_prone": {
+          "type": "boolean",
+          "default": false,
+          "description": "C-CHG forced_move: on a failed save, after the push (and any fall) has resolved, the creature is knocked prone where it ends, untimed, even after a 0 ft push. Requires save."
+        },
         "modifier": {
           "$ref": "#/$defs/modifier",
           "description": "7.2zb apply_modifier: a timed modifier on the creature hit (Open Hand: no_reactions until_end_of_caster_next_turn). applies_to self is a load error."
@@ -1557,7 +1592,24 @@
                 "save",
                 "mode",
                 "feet",
-                "when"
+                "when",
+                "up_to",
+                "then_prone"
+              ]
+            },
+            "if": {
+              "required": [
+                "then_prone"
+              ],
+              "properties": {
+                "then_prone": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "save"
               ]
             }
           },

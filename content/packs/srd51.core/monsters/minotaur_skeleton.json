@@ -118,23 +118,30 @@
             {
               "kind": "moved_at_least_ft",
               "ft": 10
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 10
             }
           ]
         },
         {
-          "kind": "save_condition",
+          "kind": "forced_move",
           "save": {
             "ability": "str",
             "dc": 14
           },
-          "apply": [
-            {
-              "condition": "prone"
-            }
-          ],
+          "mode": "push",
+          "feet": 10,
+          "up_to": true,
+          "then_prone": true,
           "when": [
             {
               "kind": "moved_at_least_ft",
+              "ft": 10
+            },
+            {
+              "kind": "charged_straight",
               "ft": 10
             }
           ]
