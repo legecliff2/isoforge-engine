@@ -26,7 +26,8 @@ if(ENGINE_BUILD_TESTS)
         SLICE_EQUIP_ART_ROOT="${PROJECT_SOURCE_DIR}/content/art/equipment"
         SLICE_EMPTY_EQUIP_KIT="${PROJECT_SOURCE_DIR}/game/vertical_slice/tests/fixtures/empty_equip_kit"
         SLICE_H4_EQUIP_FIXTURE="${PROJECT_SOURCE_DIR}/game/vertical_slice/tests/fixtures/h4_equip_kit"
-        SLICE_SMALL_BODY_EQUIP_KIT="${PROJECT_SOURCE_DIR}/game/vertical_slice/tests/fixtures/small_body_equip_kit")
+        SLICE_SMALL_BODY_EQUIP_KIT="${PROJECT_SOURCE_DIR}/game/vertical_slice/tests/fixtures/small_body_equip_kit"
+        SLICE_STANDIN_DECISION_FIXTURE="${PROJECT_SOURCE_DIR}/game/vertical_slice/tests/fixtures/standin_decision")
     _engine_warnings(vertical_slice_tests)
     add_test(NAME vertical_slice_tests COMMAND vertical_slice_tests)
 

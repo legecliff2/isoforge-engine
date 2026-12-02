@@ -20,6 +20,12 @@ using namespace slice;
 #ifndef SLICE_CLIP_FILE
 #define SLICE_CLIP_FILE ""
 #endif
+#ifndef SLICE_STANDIN_DECISION_FIXTURE
+#define SLICE_STANDIN_DECISION_FIXTURE ""
+#endif
+#ifndef SLICE_EMPTY_EQUIP_KIT
+#define SLICE_EMPTY_EQUIP_KIT ""
+#endif
 
 TEST_CASE("Core clip registry is the only stand-in alias path") {
     assets::ClipFile file;
@@ -405,7 +411,8 @@ TEST_CASE("large stand-in draws 1:1 on a 2x2; a pawn on that footprint still gro
     CHECK(still->x0 + 24.f == doctest::Approx(centre4.x));
     CHECK(still->y0 + 63.f == doctest::Approx(centre4.y));
 
-    // Placeholder pawn, paperdoll PC, and an unbinned huge token keep growing.
+    // Placeholder pawn and a paperdoll PC keep growing. A gargantuan stand-in draws 1:1
+    // on its 96x128 canvas (pivot 48, 127), not the grown 112x176 pawn.
     ActorView pawn = body(1, {4, 6});
     pawn.visual_kind.clear();
     pawn.standin_bin.clear();
@@ -445,16 +452,23 @@ TEST_CASE("large stand-in draws 1:1 on a 2x2; a pawn on that footprint still gro
     CHECK(pc->tw == 28);
     CHECK(pc->th == 44);
 
-    pawn.visual_kind = "unbinned";
-    pawn.standin_bin = "huge";
+    pawn.visual_kind = "standin";
+    pawn.standin_bin = "gargantuan";
+    pawn.kit = "standin.gargantuan";
+    pawn.clip = "idle";
     pawn.is_pc = false;
-    pawn.footprint = 3;
-    const auto [fp3, centre3] = centre_of(pawn.tile, 3);
-    const std::vector<Quad> hq = draw_quads(dev, view, scene(pawn));
-    const Quad* huge = only_sized(hq, 84.f, 132.f);
-    CHECK(huge->x0 + 42.f == doctest::Approx(centre3.x));
-    CHECK(huge->y0 + 120.f == doctest::Approx(centre3.y));
-    CHECK(view.actors_focus_px(scene(pawn)).y == doctest::Approx(centre3.y + (fp3.ring_h * 0.5f - 132.f) * 0.5f));
+    pawn.footprint = 4;
+    pawn.unseen_attacker = true;
+    const std::vector<Quad> gq = draw_quads(dev, view, scene(pawn));
+    const Quad* garg_body = only_sized(gq, 96.f, 128.f);
+    CHECK(garg_body->tw == 96);
+    CHECK(garg_body->th == 128);
+    CHECK(garg_body->x0 + 48.f == doctest::Approx(centre4.x));
+    CHECK(garg_body->y0 + 127.f == doctest::Approx(centre4.y));
+    CHECK(count_sized(gq, 112.f, 176.f) == 0);
+    const Quad* garg_pip = only_sized(gq, 5.f, 9.f);
+    CHECK(garg_pip->y0 == doctest::Approx(garg_body->y0 - 2.f));
+    CHECK(view.actors_focus_px(scene(pawn)).y == doctest::Approx(centre4.y + (fp4.ring_h * 0.5f - 128.f) * 0.5f));
 
     // Tiny / small / medium are footprint 1: native canvas, pivot on the tile centre.
     // A small token enlarged to 2x2 stays 24x32.
@@ -553,4 +567,70 @@ TEST_CASE("huge stand-in draws 1:1; an empty bin anchors the label to the body d
     const Vec2f floated = footprint_head_px(centre2, 44.f, fp2.pawn_scale);
     CHECK(floated.y < med_head.y);
     CHECK(med_bar->y0 != doctest::Approx(floated.y - 13.f));
+}
+
+// Camera focus and the name/HP bar go through draws_standin. The body quad goes through body_for.
+// On a 1x1 token the pawn is 28x44 and scale is 1, so the focus height is the drawn height.
+TEST_CASE("draws_standin agrees with body_for on a fixture kit") {
+    CaptureDevice dev;
+    SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, SLICE_STANDIN_DECISION_FIXTURE,
+                   SLICE_STANDIN_DECISION_FIXTURE "/clips.json");
+
+    auto centre_of = [&](Vec2i tile) {
+        const FootprintGeom fp = footprint_geom(tile, 1, 64.f, 32.f);
+        return std::pair<FootprintGeom, Vec2f>{fp, view.tile_center_px(fp.centre_iso.x, fp.centre_iso.y)};
+    };
+    // Focus reads draws_standin before prepare. The bar is the label pass after body_for, still
+    // in that prepare, so it has to use the same move body_for already consumed.
+    auto expect = [&](const ViewModel& vm, float body_w, float body_h, float label_h) {
+        const ActorView& a = vm.actors.at(0);
+        const auto [fp, centre] = centre_of(a.tile);
+        CHECK(view.actors_focus_px(vm).y == doctest::Approx(centre.y + (fp.ring_h * 0.5f - label_h) * 0.5f));
+        const std::vector<Quad> qs = draw_quads(dev, view, vm);
+        const Quad* q = only_sized(qs, body_w, body_h);
+        CHECK(q->tw == uint32_t(body_w));
+        CHECK(q->th == uint32_t(body_h));
+        const Vec2f head = footprint_head_px(centre, label_h, 1.f);
+        const Quad* bar = only_sized(qs, 42.f, 7.f);
+        CHECK(bar->y0 == doctest::Approx(head.y - 13.f));
+        return qs;
+    };
+
+    // Walk is a real clip on the per-monster kit kit_for resolves (checker frames, no PNGs).
+    ActorView walking = body(1, {4, 4});
+    walking.name = "WALK";
+    walking.content_id = "fixture.monster.remap_wolf";
+    walking.standin_bin = "small";
+    walking.kit = "standin.small";
+    walking.clip = "walk";
+    expect(scene(walking), 24.f, 32.f, 32.f);
+
+    // Idle is not a clip and the token has not moved, so there is nothing to draw.
+    ActorView wolf = body(2, {4, 4});
+    wolf.name = "WOLF";
+    wolf.content_id = "fixture.monster.remap_wolf";
+    wolf.standin_bin = "small";
+    wolf.kit = "standin.small";
+    wolf.clip = "idle";
+    expect(scene(wolf), 28.f, 44.f, 44.f);
+
+    // The next tile remaps idle to walk. That clip is reachable only through the remap.
+    // draws_standin used to resolve idle, miss, and anchor the label on the pawn while the
+    // body drew the 24x32 canvas.
+    wolf.tile = {5, 4};
+    expect(scene(wolf), 24.f, 32.f, 32.f);
+
+    // Holding the new tile does not keep walk. Both answers fall back to the pawn.
+    expect(scene(wolf), 28.f, 44.f, 44.f);
+
+    // Registry resolves idle, but the clip has no frames, so kit_for loads no bin.
+    // draws_standin used to trust the registry and anchor on the 48x64 canvas.
+    ActorView blank = body(3, {2, 2});
+    blank.name = "BLANK";
+    blank.content_id = "fixture.monster.blank_kit";
+    blank.standin_bin = "large";
+    blank.kit = "standin.large";
+    blank.clip = "idle";
+    const std::vector<Quad> blank_qs = expect(scene(blank), 28.f, 44.f, 44.f);
+    CHECK(count_sized(blank_qs, 48.f, 64.f) == 0);
 }
