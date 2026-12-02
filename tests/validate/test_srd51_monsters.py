@@ -2903,7 +2903,7 @@ class MonsterTable(unittest.TestCase):
 
 
     def test_wy1_wyrmlings_and_half_red_veteran(self):
-        # Wave-1 batch WY1 from main d973fa4f (221/4): white, blue, green and red dragon
+        # Wave-1 batch WY1 from main 236a7b8d (231/4): white, blue, green and red dragon
         # wyrmlings and the half-red dragon veteran, monster@5 with derive. No new Deferred rows.
         # Green Amphibious is description-only (black wyrmling). The veteran is a partial
         # ("shortsword drawn" is not a predicate, as veteran); its printed to-hit and skill

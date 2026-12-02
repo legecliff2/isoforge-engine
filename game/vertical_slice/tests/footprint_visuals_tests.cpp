@@ -358,6 +358,7 @@ TEST_CASE("unseen attacker pip ay follows the unscaled body anchor") {
         {"medium", 47.f, 48.f, 1, 33.f, 33.f},
         {"large", 63.f, 64.f, 2, 49.f, 65.f},
         {"huge", 95.f, 96.f, 3, 81.f, 113.f},
+        {"gargantuan", 127.f, 128.f, 4, 113.f, 161.f},
     };
     for (const Bin& b : bins) {
         CAPTURE(b.name);
@@ -419,4 +420,15 @@ TEST_CASE("label anchor matches the body that is drawn") {
     const LabelBodyAnchor loaded = label_body_anchor(true, 64.f, 44.f, 2.f);
     CHECK(loaded.body_h == 64.f);
     CHECK(loaded.scale == 1.f);
+
+    // Gargantuan canvas, drawn 1:1. Height is 128, not the grown 44*4 pawn.
+    const LabelBodyAnchor garg = label_body_anchor(true, 128.f, 44.f, 4.f);
+    CHECK(garg.body_h == 128.f);
+    CHECK(garg.scale == 1.f);
+    const Vec2f garg_head = footprint_head_px(centre, garg.body_h, garg.scale);
+    CHECK(garg_head.y == centre.y - 124.f);
+    const LabelBodyAnchor garg_pawn = label_body_anchor(false, 128.f, 44.f, 4.f);
+    CHECK(garg_pawn.body_h == 44.f);
+    CHECK(garg_pawn.scale == 4.f);
+    CHECK(footprint_head_px(centre, garg_pawn.body_h, garg_pawn.scale).y == centre.y - 160.f);
 }
