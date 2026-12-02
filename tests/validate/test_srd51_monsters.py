@@ -369,9 +369,9 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((bite["on_hit"][0]["save"], bite["on_hit"][0]["on_success"]), ({"ability": "con", "dc": 11}, "half"))
         self.assertEqual(load("skeleton")["damage_vulnerabilities"], ["bludgeoning"])
         # Pack Tactics (common@1 open kind pack_tactics, sim #127): one declaration, no fields.
-        # Wolf, dire wolf, blood hawk, and jackal also stamp keen_senses (CONTENT_CONVENTIONS §30) in trait order.
-        # Lion's Keen Smell is pinned in test_cr1_batch_g. The others stay description-only.
-        for idx in ("kobold", "hyena", "tribal-warrior", "vulture"):
+        # Wolf, dire wolf, blood hawk, jackal, and vulture also stamp keen_senses (CONTENT_CONVENTIONS §30) in trait order.
+        # Lion's and tiger's Keen Smell are pinned in test_cr1_batch_g. The others stay description-only.
+        for idx in ("kobold", "hyena", "tribal-warrior"):
             with self.subTest(monster=idx):
                 effs = [t["effect"] for t in load(idx)["traits"] if "effect" in t]
                 if idx == "kobold":   # Sunlight Sensitivity is wired (CONTENT_CONVENTIONS §73)
@@ -386,6 +386,8 @@ class MonsterTable(unittest.TestCase):
                          [{"kind": "keen_senses", "senses": ["sight"]}, {"kind": "pack_tactics"}])
         self.assertEqual([t["effect"] for t in load("jackal")["traits"] if "effect" in t],
                          [{"kind": "keen_senses", "senses": ["hearing", "smell"]}, {"kind": "pack_tactics"}])
+        self.assertEqual([t["effect"] for t in load("vulture")["traits"] if "effect" in t],
+                         [{"kind": "keen_senses", "senses": ["sight", "smell"]}, {"kind": "pack_tactics"}])
         # bite knock-prone rider (sim #133): on_hit save_condition, Str DC 11 / 13, prone untimed (ends when the target
         # stands up; applied untracked like Shove)
         for idx, dc in (("wolf", 11), ("dire-wolf", 13), ("mastiff", 11)):
@@ -551,7 +553,8 @@ class MonsterTable(unittest.TestCase):
         self.assertFalse((PACK / "monsters" / "leopard.json").exists())
         self.assertFalse((PACK / "monsters" / "cougar.json").exists())
         self.assertNotIn("effect", trait("panther", "pounce"))
-        self.assertNotIn("effect", trait("panther", "keen_smell"))
+        self.assertEqual(trait("panther", "keen_smell")["effect"],
+                         {"kind": "keen_senses", "senses": ["smell"]})
         self.assertIn("bonus action", trait("panther", "pounce")["description"])
         self.assertEqual(act("panther", "claw")["on_hit"], [
             {"kind": "save_condition", "save": {"ability": "str", "dc": 12}, "apply": [{"condition": "prone"}],
@@ -564,7 +567,8 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((act("swarm-of-bats", "bites")["reach"], act("swarm-of-bats", "bites")["half_hp_damage"]), (0, "1d4"))
         self.assertNotIn("effect", trait("swarm-of-bats", "swarm"))
         self.assertNotIn("effect", trait("swarm-of-bats", "echolocation"))
-        self.assertNotIn("effect", trait("swarm-of-bats", "keen_hearing"))
+        self.assertEqual(trait("swarm-of-bats", "keen_hearing")["effect"],
+                         {"kind": "keen_senses", "senses": ["hearing"]})
         ravens = load("swarm-of-ravens")
         self.assertEqual((ravens["tags"], ravens["speed"], ravens["skills"]["perception"]), (["swarm"], {"walk": 10, "fly": 50}, 5))
         self.assertEqual(act("swarm-of-ravens", "beaks")["natural"]["damage_ability"], "none")
@@ -641,6 +645,20 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(grim["senses"]["blindsight"], 30)
         self.assertNotIn("effect", {t["id"]: t for t in grim["traits"]}["blind_senses"])
 
+    def test_keen_senses_batch_3(self):
+        # Batch 3 stamps keen_senses on the existing Keen trait. Senses follow the SRD sentence.
+        # The other batch-3 monsters are pinned in their existing tests.
+        want = {
+            "rat": ("keen_smell", ["smell"]),
+            "scout": ("keen_hearing_and_sight", ["hearing", "sight"]),
+            "swarm-of-rats": ("keen_smell", ["smell"]),
+            "worg": ("keen_hearing_and_smell", ["hearing", "smell"]),
+        }
+        for idx, (tid, senses) in want.items():
+            with self.subTest(monster=idx):
+                trait = {t["id"]: t for t in load(idx)["traits"]}[tid]
+                self.assertEqual(trait["effect"], {"kind": "keen_senses", "senses": senses})
+
     def test_cr_quarter_batch_c(self):
         # Bestiary v0.1 CR 1/4 batch C. Poison fail-by-5 / result-5 unconscious stays in the description:
         # also_on_fail_by is save_effect-only (CONTENT_CONVENTIONS 26). Innate casting is not a slot spellcasting entry.
@@ -668,7 +686,8 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(load("pseudodragon")["natural_armor"], {"base": 11, "dex": True})
         self.assertEqual(load("pseudodragon")["hands"], 0)
         self.assertEqual(trait("pseudodragon", "magic_resistance")["effect"], {"kind": "save_advantage", "magical": True})
-        self.assertNotIn("effect", trait("pseudodragon", "keen_senses"))
+        self.assertEqual(trait("pseudodragon", "keen_senses")["effect"],
+                         {"kind": "keen_senses", "senses": ["sight", "hearing", "smell"]})
         self.assertNotIn("effect", trait("pseudodragon", "limited_telepathy"))
         sting = act("pseudodragon", "sting")
         self.assertEqual(sting["on_hit"], [{"kind": "save_condition", "save": {"ability": "con", "dc": 11}, "apply": [hour]}])
@@ -1077,7 +1096,8 @@ class MonsterTable(unittest.TestCase):
             self.assertNotIn("bonus_attack", str(load(idx)))
             self.assertNotIn("bonus_actions", load(idx))
             self.assertEqual(load(idx)["skills"], {"perception": 3, "stealth": 6})
-        self.assertNotIn("effect", trait("tiger", "keen_smell"))
+        self.assertEqual(trait("tiger", "keen_smell")["effect"],
+                         {"kind": "keen_senses", "senses": ["smell"]})
         self.assertEqual(trait("lion", "keen_smell")["effect"],
                          {"kind": "keen_senses", "senses": ["smell"]})
         self.assertEqual([t["effect"] for t in load("lion")["traits"] if "effect" in t],
@@ -1270,7 +1290,7 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("forced_move", json.dumps(sk))
 
     def test_cr2_batch_i(self):
-        # CR 2 batch I. Polar bear is the brown-bear multiattack (printed +7 derives; Keen Smell descriptive;
+        # CR 2 batch I. Polar bear is the brown-bear multiattack (printed +7 derives; Keen Smell wired as keen_senses;
         # Cave Bear is an alias, not a file). Giant boar and rhinoceros are the boar/goat trait-level Charge.
         # Giant elk is the elk ram on_hit (not a trait on_event, so hooves do not charge). Saber-toothed tiger
         # is the tiger claw Pounce; printed damage +5 is a damage_override over Str 18. Hunter shark is the
@@ -1296,8 +1316,9 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(act("polar-bear", "claws")["damage"], [{"dice": "2d6+5", "type": "slashing"}])
         self.assertNotIn("attack_bonus", act("polar-bear", "bite"))
         self.assertNotIn("attack_bonus", act("polar-bear", "claws"))
-        self.assertNotIn("effect", trait("polar-bear", "keen_smell"))
-        self.assertEqual([t["id"] for t in bear["traits"] if "effect" in t], ["multiattack"])
+        self.assertEqual(trait("polar-bear", "keen_smell")["effect"],
+                         {"kind": "keen_senses", "senses": ["smell"]})
+        self.assertEqual([t["id"] for t in bear["traits"] if "effect" in t], ["multiattack", "keen_smell"])
         self.assertFalse((PACK / "monsters" / "cave_bear.json").exists())
 
         boar = trait("giant-boar", "charge")["effect"]
@@ -1363,7 +1384,8 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("on_hit", act("saber-toothed-tiger", "bite"))
         self.assertEqual(act("saber-toothed-tiger", "claw")["on_hit"], pounce)
         self.assertNotIn("effect", trait("saber-toothed-tiger", "pounce"))
-        self.assertNotIn("effect", trait("saber-toothed-tiger", "keen_smell"))
+        self.assertEqual(trait("saber-toothed-tiger", "keen_smell")["effect"],
+                         {"kind": "keen_senses", "senses": ["smell"]})
         self.assertIn("bonus action", trait("saber-toothed-tiger", "pounce")["description"])
         self.assertNotIn("bonus_attack", str(tiger))
         self.assertNotIn("bonus_actions", tiger)
@@ -1743,9 +1765,11 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(wolf["senses"], {"passive_perception": 15})
         self.assertNotIn("darkvision", wolf["senses"])
         self.assertNotIn("passive_perception_reason", wolf)
-        self.assertNotIn("effect", trait("winter-wolf", "keen_hearing_and_smell"))
+        self.assertEqual(trait("winter-wolf", "keen_hearing_and_smell")["effect"],
+                         {"kind": "keen_senses", "senses": ["hearing", "smell"]})
         self.assertNotIn("effect", trait("winter-wolf", "snow_camouflage"))
-        self.assertEqual([t["effect"] for t in wolf["traits"] if "effect" in t], [{"kind": "pack_tactics"}])
+        self.assertEqual([t["effect"] for t in wolf["traits"] if "effect" in t],
+                         [{"kind": "keen_senses", "senses": ["hearing", "smell"]}, {"kind": "pack_tactics"}])
         wb = act("winter-wolf", "bite")
         self.assertEqual(wb["natural"], {"dice": "2d6", "ability": "str"})
         self.assertEqual((wb["to_hit"], wb["damage"]), (6, [{"dice": "2d6+4", "type": "piercing"}]))
