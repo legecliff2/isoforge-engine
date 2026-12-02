@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "rules5e/encounter.hpp"
+#include "rules5e/spells.hpp"
 #include "sample_set.hpp"
 #include "sim/components.hpp"
 #include "sim/driver.hpp"
@@ -88,6 +89,26 @@ const ContentLibrary& lib() {
         plain_mule["id"] = "t.mule_plain";
         for (auto& t : plain_mule["traits"]) if (t["id"] == "sure_footed") t.erase("effect");
         docs.push_back(plain_mule);
+        // Nit 1 (real-path reset): Misty Step on the charger itself goes through finish() as a forced Moved (source = self).
+        const Json misty = {{"$schema", "spell@1"}, {"id", "test.spell.chg_misty"}, {"name", "chg_misty"}, {"level", 2},
+                            {"school", "conjuration"}, {"casting_time", {{"kind", "bonus_action"}}}, {"range", {{"kind", "self"}}},
+                            {"components", {{"v", true}}}, {"duration", {{"kind", "instantaneous"}}},
+                            {"effects", Json::array({{{"kind", "teleport"}, {"max_feet", 30}}})}};
+        const auto se = x.add_spell(misty);
+        REQUIRE_MESSAGE(!se, se.value_or(""));
+        Json misty_boar = sure_hit("boar");
+        misty_boar["id"] = "t.boar_misty";
+        misty_boar["spellcasting"] = {{"ability", "int"}, {"caster_level", 5}, {"slots", {{"2", 3}}},
+                                      {"spells", Json::array({"test.spell.chg_misty"})}};
+        docs.push_back(misty_boar);
+        // Nit 2 (live interrupt): an opportunity attack that restrains (speed 0) without dropping the mover.
+        Json snarer = dummy("t.snarer");
+        snarer["actions"] = Json::array({{{"id", "snare"}, {"name", "Snare"}, {"kind", "melee_weapon_attack"}, {"to_hit", 40},
+                                          {"reach", 5}, {"targets", 1}, {"damage", Json::array({{{"dice", "1d4"}, {"type", "bludgeoning"}}})},
+                                          {"on_hit", Json::array({{{"kind", "save_condition"}, {"save", {{"ability", "str"}, {"dc", 30}}},
+                                                                   {"apply", Json::array({{{"condition", "restrained"}, {"duration", {{"kind", "rounds"}, {"n", 10}}}}})}}})},
+                                          {"description", "Snare."}}});
+        docs.push_back(snarer);
         Json frail = sure_hit("goat", 1);   // test 15: one opportunity hit drops it mid-move (no Relentless, unlike the boar)
         frail["id"] = "t.goat_1hp";
         docs.push_back(frail);
@@ -527,9 +548,29 @@ TEST_CASE("C-CHG 15: an interrupted approach adds no step; an opportunity or off
         if (f.count(EventKind::MoveInterrupted, f.id(0), from) == 0) continue;
         dropped = true;
         CHECK(f.c->pos(f.id(0)) == Vec2i{5, 10});
-        CHECK(f.c->charge_straight_ft(f.id(0), f.id(2)) <= 5);   // the interrupted Move added no step (the drop may end the trail)
+        CHECK(f.c->charge_straight_ft(f.id(0), f.id(2)) == 0);   // the dropped goat's trail is gone
     }
     CHECK(dropped);
+    // Live interrupt: the snarer's opportunity attack restrains the boar (speed 0) as it leaves reach. The boar survives,
+    // the Move is interrupted on (5,10), and the interrupted Move adds no step: the 5 ft step before it is all there is.
+    bool held = false;
+    for (uint64_t seed = 1; seed < 40 && !held; ++seed) {
+        Fight f({{"t.boar", {4, 10}, "a"}, {"t.snarer", {4, 11}, "b"}, {"t.dummy", {11, 10}, "b"}}, seed);
+        f.to_actor(0);
+        f.walk({4, 10}, {E});
+        REQUIRE(f.c->charge_straight_ft(f.id(0), f.id(2)) == 5);
+        const std::size_t from = f.c->events().size();
+        auto r = f.step({6, 10}, 0, [](const Combat&, const NeedsDecision& nd) { return ReactionDecision{nd.window_seq, true, 0}; });
+        REQUIRE(r.ok);
+        if (f.count(EventKind::MoveInterrupted, f.id(0), from) == 0) continue;
+        held = true;
+        CHECK_FALSE(f.who(0).dead);
+        CHECK(f.who(0).hp > 0);
+        CHECK(f.who(0).has(Condition::Restrained));
+        CHECK(f.c->pos(f.id(0)) == Vec2i{5, 10});
+        CHECK(f.c->charge_straight_ft(f.id(0), f.id(2)) == 5);   // exactly the one completed step; the interrupted Move adds none
+    }
+    CHECK(held);
     // Off turn: the boar walks 20 straight at the dummy on its turn, readies nothing; on the dummy's turn the boar
     // is not the turn body, so the stretch is 0 for it.
     Fight g({{"t.boar", {6, 10}, "a"}, {"t.dummy", {11, 10}, "b"}});
@@ -747,8 +788,10 @@ TEST_CASE("C-CHG 26 / SF6: a couatl in a Charge form charges only after it chang
         CHECK(o.fired == 1);
     }
     CHECK(saw);
-    // The contract's "changed form after the walk does not charge" half rests on a footprint change; MERGE keeps the
-    // couatl Medium (D5), so no footprint changes and S2 keeps the trail. Not asserted here: raised as a question in #491.
+    // Not asserted: the contract's "changed form after the walk does not charge" half. Change Shape MERGE keeps the
+    // couatl's own size (CONTENT_CONVENTIONS §60, D5), so a same-size form change keeps the footprint and, under S2,
+    // the walk still counts. RM ruling on #491 (Q1): no form-change reset; v1.0 resets only on a forced move, teleport,
+    // fall, size change, vertical Move or an OA-interrupted position change. The semantics are unchanged here.
     // SF6: the goat and mule forms carry Sure-Footed; reverting removes it.
     for (const char* arch : {"srd51.monster.goat", "srd51.monster.mule"}) {
         Fight h({{"srd51.monster.couatl", {4, 10}, "a"}, {"srd51.monster.goblin", {11, 10}, "b"}}, 1, {}, {}, {-1, -1}, &plain_lib());
@@ -1053,4 +1096,61 @@ TEST_CASE("C-CHG 27: charged_straight needs ft (5..32767, a multiple of 5)") {
         REQUIRE(e);
         CHECK(e->find("bad ft") != std::string::npos);
     }
+}
+
+TEST_CASE("C-CHG 13 (real path): Misty Step on the charger mid-stretch resets the trail through finish()") {
+    // A real teleport, not the test relocation: the charger's own CastSpell resolves in finalize_forced and emits a
+    // forced Moved (source = the charger), so charge_end takes the forced branch and clears the trail.
+    auto misty = [](Fight& f, Vec2i to) {
+        Command c;
+        c.request = {f.id(0), ActionKind::CastSpell, f.id(0)};
+        c.request.spell_id = rules5e::spell_id_of("test.spell.chg_misty");
+        c.request.spell_level = 2;
+        c.request.targets = {f.id(0)};
+        c.request.has_teleport_dest = true;
+        c.request.teleport_x = to.x;
+        c.request.teleport_y = to.y;
+        auto r = f.c->submit(c);
+        if (r.ok) r = f.c->settle(nullptr);
+        return r;
+    };
+    auto forced_moved = [](Fight& f, std::size_t from) {
+        int n = 0;
+        for (std::size_t i = from; i < f.c->events().size(); ++i) {
+            const auto& e = f.c->events()[i];
+            n += e.kind == SimEvent::Kind::Rules && e.rules.kind == EventKind::Moved && e.rules.actor == f.id(0) && e.rules.target != 0;
+        }
+        return n;
+    };
+    // 15 ft straight, a teleport further along the same line, 15 ft straight: every tile is on the line and the turn
+    // total is 30, but the stretch after the teleport is only 15, so the Charge does not fire.
+    Fight f({{"t.boar_misty", {1, 10}, "a"}, {"t.dummy", {11, 10}, "b"}});
+    f.to_actor(0);
+    f.walk({1, 10}, rep(E, 3));
+    CHECK(f.c->charge_straight_ft(f.id(0), f.id(1)) == 15);
+    const std::size_t from = f.c->events().size();
+    auto t = misty(f, {7, 10});
+    REQUIRE_MESSAGE(t.ok, t.error);
+    CHECK(f.c->pos(f.id(0)) == Vec2i{7, 10});
+    CHECK(forced_moved(f, from) == 1);   // the real teleport, through finish()
+    CHECK(f.c->charge_straight_ft(f.id(0), f.id(1)) == 0);
+    f.walk({7, 10}, rep(E, 3));
+    CHECK(f.c->state().budget.moved_ft == 30);
+    auto o = f.attack(0, 1, "tusk");
+    REQUIRE(o.hit);
+    CHECK(o.logged == 15);
+    CHECK(o.fired == 0);
+    f.replay_matches();
+    // After the teleport, a full 20 ft straight stretch still charges.
+    Fight g({{"t.boar_misty", {1, 10}, "a"}, {"t.dummy", {11, 10}, "b"}});
+    g.to_actor(0);
+    g.walk({1, 10}, rep(E, 2));
+    REQUIRE(misty(g, {6, 10}).ok);
+    CHECK(g.c->charge_straight_ft(g.id(0), g.id(1)) == 0);
+    g.walk({6, 10}, rep(E, 4));
+    auto go = g.attack(0, 1, "tusk");
+    REQUIRE(go.hit);
+    CHECK(go.logged == 20);
+    CHECK(go.fired == 1);
+    g.replay_matches();
 }
