@@ -1225,7 +1225,7 @@ Product calls:
 
 `fire_form` on the authored fire elemental includes the enter-and-stop clause and also the 1d10 contact fire. This flag does not apply that damage, so `fire_form` is not this id. The fire row stays partial. Whirlwind is §40. Whelm is §41. Freeze is §42.
 
-`srd51.monster.air_elemental` authors Air Form with this id. `srd51.monster.water_elemental` authors Water Form with `water_form`. The 1-inch gap is unmodelled on both and accepted as final (a permanent grid-model limit; `docs/BESTIARY_STALE_AUDIT.md` §2.3 and §2.17). Counts are 204 authored and 6 deferred.
+`srd51.monster.air_elemental` authors Air Form with this id. `srd51.monster.water_elemental` authors Water Form with `water_form`. The 1-inch gap is unmodelled on both and accepted as final (a permanent grid-model limit; `docs/BESTIARY_STALE_AUDIT.md` §2.3 and §2.17). Counts are 204 authored and 6 deferred, the snapshot when this footer was last updated (2026-11-06), not the live ledger.
 
 ## 40. Whirlwind (monster@5 action `whirlwind`)
 
