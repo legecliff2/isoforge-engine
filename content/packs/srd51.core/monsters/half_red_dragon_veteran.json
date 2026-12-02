@@ -1,0 +1,212 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.half_red_dragon_veteran",
+  "name": "Half-Red Dragon Veteran",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "medium",
+  "type": "humanoid",
+  "tags": [
+    "human"
+  ],
+  "alignment": "any alignment",
+  "armor_class": {
+    "value": 18,
+    "note": "plate"
+  },
+  "equipment": [
+    {
+      "item": "srd51.item.plate_armor",
+      "equipped": true
+    },
+    {
+      "item": "srd51.item.longsword",
+      "equipped": true
+    },
+    {
+      "item": "srd51.item.shortsword",
+      "equipped": true
+    },
+    {
+      "item": "srd51.item.crossbow_heavy"
+    }
+  ],
+  "hands": 2,
+  "hit_points": {
+    "average": 65,
+    "formula": "10d8+20"
+  },
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 16,
+    "dex": 13,
+    "con": 14,
+    "int": 10,
+    "wis": 11,
+    "cha": 10
+  },
+  "skills": {
+    "athletics": 5,
+    "perception": 2
+  },
+  "damage_resistances": [
+    "fire"
+  ],
+  "senses": {
+    "blindsight": 10,
+    "darkvision": 60,
+    "passive_perception": 12
+  },
+  "languages": [
+    "Common",
+    "Draconic"
+  ],
+  "challenge": {
+    "rating": "5",
+    "xp": 1800
+  },
+  "proficiency_bonus": 3,
+  "traits": [
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The veteran makes two longsword attacks. If it has a shortsword drawn, it can also make a shortsword attack.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "longsword_shortsword",
+            "attacks": [
+              "longsword",
+              "longsword",
+              "shortsword"
+            ]
+          },
+          {
+            "id": "longsword_two_handed",
+            "attacks": [
+              "longsword_two_handed",
+              "longsword_two_handed"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "longsword",
+      "name": "Longsword",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.longsword",
+      "to_hit": 5,
+      "attack_bonus": {
+        "value": 5,
+        "reason": "SRD Half-Red Dragon Veteran Longsword prints +5; Str 16 + PB 3 = +6"
+      },
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d8+3",
+          "type": "slashing"
+        }
+      ]
+    },
+    {
+      "id": "longsword_two_handed",
+      "name": "Longsword (two hands)",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.longsword",
+      "use": "two_hands",
+      "to_hit": 5,
+      "attack_bonus": {
+        "value": 5,
+        "reason": "SRD Half-Red Dragon Veteran Longsword (two hands) prints +5; Str 16 + PB 3 = +6"
+      },
+      "reach": 5,
+      "properties": [
+        "two_handed"
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d10+3",
+          "type": "slashing"
+        }
+      ]
+    },
+    {
+      "id": "shortsword",
+      "name": "Shortsword",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.shortsword",
+      "to_hit": 5,
+      "attack_bonus": {
+        "value": 5,
+        "reason": "SRD Half-Red Dragon Veteran Shortsword prints +5; Str 16 + PB 3 = +6"
+      },
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d6+3",
+          "type": "piercing"
+        }
+      ]
+    },
+    {
+      "id": "heavy_crossbow",
+      "name": "Heavy Crossbow",
+      "kind": "ranged_weapon_attack",
+      "weapon": "srd51.item.crossbow_heavy",
+      "to_hit": 3,
+      "attack_bonus": {
+        "value": 3,
+        "reason": "SRD Half-Red Dragon Veteran Heavy Crossbow prints +3; Dex 13 + PB 3 = +4"
+      },
+      "range": [
+        100,
+        400
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d10+1",
+          "type": "piercing"
+        }
+      ]
+    },
+    {
+      "id": "fire_breath",
+      "name": "Fire Breath",
+      "kind": "save_effect",
+      "description": "The veteran exhales fire in a 15-foot cone. Each creature in that area must make a DC 15 Dexterity saving throw, taking 24 (7d6) fire damage on a failed save, or half as much damage on a successful one.",
+      "save": {
+        "ability": "dex",
+        "dc": 15
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 15
+      },
+      "damage": [
+        {
+          "dice": "7d6",
+          "type": "fire"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    }
+  ]
+}
