@@ -62,7 +62,10 @@
     {
       "id": "blood_frenzy",
       "name": "Blood Frenzy",
-      "description": "The swarm has advantage on melee attack rolls against any creature that doesn't have all its hit points."
+      "description": "The swarm has advantage on melee attack rolls against any creature that doesn't have all its hit points.",
+      "effect": {
+        "kind": "blood_frenzy"
+      }
     },
     {
       "id": "swarm",

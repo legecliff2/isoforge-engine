@@ -1,0 +1,20 @@
+{
+  "base": "characters/fighter_1.json",
+  "sets": [
+    [
+      [
+        "features",
+        2
+      ],
+      {
+        "id": "blood_frenzy_1",
+        "name": "Blood Frenzy",
+        "effect": {
+          "kind": "blood_frenzy"
+        }
+      }
+    ]
+  ],
+  "severity": "error",
+  "expect": "blood_frenzy: only valid on monsters"
+}

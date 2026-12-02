@@ -1,0 +1,33 @@
+{
+  "base": "monsters/goblin.json",
+  "sets": [
+    [
+      [
+        "traits",
+        1
+      ],
+      {
+        "id": "blood_frenzy_1",
+        "name": "Blood Frenzy",
+        "effect": {
+          "kind": "blood_frenzy"
+        }
+      }
+    ],
+    [
+      [
+        "traits",
+        2
+      ],
+      {
+        "id": "blood_frenzy_2",
+        "name": "Blood Frenzy",
+        "effect": {
+          "kind": "blood_frenzy"
+        }
+      }
+    ]
+  ],
+  "severity": "warning",
+  "expect": "duplicate 'blood_frenzy' effect"
+}

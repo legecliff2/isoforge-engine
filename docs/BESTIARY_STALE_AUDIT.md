@@ -28,7 +28,7 @@ A row is cleared only when no real gap remains and a test exercises the mechanic
 | 5 | Mule (L85) Sure-Footed | verify-needed | Clause corrected, row stays partial |
 | 6 | Mule Beast of Burden | accept-as-final (clause only) | None; row stays partial for Sure-Footed |
 | 7 | Ghast Turning Defiance (L94) | real gap, note wording stale | Clause corrected, row stays partial |
-| 8 | Blood Frenzy: Quipper (L115), Sahuagin (L139), Hunter Shark (L176), Giant Shark (L202) | real gap (content hook), note wording stale | Clause corrected, rows stay partial |
+| 8 | Blood Frenzy: Quipper (L115), Sahuagin (L139), Hunter Shark (L176), Giant Shark (L202) (and Swarm of Quippers, L164) | resolved (C-BF, CONTENT_CONVENTIONS §78) | C-BF wired Blood Frenzy (`blood_frenzy`); Quipper, Swarm of Quippers, Hunter Shark and Giant Shark rows clear; Sahuagin stays partial (Shark Telepathy and Limited Amphibiousness) |
 | 9 | Oni Regeneration (L217) vs section 55 `regain` | stale | None (HELD row). Memo only |
 | 10 | Death Dog disease (L91) | real gap (content only), note correct | None |
 | 11 | Vampire Spawn Claws (L90) | stale | None (vampire hold). Memo only |
@@ -107,6 +107,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * SRD (Quipper p.387, Sahuagin p.343, Hunter Shark p.382, Giant Shark p.379): "advantage on melee attack rolls against any creature that doesn't have all its hit points". That matches `kWhenTargetDamaged` with a melee gate.
 * Verdict: real gap, in the content loader. Note corrected from "no construct" to "construct exists, no content kind". Swarm of Quippers (L164) already says "as quipper" and is unchanged. The plan called this group "no construct"; that was wrong (section 5).
 * Open design call for Producer: a loader hook needs a code change and a schema addition, so it is a Rules contract, not a content PR.
+* Resolved (C-BF, 2026-12-02, CONTENT_CONVENTIONS §78): the open kind `blood_frenzy` is authored on all five (quipper, sahuagin, swarm of quippers, hunter shark, giant shark). The four rows other than Sahuagin clear. Sahuagin stays partial for Shark Telepathy and Limited Amphibiousness.
 
 ### 2.9 Oni Regeneration vs section 55 `regain` (L217): stale, HELD row
 

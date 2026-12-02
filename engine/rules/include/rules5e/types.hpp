@@ -293,7 +293,7 @@ enum class TraitRoll : uint8_t {
 
 enum TraitWhen : uint16_t {
     kWhenAllyNearTarget  = 1,   // Attack: caller fact "an ally of the attacker is within 5 ft of the target, not incapacitated"
-    kWhenTargetDamaged   = 2,   // Attack: the target is below its maximum hit points
+    kWhenTargetDamaged   = 2,   // Attack: the target is below its current maximum (effective_hp_max; temporary HP do not count)
     kWhenMeleeAttack     = 4,   // Attack / AttackedBy: the attack is a melee attack (not Attack::ranged)
     kWhenRangedAttack    = 8,   // Attack / AttackedBy: the attack is ranged
     kWhenSourceMagical   = 16,  // Save: the effect is a spell or other magical effect
