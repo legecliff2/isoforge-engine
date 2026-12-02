@@ -2271,7 +2271,7 @@ There is no nested or recursive swallow footprint. A swallowed creature that is 
 
 ## 73. Sunlight Sensitivity (monster@5 trait `sunlight_sensitivity`)
 
-SRD 5.1 Kobold and Wight Sunlight Sensitivity, the whole trait (verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
+SRD 5.1 Kobold and Wight Sunlight Sensitivity, the whole trait (SRD 5.1 print, kobold p.324 and wight p.354; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
 
 "Sunlight Sensitivity. While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
 
@@ -2301,5 +2301,7 @@ Limitations (not approximated):
 * **Surprise.** `surprised_by_stealth` has no per-pair light fact (§30), so a sunlit creature's passive Perception at the start of an encounter is not reduced. This is the same limit dim light has.
 * **Active Perception without a subject** is the one place a light fact is read with no target. A check that names sight but is not about a subject uses the creature's own sunlight only.
 * **Other rows.** Drow, drider, duergar, specter and wraith print the same sentence and still carry it as a description-only trait, as does the shadow's wider Sunlight Weakness (attack rolls, ability checks and saving throws; not this kind). They stay as they are until their own content change.
+* **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity.
+* **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
 
-`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 221 authored and 4 deferred.
+`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 231 authored and 4 deferred.
