@@ -1,0 +1,23 @@
+{
+  "description": "Fixture clip registry for the draws_standin / body_for agreement test. Not shipped content.",
+  "kits": [
+    {
+      "id": "standin.small",
+      "kind": "standin",
+      "bin": "small",
+      "description": "Walk is the only clip. Idle does not resolve, so a moving idle token reaches a drawable clip only through the idle-to-walk remap.",
+      "clips": [
+        {"id": "walk", "frames": 1, "fps": 6, "mode": "loop"}
+      ]
+    },
+    {
+      "id": "standin.large",
+      "kind": "standin",
+      "bin": "large",
+      "description": "Idle is a registry clip with no frames, so the kit loader drops it and kit_for produces no bin.",
+      "clips": [
+        {"id": "idle"}
+      ]
+    }
+  ]
+}

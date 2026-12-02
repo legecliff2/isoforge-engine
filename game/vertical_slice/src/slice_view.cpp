@@ -205,7 +205,7 @@ struct SliceView::Textures {
 
 struct SliceView::StandinCache {
     IRenderDevice& dev;
-    std::filesystem::path root{SLICE_STANDIN_ROOT};
+    std::filesystem::path root;
     assets::ClipFile clips;
     bool clips_ok = false;
     struct Bin {
@@ -215,13 +215,17 @@ struct SliceView::StandinCache {
     // nullopt: this bin was looked up and is not on disk. Map nodes stay put, so a Bin* is stable.
     // A per-monster key is "{content_id}|{bin}". shared_fallback remembers a monster whose
     // srd/{slug}/{bin} directory is missing, so the next frame uses the shared bin kit.
-    std::map<std::string, std::optional<Bin>, std::less<>> bins;
-    std::set<std::string, std::less<>> shared_fallback;
+    // mutable: a const focus / label query fills the same cache the draw uses.
+    mutable std::map<std::string, std::optional<Bin>, std::less<>> bins;
+    mutable std::set<std::string, std::less<>> shared_fallback;
     std::map<uint32_t, Vec2i> tiles;
+    // body_for records the tile here. prepare publishes it after the label pass, so a
+    // draws_standin call in that pass still sees the tile the body compared against.
+    mutable std::map<uint32_t, Vec2i> pending_tiles;
 
-    explicit StandinCache(IRenderDevice& d) : dev(d) {
-        if (SLICE_CLIP_FILE[0] != '\0' &&
-            !assets::load_clip_file(std::filesystem::path{SLICE_CLIP_FILE}, clips))
+    explicit StandinCache(IRenderDevice& d, std::filesystem::path standin_root, std::filesystem::path clip_file)
+        : dev(d), root(std::move(standin_root)) {
+        if (!clip_file.empty() && !assets::load_clip_file(clip_file, clips))
             clips_ok = true;
     }
     ~StandinCache() {
@@ -240,19 +244,13 @@ struct SliceView::StandinCache {
         return nullptr;
     }
 
-    // True when body_for draws a stand-in canvas. An empty bin loads medium. A missing kit
-    // (no registry, or a bin with no canvas) is false, and the pawn grows instead.
-    // Does not touch the walk-tile map: the canvas height does not depend on idle vs walk.
+    // True when body_for draws a stand-in canvas. Same bin, kit_for, and clip as that draw,
+    // including the idle-to-walk remap. An empty bin is medium. A missing kit, or a clip the
+    // kit does not load, is false, and the pawn grows instead.
+    // Does not publish the walk-tile map. Pose existence does not depend on t: every frame of
+    // a loaded clip is in the kit, so t 0 answers the same yes/no as the draw's clock.
     bool draws_standin(const ActorView& a) const {
-        if (a.visual_kind != "standin" || root.empty() || !clips_ok) return false;
-        const std::string_view bin = a.standin_bin.empty() ? std::string_view("medium") : std::string_view(a.standin_bin);
-        const assets::ClipRegistry* reg = registry(bin);
-        if (!reg || reg->clips.empty()) return false;
-        const presentation::StandinCanvas canvas = presentation::standin_canvas(bin);
-        if (canvas.w == 0 || canvas.h == 0) return false;
-        std::string clip = a.clip.empty() ? std::string("idle") : a.clip;
-        if (a.dead) clip = "death";
-        return reg->resolve(clip).has_value();
+        return resolve_body(a, 0.0, false).has_value();
     }
 
     // Label and camera follow the body this frame draws: canvas height at scale 1 when the
@@ -264,7 +262,7 @@ struct SliceView::StandinCache {
     }
 
     Bin* load_bin(const std::string& key, const std::filesystem::path& kit_root, const std::string& bin_name,
-                  std::string_view slug) {
+                  std::string_view slug) const {
         const auto [it, inserted] = bins.try_emplace(key, std::nullopt);
         if (!inserted) return it->second ? &*it->second : nullptr;
         const assets::ClipRegistry* reg = registry(bin_name);
@@ -298,11 +296,11 @@ struct SliceView::StandinCache {
         return &*it->second;
     }
 
-    Bin* bin_for(const std::string& name) { return load_bin(name, root, name, {}); }
+    Bin* bin_for(const std::string& name) const { return load_bin(name, root, name, {}); }
 
     // Per-monster kit when srd/{slug}/{bin} exists, otherwise the shared bin kit.
     // The per-monster kit loads se/sw/ne/nw files. It does not mirror se/ne.
-    Bin* kit_for(std::string_view monster_id, const std::string& bin_name) {
+    Bin* kit_for(std::string_view monster_id, const std::string& bin_name) const {
         if (monster_id.empty()) return bin_for(bin_name);
         const std::string specific = std::string(monster_id) + "|" + bin_name;
         if (shared_fallback.find(specific) != shared_fallback.end()) return bin_for(bin_name);
@@ -321,11 +319,24 @@ struct SliceView::StandinCache {
         int pivot_x = 0, pivot_y = 0;
     };
 
+    // Last published tile. pending_tiles is this frame's draw and is not visible yet, so the
+    // label's draws_standin observes the same move body_for did.
+    bool tile_moved(const ActorView& a) const {
+        const auto prev = tiles.find(a.id);
+        return prev != tiles.end() && prev->second != a.tile;
+    }
+
+    void publish_walk_tiles() {
+        for (const auto& [id, tile] : pending_tiles) tiles[id] = tile;
+        pending_tiles.clear();
+    }
+
     // Authored se/sw/ne/nw frames, uv 0..1. Bin-kit west frames are flip+1px on disk.
     // A per-monster kit's west frames are the authored files, not a runtime mirror.
     // A UV swap would miss the bin kit's 1px shift.
     // size_short is stored by Core and not applied. Aliases come only from ClipRegistry::resolve.
-    std::optional<Body> body_for(const ActorView& a, double t) {
+    // `commit` records the tile for the next frame. draws_standin passes false.
+    std::optional<Body> resolve_body(const ActorView& a, double t, bool commit) const {
         if (a.visual_kind != "standin") return std::nullopt;
         const std::string name = a.standin_bin.empty() ? std::string("medium") : a.standin_bin;
         const assets::ClipRegistry* reg = registry(name);
@@ -333,10 +344,8 @@ struct SliceView::StandinCache {
         if (!reg || !bin) return std::nullopt;
         std::string clip = a.clip.empty() ? std::string("idle") : a.clip;
         if (a.dead) clip = "death";
-        bool moved = false;
-        const auto prev = tiles.find(a.id);
-        if (prev != tiles.end() && prev->second != a.tile) moved = true;
-        tiles[a.id] = a.tile;
+        const bool moved = tile_moved(a);
+        if (commit) pending_tiles[a.id] = a.tile;
         if (clip == "idle" && moved) clip = "walk";
         const std::optional<std::string> resolved = reg->resolve(clip);
         if (!resolved) return std::nullopt;
@@ -346,6 +355,8 @@ struct SliceView::StandinCache {
         if (!fr.image) return std::nullopt;
         return Body{bin->tex[size_t(pose.frame)], fr.image->w, fr.image->h, fr.pivot_x, fr.pivot_y};
     }
+
+    std::optional<Body> body_for(const ActorView& a, double t) { return resolve_body(a, t, true); }
 };
 
 struct SliceView::EquipArt {
@@ -397,8 +408,13 @@ struct SliceView::EquipArt {
 SliceView::SliceView(IRenderDevice& dev) : SliceView(dev, SLICE_EQUIP_ART_ROOT) {}
 
 SliceView::SliceView(IRenderDevice& dev, std::string_view equip_kit_root)
+    : SliceView(dev, equip_kit_root, SLICE_STANDIN_ROOT, SLICE_CLIP_FILE) {}
+
+SliceView::SliceView(IRenderDevice& dev, std::string_view equip_kit_root, std::string_view standin_root,
+                     std::string_view clip_file)
     : world_(dev, 8192), ui_(dev, 8192), lights_(dev), fogs_(dev), tex_(std::make_unique<Textures>(dev)),
-      standins_(std::make_unique<StandinCache>(dev)), equip_art_(std::make_unique<EquipArt>(dev, equip_kit_root)) {}
+      standins_(std::make_unique<StandinCache>(dev, std::filesystem::path{standin_root}, std::filesystem::path{clip_file})),
+      equip_art_(std::make_unique<EquipArt>(dev, equip_kit_root)) {}
 
 // Mirrors the LightFrame into per-chunk R8 light and fog maps. The tracked set (sampled + blocked
 // chunks) is reconciled against the snapshot (robust to skipped frames). Blocked chunks are kept
@@ -855,6 +871,8 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
     }
 
     ui_.prepare({{0, 0}, sw, sh, 1.f});
+    // After every draws_standin in this frame (focus is a separate call and does not commit).
+    standins_->publish_walk_tiles();
 }
 
 namespace {
