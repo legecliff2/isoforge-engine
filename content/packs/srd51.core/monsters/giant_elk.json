@@ -136,6 +136,7 @@
           "type": "bludgeoning"
         }
       ],
+      "target_requires_any": ["prone"],
       "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one prone creature. Hit: 22 (4d8 + 4) bludgeoning damage."
     }
   ]

@@ -1260,14 +1260,15 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "description": "Batch 3 (vampire spawn Bite: \"one willing creature, or a creature that is grappled by the vampire, incapacitated, or restrained\"): the target must meet at least one. willing counts only for an ally with ActionRequest target_willing. On a weapon attack, any of the four gates. On a monster@5 save_effect, grappled_by_self (Chuul Tentacles, Otyugh Tentacle Slam), charmed_by_self, and willing (B16 Draining Kiss): each named target must meet one, and the cast is refused before the action is spent. A willing target is an ally with target_willing. charmed_by_self is the Charmed condition sourced to the user. targets (1..8, default 1) on that save is how many creatures one cast may name. No area. Chuul Tentacles also sets rider_only, so the save is the Multiattack free rider and not its own action.",
+          "description": "Batch 3 (vampire spawn Bite: \"one willing creature, or a creature that is grappled by the vampire, incapacitated, or restrained\"): the target must meet at least one. willing counts only for an ally with ActionRequest target_willing. On a weapon attack, any of the five gates. prone (C-PG, CONTENT_CONVENTIONS §75) is weapon-attack only: Stomp and elk Hooves. On a monster@5 save_effect, grappled_by_self (Chuul Tentacles, Otyugh Tentacle Slam), charmed_by_self, and willing (B16 Draining Kiss): each named target must meet one, and the cast is refused before the action is spent. A willing target is an ally with target_willing. charmed_by_self is the Charmed condition sourced to the user. targets (1..8, default 1) on that save is how many creatures one cast may name. No area. Chuul Tentacles also sets rider_only, so the save is the Multiattack free rider and not its own action.",
           "items": {
             "enum": [
               "willing",
               "grappled_by_self",
               "incapacitated",
               "restrained",
-              "charmed_by_self"
+              "charmed_by_self",
+              "prone"
             ]
           }
         },

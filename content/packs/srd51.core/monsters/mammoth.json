@@ -47,7 +47,7 @@
     {
       "id": "trampling_charge",
       "name": "Trampling Charge",
-      "description": "If the mammoth moves at least 20 ft. straight toward a creature and then hits it with a gore attack on the same turn, that target must succeed on a DC 18 Strength saving throw or be knocked prone. If the target is prone, the mammoth can make one stomp attack against it as a bonus action. Stomp: Melee Weapon Attack: +10 to hit, reach 5 ft., one prone creature. Hit: 29 (4d10 + 7) bludgeoning damage. (Descriptive only: no prone-target gate, so Stomp is not an action. \"Straight toward\" isn't checked. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "If the mammoth moves at least 20 ft. straight toward a creature and then hits it with a gore attack on the same turn, that target must succeed on a DC 18 Strength saving throw or be knocked prone. If the target is prone, the mammoth can make one stomp attack against it as a bonus action. Stomp: Melee Weapon Attack: +10 to hit, reach 5 ft., one prone creature. Hit: 29 (4d10 + 7) bludgeoning damage."
     }
   ],
   "actions": [
@@ -84,11 +84,50 @@
             {
               "kind": "moved_at_least_ft",
               "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
+            }
+          ]
+        },
+        {
+          "kind": "bonus_attack",
+          "attack_id": "stomp",
+          "if_target_prone": true,
+          "when": [
+            {
+              "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
             }
           ]
         }
       ],
       "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 25 (4d8 + 7) piercing damage."
+    },
+    {
+      "id": "stomp",
+      "name": "Stomp",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "4d10",
+        "ability": "str"
+      },
+      "to_hit": 10,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d10+7",
+          "type": "bludgeoning"
+        }
+      ],
+      "target_requires_any": ["prone"],
+      "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one prone creature. Hit: 29 (4d10 + 7) bludgeoning damage."
     }
   ]
 }

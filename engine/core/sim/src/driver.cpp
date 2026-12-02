@@ -524,6 +524,10 @@ std::optional<Command> granted_bonus_attack(const Combat& c, CombatantId self, c
     if (equipment_ai_active(c, self) && !attack_usable(s, self, gi)) return std::nullopt;
     const auto* k = rules5e::find(s, who);
     if (!k || k->id == self || k->dead || k->gone || !rules5e::is_conscious(*k)) return std::nullopt;
+    // C-PG: a bound grant is only the creature just hit, and only while it is prone. No other target, no standing one.
+    if (s.budget.bonus_attack_target != 0 &&
+        (who != s.budget.bonus_attack_target || !k->has(rules5e::Condition::Prone)))
+        return std::nullopt;
     if (hostile_only && !c.hostile(self, who)) return std::nullopt;
     if (hostile_only && rules5e::condition_source(s, self, rules5e::Condition::Charmed) == who) return std::nullopt;
     const rules5e::Attack& at = me.attacks[gi];
@@ -540,6 +544,7 @@ std::optional<Command> granted_bonus_attack(const Combat& c, CombatantId self, c
 // Another living hostile the grant can reach: nearest Chebyshev, lowest id on a tie. nullopt = leave it unused.
 std::optional<Command> retarget_bonus_grant(const Combat& c, CombatantId self, const rules5e::Combatant& me) {
     if (c.state().budget.bonus_attack_grant == 0 || !c.state().budget.bonus_action) return std::nullopt;
+    if (c.state().budget.bonus_attack_target != 0) return std::nullopt;   // C-PG: a bound grant does not retarget
     std::optional<Command> best_cmd;
     CombatantId best = 0;
     int best_d = 0;

@@ -114,6 +114,25 @@
             {
               "kind": "moved_at_least_ft",
               "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
+            }
+          ]
+        },
+        {
+          "kind": "bonus_attack",
+          "attack_id": "bite",
+          "if_target_prone": true,
+          "when": [
+            {
+              "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
             }
           ]
         }
