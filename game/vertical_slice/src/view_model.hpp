@@ -74,13 +74,13 @@ struct ActorView {
     Facing      facing = Facing::SouthEast;
     // Core M0 visual{kind,kit,standin_bin,art_root,size_short}. Copied from the archetype.
     // kit is visual.kit, else presentation.sprite, else "paperdoll" or "standin.<standin_bin>".
-    // Empty kit when M0 has no bin (huge / gargantuan). Not written into sim.
+    // Not written into sim.
     // size_short is stored. Plates and scale stay off while kSizeShortRuntime is false.
     // clip is the clip-clock request (Render). There is no hard_land field: that name
     // is only a registry alias.
     std::string visual_kind;   // "paperdoll", "standin", or "unbinned"
     std::string kit;
-    std::string standin_bin;   // tiny | small | medium | large; empty otherwise
+    std::string standin_bin;   // tiny | small | medium | large | huge | gargantuan; empty for paperdoll and unbinned
     std::string art_root;      // pack-relative; empty when the stat block names none
     // Archetype id ("srd51.monster.wolf"). Copied from the archetype the session already
     // reads for the display name. Empty when that archetype is missing. Stand-in art
