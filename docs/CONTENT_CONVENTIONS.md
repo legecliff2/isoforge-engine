@@ -1054,7 +1054,7 @@ The primary `apply[]` entry must be a tracked condition with a repeat save (`end
 
 No new hash and no new `SIM_EVENTS` tag. `ActiveSpellEffect::escalates` is already folded under 0xAA while the repeat is pending, and cleared when the effect petrifies or ends.
 
-`srd51.monster.gorgon` authors the breath (cone 30 ft, Con DC 13, recharge 5–6, margin 0). "Until freed by the greater restoration spell" stays description only, as basilisk. Trampling Charge is the gore's `on_hit` (`moved_at_least_ft` 20, Str DC 16, prone untimed; elk / boar, so it does not also fire on hooves). The bonus-action hooves against the prone target stays a partial, the same gap as lion and tiger Pounce's bonus bite. "Straight toward" is not checked.
+`srd51.monster.gorgon` authors the breath (cone 30 ft, Con DC 13, recharge 5–6, margin 0). "Until freed by the greater restoration spell" stays description only, as basilisk. Trampling Charge is the gore's `on_hit` (`moved_at_least_ft` 20 + `charged_straight` 20, Str DC 16, prone untimed, and a `bonus_attack` hooves with `if_target_prone`; elk / boar, so it does not also fire on hooves). Hooves as an action stays ungated. The greater-restoration sentence is the remaining partial (CONTENT_CONVENTIONS §75).
 
 ## 35. Damageless restraining grapple, and pull (monster@5, B5)
 
@@ -2194,7 +2194,7 @@ An explicit `forms[]` list bypasses D4, D4(e), and D4(f) and is kept in authored
 Deferred, not this section:
 
 * DEFERRED 15. An own Reaction whose use is an attack still carries `attack_index` into the creature's own rows. MERGE still unions the reaction rows. No pool form has `reactions[]`, and the couatl has none. A BonusAttack rider bound by `AttackIs` is unreachable for the same reason.
-* DEFERRED 15. An own `on_event` trigger that is not `AttackIs`, whose `RiderKind::BonusAttack` `e.value` indexes the live attacks (`encounter.cpp` `effect_applies`, the size check, and the grant that stores `e.value + 1`). MERGE keeps that trigger, so the index addresses the form's rows. Unreachable today: no pool form has one, the couatl has none, and gnoll and giant hyena Rampage are already excluded by D4(e).
+* DEFERRED 15. An own `on_event` trigger that is not `AttackIs`, whose `RiderKind::BonusAttack` `e.value` indexes the live attacks (`encounter.cpp` `effect_applies`, the size check, and the grant that stores `e.value + 1`). MERGE keeps that trigger, so the index addresses the form's rows. The one shipped instance is the warhorse Trampling Charge trait (C-PG, §75): the couatl in warhorse form charges, knocks the target prone, and the bonus hooves grant addresses the form's hooves row (index 0). Gnoll and giant hyena Rampage stay excluded by D4(e). No other pool form has one.
 * D10 (the deva's proficiency split), D11 (dragon legendary actions in a form), D13 (Possession of a body in a Change Shape form, and Change Shape while possessed or possessing), and the REPLACE profile. AI form choice stays deferred. The bite rule that would lift D4(e) is not built.
 
 ## 61. Dragon kit (`within_ft` and `lead_action`)
@@ -2342,4 +2342,29 @@ Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex],
 { "kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"] }
 ```
 
-Elk and giant elk take the same Charge conjunct on the ram's `on_hit`; their hooves "one prone creature" gate is still description only. These authored rows still print "moves at least N feet straight toward" and still gate the rider with `moved_at_least_ft` alone, so the straight-toward clause stays open. Pounce: panther, lion, tiger, and saber-toothed tiger (20 feet, claw `on_hit`), and weretiger (15 feet, claw `on_hit`, HOLD). Trampling Charge: warhorse (20 feet, trait `on_event`), elephant, triceratops, mammoth, and gorgon (20 feet). Charge, the same sentence, not under those names: wereboar (15 feet, tusks `on_hit`, HOLD). Giant sea horse already uses `charged_straight` and is not in this list. Unicorn prints Charge and is deferred, with no `unicorn.json`. Adding `{kind: charged_straight, ft}` beside `moved_at_least_ft` on these when-lists is a content edit: `charged_straight` already loads for any when-list (`engine/rules/content/src/spell_loader.cpp`) and the sim already sets `ActionRequest::charge_straight_ft` on an own-turn Attack (`engine/core/sim/src/combat.cpp` `charge_for_request`, copied in `engine/rules/src/encounter.cpp`). The bonus-action bite, stomp, or hooves against a prone target is a separate gap (no prone-target gate) and is not that predicate. They are not the rows this section authors. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.
+Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, HOLD), weretiger (15 feet, claw `on_hit`, HOLD), and the unicorn (no file) still use `moved_at_least_ft` alone. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.
+
+## 75. Prone-target bonus attack (`prone` gate; `if_target_prone`)
+
+Contract: C-PG v1.0. The second clause of Pounce and Trampling Charge, and the "one prone creature" line on Stomp and on elk and giant elk Hooves.
+
+`target_requires_any` gains `prone` (`kTargetGateProne` = 32) on a monster@5 weapon attack. `prone` is in that shared enum, and the loader refuses it on a `save_effect` (`content.cpp` 1710 and 1718); the gate is weapon-attack only. The target must have the Prone condition. A single-bit miss is `target must be prone`. Any other combination that misses falls through to the generic gate message, which names prone. Stomp (elephant, triceratops, mammoth) is an ordinary action with that gate, listed after Gore, and the Trampling Charge grant reuses the same row. Elk and giant elk Hooves take the same gate. Cat Bite, warhorse Hooves and gorgon Hooves do not: the print lets those hit any target as an action.
+
+A `bonus_attack` rider in a hit position (an attack `on_hit`, or a trait `on_event` with `on: "hit"`) requires `if_target_prone: true`. Without it the loader refuses (`bonus_attack on a hit trigger needs if_target_prone`). On `reduce_to_zero` or `damage_dealt` the key is refused (`if_target_prone is a hit-trigger key`). On `crit` the rider is refused. Rampage is unchanged and stays unbound.
+
+At the hit, while the owner is the turn body, the bonus action is free, the attack is a weapon hit and the index is valid, the rider sets `TurnBudget::bonus_attack_grant` to the attack index + 1 and `TurnBudget::bonus_attack_target` to the creature just hit. The field is 0 when the grant is unbound. It is cleared where the grant is cleared (when the bonus attack is spent, and when Slow clears the grant) and set to 0 by a Rampage grant so a stale binding does not leak. It is not hashed and not serialized. Replay rebuilds it by re-running the hit.
+
+The prone check on a bound grant is at declaration, not at the grant. The grant is applied in `fire_hit_triggers`, before `riders.after` resolves the Strength save that may knock the target prone. When the bonus attack is declared, rules refuse it unless the target is the bound creature (`the bonus attack is against the creature just hit`) and that creature is prone (`the bonus attack needs a prone target`). A refusal leaves the grant set. There is no retarget. A dead target is still `target is dead`. Spending the grant clears it and spends the bonus action before the bonus attack's own hit, so that hit cannot grant again.
+
+The built-in AI, when the grant is bound, submits it only against that creature and only while it is prone, and does not retarget. The AI's choice of the first melee attack is unchanged: the cats list Bite before Claw, so the AI never selects Claw and never Pounces; Stomp is used only as the granted bonus attack. That is a note, not a partial (Rampage precedent). No new `EventKind`, hash tag or `ActionKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**.
+
+```json
+"on_hit": [
+  { "kind": "save_condition", "save": { "ability": "str", "dc": 12 }, "apply": [{ "condition": "prone" }],
+    "when": [ { "kind": "moved_at_least_ft", "ft": 20 }, { "kind": "charged_straight", "ft": 20 } ] },
+  { "kind": "bonus_attack", "attack_id": "bite", "if_target_prone": true,
+    "when": [ { "kind": "moved_at_least_ft", "ft": 20 }, { "kind": "charged_straight", "ft": 20 } ] }
+]
+```
+
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 231 authored and 4 deferred. Derived partials are 101.

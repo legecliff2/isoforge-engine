@@ -664,9 +664,24 @@ TEST_CASE("C-CHG 19: elk and giant elk: the ram charges, the hooves never; sidew
     auto ram = charge("elk", {6, 10}, {12, 10}, rep(E, 4), "ram");
     CHECK(ram.fired == 2);
     CHECK(ram.saves == 1);
-    auto hooves = charge("elk", {6, 10}, {12, 10}, rep(E, 4), "hooves");
-    CHECK(hooves.fired == 0);
-    CHECK(hooves.saves == 0);
+    // C-PG: Hooves is the prone gate. A standing target is refused. A prone target can be hooved,
+    // and the ram's Charge riders still do not fire on it.
+    {
+        Fight f({{"t.elk", {6, 10}, "a"}, {"t.dummy", {12, 10}, "b"}});
+        f.to_actor(0);
+        f.walk({6, 10}, rep(E, 4));
+        Command bad;
+        bad.request = {f.id(0), ActionKind::Attack, f.id(1)};
+        bad.request.attack_index = f.attack_index(0, "hooves");
+        auto refused = f.c->submit(bad);
+        CHECK_FALSE(refused.ok);
+        CHECK(refused.error.find("target must be prone") != std::string::npos);
+        f.who(1).conditions |= rules5e::bit(Condition::Prone);
+        auto hooves = f.attack(0, 1, "hooves");
+        REQUIRE(hooves.hit);
+        CHECK(hooves.fired == 0);
+        CHECK(hooves.saves == 0);
+    }
     // Giant elk (Huge, 3x3, ram reach 10): a straight 20 that ends two tiles away fires.
     auto big = charge("giant_elk", {3, 9}, {11, 10}, rep(E, 4), "ram");
     CHECK(big.fired == 2);
@@ -817,19 +832,56 @@ TEST_CASE("C-CHG 26 / SF6: a couatl in a Charge form charges only after it chang
     }
 }
 
-TEST_CASE("C-CHG 28: moved_at_least_ft is unchanged: Pounce still fires on the turn total alone") {
-    // Lion Pounce (moved_at_least_ft 20 only, not this section): a sideways 20 still arms it.
-    Json lion = sure_hit("lion");
-    (void)lion;
-    const Archetype* l = lib().find("srd51.monster.lion");
-    REQUIRE(l);
-    bool any_moved = false;
-    for (const auto& t : l->base.triggers)
-        for (const auto& p : t.when) {
-            CHECK(p.kind != rules5e::PredicateKind::ChargedStraight);
-            any_moved = any_moved || p.kind == rules5e::PredicateKind::MovedAtLeastFt;
-        }
-    CHECK(any_moved);
+TEST_CASE("C-PG 19 / C-CHG 28: lion and warhorse compile charged_straight 20; a sideways 20 does not pounce") {
+    // C-PG replaces the old "Pounce fires on the turn total alone" assert. Both rows now carry the pair at 20 ft.
+    auto has_20 = [](const char* id) {
+        const Archetype* a = lib().find(id);
+        REQUIRE(a);
+        bool moved = false, straight = false;
+        for (const auto& t : a->base.triggers)
+            for (const auto& p : t.when) {
+                moved = moved || (p.kind == rules5e::PredicateKind::MovedAtLeastFt && p.a == 20);
+                straight = straight || (p.kind == rules5e::PredicateKind::ChargedStraight && p.a == 20);
+            }
+        CHECK(moved);
+        CHECK(straight);
+    };
+    has_20("srd51.monster.lion");
+    has_20("srd51.monster.warhorse");
+    auto claw_dc = [](Fight& f) {
+        for (const auto& t : f.who(0).triggers)
+            for (const auto& e : t.effects)
+                if (e.kind == rules5e::RiderKind::SaveCondition)
+                    if (const auto* d = f.c->spell_def(e.spell_id)) return int(d->fixed_dc);
+        return -1;
+    };
+    bool straight_hit = false;
+    for (uint64_t seed = 1; seed < 40 && !straight_hit; ++seed) {
+        Fight f({{"srd51.monster.lion", {5, 10}, "a"}, {"t.dummy", {11, 10}, "b"}}, seed);   // Large 2x2: 4 east ends adjacent
+        f.to_actor(0);
+        f.walk({5, 10}, rep(E, 4));
+        CHECK(f.c->charge_straight_ft(f.id(0), f.id(1)) == 20);
+        CHECK(claw_dc(f) == 13);
+        auto o = f.attack(0, 1, "claw");
+        if (!o.hit) continue;
+        straight_hit = true;
+        CHECK(o.saves == 1);
+        CHECK(f.c->state().budget.bonus_attack_grant == uint8_t(f.attack_index(0, "bite") + 1));
+    }
+    CHECK(straight_hit);
+    bool side_hit = false;
+    for (uint64_t seed = 1; seed < 40 && !side_hit; ++seed) {
+        Fight f({{"srd51.monster.lion", {9, 9}, "a"}, {"t.dummy", {11, 10}, "b"}}, seed);   // Large 2x2, four steps that stay adjacent
+        f.to_actor(0);
+        f.walk({9, 9}, {S, S, E, E});
+        CHECK(f.c->charge_straight_ft(f.id(0), f.id(1)) == 0);
+        auto o = f.attack(0, 1, "claw");
+        if (!o.hit) continue;
+        side_hit = true;
+        CHECK(o.saves == 0);
+        CHECK(f.c->state().budget.bonus_attack_grant == 0);
+    }
+    CHECK(side_hit);
 }
 
 // ---- §7.1.4 the minotaur push, then prone ----

@@ -179,6 +179,35 @@ def live_effects(doc: dict):
                 yield f"/{key}/{i}/effect", str(t.get("id")), eff
 
 
+def _prone_bonus_rider(where: str, on, r, errs: list[str]) -> None:
+    """C-PG: if_target_prone is a hit-trigger bonus_attack key, and a hit-position bonus_attack requires it."""
+    if not isinstance(r, dict):
+        return
+    flag = "if_target_prone" in r
+    bonus = r.get("kind") == "bonus_attack"
+    if flag and not bonus:
+        errs.append(f"{where}: if_target_prone is a bonus_attack key")
+    if flag and on != "hit":
+        errs.append(f"{where}: if_target_prone is a hit-trigger key")
+    if bonus and on == "crit":
+        errs.append(f"{where}: bonus_attack on a crit trigger is refused")
+    if bonus and on == "hit" and r.get("if_target_prone") is not True:
+        errs.append(f"{where}: bonus_attack on a hit trigger needs if_target_prone")
+
+
+def check_if_target_prone(doc: dict, errs: list[str]) -> None:
+    """C-PG mirror of content.cpp check_hit_bonus_attack. on_hit[] is a hit. An on_event uses its `on`."""
+    for path, a in mechanical_actions(doc):
+        for j, r in enumerate(a.get("on_hit") or []):
+            _prone_bonus_rider(f"{path}/on_hit/{j}", "hit", r, errs)
+    for path, _owner, eff in live_effects(doc):
+        if not isinstance(eff, dict) or eff.get("kind") != "on_event":
+            continue
+        on = eff.get("on")
+        for j, r in enumerate(eff.get("effects") or []):
+            _prone_bonus_rider(f"{path}/effects/{j}", on, r, errs)
+
+
 def rider_sites(doc: dict):
     """(path, owner id, index, rider): on_hit[] riders of mechanical attack actions (index = position in
     on_hit[]) and the effects[] riders of non-inert on_event trait effects (index 0, one trigger per trait)."""
@@ -394,6 +423,8 @@ def check_stat_block_v4(typ: str, doc: dict, ctx: dict) -> tuple[list[str], list
             need_attack(path, r.get("attack_id"))
         if r.get("kind") == "spend" and "pool" in r:
             need_pool(path, r["pool"], r.get("cost"))
+    # C-PG: if_target_prone only on a hit-position bonus_attack, and every hit-position bonus_attack has it.
+    check_if_target_prone(doc, errs)
     for path, r in mechanical_reactions(doc):
         eff = r.get("effect") or {}
         if eff.get("kind") == "attack":
