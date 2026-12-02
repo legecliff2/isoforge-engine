@@ -967,7 +967,7 @@ Hearing can be used when the subject is audible and the viewer is not Deafened. 
 
 **Surprise.** `surprised_by_stealth` has no per-pair light or audible fact. Keen Hearing (unless Deafened) and Keen Smell add +5 to the passive it compares, still not stacked, and still not written into the printed passive. Keen Sight does not: there is no light fact, and dim light might have cancelled it. Audible gating is the Hide hook only.
 
-**Active Perception.** `ActionKind::AbilityCheck` with `skill` Perception and `perception_senses` naming the senses that check relies on (the same bits). Zero means the check names no sense, and Keen Senses does not apply; the caller may still pass `check_mode`. With a target, light, sunlight, and whether sight works come from `sight(actor, target)` (no sight hook: everyone sees everyone, as today). With no target there is no light penalty, and a named sight check is treated as sight working. The field is refused on any other action or skill, and if any other bit is set. Active Search as its own action stays unmodelled; this is the roll.
+**Active Perception.** `ActionKind::AbilityCheck` with `skill` Perception and `perception_senses` naming the senses that check relies on (the same bits). Zero means the check names no sense, and Keen Senses does not apply; the caller may still pass `check_mode`. With a target, light, sunlight, and whether sight works come from `sight(actor, target)` (no sight hook: everyone sees everyone, as today). With no target there is no light penalty (the one exception is Sunlight Sensitivity, §73: the creature's own tile still says whether it is in sunlight), and a named sight check is treated as sight working. The field is refused on any other action or skill, and if any other bit is set. Active Search as its own action stays unmodelled; this is the roll.
 
 **Forms.** Wild Shape and Polymorph copy the beast's `keen_senses` through `FormStats` and restore the creature's own on revert. A druid in wolf form uses the wolf's hearing and smell. The druid's Wisdom is still the one Wild Shape keeps.
 
@@ -2269,3 +2269,39 @@ There is no nested or recursive swallow footprint. A swallowed creature that is 
 
 **Not this section.** Swallowing a creature the bite's damage kills stays deferred: the attack's after-riders do not run on a dead target. Giant toad (`srd51.monster.giant_toad`) and giant frog (`srd51.monster.giant_frog`) are this weapon-attack Swallow: `variant_of` the bite, `grappled_by_self`, `target_max_size` medium or small, `capacity` one, acid 3d6 or 2d4, `exit_ft` 5, and no `regurgitate`. Line of sight, zones, and outbound targeting from inside are not given a new rule. Reflective Carapace, Siege Monster, and the tarrasque statistics row are not ruled here. A map with no walkable tile at all is not given a placement.
 
+## 73. Sunlight Sensitivity (monster@5 trait `sunlight_sensitivity`)
+
+SRD 5.1 Kobold and Wight Sunlight Sensitivity, the whole trait (SRD 5.1 print, kobold p.324 and wight p.354; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
+
+"Sunlight Sensitivity. While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
+
+The wight prints the same sentence with "the wight". The condition is the creature itself being in sunlight. It is not the creature's target, and not what it tries to perceive.
+
+```json
+{ "id": "sunlight_sensitivity", "name": "Sunlight Sensitivity", "description": "...", "effect": { "kind": "sunlight_sensitivity" } }
+```
+
+| key | rule | loader error |
+|---|---|---|
+| (none) | `kind` only. The sentence has no parameters | `sunlight_sensitivity: unknown key '...'` |
+
+Below monster@5 the loader says `sunlight_sensitivity needs a monster@5 file`. On a character it says `sunlight_sensitivity: only valid on monsters`. An identical second declaration adds nothing (validator warning). The loader sets `Combatant::sunlight_sensitive`, copied onto the combatant at spawn. It is static content, not hashed. `FormStats` does not carry it.
+
+What the sentence fixes:
+
+* **The creature in sunlight.** Rules read `Sight::viewer_in_sunlight`: the viewer's own tile, from sim's `TileLight.sunlight` (`LightSample` flag `kSunlight`). A sunlit target or subject does not count. Before this section the existing helper also fired when the subject tile was in sunlight, which the SRD sentence does not say. `sunlight_disadvantage(sensitive, sight)` is now `sensitive && viewer_in_sunlight`. No content set the flag before this section, so only tests exercised the old rule.
+* **Attack rolls.** Every attack roll by that creature, weapon or spell, melee or ranged, has disadvantage. It joins the other disadvantage sources in one resolution, so it cancels advantage and never stacks. Saving throws and ability checks other than the one below are not touched.
+* **Wisdom (Perception) checks that rely on sight.** A `perception_senses` check that names sight (§30) is at disadvantage. With a target the viewer tile comes from `sight(actor, target)`. With no target the creature's own tile is read (`sight(actor, actor)`), because the sentence needs only where the creature stands. A check that names no sight (hearing or smell only) is not affected, and a check that names no sense (`perception_senses` 0) is not a named sight check and is not affected. Passive Perception on the Hide path already takes the same -5 (`passive_sight_penalty`) and does not stack with dim light.
+* **No sunlight, no effect.** With no light driver (everyone is lit and nothing is sunlit) there is no sunlight fact and the creature rolls normally. A scenario must configure sunlight (an `Ambient` of kind `Sun`, or a `kSunlight` source such as Daylight).
+
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Replay re-runs the attack and the check.
+
+Limitations (not approximated):
+
+* **Surprise.** `surprised_by_stealth` has no per-pair light fact (§30), so a sunlit creature's passive Perception at the start of an encounter is not reduced. This is the same limit dim light has.
+* **Active Perception without a subject** is the one place a light fact is read with no target. A check that names sight but is not about a subject uses the creature's own sunlight only.
+* **Other rows.** Drow, drider, duergar, specter and wraith print the same sentence and still carry it as a description-only trait, as does the shadow's wider Sunlight Weakness (attack rolls, ability checks and saving throws; not this kind). They stay as they are until their own content change.
+* **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity.
+* **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
+
+`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 231 authored and 4 deferred.

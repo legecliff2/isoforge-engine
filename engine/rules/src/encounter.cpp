@@ -2814,7 +2814,7 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
         if (!sight(s, t.id, a.id).can_see || is_hidden_from(s, a.id, t.id)) adv = true;
         const Sight at = sight(s, a.id, t.id);
         if (!at.can_see || is_hidden_from(s, t.id, a.id)) unseen_target = true;
-        if (sunlight_disadvantage(a.sunlight_sensitive, at)) unseen_target = true;   // SRD Sunlight Sensitivity (same disadvantage)
+        if (sunlight_disadvantage(a.sunlight_sensitive, at)) unseen_target = true;   // SRD Sunlight Sensitivity: the attacker in sunlight (§73)
     }
     if (!s.hidden.empty())
         s.hidden.erase(std::remove_if(s.hidden.begin(), s.hidden.end(), [&](const EncounterState::Hidden& h) { return h.who == a.id; }),
@@ -6862,6 +6862,8 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
                 const Sight v = sight(s, c->id, req.target);   // no hook: Sight{} (everyone sees everyone)
                 penalty = passive_sight_penalty(v, c->sunlight_sensitive);
                 sight_works = v.sense == Sense::Sight;
+            } else if (c->sunlight_sensitive && (relies & kKeenSight) != 0) {
+                if (sunlight_disadvantage(true, sight(s, c->id, c->id))) penalty = -5;   // §73: no subject, so its own tile says whether it is in sunlight
             }
             const KeenPerception kp = keen_perception(c->keen_senses, relies, penalty, sight_works);
             mode = combine_modes(mode == RollMode::Advantage || kp.mode == RollMode::Advantage,

@@ -108,7 +108,7 @@ _MONSTER_AT5_KEYS = frozenset({"derive", "equipment", "natural_armor", "ac_adjus
                                "proficiency_bonus_reason", "emits_light", "passive_perception_reason"})
 # monster@5-local trait kinds (Rules decision on #247: no common@3): weapon_extra_dice (Brute), closed arm in monster@5 $defs.
 MONSTER_AT5_ACTION_KINDS = frozenset({"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch"})   # teleport: batch 3 blink dog; area_effect: monster area loader; pull: B5 Reel; deadly_leap: B8; whirlwind: B10; whelm: B11; etherealness: B19; illusory_appearance: visible figure §52; invisible_passage: §53; healing_touch: §56
-MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50)
+MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50), sunlight_sensitivity (§73)
 _CHARACTER_AT5_KEYS = frozenset({"derive", "weapon_proficiencies", "armor_proficiencies"})
 for _typ, _extra in (("monster", _MONSTER_AT5_KEYS), ("character", _CHARACTER_AT5_KEYS)):
     _r4 = TAG_TABLE[f"{_typ}@4"]
@@ -1866,6 +1866,33 @@ def check_innate_invisibility(doc: dict, tag: str) -> tuple[list[str], list[str]
             continue
         if seen:
             warns.append(f"{path}: duplicate innate_invisibility; a second declaration adds nothing")
+        else:
+            seen = True
+    return errs, warns
+
+
+SUNLIGHT_SENSITIVITY_KEYS = frozenset({"kind"})
+
+
+def check_sunlight_sensitivity(doc: dict, tag: str) -> tuple[list[str], list[str]]:
+    """Sunlight Sensitivity (CONTENT_CONVENTIONS §73; sim features.cpp apply_sunlight_sensitivity). The loader's
+    refusals as errors. A second declaration adds nothing (validator warning). The sentence has no parameters."""
+    errs: list[str] = []
+    warns: list[str] = []
+    seen = False
+    for path, _owner, eff in live_effects(doc):
+        if eff.get("kind") != "sunlight_sensitivity":
+            continue
+        did = f"{path}: {doc.get('id', '?')}"
+        if tag not in MONSTER_SINCE_5:
+            errs.append(f"{did}: sunlight_sensitivity needs a monster@5 file")
+            continue
+        extra = sorted(k for k in eff if k not in SUNLIGHT_SENSITIVITY_KEYS)
+        if extra:
+            errs.append(f"{did}: sunlight_sensitivity: unknown key '{extra[0]}'")
+            continue
+        if seen:
+            warns.append(f"{path}: duplicate sunlight_sensitivity; a second declaration adds nothing")
         else:
             seen = True
     return errs, warns
