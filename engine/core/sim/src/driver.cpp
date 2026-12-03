@@ -939,8 +939,36 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
         if (!rules5e::is_conscious(*t))
             if (auto b = retarget_bonus_grant(c, self, *me)) return *b;
     }
-    // C-T T12: in a bite slot, Swallow when the target is grappled by this creature, Large or smaller, and alive.
-    // Otherwise the listed attack (the bite). No alternate means the index is unchanged.
+    // C-SW SW1: a Swallow attack is a melee weapon row whose on-hit trigger is a contain-2 rider for that
+    // index. The grappled_by_self gate alone is not Swallow (vampire spawn Bite and the like stay bites).
+    auto swallow_rider = [&](uint8_t idx) -> const rules5e::SpellDef* {
+        if (idx >= me->attacks.size() || me->attacks[idx].ranged) return nullptr;
+        for (const auto& tr : me->triggers) {
+            if (tr.on != rules5e::TriggerOn::Hit) continue;
+            bool mine = false;
+            for (const auto& p : tr.when)
+                if (p.kind == rules5e::PredicateKind::AttackIs && p.a == int16_t(idx)) mine = true;
+            if (!mine) continue;
+            for (const auto& e : tr.effects) {
+                if (e.spell_id == 0) continue;
+                const auto* def = c.spell_def(e.spell_id);
+                if (def && def->contain == 2) return def;
+            }
+        }
+        return nullptr;
+    };
+    auto is_swallow_attack = [&](uint8_t idx) -> bool { return swallow_rider(idx) != nullptr; };
+    // C-SW SW3 / Q1: one stomach, shared by the Multiattack slot and a standalone Swallow. capacity
+    // "unlimited" is never full. Same one-at-a-time test as contain_refused (caster already has contain 2).
+    auto stomach_full = [&](uint8_t idx) -> bool {
+        const auto* def = swallow_rider(idx);
+        if (!def || def->contain_unlimited) return false;
+        for (const auto& e : s.effects)
+            if (e.contain == 2 && e.caster == self) return true;
+        return false;
+    };
+    // C-T T12: in a bite slot, Swallow when the target is grappled by this creature, Large or smaller, alive,
+    // and the stomach is not full. Otherwise the listed attack (the bite). No alternate means the index is unchanged.
     auto swallow_slot = [&](const rules5e::AttackSequence& seq, uint8_t slot) -> uint8_t {
         if (seq.alternates.empty() || !t || t->dead) return slot;
         if (int(t->size) > int(rules5e::Size::Large)) return slot;
@@ -953,6 +981,7 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
             if ((sw.target_requires_any & rules5e::kTargetGateGrappledBySelf) == 0) continue;
             if (sw.target_max_size >= 0 && int(t->size) > int(sw.target_max_size)) continue;
             if (!possession_attack_ok(*me, alt.instead)) continue;
+            if (stomach_full(alt.instead)) continue;
             return alt.instead;
         }
         return slot;
@@ -964,17 +993,42 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
                 return false;
         return true;
     };
-    // A legal Swallow target on the melee Multiattack this policy would start. The test is swallow_slot's.
+    // C-SW SW2: the earliest standalone Swallow. False while a sequence is in progress or a pure melee
+    // Multiattack would start (SW2.7), so a Multiattack swallower stays on swallow_slot. Reach is the
+    // attack's own: choosing the index lets the picker close with that reach, the same approach as any melee.
+    auto standalone_swallow = [&]() -> int {
+        if (!t || t->dead || !rules5e::is_conscious(*t) || s.budget.sequence != 0) return -1;
+        int melee_i = -1;
+        for (std::size_t i = 0; i < me->multiattacks.size() && i < 255; ++i)
+            if (melee_i < 0 && pure(me->multiattacks[i], false)) melee_i = int(i);
+        if (melee_i >= 0) return -1;
+        if (!t->has(rules5e::Condition::Grappled) ||
+            rules5e::condition_source(s, t->id, rules5e::Condition::Grappled) != self)
+            return -1;
+        const bool can_attack = s.budget.action || s.budget.extra_actions > 0 || s.budget.attacks_remaining > 0;
+        if (!can_attack) return -1;
+        for (uint8_t i = 0; i < me->attacks.size(); ++i) {
+            if (!is_swallow_attack(i) || !usable(i) || !possession_attack_ok(*me, i)) continue;
+            const rules5e::Attack& at = me->attacks[i];
+            if (at.target_max_size >= 0 && int(t->size) > int(at.target_max_size)) continue;
+            if (stomach_full(i)) continue;
+            return int(i);
+        }
+        return -1;
+    };
+    // A legal Swallow target: the melee Multiattack this policy would start, or a standalone Swallow when none would.
     auto legal_swallow_target = [&]() -> bool {
         if (!t || t->dead || s.budget.sequence != 0) return false;
         int melee_i = -1;
         for (std::size_t i = 0; i < me->multiattacks.size() && i < 255; ++i)
             if (melee_i < 0 && pure(me->multiattacks[i], false)) melee_i = int(i);
-        if (melee_i < 0) return false;
-        const auto& seq = me->multiattacks[std::size_t(melee_i)];
-        for (uint8_t slot : seq.attacks)
-            if (swallow_slot(seq, slot) != slot) return true;
-        return false;
+        if (melee_i >= 0) {
+            const auto& seq = me->multiattacks[std::size_t(melee_i)];
+            for (uint8_t slot : seq.attacks)
+                if (swallow_slot(seq, slot) != slot) return true;
+            return false;   // SW2.7: a melee Multiattack would still start. Do not take the standalone branch.
+        }
+        return standalone_swallow() >= 0;
     };
     // R-G8 grapple / shove / escape. These come up once a grapple is on the board. Content does grapple
     // (ankheg bite, giant toad bite, and others):
@@ -1105,6 +1159,9 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
                 multi = uint8_t(ranged_i + 1);
             }
         }
+        // C-SW SW4: no Multiattack started. A legal standalone Swallow replaces the first melee (Bite).
+        if (multi == 0)
+            if (const int sw = standalone_swallow(); sw >= 0) ai = uint8_t(sw);
     }
     const int reach = reach_tiles(me->attacks[ai].reach_or_range_ft);
     const Vec2i mp = c.pos(self), tp = c.pos(t->id);
