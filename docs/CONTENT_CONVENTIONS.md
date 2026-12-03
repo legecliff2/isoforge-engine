@@ -873,8 +873,9 @@ Parked monsters are soft-blocked from these playable encounters. A roster `arche
 - Printed SRD passives never include Keen Senses (wolf, hell hound: 10 + Perception exactly). The keen hook (§30) adds
   +5 only on a Wisdom (Perception) check that relies on a listed sense, and on the Hide / surprise passives described there.
   It never changes `passive_perception` or the printed number.
-- SRD 5.1 data blocks whose printed passive differs from 10 + Perception (5e-database copy): black bear, blink dog,
-  half-red dragon veteran, spider, swarm of ravens. Blink dog carries the reason (`srd_printed`, Perception +3, passive 10).
+- SRD 5.1 data blocks whose printed passive differs from 10 + Perception (5e-database copy): black bear,
+  half-red dragon veteran, spider, swarm of ravens. The blink dog was listed here from that copy (passive 10) but was
+  corrected to the SRD 5.1 print of 13, which matches 10 + Perception +3, so it does not carry `passive_perception_reason`.
   The half-red dragon veteran is authored: its printed Perception +2 and passive 12 already match (10 + the printed skill
   total), so it does not need `passive_perception_reason`. The others are not authored.
 
@@ -2161,7 +2162,7 @@ The 24-hour immunity is an `action_immunities` row (same-source when the action 
 
 Turn-owner state (reaction, Dodge, Disengage, Shield, Help, Reckless, gaze aversion, and an unused readied action) clears on the body at the start of the possessor's turn, and is skipped on the body's slot only while the link is live. The body's first own turn after the link ends resets Dodge, Shield and the reaction. A readied action the host prepared before the link expires when the link begins (`ReadyExpired`). Repeat saves, damage ticks, and reaction denial that other creatures tie to the body's turns stay on the body's slot. Stinking Cloud's `loses_action` save stays on the body's slot and does not carry into the possessor's budget. The cloud never costs the possessor an action. Recharge rows roll in `start_turn` for the slot holder, so they roll on the body's own slot and not on the ghost's turn.
 
-`passive_perception_override` is not recomputed from the ghost's Wisdom or from the dropped proficiency. Only the blink dog uses `srd_printed`, and it is not a humanoid, so a possession never reads that override.
+`passive_perception_override` is not recomputed from the ghost's Wisdom or from the dropped proficiency. No authored monster currently carries `srd_printed` (the blink dog was corrected to the SRD 5.1 print of 13, which matches 10 + Perception), so a possession never reads that override.
 
 Unlink while the body is in a form keeps that form. The class numbers FormStats does not carry are restored once from the link snapshot. Draconic Resilience is credited to the saved true-form maximum (and, when the link began in a form, it was taken from that saved maximum).
 

@@ -47,7 +47,7 @@ TEST_CASE("Tier-A §25: printed passive Perception override, Wis delta, caller b
     m.skill_proficiencies |= bit(Skill::Perception);
     m.proficiency_bonus = 2;
     CHECK(passive_perception(m) == 13);                  // derived 10 + 3
-    m.passive_perception_override = 10;                  // SRD blink dog prints 10
+    m.passive_perception_override = 10;                  // fixture: exercise the override path (derived is 13)
     CHECK(passive_perception(m) == 10);
     CHECK(passive_perception(m, -5) == 5);               // the dim-light -5 still applies
     m.abilities.score[std::size_t(Ability::Wis)] = int8_t(9);   // Wis 13 reduced by 4: mod +1 -> -1
