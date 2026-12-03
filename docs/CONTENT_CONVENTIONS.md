@@ -2371,7 +2371,7 @@ Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), besi
 
 ## 78. Blood Frenzy (monster trait `blood_frenzy`)
 
-Contract: C-BF v1.0 (`/workspace/contracts/c-bf-blood-frenzy-v1.0.md`). Section 78 is taken from the Mechanics #2 block (73–82). §75 is the prone-target gate (C-PG), already on main; §76 and §77 are left to the PRs that hold them.
+Contract: C-BF v1.0 (an external design doc, not in this repo). Section 78 is taken from the Mechanics #2 block (73–82). §75 is the prone-target gate (C-PG). Sections 76 and 77 are not used, like the gap from §62 to §73.
 
 SRD 5.1 Blood Frenzy (SRD 5.1 print, quipper p.387, sahuagin p.343, swarm of quippers p.390, hunter shark p.382, giant shark p.379; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`):
 
@@ -2404,5 +2404,6 @@ Limitations (not approximated):
 
 * **Forms.** Roll traits travel with a form's stats: `put_stats` copies `FormStats::roll_traits` onto the combatant (`engine/rules/src/encounter.cpp` ~9339), Wild Shape appends the beast's to its own (~9367), and a Change Shape form takes the roll traits of the creature it is built from (`combat.cpp` ~4045). A form that carries these roll traits therefore applies Blood Frenzy. None of the five monsters changes shape.
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
+* **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
-`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 231 authored and 4 deferred. Derived partials are 97 (101 on main before this section clears quipper, swarm of quippers, hunter shark and giant shark).
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 231 authored and 4 deferred. Derived partials are 98: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses).
