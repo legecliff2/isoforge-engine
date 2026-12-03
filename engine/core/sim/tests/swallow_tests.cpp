@@ -831,3 +831,120 @@ TEST_CASE("T12: a grappled not-prone legal target is Swallowed, and a shove rema
     CHECK(shoved.request.target == prey);
     CHECK(shoved.request.attack_index != uint8_t(swallow));
 }
+
+void prep_prey(Combat& c, CombatantId prey, rules5e::Size size, bool prone) {
+    for (auto& k : CombatTestAccess::state(c).combatants)
+        if (k.id == prey) {
+            k.size = size;
+            k.hp = 80;
+            k.hp_max = 80;
+            k.ac = 5;
+            if (prone) k.conditions |= rules5e::bit(Condition::Prone);
+        }
+}
+bool stomach_full(const Combat& c, CombatantId box) {
+    for (const auto& e : c.state().effects)
+        if (e.contain == 2 && e.caster == box) return true;
+    return false;
+}
+bool lists_swallow(Combat& c, CombatantId prey, uint8_t swallow) {
+    for (const auto& q : c.legal_actions())
+        if (q.kind == ActionKind::Attack && q.special == 0 && q.multiattack == 0 && q.attack_index == swallow &&
+            q.target == prey)
+            return true;
+    return false;
+}
+
+TEST_CASE("C-SW: a toad swallows a grappled Medium target") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    bool swallowed = false;
+    for (uint64_t seed = 1; seed < 40 && !swallowed; ++seed) {
+        auto ch = flat_chunk({{"srd51.monster.giant_toad", Vec2i{8, 8}}, {"srd51.monster.goblin", Vec2i{10, 8}}});
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, lib, seed);
+        REQUIRE(c);
+        wake(*c);
+        const CombatantId self = ch.spawns[0].stable_id, prey = ch.spawns[1].stable_id;
+        to_actor(*c, self);
+        const auto& me = *rules5e::find(c->state(), self);
+        const int swallow = index_of(me, "swallow");
+        REQUIRE(swallow >= 0);
+        prep_prey(*c, prey, rules5e::Size::Medium, false);
+        hold(*c, self, prey);
+        Command sw = next_command(*c, prey);
+        CHECK(sw.request.kind == ActionKind::Attack);
+        CHECK(sw.request.special == 0);
+        CHECK(sw.request.attack_index == uint8_t(swallow));
+        CHECK(sw.request.multiattack == 0);
+        CHECK(sw.request.target == prey);
+        auto hit = settled(*c, c->submit(sw));
+        if (!hit.ok || !swallowed_by(*c, prey, self)) continue;
+        swallowed = true;
+        CHECK_FALSE(rules5e::find(c->state(), prey)->has(Condition::Grappled));
+        CHECK(stomach_full(*c, self));
+    }
+    REQUIRE(swallowed);
+}
+
+TEST_CASE("C-SW: a frog will not swallow a Medium target, and swallows a Small one") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    auto ch = flat_chunk({{"srd51.monster.giant_frog", Vec2i{4, 4}}, {"srd51.monster.goblin", Vec2i{5, 4}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 1);
+    REQUIRE(c);
+    wake(*c);
+    const CombatantId self = ch.spawns[0].stable_id, prey = ch.spawns[1].stable_id;
+    to_actor(*c, self);
+    const auto& me = *rules5e::find(c->state(), self);
+    const int swallow = index_of(me, "swallow");
+    REQUIRE(swallow >= 0);
+    prep_prey(*c, prey, rules5e::Size::Medium, false);
+    hold(*c, self, prey);
+    REQUIRE_FALSE(rules5e::find(c->state(), prey)->has(Condition::Prone));
+    Command shove = next_command(*c, prey);
+    CHECK(shove.request.kind == ActionKind::Attack);
+    CHECK(shove.request.special == 2);
+    CHECK(shove.request.target == prey);
+    CHECK(shove.request.attack_index != uint8_t(swallow));
+    prep_prey(*c, prey, rules5e::Size::Small, false);
+    Command sw = next_command(*c, prey);
+    CHECK(sw.request.kind == ActionKind::Attack);
+    CHECK(sw.request.special == 0);
+    CHECK(sw.request.attack_index == uint8_t(swallow));
+    CHECK(sw.request.multiattack == 0);
+    CHECK(sw.request.target == prey);
+}
+
+TEST_CASE("C-SW: a full stomach falls back to the bite") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    auto ch = flat_chunk({{"srd51.monster.giant_toad", Vec2i{8, 8}}, {"srd51.monster.goblin", Vec2i{10, 8}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 1);
+    REQUIRE(c);
+    wake(*c);
+    const CombatantId self = ch.spawns[0].stable_id, prey = ch.spawns[1].stable_id;
+    to_actor(*c, self);
+    const auto& me = *rules5e::find(c->state(), self);
+    const int bite = index_of(me, "bite"), swallow = index_of(me, "swallow");
+    REQUIRE(bite >= 0);
+    REQUIRE(swallow >= 0);
+    prep_prey(*c, prey, rules5e::Size::Medium, true);
+    hold(*c, self, prey);
+    rules5e::ActiveSpellEffect held{};
+    held.contain = 2;
+    held.caster = self;
+    held.target = 0;
+    CombatTestAccess::state(*c).effects.push_back(held);
+    REQUIRE(rules5e::find(c->state(), prey)->has(Condition::Prone));
+    Command cmd = next_command(*c, prey);
+    CHECK(cmd.request.kind == ActionKind::Attack);
+    CHECK(cmd.request.special == 0);
+    CHECK(cmd.request.attack_index == uint8_t(bite));
+    CHECK(cmd.request.attack_index != uint8_t(swallow));
+    CHECK(cmd.request.multiattack == 0);
+    CHECK(cmd.request.target == prey);
+    CHECK(lists_swallow(*c, prey, uint8_t(swallow)));
+}
