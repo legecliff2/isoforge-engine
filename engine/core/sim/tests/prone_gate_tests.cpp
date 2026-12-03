@@ -409,8 +409,13 @@ TEST_CASE("C-PG 6-7: sideways and an opportunity attack do not grant; a spent bo
         }
         if (!hit) continue;
         oa_hit = true;
-        const bool rider_accounted = saves > 0 || fired == 0;   // hit landed; a miss must not be what leaves the grant at 0
-        CHECK(rider_accounted);
+        // A reaction on the mover's turn. MovedAtLeastFt and ChargedStraight both require the
+        // owner to be the turn body, so the pounce rider does not run. The prone save does not
+        // fire, FeatureTriggered does not apply, and the grant stays unset. A rider that started
+        // would fail one of these.
+        CHECK(saves == 0);
+        CHECK(fired == 0);
+        CHECK_FALSE(oa.who(1).has(Condition::Prone));
         CHECK(oa.c->state().budget.bonus_attack_grant == 0);
     }
     CHECK(oa_hit);
@@ -953,9 +958,18 @@ TEST_CASE("C-PG 20: the spend-time prone check is has(Prone)") {
         f.to_actor(0);
         f.walk({6, 10}, rep(E, 4));
         auto o = f.attack(0, 1, "claw");
-        if (!o.hit) continue;
+        if (!o.hit || o.saves != 1) continue;
+        int failed = 0, passed = 0;
+        for (const auto& e : f.c->events()) {
+            if (e.kind != SimEvent::Kind::Rules) continue;
+            if (e.rules.kind != EventKind::SavingThrowRolled || e.rules.actor != f.id(1)) continue;
+            if ((e.rules.c & 1) == 0) ++failed;
+            else ++passed;
+        }
+        if (failed != 1 || passed != 0) continue;   // immunity, not a successful save, is what blocks Prone
         immune = true;
-        CHECK(o.saves == 1);
+        CHECK(failed == 1);
+        CHECK(passed == 0);
         CHECK_FALSE(f.who(1).has(Condition::Prone));
         const uint8_t grant = f.c->state().budget.bonus_attack_grant;
         CHECK(grant != 0);
