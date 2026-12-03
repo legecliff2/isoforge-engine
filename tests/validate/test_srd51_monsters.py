@@ -624,6 +624,14 @@ class MonsterTable(unittest.TestCase):
                 trait = {t["id"]: t for t in load(idx)["traits"]}[tid]
                 self.assertEqual(trait["effect"], {"kind": "keen_senses", "senses": senses})
 
+    def test_blink_dog_passive_perception_is_srd_print_13(self):
+        # SRD 5.1 print: "Skills Perception +3, Stealth +5" / "Senses passive Perception 13".
+        # 10 + printed Perception +3 is 13, so the validator refuses passive_perception_reason.
+        dog = load("blink-dog")
+        self.assertEqual(dog["skills"], {"perception": 3, "stealth": 5})
+        self.assertEqual(dog["senses"], {"passive_perception": 13})
+        self.assertNotIn("passive_perception_reason", dog)
+
     def test_keen_senses_batch_2(self):
         # Batch 2 stamps keen_senses on the existing Keen trait. Senses follow the SRD sentence.
         # Grimlock's blindsight stays the integer 30; the deafened clause stays on Blind Senses.
