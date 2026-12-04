@@ -877,7 +877,8 @@ Parked monsters are soft-blocked from these playable encounters. A roster `arche
   half-red dragon veteran, spider, swarm of ravens. The blink dog was listed here from that copy (passive 10) but was
   corrected to the SRD 5.1 print of 13, which matches 10 + Perception +3, so it does not carry `passive_perception_reason`.
   The half-red dragon veteran is authored: its printed Perception +2 and passive 12 already match (10 + the printed skill
-  total), so it does not need `passive_perception_reason`. The others are not authored.
+  total), so it does not need `passive_perception_reason`. Black bear and swarm of ravens are authored, and their printed
+  passives already match 10 + Perception, so they do not carry `passive_perception_reason`. Spider is not authored.
 
 ## 26. Save-effect fail-by margin, success immunity, must see (monster@5, Tier-A)
 
@@ -1711,7 +1712,7 @@ Product calls, not decided here:
 * **The built-in AI.** It uses the existing area-save policy: it will not catch an ally, and it wants two hostiles, or one when no attack is legal. The sentence does affect allies. Whether the AI should, and whether it should ignore undead when it counts hostiles, is not decided here.
 * **`aged_years` is not hashed.** A fight that differs only in the year counter hashes the same. The d4 still consumes the encounter RNG, which is already hashed.
 
-`srd51.monster.ghost` authors this action with those keys. Greater restoration does not reverse the years. No ability-score aging. `aged_years` is not hashed. Not magical. The built-in AI uses the existing area-save policy. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Etherealness is §51. Not full Ghost support. No new hash tag. Counts are 231 authored and 4 deferred.
+`srd51.monster.ghost` authors this action with those keys. Greater restoration does not reverse the years. No ability-score aging. `aged_years` is not hashed. Not magical. The built-in AI uses the existing area-save policy. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Etherealness is §51. Not full Ghost support. No new hash tag. Counts are 236 authored and 4 deferred.
 Deferred, not this action:
 
 * Possession is §59. `srd51.monster.ghost` authors it as a live `save_effect`. It is not succubus `charm_command`.
@@ -1755,7 +1756,7 @@ Product calls, not decided here:
 * **Two guardians, one wearer.** Sequential half-up of the remainder is what keeps "transferred" from handing out more hit points than the wearer took. A ruling that only the first guardian receives the half is not taken.
 * **No sight hook.** Nothing is transferred. A ruling that missing positions count as within 60 feet is not taken.
 
-`srd51.monster.shield_guardian` authors this trait (`radius_ft` 60) with the printed construct stat block. The damage sentence is the trait. Same plane, the telepathic call, and the distance and direction stay descriptive. There is no amulet item. Spell Storing stays description only (HOLD). The Shield reaction is §54. Regeneration is §55 (`regain`). Multiattack is two fist attacks. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this trait (`radius_ft` 60) with the printed construct stat block. The damage sentence is the trait. Same plane, the telepathic call, and the distance and direction stay descriptive. There is no amulet item. Spell Storing stays description only (HOLD). The Shield reaction is §54. Regeneration is §55 (`regain`). Multiattack is two fist attacks. Not full Shield Guardian support. No new hash tag. Counts are 236 authored and 4 deferred.
 Deferred, not this trait:
 
 * Spell Storing. `srd51.monster.shield_guardian` carries the SRD sentences as a description-only trait. No stored spell and no cast.
@@ -1803,7 +1804,7 @@ Product calls, not decided here:
 * **Incorporeal Movement** is not this action. The creature does not move through creatures or objects.
 * **The built-in AI** does not use the action. Whether it should is not decided here.
 
-`srd51.monster.ghost` authors this action (`kind: etherealness`). Deep Ethereal is not a value. The built-in AI does not use it. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Not full Ghost support. Hash 0xE6 only while some combatant is not Material. No new hash tag. Counts are 231 authored and 4 deferred.
+`srd51.monster.ghost` authors this action (`kind: etherealness`). Deep Ethereal is not a value. The built-in AI does not use it. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Not full Ghost support. Hash 0xE6 only while some combatant is not Material. No new hash tag. Counts are 236 authored and 4 deferred.
 Deferred, not this action:
 
 * Possession is §59. `srd51.monster.ghost` authors it as a live `save_effect`. It is not succubus `charm_command`.
@@ -1950,7 +1951,7 @@ Product calls, not decided here:
 * **The reactor does not see the d20.** The sentence says "makes an attack", not "makes an attack roll" and not "when hit". `AttackRolled` is the later window.
 * **No sight hook.** The reaction is not offered.
 
-`srd51.monster.shield_guardian` authors this reaction (`ally_attacked`, `ac_bonus` 2) with the `bound` trait. The bonus is for the triggering attack only. A natural 20 still hits. Product choice, separate from the SRD sentence: after one guardian grants +2, later guardians are not offered and do not spend for that attack. A decline offers the next. The bonus is 2 or 0. The wearer is spawn override `bound_wearer`, not an amulet item. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive on Bound. Regeneration is §55. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this reaction (`ally_attacked`, `ac_bonus` 2) with the `bound` trait. The bonus is for the triggering attack only. A natural 20 still hits. Product choice, separate from the SRD sentence: after one guardian grants +2, later guardians are not offered and do not spend for that attack. A decline offers the next. The bonus is 2 or 0. The wearer is spawn override `bound_wearer`, not an amulet item. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive on Bound. Regeneration is §55. Not full Shield Guardian support. No new hash tag. Counts are 236 authored and 4 deferred.
 Deferred, not this reaction:
 
 * Spell Storing. `srd51.monster.shield_guardian` carries the SRD sentences as a description-only trait. No stored spell and no cast.
@@ -1988,7 +1989,7 @@ Nothing authors `regen` (§31) and `regain` on the same creature. The loader doe
 
 No new `Combat::hash` tag and no new `SIM_EVENTS` tag. `regain` is static. Hit points and `Healed` are already hashed. Next free stays **0xE8**. Replay re-runs the turn. `FormStats` does not carry it. Shapechange is not this trait.
 
-`srd51.monster.shield_guardian` authors this trait (`amount` 10). The a6212be mirror prints "1 hit. point."; that period is a mirror typo. The authored sentence is "at least 1 hit point." Oni prints the same one-sentence shape and is not authored here. Vampire spawn is not this sentence. Spell Storing is not this trait. It stays description only (HOLD) on the shield guardian row. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this trait (`amount` 10). The a6212be mirror prints "1 hit. point."; that period is a mirror typo. The authored sentence is "at least 1 hit point." Oni prints the same one-sentence shape and is not authored here. Vampire spawn is not this sentence. Spell Storing is not this trait. It stays description only (HOLD) on the shield guardian row. Not full Shield Guardian support. No new hash tag. Counts are 236 authored and 4 deferred.
 ## 56. Healing Touch (monster@5 action `healing_touch`)
 
 SRD 5.1 unicorn Healing Touch. Verified against 5e-bits/5e-database commit a6212be (`src/2014/en/5e-SRD-Monsters.json`, index `unicorn`, `actions` entry Healing Touch). The description:
@@ -2027,7 +2028,7 @@ No new `Combat::hash` tag and no new `SIM_EVENTS` tag. The dice and the three us
 * A general cure for Lesser Restoration, Lay on Hands, or Greater Restoration. They do not call this cure. Lesser Restoration still ends one listed condition and does not cure a bite disease. Lay on Hands still does not spend 5 points to cure a disease or neutralize a poison. Greater Restoration's hit point maximum option still clears Life Drain only.
 * Legendary actions, including Heal Self. Spell Storing. `unicorn.json`.
 
-This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 231 authored and 4 deferred.
+This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 236 authored and 4 deferred.
 ## 57. Legendary actions (monster@7)
 
 A monster@7 file may declare `legendary_actions_per_round` (1-5) and `legendary_actions`. Each option has `id`, `name`, `cost` (1-3, default 1, at most the pool), `description`, and exactly one of `use` or `effect`. On a file that declared monster@1 through monster@6 the same array stays descriptive: the loader ignores an entry that has neither `use` nor `effect`, and a mechanical entry is a load error. The pool starts full (`la_cur` = `la_max`) and is not `Combatant::legendary_pool` (that pool is Legendary Resistance).
@@ -2200,7 +2201,7 @@ Deferred, not this section:
 
 ## 61. Dragon kit (`within_ft` and `lead_action`)
 
-Frightful Presence and Wing Attack. The five adult chromatic dragons are authored at monster@7: `srd51.monster.adult_white_dragon`, `srd51.monster.adult_black_dragon`, `srd51.monster.adult_green_dragon`, `srd51.monster.adult_blue_dragon`, and `srd51.monster.adult_red_dragon`. The five adult metallic dragons are authored at monster@7: `srd51.monster.adult_brass_dragon`, `srd51.monster.adult_copper_dragon`, `srd51.monster.adult_bronze_dragon`, `srd51.monster.adult_silver_dragon`, and `srd51.monster.adult_gold_dragon`. Ancient dragons and the tarrasque are not authored here. The keys are static content and are not hashed. No new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. `zone_excluded` rides the existing 0xB7 fold. Frightened and the 24-hour immunity ride the existing effect rows and 0xE1. Prone is the existing condition bit. `TurnBudget` (the armed attacks) is not hashed.
+Frightful Presence and Wing Attack. The five adult chromatic dragons are authored at monster@7: `srd51.monster.adult_white_dragon`, `srd51.monster.adult_black_dragon`, `srd51.monster.adult_green_dragon`, `srd51.monster.adult_blue_dragon`, and `srd51.monster.adult_red_dragon`. The five adult metallic dragons are authored at monster@7: `srd51.monster.adult_brass_dragon`, `srd51.monster.adult_copper_dragon`, `srd51.monster.adult_bronze_dragon`, `srd51.monster.adult_silver_dragon`, and `srd51.monster.adult_gold_dragon`. The five ancient chromatic dragons are authored at monster@7 (L3): `srd51.monster.ancient_white_dragon`, `srd51.monster.ancient_black_dragon`, `srd51.monster.ancient_green_dragon`, `srd51.monster.ancient_blue_dragon`, and `srd51.monster.ancient_red_dragon`. The ancient metallic dragons and the tarrasque are not authored here. The keys are static content and are not hashed. No new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. `zone_excluded` rides the existing 0xB7 fold. Frightened and the 24-hour immunity ride the existing effect rows and 0xE1. Prone is the existing condition bit. `TurnBudget` (the armed attacks) is not hashed.
 
 **`within_ft` (D1a).** On a `save_effect`, integer 5..65535 and a multiple of 5. It needs `origin: self` (the default) and no `area`. Sim's `Combat::within_targets` includes every slot, in slot order, other than the caster, the dead, and possessors, when `distance_tiles × 5` is at most N. Distance is 3D. There is no line-of-sight gate. A cast that names targets or an aim is refused: `within_ft derives its targets; name exclusions in zone_excluded`. An empty set is refused before anything is spent: `no creature within range`. A non-empty set that is fully excluded or unaware is not refused. `spell_in_reach` accepts a listed creature exactly when that distance holds, so replay re-checks the logged list. Rules treats the save like an area for the creature-type skip and does not refuse total cover at cast time. `range_ft` is stored 0: membership is `within_ft`, not a touch. Loader errors: `within_ft takes no area`, `bad within_ft`, `within_ft needs origin self`.
 
@@ -2220,13 +2221,15 @@ Frightful Presence and Wing Attack. The five adult chromatic dragons are authore
 
 The flight is not taken. Wing Attack resolves the save, damage and prone only; the dragon does not fly afterward. Deferred (legendary fly move, Q4).
 
-**L1.** The five adult chromatic dragons use these keys. Frightful Presence is a `save_effect` (`within_ft` 120, `total_cover` `no_skip`, `chooses_targets`, `aware_only`, the row's Wisdom DC, frightened 10 rounds, `repeat_save` `end_of_turn`, `immune_on_success` 24 hours `same_source`, `immune_on_end`). It is not magical. Multiattack's one option sets `lead_action` to that action. Legendary actions are Detect (`use.check` `perception`), Tail Attack (`use.attack` `tail`), and Wing Attack (cost 2, the D8 `save_effect`, untimed prone). Legendary Resistance is a `resources[]` pool whose id is `legendary_resistance`, max 3, recharge `long_rest`. The loader sets `Combatant::legendary_pool` from that id. The spend is still automatic (product choice M4). The trait text has no effect. Ice Walk and Amphibious stay descriptive. Lair actions and regional effects are not authored: monster@7 carries no lair key, and they are not stubbed. Counts are 231 authored and 4 deferred.
+**L1.** The five adult chromatic dragons use these keys. Frightful Presence is a `save_effect` (`within_ft` 120, `total_cover` `no_skip`, `chooses_targets`, `aware_only`, the row's Wisdom DC, frightened 10 rounds, `repeat_save` `end_of_turn`, `immune_on_success` 24 hours `same_source`, `immune_on_end`). It is not magical. Multiattack's one option sets `lead_action` to that action. Legendary actions are Detect (`use.check` `perception`), Tail Attack (`use.attack` `tail`), and Wing Attack (cost 2, the D8 `save_effect`, untimed prone). Legendary Resistance is a `resources[]` pool whose id is `legendary_resistance`, max 3, recharge `long_rest`. The loader sets `Combatant::legendary_pool` from that id. The spend is still automatic (product choice M4). The trait text has no effect. Ice Walk and Amphibious stay descriptive. Lair actions and regional effects are not authored: monster@7 carries no lair key, and they are not stubbed. Counts are 236 authored and 4 deferred.
 
-**L2.** The five adult metallic dragons use the same keys. The damage breath is the mechanical `save_effect` (recharge min 5, `on_success` half): adult brass Fire Breath (60-foot line; the SRD prints "an 60-foot line"), adult copper Acid Breath (60-foot line; the SRD prints "an 60-foot line"), adult bronze Lightning Breath (90-foot line), adult silver Cold Breath (60-foot cone), and adult gold Fire Breath (60-foot cone). The second breath is `kind: special` with no `usage`: Sleep Breath, Slowing Breath, Repulsion Breath, Paralyzing Breath, and Weakening Breath. Shared recharge is not two actions (CONTENT_CONVENTIONS 29). Change Shape on adult bronze, adult silver, and adult gold is a description-only action (no effect; REPLACE profile, CONTENT_CONVENTIONS §58). Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11). Adult brass and adult copper have no Change Shape. Amphibious on adult bronze and adult gold is descriptive. Adult silver Wing Attack is Dex DC 21 (a6212be's legendary text says DC 22; SRD 5.1 prints DC 21). Adult brass burrow speed is 30 (a6212be lists 40; SRD 5.1 prints 30). Counts are 231 authored and 4 deferred.
+**L2.** The five adult metallic dragons use the same keys. The damage breath is the mechanical `save_effect` (recharge min 5, `on_success` half): adult brass Fire Breath (60-foot line; the SRD prints "an 60-foot line"), adult copper Acid Breath (60-foot line; the SRD prints "an 60-foot line"), adult bronze Lightning Breath (90-foot line), adult silver Cold Breath (60-foot cone), and adult gold Fire Breath (60-foot cone). The second breath is `kind: special` with no `usage`: Sleep Breath, Slowing Breath, Repulsion Breath, Paralyzing Breath, and Weakening Breath. Shared recharge is not two actions (CONTENT_CONVENTIONS 29). Change Shape on adult bronze, adult silver, and adult gold is a description-only action (no effect; REPLACE profile, CONTENT_CONVENTIONS §58). Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11). Adult brass and adult copper have no Change Shape. Amphibious on adult bronze and adult gold is descriptive. Adult silver Wing Attack is Dex DC 21 (a6212be's legendary text says DC 22; SRD 5.1 prints DC 21). Adult brass burrow speed is 30 (a6212be lists 40; SRD 5.1 prints 30). Counts are 236 authored and 4 deferred.
+
+**L3.** The five ancient chromatic dragons use the L1 shape with the ancient numbers: Bite reach 15, Claw reach 10, Tail reach 20, Wing Attack `within_ft` 15 ("within 15 feet", as the PDF prints). They are the first authored Gargantuan stat blocks. `size` `gargantuan` gives a 4x4 footprint anchored at its min-x / min-y tile (`footprint_size` 4). Reach, `within_ft`, and area membership are measured edge to edge from the nearest tile of that footprint (`rect_distance`), which is the SRD's "within 15 feet of the dragon". A self-origin cone or line from the even 4x4 footprint starts at the footprint centre, as for every multi-tile creature (docs/proposals/AOE_MONSTER_ABILITIES.md, "Centre origin shortens reach"); that is the existing engine convention, not new here. They carry no `visual` key. `#484` added the gargantuan stand-in bin, so `bin_of` resolves size `gargantuan` to `standin_bin` `gargantuan` and kit `standin.gargantuan` (the same default as every other size). Ice Walk (ancient white) and Amphibious (ancient black and green) stay descriptive. No ancient chromatic block prints a Keen trait, so none carries `keen_senses`. SRD 5.1 prints no lair actions or regional effects for them, and none are authored. Counts are 236 authored and 4 deferred.
 
 **AI (D10).** The built-in policy uses a `chooses_targets` `within_ft` save when at least one hostile is in range and aware, and is neither immune nor already frightened by this user. `zone_excluded` lists every non-hostile in that derived set. That cast arms the `lead_action` sequence. Otherwise the plain option is used. The policy still never spends legendary actions.
 
-**Not this section.** Ancient dragon JSON, Change Shape on the ancient metallic dragons, and the tarrasque's Swallow. Lair actions and regional effects. Searing Burst waits on its own contract. Awareness beyond Unconscious and hidden-from has no engine fact.
+**Not this section.** Ancient metallic dragon JSON, Change Shape on the ancient metallic dragons, and the tarrasque's Swallow. Lair actions and regional effects. Searing Burst waits on its own contract. Awareness beyond Unconscious and hidden-from has no engine fact.
 
 ## 62. Swallow (monster@5 weapon-attack variant)
 
@@ -2309,7 +2312,7 @@ Limitations (not approximated):
 * **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity.
 * **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
 
-`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 231 authored and 4 deferred.
+`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 236 authored and 4 deferred.
 
 ## 74. Charge, "straight toward" (`charged_straight`; `forced_move` `up_to` / `then_prone`; Sure-Footed)
 
@@ -2345,7 +2348,7 @@ Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex],
 { "kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"] }
 ```
 
-Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, HOLD), weretiger (15 feet, claw `on_hit`, HOLD), and the unicorn (no file) still use `moved_at_least_ft` alone. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.
+Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, HOLD), weretiger (15 feet, claw `on_hit`, HOLD), and the unicorn (no file) still use `moved_at_least_ft` alone. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 236 authored and 4 deferred.
 
 ## 75. Prone-target bonus attack (`prone` gate; `if_target_prone`)
 
@@ -2370,7 +2373,7 @@ The built-in AI, when the grant is bound, submits it only against that creature 
 ]
 ```
 
-Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 231 authored and 4 deferred. Derived partials are 101.
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 236 authored and 4 deferred. Derived partials are 101.
 
 ## 78. Blood Frenzy (monster trait `blood_frenzy`)
 
@@ -2409,4 +2412,4 @@ Limitations (not approximated):
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
 * **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
-`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 231 authored and 4 deferred. Derived partials are 98: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses).
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 236 authored and 4 deferred. Derived partials are 104: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped).
