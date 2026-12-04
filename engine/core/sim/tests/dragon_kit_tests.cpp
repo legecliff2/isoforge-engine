@@ -1,6 +1,7 @@
 // C-D dragon kit (contract v0.2). These cases stay on fixture creatures.
 // The five adult chromatic stat blocks are adult_chromatic_dragon_tests.cpp.
 // The five adult metallic stat blocks are adult_metallic_dragon_tests.cpp.
+// The five ancient chromatic stat blocks (L3, Gargantuan) are ancient_chromatic_dragon_tests.cpp.
 #include <doctest/doctest.h>
 
 #include <filesystem>
