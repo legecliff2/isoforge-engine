@@ -161,7 +161,7 @@ struct Attack {
 inline constexpr int8_t kAttackAbilityFinesse = 6;
 inline constexpr int8_t kAttackAbilityNone = 7;
 inline constexpr uint8_t kTargetGateWilling = 1, kTargetGateGrappledBySelf = 2, kTargetGateIncapacitated = 4,
-                         kTargetGateRestrained = 8, kTargetGateCharmedBySelf = 16;
+                         kTargetGateRestrained = 8, kTargetGateCharmedBySelf = 16, kTargetGateProne = 32;
 constexpr int normal_range_ft(const Attack& a) { return a.range_ft ? a.range_ft : a.reach_or_range_ft; }
 constexpr int long_range_ft(const Attack& a) { return a.long_range_ft ? a.long_range_ft : normal_range_ft(a); }
 // Range facts for a ranged attack at `dist_ft`: out of reach entirely, or beyond normal range (disadvantage).
@@ -293,7 +293,7 @@ enum class TraitRoll : uint8_t {
 
 enum TraitWhen : uint16_t {
     kWhenAllyNearTarget  = 1,   // Attack: caller fact "an ally of the attacker is within 5 ft of the target, not incapacitated"
-    kWhenTargetDamaged   = 2,   // Attack: the target is below its maximum hit points
+    kWhenTargetDamaged   = 2,   // Attack: the target is below its current maximum (effective_hp_max; temporary HP do not count)
     kWhenMeleeAttack     = 4,   // Attack / AttackedBy: the attack is a melee attack (not Attack::ranged)
     kWhenRangedAttack    = 8,   // Attack / AttackedBy: the attack is ranged
     kWhenSourceMagical   = 16,  // Save: the effect is a spell or other magical effect
@@ -364,6 +364,9 @@ enum class PredicateKind : uint8_t {
     // appended (7.2zb, T&C Open Hand Technique): the hit comes from the compiled bonus attack whose BonusAttack::id is `mask`
     // (Flurry of Blows: spell_id_of("<archetype>#bonus#flurry_of_blows")). False for every other attack and outside hits.
     AttackFromFeature,
+    // appended (C-CHG, CONTENT_CONVENTIONS §74): the hit is the turn body's own attack after a straight final stretch toward
+    // the creature hit of at least `a` feet (sim's ActionRequest::charge_straight_ft). The stretch fact beside MovedAtLeastFt.
+    ChargedStraight,
 };
 enum class WeaponIs : uint8_t { Melee, Ranged, Finesse, FinesseOrRanged };
 struct Predicate { PredicateKind kind = PredicateKind::NotCrit; int16_t a = 0, b = 0; uint32_t mask = 0; };
@@ -374,7 +377,10 @@ struct RiderEffect {
     DiceExpr dice{0, 0, 0};               // ExtraDamage: final dice (the loader resolves `scale.per_levels` for the owner's level)
     DamageType type = DamageType::Force;  // ExtraDamage: type, unless same_as_weapon
     bool same_as_weapon = false;          // ExtraDamage: use the attack's damage type
-    int16_t value = 0;                    // SetHp / amount rider kinds (9b)
+    int16_t value = 0;                    // SetHp / amount rider kinds (9b); BonusAttack: index into the owner's attacks
+    // C-PG (CONTENT_CONVENTIONS §75): a hit-position BonusAttack. The grant is bound to the creature just hit, and the
+    // bonus attack is refused unless that creature is Prone when it is declared. Static content. Not hashed.
+    bool if_target_prone = false;
     uint32_t spell_id = 0;                // SaveCondition / AreaSave: synthetic save spell (9b/9c)
     uint32_t pool = 0;                    // Spend: pool id (slot == 0)
     // 9c. Spend: slot 0 = pool `pool`, cost `value` (0 = 1); 1..9 = that slot level; 10 = any slot level (1..9).
@@ -826,7 +832,7 @@ struct Combatant {
     // appended (vision 7.2x; static content, not folded): senses, in feet (0 = none). Rules derive can_see / perceives from
     // these, Blinded / Deafened and sim's per-pair SightFacts (per-tile light from any source; LIGHTING.md).
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
-    bool sunlight_sensitive = false;   // SRD Sunlight Sensitivity (drow, kobold...)
+    bool sunlight_sensitive = false;   // SRD Sunlight Sensitivity (kobold, wight)
     std::vector<SaveAdvantage> save_advantages;   // appended (7.2z, static content, not folded): Danger Sense
     // appended (7.2za, static content, not folded): Jack of All Trades. Bit 0: half the proficiency bonus (rounded down) on
     // ability checks without proficiency; bit 1: on initiative.

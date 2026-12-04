@@ -39,7 +39,7 @@
     "perception": 2
   },
   "senses": {
-    "darkvision": 30,
+    "blindsight": 30,
     "passive_perception": 12
   },
   "languages": [],
@@ -52,7 +52,10 @@
     {
       "id": "blood_frenzy",
       "name": "Blood Frenzy",
-      "description": "The shark has advantage on melee attack rolls against any creature that doesn't have all its hit points."
+      "description": "The shark has advantage on melee attack rolls against any creature that doesn't have all its hit points.",
+      "effect": {
+        "kind": "blood_frenzy"
+      }
     },
     {
       "id": "water_breathing",

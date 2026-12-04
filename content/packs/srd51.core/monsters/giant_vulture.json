@@ -65,7 +65,11 @@
     {
       "id": "keen_sight_and_smell",
       "name": "Keen Sight and Smell",
-      "description": "The vulture has advantage on Wisdom (Perception) checks that rely on sight or smell."
+      "description": "The vulture has advantage on Wisdom (Perception) checks that rely on sight or smell.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["sight", "smell"]
+      }
     },
     {
       "id": "pack_tactics",

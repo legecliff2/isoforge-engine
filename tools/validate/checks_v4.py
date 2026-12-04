@@ -34,9 +34,11 @@ OPEN_EFFECT_KINDS_RG7 = frozenset({"reroll_ones", "great_weapon_fighting", "evas
                                    # 7.2n (sim #148): Arcane Recovery / Natural Recovery {class, max_slot_level, uses}
                                    "slot_recovery",
                                    # 7.2o (sim #152): Font of Magic {pool}, the sorcery-point pool without Metamagic
-                                   "font_of_magic"})
+                                   "font_of_magic",
+                                   # CONTENT_CONVENTIONS §78: SRD Blood Frenzy; no fields, monsters only, a duplicate adds nothing (warned)
+                                   "blood_frenzy"})
 # Open kinds whose second declaration in one document adds nothing (the sim dedupes): the validator warns.
-NO_STACK_EFFECT_KINDS = frozenset({"pack_tactics", "aggressive", "reckless_attack", "sculpt_spells"})
+NO_STACK_EFFECT_KINDS = frozenset({"pack_tactics", "aggressive", "reckless_attack", "sculpt_spells", "blood_frenzy"})
 # R-G14 (sim #143, features.cpp apply_metamagic kNames): the metamagic options, in rules5e kMeta* bit order.
 METAMAGIC_OPTIONS = ("careful", "distant", "empowered", "extended", "heightened", "quickened", "subtle", "twinned")
 # The kinds @4 adds; also the frozen literal list of the 3 -> 4 migration (VERSION_BUMP_BATCH 8.2 step 4).
@@ -108,7 +110,7 @@ _MONSTER_AT5_KEYS = frozenset({"derive", "equipment", "natural_armor", "ac_adjus
                                "proficiency_bonus_reason", "emits_light", "passive_perception_reason"})
 # monster@5-local trait kinds (Rules decision on #247: no common@3): weapon_extra_dice (Brute), closed arm in monster@5 $defs.
 MONSTER_AT5_ACTION_KINDS = frozenset({"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch"})   # teleport: batch 3 blink dog; area_effect: monster area loader; pull: B5 Reel; deadly_leap: B8; whirlwind: B10; whelm: B11; etherealness: B19; illusory_appearance: visible figure §52; invisible_passage: §53; healing_touch: §56
-MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50)
+MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50), sunlight_sensitivity (§73)
 _CHARACTER_AT5_KEYS = frozenset({"derive", "weapon_proficiencies", "armor_proficiencies"})
 for _typ, _extra in (("monster", _MONSTER_AT5_KEYS), ("character", _CHARACTER_AT5_KEYS)):
     _r4 = TAG_TABLE[f"{_typ}@4"]
@@ -177,6 +179,35 @@ def live_effects(doc: dict):
             eff = t.get("effect") if isinstance(t, dict) else None
             if isinstance(eff, dict) and eff.get("inert") is not True:
                 yield f"/{key}/{i}/effect", str(t.get("id")), eff
+
+
+def _prone_bonus_rider(where: str, on, r, errs: list[str]) -> None:
+    """C-PG: if_target_prone is a hit-trigger bonus_attack key, and a hit-position bonus_attack requires it."""
+    if not isinstance(r, dict):
+        return
+    flag = "if_target_prone" in r
+    bonus = r.get("kind") == "bonus_attack"
+    if flag and not bonus:
+        errs.append(f"{where}: if_target_prone is a bonus_attack key")
+    if flag and on != "hit":
+        errs.append(f"{where}: if_target_prone is a hit-trigger key")
+    if bonus and on == "crit":
+        errs.append(f"{where}: bonus_attack on a crit trigger is refused")
+    if bonus and on == "hit" and r.get("if_target_prone") is not True:
+        errs.append(f"{where}: bonus_attack on a hit trigger needs if_target_prone")
+
+
+def check_if_target_prone(doc: dict, errs: list[str]) -> None:
+    """C-PG mirror of content.cpp check_hit_bonus_attack. on_hit[] is a hit. An on_event uses its `on`."""
+    for path, a in mechanical_actions(doc):
+        for j, r in enumerate(a.get("on_hit") or []):
+            _prone_bonus_rider(f"{path}/on_hit/{j}", "hit", r, errs)
+    for path, _owner, eff in live_effects(doc):
+        if not isinstance(eff, dict) or eff.get("kind") != "on_event":
+            continue
+        on = eff.get("on")
+        for j, r in enumerate(eff.get("effects") or []):
+            _prone_bonus_rider(f"{path}/effects/{j}", on, r, errs)
 
 
 def rider_sites(doc: dict):
@@ -394,6 +425,8 @@ def check_stat_block_v4(typ: str, doc: dict, ctx: dict) -> tuple[list[str], list
             need_attack(path, r.get("attack_id"))
         if r.get("kind") == "spend" and "pool" in r:
             need_pool(path, r["pool"], r.get("cost"))
+    # C-PG: if_target_prone only on a hit-position bonus_attack, and every hit-position bonus_attack has it.
+    check_if_target_prone(doc, errs)
     for path, r in mechanical_reactions(doc):
         eff = r.get("effect") or {}
         if eff.get("kind") == "attack":
@@ -1869,6 +1902,54 @@ def check_innate_invisibility(doc: dict, tag: str) -> tuple[list[str], list[str]
         else:
             seen = True
     return errs, warns
+
+
+SUNLIGHT_SENSITIVITY_KEYS = frozenset({"kind"})
+
+
+def check_sunlight_sensitivity(doc: dict, tag: str) -> tuple[list[str], list[str]]:
+    """Sunlight Sensitivity (CONTENT_CONVENTIONS §73; sim features.cpp apply_sunlight_sensitivity). The loader's
+    refusals as errors. A second declaration adds nothing (validator warning). The sentence has no parameters."""
+    errs: list[str] = []
+    warns: list[str] = []
+    seen = False
+    for path, _owner, eff in live_effects(doc):
+        if eff.get("kind") != "sunlight_sensitivity":
+            continue
+        did = f"{path}: {doc.get('id', '?')}"
+        if tag not in MONSTER_SINCE_5:
+            errs.append(f"{did}: sunlight_sensitivity needs a monster@5 file")
+            continue
+        extra = sorted(k for k in eff if k not in SUNLIGHT_SENSITIVITY_KEYS)
+        if extra:
+            errs.append(f"{did}: sunlight_sensitivity: unknown key '{extra[0]}'")
+            continue
+        if seen:
+            warns.append(f"{path}: duplicate sunlight_sensitivity; a second declaration adds nothing")
+        else:
+            seen = True
+    return errs, warns
+
+
+BLOOD_FRENZY_KEYS = frozenset({"kind"})
+
+
+def check_blood_frenzy(doc: dict, tag: str) -> tuple[list[str], list[str]]:
+    """Blood Frenzy (CONTENT_CONVENTIONS §78; sim features.cpp apply_blood_frenzy). An open kind (live at @3 and above, like
+    pack_tactics). The loader's refusals as errors: a character document, and any key other than `kind`. The duplicate
+    warning is the shared NO_STACK_EFFECT_KINDS one."""
+    errs: list[str] = []
+    for path, _owner, eff in live_effects(doc):
+        if eff.get("kind") != "blood_frenzy":
+            continue
+        did = f"{path}: {doc.get('id', '?')}"
+        if not tag.startswith("monster@"):
+            errs.append(f"{did}: blood_frenzy: only valid on monsters")
+            continue
+        extra = sorted(k for k in eff if k not in BLOOD_FRENZY_KEYS)
+        if extra:
+            errs.append(f"{did}: blood_frenzy: unknown key '{extra[0]}'")
+    return errs, []
 
 
 HORRIFIC_KEYS = frozenset({"kind", "radius_ft", "save", "immunity_hours"})

@@ -29,8 +29,9 @@ int clip_frame(const ClipClock& clock, double t_sec);
 // last frame is showing (`step >= frames - 1`).
 bool clip_finished(const ClipClock& clock, double t_sec);
 
-// Locked canvases. Zero size when `bin` is not tiny|small|medium|large|huge.
-// Gargantuan stays unbinned. Huge is 72x96, feet pivot (36, 95), drawn 1:1.
+// Locked canvases. Zero size when `bin` is not tiny|small|medium|large|huge|gargantuan.
+// Huge is 72x96, feet pivot (36, 95), drawn 1:1.
+// Gargantuan is 96x128, feet pivot (48, 127), drawn 1:1.
 struct StandinCanvas {
     uint32_t w = 0, h = 0;
     int pivot_x = 0, pivot_y = 0;
@@ -87,7 +88,7 @@ struct StandinPose {
 
 class MonsterStandinKit {
 public:
-    // `bin` is tiny|small|medium|large|huge. With an empty `slug`, PNGs are
+    // `bin` is tiny|small|medium|large|huge|gargantuan. With an empty `slug`, PNGs are
     // frames/{bin}/{facing}/mon_{bin}_{facing}_{clip}_{ff}.png under `root`
     // (the bin kit; sw/nw on disk are the flip-plus-one mirrors). With a slug,
     // PNGs are {bin}/{facing}/mon_{slug}_{bin}_{facing}_{clip}_{ff}.png and

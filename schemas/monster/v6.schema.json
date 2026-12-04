@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://isoforge.dev/schemas/monster/v6.schema.json",
   "title": "monster@6",
-  "description": "monster@6 = monster@5 carried in full plus optional presentation visual (kind, bin, art_root, size_short). monster@5 -> monster@6 is an identity migration: the body is unchanged and visual stays absent. visual is presentation only and is not part of Combat::hash, log_hash, or content hashes. Integers only (4.3). size_short is not applied in M0. Huge resolves to standin.huge. Gargantuan has no stand-in art bin.",
+  "description": "monster@6 = monster@5 carried in full plus optional presentation visual (kind, bin, art_root, size_short). monster@5 -> monster@6 is an identity migration: the body is unchanged and visual stays absent. visual is presentation only and is not part of Combat::hash, log_hash, or content hashes. Integers only (4.3). size_short is not applied in M0. Huge resolves to standin.huge. Gargantuan resolves to standin.gargantuan. That enum value is added in place, with no schema version bump, because the loader accepts it on every version.",
   "$ref": "#/$defs/stat_block",
   "unevaluatedProperties": false,
   "required": [
@@ -331,6 +331,32 @@
               "properties": {
                 "effect": {
                   "$ref": "#/$defs/innate_invisibility_effect"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "effect"
+              ],
+              "properties": {
+                "effect": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "sunlight_sensitivity"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "effect": {
+                  "$ref": "#/$defs/sunlight_sensitivity_effect"
                 }
               }
             }
@@ -747,7 +773,7 @@
         "visual": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Presentation only (Engine Core M0). Never read by rules and never folded into Combat::hash, log_hash, or chunk content_hash. Absent: a humanoid type resolves to paperdoll; any other type resolves to a stand-in bin from size (tiny, small, medium, large, huge). Gargantuan has no art bin. size_short is stored and not applied (M1: torso+head _short plates, else scale about the feet pivot).",
+          "description": "Presentation only (Engine Core M0). Never read by rules and never folded into Combat::hash, log_hash, or chunk content_hash. Absent: a humanoid type resolves to paperdoll; any other type resolves to a stand-in bin from size (tiny, small, medium, large, huge, gargantuan). size_short is stored and not applied (M1: torso+head _short plates, else scale about the feet pivot).",
           "properties": {
             "kind": {
               "enum": ["paperdoll", "standin"],
@@ -759,8 +785,8 @@
               "description": "Kit id Render & Platform loads. Wins over presentation.sprite. Absent: presentation.sprite, else paperdoll or standin.<standin_bin>."
             },
             "standin_bin": {
-              "enum": ["tiny", "small", "medium", "large", "huge"],
-              "description": "Stand-in canvas. Ignored for paperdoll. Gargantuan is not a bin."
+              "enum": ["tiny", "small", "medium", "large", "huge", "gargantuan"],
+              "description": "Stand-in canvas. Ignored for paperdoll. Gargantuan is 96x128, feet pivot (48, 127)."
             },
             "art_root": {
               "type": "string",
@@ -1234,14 +1260,15 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "description": "Batch 3 (vampire spawn Bite: \"one willing creature, or a creature that is grappled by the vampire, incapacitated, or restrained\"): the target must meet at least one. willing counts only for an ally with ActionRequest target_willing. On a weapon attack, any of the four gates. On a monster@5 save_effect, grappled_by_self (Chuul Tentacles, Otyugh Tentacle Slam), charmed_by_self, and willing (B16 Draining Kiss): each named target must meet one, and the cast is refused before the action is spent. A willing target is an ally with target_willing. charmed_by_self is the Charmed condition sourced to the user. targets (1..8, default 1) on that save is how many creatures one cast may name. No area. Chuul Tentacles also sets rider_only, so the save is the Multiattack free rider and not its own action.",
+          "description": "Batch 3 (vampire spawn Bite: \"one willing creature, or a creature that is grappled by the vampire, incapacitated, or restrained\"): the target must meet at least one. willing counts only for an ally with ActionRequest target_willing. On a weapon attack, any of the five gates. prone (C-PG, CONTENT_CONVENTIONS §75) is weapon-attack only: Stomp and elk Hooves. On a monster@5 save_effect, grappled_by_self (Chuul Tentacles, Otyugh Tentacle Slam), charmed_by_self, and willing (B16 Draining Kiss): each named target must meet one, and the cast is refused before the action is spent. A willing target is an ally with target_willing. charmed_by_self is the Charmed condition sourced to the user. targets (1..8, default 1) on that save is how many creatures one cast may name. No area. Chuul Tentacles also sets rider_only, so the save is the Multiattack free rider and not its own action.",
           "items": {
             "enum": [
               "willing",
               "grappled_by_self",
               "incapacitated",
               "restrained",
-              "charmed_by_self"
+              "charmed_by_self",
+              "prone"
             ]
           }
         },
@@ -2493,6 +2520,19 @@
       "properties": {
         "kind": {
           "const": "innate_invisibility"
+        }
+      }
+    },
+    "sunlight_sensitivity_effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "description": "monster@5-local trait kind (CONTENT_CONVENTIONS \u00a773; common@2 unchanged): Sunlight Sensitivity. While the creature itself is in sunlight it has disadvantage on attack rolls, and on Wisdom (Perception) checks that rely on sight. The sunlight is at the creature's own tile (never its target's). SRD Kobold and Wight: {kind sunlight_sensitivity}. No parameters. Not Sunlight Weakness (shadow). One trait per creature; a second declaration adds nothing.",
+      "properties": {
+        "kind": {
+          "const": "sunlight_sensitivity"
         }
       }
     },

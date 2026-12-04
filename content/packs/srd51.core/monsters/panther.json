@@ -47,7 +47,11 @@
     {
       "id": "keen_smell",
       "name": "Keen Smell",
-      "description": "The panther has advantage on Wisdom (Perception) checks that rely on smell."
+      "description": "The panther has advantage on Wisdom (Perception) checks that rely on smell.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["smell"]
+      }
     },
     {
       "id": "pounce",
@@ -109,6 +113,25 @@
           "when": [
             {
               "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
+            }
+          ]
+        },
+        {
+          "kind": "bonus_attack",
+          "attack_id": "bite",
+          "if_target_prone": true,
+          "when": [
+            {
+              "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
               "ft": 20
             }
           ]

@@ -2,7 +2,8 @@
 // Conditional advantage / disadvantage traits (T&C-G7, the roll-mode part of the generic effect set).
 // A RollTrait is data: "this creature has <mode> on <roll> when <predicate>". Examples:
 //   Pack Tactics     {Attack, Advantage, when = kWhenAllyNearTarget}
-//   Blood Frenzy     {Attack, Advantage, when = kWhenTargetDamaged}
+//   Blood Frenzy     {Attack, Advantage, when = kWhenTargetDamaged | kWhenMeleeAttack} (CONTENT_CONVENTIONS §78; the
+//                    target's hp is below effective_hp_max; temporary hit points do not count; no creature-type filter)
 //   Reckless (monster) two traits: {Attack, Advantage, kWhenMeleeAttack} and {AttackedBy, Advantage, kWhenMeleeAttack}
 //                    (the "until the start of its next turn" gate is the sim/AI adding/removing the traits)
 //   Magic Resistance {Save, Advantage, when = kWhenSourceMagical}

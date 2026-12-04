@@ -28,7 +28,7 @@ A row is cleared only when no real gap remains and a test exercises the mechanic
 | 5 | Mule (L85) Sure-Footed | verify-needed | Clause corrected, row stays partial |
 | 6 | Mule Beast of Burden | accept-as-final (clause only) | None; row stays partial for Sure-Footed |
 | 7 | Ghast Turning Defiance (L94) | real gap, note wording stale | Clause corrected, row stays partial |
-| 8 | Blood Frenzy: Quipper (L115), Sahuagin (L139), Hunter Shark (L176), Giant Shark (L202) | real gap (content hook), note wording stale | Clause corrected, rows stay partial |
+| 8 | Blood Frenzy: Quipper (L115), Sahuagin (L139), Hunter Shark (L176), Giant Shark (L202) (and Swarm of Quippers, L164) | resolved (C-BF, CONTENT_CONVENTIONS §78) | C-BF wired Blood Frenzy (`blood_frenzy`); Quipper, Swarm of Quippers, Hunter Shark and Giant Shark rows clear; Sahuagin stays partial (Shark Telepathy and Limited Amphibiousness) |
 | 9 | Oni Regeneration (L217) vs section 55 `regain` | stale | None (HELD row). Memo only |
 | 10 | Death Dog disease (L91) | real gap (content only), note correct | None |
 | 11 | Vampire Spawn Claws (L90) | stale | None (vampire hold). Memo only |
@@ -60,7 +60,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * Test: `engine/core/sim/tests/altitude_reach_tests.cpp:174` ("Flyby skips an OA") covers a flyer leaving reach with no OA, and a non-flying exit still provoking one.
 * SRD (Owl p.385, Flying Snake p.372, Giant Owl p.377): "doesn't provoke opportunity attacks when it flies out of an enemy's reach." The construct is flying-only, which is the SRD sentence.
 * Test pin: `tests/validate/test_srd51_monsters.py:420-422` asserts the three `flyby` traits carry no `effect` object. That still holds, because `flyby` is an id-only trait. The comment at `:416` ("partial, description only: ... Flyby ...") was stale; the follow-up after #474 (Producer, Dec 1 2026, 4:22 PM CT) takes Flyby off that description-only list and notes that Flyby is live. The asserts are unchanged.
-* Verdict: stale. Three rows cleared. Under CONTENT_CONVENTIONS §30 (`docs/CONTENT_CONVENTIONS.md:937`, especially `:949`), unstamped "Keen … descriptive" traits do not make a row partial: the wolf is stamped, and "other stat blocks that still carry the sentence as description only do not gain the bonus until an author adds the effect." The ledger already follows that convention (existing "Keen … descriptive" rows are not marked `**partial**` for that trait). That is why owl and giant owl clear with "Keen Hearing and Sight descriptive" still in their notes.
+* Verdict: stale. Three rows cleared. Keen Senses is the trait `keen_senses` (CONTENT_CONVENTIONS §30). Every authored non-lycanthrope Keen monster carries that effect (39 traits). The held lycanthropes do not: wererat and werebear Keen Smell, and werewolf and weretiger Keen Hearing and Smell, stay description only. Owl's Keen Hearing and Sight is `keen_senses` (`hearing`, `sight`), which is why the row clears. The older note that owl still said "Keen Hearing and Sight descriptive", and that batch 1 stamped giant owl "among others", described the tree before those effects were authored.
 * Pre-existing wording, not edited: `giant_owl.json` languages (and the ledger mechanics column) read "understands Common, Elvish, and Sylvan but can't speak", dropping the final "them" from the SRD 5.1 print p.377 ("…can't speak them").
 
 ### 2.3 Air Elemental 1-inch gap and squeeze (L222): 1-inch accept-as-final; squeeze is a real gap; row stays partial
@@ -107,6 +107,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * SRD (Quipper p.387, Sahuagin p.343, Hunter Shark p.382, Giant Shark p.379): "advantage on melee attack rolls against any creature that doesn't have all its hit points". That matches `kWhenTargetDamaged` with a melee gate.
 * Verdict: real gap, in the content loader. Note corrected from "no construct" to "construct exists, no content kind". Swarm of Quippers (L164) already says "as quipper" and is unchanged. The plan called this group "no construct"; that was wrong (section 5).
 * Open design call for Producer: a loader hook needs a code change and a schema addition, so it is a Rules contract, not a content PR.
+* Resolved (C-BF, 2026-12-02, CONTENT_CONVENTIONS §78): the open kind `blood_frenzy` is authored on all five (quipper, sahuagin, swarm of quippers, hunter shark, giant shark). The four rows other than Sahuagin clear. Sahuagin stays partial for Shark Telepathy and Limited Amphibiousness.
 
 ### 2.9 Oni Regeneration vs section 55 `regain` (L217): stale, HELD row
 
@@ -158,16 +159,16 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * SRD: "A lemure that dies in the Nine Hells comes back to life with all its hit points in 1d10 days." The plane and the multi-day timescale are outside any encounter. It is non-combat text.
 * Verdict: accept-as-final for this clause, as Zach approved. The row is partial for other reasons (`lemure.json:61` Devil's Sight), so the ledger text is left as is. Apply when the other gaps close.
 
-### 2.17 Water Elemental 1-inch gap and squeeze (L228): 1-inch accept-as-final (clause); squeeze is a real gap; ledger row not edited
+### 2.17 Water Elemental 1-inch gap and squeeze (L228): 1-inch accept-as-final (clause); squeeze is a real gap; ledger row later updated
 
 * Water Form (SRD 5.1 p.307): "It can move through a space as narrow as 1 inch wide without squeezing." The wording is the same as Air Form (p.306). The trait id `water_form` only sets `enter_hostile_space` (`engine/core/sim/src/content.cpp:2947`), the same path as `air_form`.
 * Sub-tile 1-inch gap: the sim is tile-granular. There are no sub-tile openings, so no 1-inch gap exists to pass through. It is a permanent grid-model limit. Zach accepted this clause as final (Dec 1 2026, 3:50 PM CT, Producer widget t871s3469), same reason as 2.3.
 * Squeeze gap (real, modelled): Water Form's "without squeezing" exemption is not modelled in `Combat::plan_step` (`engine/core/sim/src/combat.cpp:642` and following). A Large (2×2) water elemental that meets a 1-tile opening still Squeezes: movement cost is doubled, attacks against it have advantage, and it has disadvantage on Dexterity saving throws. There is no `water_form` / `enter_hostile_space` exemption on that path. This is a combat-relevant approximation, not a permanent grid-model limit (the same gap Design required the air elemental row to keep as `**partial**` on #474).
-* Ledger: the water elemental row is already `**partial**` for other gaps. Its note records "the 1-inch gap is description only (not modelled)" and does not mention the `plan_step` squeeze gap, and it does not claim accept-as-final for that squeeze gap. This follow-up does not edit that ledger row (Producer, Dec 1 2026, 4:22 PM CT: record the squeeze gap in this memo; leave the row as is). R&M nit 1 on #474.
+* Ledger: the water elemental row is already `**partial**` for other gaps. Its note records "the 1-inch gap is description only (not modelled)" and does not mention the `plan_step` squeeze gap, and it does not claim accept-as-final for that squeeze gap. This follow-up does not edit that ledger row (Producer, Dec 1 2026, 4:22 PM CT: record the squeeze gap in this memo; leave the row as is). R&M nit 1 on #474. Later, the row did record the squeeze gap. A docs pass then changed the 1-inch clause from "description only (not modelled)" to the same accept-as-final wording as the air elemental row. The row stays `**partial**` for the squeeze gap. `content/packs/srd51.core/monsters/water_elemental.json` Water Form still says the 1-inch gap is not modelled; that file is content and was not edited.
 
 ### 2.18 Wight zombie rising (L89): accept-as-final (clause), excluded row
 
-* SRD (Life Drain): "A humanoid slain by this attack rises 24 hours later as a zombie under the wight's control". A 24-hour delay is outside an encounter. The wight row is on Zach's excluded list, and Sunlight Sensitivity is still open there. Not touched. The clause is accept-as-final when the row closes.
+* SRD (Life Drain): "A humanoid slain by this attack rises 24 hours later as a zombie under the wight's control". A 24-hour delay is outside an encounter. The same sentence caps the wight at twelve zombies ("The wight can have no more than twelve zombies under its control at one time"). That twelve-zombie cap is the same out-of-encounter limit. The wight row is on Zach's excluded list. Not touched in that pass. The ledger accepts the rising and the twelve-zombie cap as final (Wight row; Zach widget t871s3469). Sunlight Sensitivity was still open when this memo was written; it is now authored (`sunlight_sensitivity`, CONTENT_CONVENTIONS §73).
 
 ## 3. Rows deliberately not touched
 
@@ -183,7 +184,7 @@ The plan listed 13 SNG rows: Shrieker, Knight, Priest, Ghast, Blink Dog, Bulette
 |---|---|---|
 | Shrieker (L78) | real gap, flagged | Shriek is a 300 ft alarm. `reactions[]` has no window for it and there is no noise model (`content.cpp:1973-1980`). I did not accept it as final: an alarm that alerts other monsters may matter in combat. Zach should decide. |
 | Priest (L178) | real gap | Divine Eminence needs a slot-spend shape. |
-| Blink Dog (L97) | real gap | Bite-then-teleport ordering (ledger). Keen Hearing and Smell is content-only: `keen_senses` exists (section 30, `:937`) and is not stamped on the file. |
+| Blink Dog (L97) | real gap | Bite-then-teleport ordering (ledger). Keen Hearing and Smell is wired as `keen_senses` (hearing, smell) on the file. |
 | Bulette (L223) | real gap | Standing Leap is description only (jump limits, running start, high jump). Deadly Leap (section 38, `:1154`) is a different feature. |
 | Invisible Stalker (L226) | real gap | Faultless Tracker has no model, plus the open Invisible questions in the note. |
 | Merrow (L179) | real gap | Pull needs a Strength contest and a pull; `forced_move` is push-only (ledger). |

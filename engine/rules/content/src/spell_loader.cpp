@@ -390,6 +390,11 @@ std::string parse_predicate(const Json& p, Predicate& out) {
         if (ft < 5 || ft > 32767) return "bad ft";
         out.kind = PK::MovedAtLeastFt;
         out.a = int16_t(ft);
+    } else if (k == "charged_straight") {   // C-CHG §74: the straight final stretch toward the creature hit (ft required)
+        const int ft = geti("ft", 0);
+        if (ft < 5 || ft > 32767 || ft % 5 != 0) return "bad ft";
+        out.kind = PK::ChargedStraight;
+        out.a = int16_t(ft);
     } else if (k == "self_hp_below") {
         const int n = geti("num", 0), d = geti("den", 0);
         if (n < 1 || d < 1 || n > 32767 || d > 32767) return "bad self_hp_below";

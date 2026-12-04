@@ -30,7 +30,7 @@ TraitModes attack_trait_modes(const Combatant& a, const Combatant& t, bool ally_
     TraitModes m;
     auto test = [&](const RollTrait& r) {
         if ((r.when & kWhenAllyNearTarget) && !ally_near_target) return false;
-        if ((r.when & kWhenTargetDamaged) && t.hp >= t.hp_max) return false;
+        if ((r.when & kWhenTargetDamaged) && t.hp >= effective_hp_max(t)) return false;   // current max; temp HP never counts
         if ((r.when & kWhenMeleeAttack) && ranged) return false;
         if ((r.when & kWhenRangedAttack) && !ranged) return false;
         if ((r.when & kWhenSourceMagical)) return false;   // a save predicate; never true for attack rolls

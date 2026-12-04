@@ -39,13 +39,13 @@ mismatch means printed passive != 10 + printed Perception (or 10 + Wis mod when 
 | Monster | Printed passive | Rule 3 | Perception in table | Note |
 |---|---|---|---|---|
 | black bear | 13 | 11 | none | The table has no Perception proficiency. Our pack prints `perception: 3`, which gives 13, so it matches once loaded. |
-| blink dog | 10 | 13 | +3 | Real SRD inconsistency: keep `srd_printed`. |
+| blink dog | 10 (5e-database copy) | 13 | +3 | The 5e-database copy prints 10; the SRD 5.1 print is 13, matching rule 3. Pack corrected; no `srd_printed`. |
 | half-red dragon veteran | 12 | 10 | none | The table has no Perception; check the SRD text before authoring. |
 | spider | 12 | 10 | none | Same as above. |
 | swarm of ravens | 15 | 11 | none | Same as above. |
 
 Result: the same five names as before. Under the engine today (Wis mod only) 167 of the 333 would mismatch. With rule 3
-the only remaining mismatches are blink dog, plus the four where the table carries no Perception skill. Of the five, only
+the remaining 5e-database-copy mismatches are the four where the table carries no Perception skill. The blink dog is not a print inconsistency: the SRD 5.1 print is 13, matching 10 + Perception +3. Of those four plus the (now corrected) blink dog, only
 black bear is authored in srd51.core, and it matches through its printed skill. At origin/main 7a0e59d (historical), 0 of the 54 authored
 monster files mismatch under rule 3.
 

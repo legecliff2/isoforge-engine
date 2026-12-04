@@ -1728,8 +1728,10 @@ TEST_CASE("Change Shape test 18: the loader rejects a malformed change_shape eff
 }
 
 TEST_CASE("Change Shape test 20: D4(e) keeps every bite form out of the real couatl pool") {
-    // 40 humanoid or beast forms at CR 4 or below survive D4 and carry a bite. They stay out until
-    // the bite rule exists. A pool that starts accepting them fails here.
+    // Humanoid or beast forms at CR 4 or below that survive D4 and carry a bite stay out until
+    // the bite rule exists. A pool that starts accepting them fails here. The couatl pool stays 42.
+    // 42 includes giant toad and giant frog: Swallow is a bite variant, so they are pool_bite and
+    // not pool_nonattack. The attack_effect Swallow had kept them out of this census.
     CouatlPool c;
     int bite_forms = 0;
     for (const auto& [id, o] : c.lib.all()) {
@@ -1739,7 +1741,7 @@ TEST_CASE("Change Shape test 20: D4(e) keeps every bite form out of the real cou
         ++bite_forms;
         CHECK(std::find(c.pool->forms.begin(), c.pool->forms.end(), id) == c.pool->forms.end());
     }
-    CHECK(bite_forms == 40);
+    CHECK(bite_forms == 42);
     for (const std::string& id : c.pool->forms) {
         const Archetype* form = c.lib.find(id);
         REQUIRE(form);
