@@ -12295,6 +12295,286 @@
     }
    ]
   },
+  "frost-giant": {
+   "name": "Frost Giant",
+   "size": "Huge",
+   "type": "giant",
+   "ac": [
+    15
+   ],
+   "hp": 138,
+   "hp_roll": "12d12+60",
+   "cr": 8,
+   "xp": 3900,
+   "speed": {
+    "walk": "40 ft."
+   },
+   "abilities": [
+    23,
+    9,
+    21,
+    9,
+    10,
+    12
+   ],
+   "damage_vulnerabilities": [],
+   "damage_resistances": [],
+   "damage_immunities": [
+    "cold"
+   ],
+   "condition_immunities": [],
+   "attacks": [
+    {
+     "name": "Greataxe",
+     "attack_bonus": 9,
+     "damage_options": [
+      [
+       [
+        "3d12+6",
+        "slashing"
+       ]
+      ]
+     ]
+    },
+    {
+     "name": "Rock",
+     "attack_bonus": 9,
+     "damage_options": [
+      [
+       [
+        "4d10+6",
+        "bludgeoning"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "fire-giant": {
+   "name": "Fire Giant",
+   "size": "Huge",
+   "type": "giant",
+   "ac": [
+    18
+   ],
+   "hp": 162,
+   "hp_roll": "13d12+78",
+   "cr": 9,
+   "xp": 5000,
+   "speed": {
+    "walk": "30 ft."
+   },
+   "abilities": [
+    25,
+    9,
+    23,
+    10,
+    14,
+    13
+   ],
+   "damage_vulnerabilities": [],
+   "damage_resistances": [],
+   "damage_immunities": [
+    "fire"
+   ],
+   "condition_immunities": [],
+   "attacks": [
+    {
+     "name": "Greatsword",
+     "attack_bonus": 11,
+     "damage_options": [
+      [
+       [
+        "6d6+7",
+        "slashing"
+       ]
+      ]
+     ]
+    },
+    {
+     "name": "Rock",
+     "attack_bonus": 11,
+     "damage_options": [
+      [
+       [
+        "4d10+7",
+        "bludgeoning"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "cloud-giant": {
+   "name": "Cloud Giant",
+   "size": "Huge",
+   "type": "giant",
+   "ac": [
+    14
+   ],
+   "hp": 200,
+   "hp_roll": "16d12+96",
+   "cr": 9,
+   "xp": 5000,
+   "speed": {
+    "walk": "40 ft."
+   },
+   "abilities": [
+    27,
+    10,
+    22,
+    12,
+    16,
+    16
+   ],
+   "damage_vulnerabilities": [],
+   "damage_resistances": [],
+   "damage_immunities": [],
+   "condition_immunities": [],
+   "attacks": [
+    {
+     "name": "Morningstar",
+     "attack_bonus": 12,
+     "damage_options": [
+      [
+       [
+        "3d8+8",
+        "piercing"
+       ]
+      ]
+     ]
+    },
+    {
+     "name": "Rock",
+     "attack_bonus": 12,
+     "damage_options": [
+      [
+       [
+        "4d10+8",
+        "bludgeoning"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "storm-giant": {
+   "name": "Storm Giant",
+   "size": "Huge",
+   "type": "giant",
+   "ac": [
+    16
+   ],
+   "hp": 230,
+   "hp_roll": "20d12+100",
+   "cr": 13,
+   "xp": 10000,
+   "speed": {
+    "walk": "50 ft.",
+    "swim": "50 ft."
+   },
+   "abilities": [
+    29,
+    14,
+    20,
+    16,
+    18,
+    18
+   ],
+   "damage_vulnerabilities": [],
+   "damage_resistances": [
+    "cold"
+   ],
+   "damage_immunities": [
+    "lightning",
+    "thunder"
+   ],
+   "condition_immunities": [],
+   "attacks": [
+    {
+     "name": "Greatsword",
+     "attack_bonus": 14,
+     "damage_options": [
+      [
+       [
+        "6d6+9",
+        "slashing"
+       ]
+      ]
+     ]
+    },
+    {
+     "name": "Rock",
+     "attack_bonus": 14,
+     "damage_options": [
+      [
+       [
+        "4d12+9",
+        "bludgeoning"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "treant": {
+   "name": "Treant",
+   "size": "Huge",
+   "type": "plant",
+   "ac": [
+    16
+   ],
+   "hp": 138,
+   "hp_roll": "12d12+60",
+   "cr": 9,
+   "xp": 5000,
+   "speed": {
+    "walk": "30 ft."
+   },
+   "abilities": [
+    23,
+    8,
+    21,
+    12,
+    16,
+    12
+   ],
+   "damage_vulnerabilities": [
+    "fire"
+   ],
+   "damage_resistances": [
+    "bludgeoning",
+    "piercing"
+   ],
+   "damage_immunities": [],
+   "condition_immunities": [],
+   "attacks": [
+    {
+     "name": "Slam",
+     "attack_bonus": 10,
+     "damage_options": [
+      [
+       [
+        "3d6+6",
+        "bludgeoning"
+       ]
+      ]
+     ]
+    },
+    {
+     "name": "Rock",
+     "attack_bonus": 10,
+     "damage_options": [
+      [
+       [
+        "4d10+6",
+        "bludgeoning"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
   "brass-dragon-wyrmling": {
    "name": "Brass Dragon Wyrmling",
    "size": "Medium",

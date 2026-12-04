@@ -1,0 +1,174 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.storm_giant",
+  "name": "Storm Giant",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "giant",
+  "alignment": "chaotic good",
+  "armor_class": {
+    "value": 16,
+    "note": "scale mail"
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 230,
+    "formula": "20d12+100"
+  },
+  "speed": {
+    "walk": 50,
+    "swim": 50
+  },
+  "abilities": {
+    "str": 29,
+    "dex": 14,
+    "con": 20,
+    "int": 16,
+    "wis": 18,
+    "cha": 18
+  },
+  "saving_throws": {
+    "str": 14,
+    "con": 10,
+    "wis": 9,
+    "cha": 9
+  },
+  "skills": {
+    "arcana": 8,
+    "athletics": 14,
+    "history": 8,
+    "perception": 9
+  },
+  "damage_resistances": [
+    "cold"
+  ],
+  "damage_immunities": [
+    "lightning",
+    "thunder"
+  ],
+  "senses": {
+    "passive_perception": 19
+  },
+  "languages": [
+    "Common",
+    "Giant"
+  ],
+  "challenge": {
+    "rating": "13",
+    "xp": 10000
+  },
+  "proficiency_bonus": 5,
+  "traits": [
+    {
+      "id": "amphibious",
+      "name": "Amphibious",
+      "description": "The giant can breathe air and water."
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The giant's innate spellcasting ability is Charisma (spell save DC 17). It can innately cast the following spells, requiring no material components:\nAt will: detect magic, feather fall, levitate, light\n3/day each: control weather, water breathing\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes control weather, a spell of 8th level (Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The giant makes two greatsword attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "greatsword_x2",
+            "attacks": [
+              "greatsword",
+              "greatsword"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "greatsword",
+      "name": "Greatsword",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.greatsword",
+      "use": "two_hands",
+      "to_hit": 14,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "6d6+9",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 30 (6d6 + 9) slashing damage."
+    },
+    {
+      "id": "rock",
+      "name": "Rock",
+      "kind": "ranged_weapon_attack",
+      "natural": {
+        "dice": "4d12",
+        "ability": "str"
+      },
+      "to_hit": 14,
+      "range": [
+        60,
+        240
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d12+9",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Ranged Weapon Attack: +14 to hit, range 60/240 ft., one target. Hit: 35 (4d12 + 9) bludgeoning damage."
+    },
+    {
+      "id": "lightning_strike",
+      "name": "Lightning Strike",
+      "kind": "area_effect",
+      "description": "The giant hurls a magical lightning bolt at a point it can see within 500 feet of it. Each creature within 10 feet of that point must make a DC 17 Dexterity saving throw, taking 54 (12d8) lightning damage on a failed save, or half as much damage on a successful one.",
+      "save": {
+        "ability": "dex",
+        "dc": 17
+      },
+      "origin": "point",
+      "range_ft": 500,
+      "area": {
+        "shape": "sphere",
+        "size_ft": 10
+      },
+      "damage": [
+        {
+          "dice": "12d8",
+          "type": "lightning"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      },
+      "magical": true
+    }
+  ],
+  "equipment": [
+    {
+      "item": "srd51.item.scale_mail",
+      "equipped": true
+    },
+    {
+      "item": "srd51.item.greatsword",
+      "equipped": true
+    }
+  ],
+  "weapon_dice_multiplier": 3
+}

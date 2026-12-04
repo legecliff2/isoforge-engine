@@ -1,0 +1,140 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.cloud_giant",
+  "name": "Cloud Giant",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "giant",
+  "alignment": "neutral good (50%) or neutral evil (50%)",
+  "armor_class": {
+    "value": 14,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 14,
+    "dex": true
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 200,
+    "formula": "16d12+96"
+  },
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 27,
+    "dex": 10,
+    "con": 22,
+    "int": 12,
+    "wis": 16,
+    "cha": 16
+  },
+  "saving_throws": {
+    "con": 10,
+    "wis": 7,
+    "cha": 7
+  },
+  "skills": {
+    "insight": 7,
+    "perception": 7
+  },
+  "senses": {
+    "passive_perception": 17
+  },
+  "languages": [
+    "Common",
+    "Giant"
+  ],
+  "challenge": {
+    "rating": "9",
+    "xp": 5000
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "keen_smell",
+      "name": "Keen Smell",
+      "description": "The giant has advantage on Wisdom (Perception) checks that rely on smell.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": [
+          "smell"
+        ]
+      }
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The giant's innate spellcasting ability is Charisma. It can innately cast the following spells, requiring no material components:\nAt will: detect magic, fog cloud, light\n3/day each: feather fall, fly, misty step, telekinesis\n1/day each: control weather, gaseous form\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The giant makes two morningstar attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "morningstar_x2",
+            "attacks": [
+              "morningstar",
+              "morningstar"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "morningstar",
+      "name": "Morningstar",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.morningstar",
+      "to_hit": 12,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d8+8",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +12 to hit, reach 10 ft., one target. Hit: 21 (3d8 + 8) piercing damage."
+    },
+    {
+      "id": "rock",
+      "name": "Rock",
+      "kind": "ranged_weapon_attack",
+      "natural": {
+        "dice": "4d10",
+        "ability": "str"
+      },
+      "to_hit": 12,
+      "range": [
+        60,
+        240
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d10+8",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Ranged Weapon Attack: +12 to hit, range 60/240 ft., one target. Hit: 30 (4d10 + 8) bludgeoning damage."
+    }
+  ],
+  "equipment": [
+    {
+      "item": "srd51.item.morningstar",
+      "equipped": true
+    }
+  ],
+  "weapon_dice_multiplier": 3
+}

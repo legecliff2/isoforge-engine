@@ -65,7 +65,8 @@
       "enum": ["lawful good", "neutral good", "chaotic good", "lawful neutral", "neutral",
                "chaotic neutral", "lawful evil", "neutral evil", "chaotic evil", "unaligned",
                "any alignment", "any non-good alignment", "any non-lawful alignment",
-               "any chaotic alignment", "any evil alignment"]
+               "any chaotic alignment", "any evil alignment",
+               "neutral good (50%) or neutral evil (50%)"]
     },
     "armor_class": {
       "type": "object",
