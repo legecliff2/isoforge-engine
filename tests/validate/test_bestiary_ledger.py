@@ -7,7 +7,7 @@ content_validate_* files; this PR does not register a ctest name):
   python3 tools/validate/run_unittest_file.py tests/validate/test_bestiary_ledger.py
 
 ledger.py and validate_bridge.py must not import Tk. Counts are pinned to the
-ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran), and the five L3 ancient chromatic dragons: 236 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, the half-red dragon veteran, the five ancient chromatic dragons, and the base veteran are honest partials. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
+ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran), the five L3 ancient chromatic dragons, and the GI batch (frost giant, fire giant, cloud giant, storm giant, and treant): 241 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, the half-red dragon veteran, the five ancient chromatic dragons, the base veteran, and cloud giant, storm giant, and treant are honest partials. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
 """
 from __future__ import annotations
 
@@ -88,13 +88,13 @@ class LedgerTests(unittest.TestCase):
         for name in ("ledger.py", "validate_bridge.py"):
             self.assertEqual(_imports_tk(EDITOR / name), [], name)
 
-    def test_counts_match_headings_236_and_4(self):
+    def test_counts_match_headings_241_and_4(self):
         book = self.book
-        self.assertEqual(book.authored_expected, 236)
-        self.assertEqual(len(book.authored), 236)
+        self.assertEqual(book.authored_expected, 241)
+        self.assertEqual(len(book.authored), 241)
         self.assertEqual(book.parked_expected, 4)
         self.assertEqual(len(book.parked), 4)
-        self.assertEqual(len(book.partial), 104)   # 98 after grimlock, plus five L3 ancient chromatic dragons, plus the base Veteran (shortsword always equipped)
+        self.assertEqual(len(book.partial), 107)   # 104 after the five L3 ancient chromatic dragons and the base Veteran (shortsword always equipped), plus cloud giant, storm giant, and treant
         self.assertEqual(book.count_errors(), ())
         partial_ids = {row.monster_id for row in book.partial}
         for mid in ("srd51.monster.panther", "srd51.monster.tiger", "srd51.monster.saber_toothed_tiger",
@@ -105,7 +105,8 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.grimlock", "srd51.monster.veteran",
                     "srd51.monster.ancient_white_dragon", "srd51.monster.ancient_black_dragon",
                     "srd51.monster.ancient_green_dragon", "srd51.monster.ancient_blue_dragon",
-                    "srd51.monster.ancient_red_dragon"):
+                    "srd51.monster.ancient_red_dragon",
+                    "srd51.monster.cloud_giant", "srd51.monster.storm_giant", "srd51.monster.treant"):
             self.assertIn(mid, partial_ids)
 
     def test_partial_is_subset_of_authored(self):

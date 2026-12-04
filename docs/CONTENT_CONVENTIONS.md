@@ -936,7 +936,7 @@ A monster area ability is an action of kind `area_effect`. The loader (`compile_
 - **Uses.** `usage` is the existing object: `recharge` with `min` 2..6 (`ActionUse`, the turn-start d6), or `per_day` / `per_rest` (`FeatureUses`). One action is one use. Two shapes that share a recharge (young brass, young copper) are not two `area_effect` actions; that choice is not this key.
 - **Not this kind.** `save_effect` is unchanged, including breaths already authored that way. Whirlwind is its own action (§40), not an area template. Whelm and ghast Stench stay on the zones work. Cover on area saves, the square sphere, and cylinder height are not changed here.
 
-monster@4 and character files cannot carry `area_effect`. No schema version bump: the kind is a new monster@5 enum value, and no existing file uses it.
+monster@4 and character files cannot carry `area_effect`. No schema version bump: the kind is a new monster@5 enum value. The first shipped file to use it is `content/packs/srd51.core/monsters/storm_giant.json` (Lightning Strike).
 
 ## 30. Keen Senses (monster@5 trait `keen_senses`)
 
