@@ -2252,7 +2252,7 @@ On its own turn a Move whose `move_ft` is not `exit_ft` is refused: `inside a co
 
 **Legendary shape (T11).** No new legendary key. `use.attack` names the attack id, including a `variant_of` row, and `cost` is the option's cost. C-D D7 applies the gate, `target_max_size` and `attack_locked` to that attack.
 
-**Carry (T9).** While `container_of` is a `contain == 2` effect, sim gives the creature no tile of its own: it does not occupy or block, and `distance_tiles`, reach, `within_ft` and area templates use the container's footprint and altitude. The stored anchor and `alt_ft` follow the container, including the corpse state. Engulf (`contain == 1`) is not carried.
+**Carry (T9).** While `container_of` is a `contain == 1` or `contain == 2` effect, sim gives the creature no tile of its own: it does not occupy or block, and `distance_tiles`, reach, `within_ft` and area templates use the container's footprint and altitude. The stored anchor and `alt_ft` follow the container. For swallow, that includes the corpse state, because the effect remains. Carry applies to engulf (`contain == 1`) the same way while the effect lasts. The container's death still frees an engulfed creature; swallow corpse retention and the corpse exit stay `contain == 2`.
 
 **Regurgitation placement (T7, Q-T4).** For each kind-2 exit, in order, sim puts the creature on the unoccupied walkable tile within 10 ft (2 tiles, 3D distance from the container's footprint) nearest that footprint. Ties take the first tile in row scan (y, then x). If none, the nearest walkable tile at any distance. Nothing is logged. Kind 1 is not placed: the creature keeps the anchor carry last stored. Kind 4 is the exit move's logged tile.
 
