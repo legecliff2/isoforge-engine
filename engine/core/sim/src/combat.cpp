@@ -498,7 +498,7 @@ std::vector<CombatantId> Combat::area_targets(CombatantId caster, const rules5e:
     for (const auto& sl : slots_) {
         const auto* c = rules5e::find(state_, sl.id);
         if (sl.id == caster || !c || c->dead || c->possessing != 0) continue;
-        const Spot s = query_spot(sl.id);   // C-T T9: a swallowed creature fills its container's footprint
+        const Spot s = query_spot(sl.id);   // C-T T9 / E-C1: a carried creature fills its container's footprint
         bool hit = false;
         for (int y = 0; y < s.n && !hit; ++y)
             for (int x = 0; x < s.n && !hit; ++x)
@@ -591,7 +591,7 @@ CombatantId Combat::occupant_at(Vec2i t, CombatantId except, int mover_abs_ft) c
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == except || !c || c->dead || s.archetype->swarm) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: a swallowed creature occupies no tile
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: a carried creature occupies no tile
         const Spot sp = spot(s.id);
         if (t.x >= sp.p.x && t.x < sp.p.x + sp.n && t.y >= sp.p.y && t.y < sp.p.y + sp.n) {
             // altitude PR2: a creature whose vertical span does not overlap the mover's is not in its way.
@@ -704,8 +704,9 @@ std::vector<Vec2i> Combat::footprint_tiles_at(CombatantId id, Vec2i anchor) cons
 
 rules5e::CombatantId Combat::swallow_container(rules5e::CombatantId id) const {
     if (id == 0) return 0;
+    // E-C1: the contain kind, not a monster id. Engulf (1) and swallow (2) are both carried.
     for (const auto& e : state_.effects)
-        if (e.contain == 2 && e.target == id) return e.caster;
+        if ((e.contain == 1 || e.contain == 2) && e.target == id) return e.caster;
     return 0;
 }
 Combat::Spot Combat::query_spot(CombatantId id) const {
@@ -717,10 +718,14 @@ int Combat::query_height(CombatantId id) const {
     return abs_height_ft(id);
 }
 void Combat::sync_swallowed() {
-    // The stored anchor follows the container, including a corpse. Engulf is not in this loop.
-    // A kind-2 or kind-4 exit has already ended the effect, so this does not pull a freed creature back.
+    // Stored anchor and alt_ft follow the container. A swallow effect remains on a corpse, so that
+    // anchor keeps following. An engulf effect ends when the container dies; one still listed on a
+    // dead container is not followed (no corpse retention, no corpse-exit). A kind-2 or kind-4 exit
+    // has already ended the effect, so this does not pull a freed creature back.
     for (const auto& e : state_.effects) {
-        if (e.contain != 2) continue;
+        if (e.contain != 1 && e.contain != 2) continue;
+        const auto* box = rules5e::find(state_, e.caster);
+        if (e.contain == 1 && (!box || box->dead)) continue;
         Slot* sl = nullptr;
         for (auto& s : slots_) if (s.id == e.target) sl = &s;
         if (!sl || sl->gone || !reg_->alive(sl->entity) || !slot(e.caster)) continue;
@@ -735,7 +740,6 @@ void Combat::sync_swallowed() {
             se.tile = anchor;
             events_.push_back(se);
         }
-        const auto* box = rules5e::find(state_, e.caster);
         set_altitude(e.target, box ? box->alt_ft : 0, kAltMove);
     }
 }
@@ -796,7 +800,7 @@ void Combat::place_regurgitated() {
 }
 
 int Combat::distance_tiles(CombatantId a, CombatantId b) const {
-    // C-T T9: a swallowed creature is measured from its container's footprint and altitude.
+    // C-T T9 / E-C1: a carried creature is measured from its container's footprint and altitude.
     const Spot sa = query_spot(a), sb = query_spot(b);
     return rect_distance(sa.p, sa.n, query_height(a), sb.p, sb.n, query_height(b));   // altitude PR3: 3D
 }
@@ -1095,7 +1099,7 @@ bool Combat::leaves_reach(CombatantId mover, Vec2i from, Vec2i to, int alt_delta
         const int reach = melee_reach_tiles(s.id);
         if (reach == 0) continue;
         // Nearest-tile distances between the footprints: the mover's before and after the step.
-        // C-T T9: a swallowed reactor's reach is its container's footprint and altitude.
+        // C-T T9 / E-C1: a carried reactor's reach is its container's footprint and altitude.
         const Spot rs = query_spot(s.id), f = spot_at(mover, from), t = spot_at(mover, to);
         const int zr = query_height(s.id);
         if (spot_distance(f, zf, rs, zr) <= reach && spot_distance(t, zt, rs, zr) > reach) return true;
@@ -2441,6 +2445,8 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
     if (state_.budget.appearance_pending) { r.error = "appearance pending: answer with AppearanceResponse first"; return r; }
     // C-T T8 / Q-T3. Inside a dead swallower the only move is an exit: one Move of exit_ft, logged `to`
     // an unoccupied tile in the corpse's footprint or within 5 ft (1 tile, 3D). Any other move is refused.
+    // E-C1: swallow_container also names a living engulf container. The exit below still requires
+    // contain==2, so an engulfed creature is not given a corpse exit. Engulf ends when the cube dies.
     if (const rules5e::CombatantId box = swallow_container(mover)) {
         const rules5e::ActiveSpellEffect* hold = nullptr;
         for (const auto& e : state_.effects) {
