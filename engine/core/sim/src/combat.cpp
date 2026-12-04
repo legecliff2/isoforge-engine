@@ -3,6 +3,7 @@
 #include "sim/trace.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstdlib>
 
 #include "assets/schema_registry.hpp"
@@ -1988,6 +1989,7 @@ SubmitResult Combat::finish(rules5e::StepResult sr) {
     if (ls.request.kind == ActionKind::LegendaryAction) to = legendary_log_to_;   // MUST-1: the destination tile
     derived_area_ = false;
     complete(ls, sr.events, to, sr.teardown_begin);
+    charge_end(ls, sr.events, to);   // C-CHG trail
     log_.push_back({ls, to});
     r.reactions = std::move(sr.reactions);
     if (light_.d) light_.d->step(*this);   // R-G13: the committed state's light frame
@@ -2013,6 +2015,7 @@ SubmitResult Combat::submit(const Command& cmd) {
         return r;
     }
     install_hooks();
+    charge_begin();   // C-CHG: every creature's pose before this step
     return cmd.kind == CommandKind::Step ? do_step(cmd.to, cmd.request.squeeze == 1, cmd.request.alt_to, cmd.request.jump_ft)
                                          : do_rules(cmd.request, cmd.to, cmd.aim);
 }
@@ -2026,6 +2029,7 @@ SubmitResult Combat::decide(const ReactionDecision& d) {
     bind_legendary_walk();   // a paused legendary move re-walks the path stored on this Combat
     if (state_.pending) set_step_context(state_.pending->request);
     clear_forced();
+    charge_begin();   // C-CHG: the paused step has not moved anyone yet
     return finish(rules5e::step(state_, rules5e::decision_request(*nd, d)));
 }
 
@@ -2045,6 +2049,7 @@ SubmitResult Combat::settle(const ReactionDeciderFn& decider) {
 
 SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
     SubmitResult r;
+    req.charge_straight_ft = 0;   // C-CHG: derived below for an Attack, never taken from the caller
     derived_area_ = false;
     clear_legendary_move();
     CombatantId actor = rules5e::current_actor(state_);
@@ -2206,6 +2211,7 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
         req.target_within_5ft = d <= 1;
         req.ally_near_target = ally_near(actor, spot(req.target));
     }
+    req.charge_straight_ft = charge_for_request(req);   // C-CHG: sim-derived, never the caller's (0 off an Attack)
     if (req.kind == ActionKind::CastSpell) {
         if (!spells_ || !spells_->find(req.spell_id)) { r.error = "unknown spell"; return r; }
         // B8: every named creature must already stand in the leaper's space. The jump step landed there.
@@ -2626,6 +2632,123 @@ bool Combat::aggressive_step_ok(CombatantId mover, Vec2i to, int cost, int fp) c
         if (rect_distance(to, fp, ks.p, ks.n) < rect_distance(from, fp, ks.p, ks.n)) return true;
     }
     return false;
+}
+
+// ---- C-CHG "moves at least N feet straight toward a target" (CONTENT_CONVENTIONS §74) ----
+// Sim-only and turn-local. Nothing here is hashed; replay rebuilds the trail from the replayed steps and re-derives
+// ActionRequest::charge_straight_ft.
+
+namespace {
+// The eight one-tile directions in compass order, so two directions are adjacent when their indices differ by 1 mod 8.
+constexpr Vec2i kChargeDirs[8] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
+}   // namespace
+
+std::optional<Combat::ChargePose> Combat::charge_pose(CombatantId id) const {
+    const auto* k = rules5e::find(state_, id);
+    const Slot* sl = slot(id);
+    if (!k || !sl || sl->gone) return std::nullopt;
+    const Spot sp = spot(id);
+    return ChargePose{sp.p, sp.n, int(k->alt_ft)};
+}
+
+void Combat::charge_begin() {
+    charge_before_.key = turn_key();
+    charge_before_.body = rules5e::turn_body(state_);
+    charge_before_.steps.assign(1, ChargeStep{});
+    auto& all = charge_before_.steps.front().others;
+    for (const auto& sl : slots_) {
+        const auto* k = rules5e::find(state_, sl.id);
+        if (!k || k->dead) continue;
+        if (const auto pose = charge_pose(sl.id)) all.push_back({sl.id, *pose});
+    }
+}
+
+void Combat::charge_end(const rules5e::LoggedStep& ls, const std::vector<rules5e::Event>& evs, std::optional<Vec2i> to) {
+    const ChargeTrail& b = charge_before_;
+    if (charge_trail_.key != b.key || charge_trail_.body != b.body) charge_trail_ = ChargeTrail{b.key, b.body, {}};
+    auto& steps = charge_trail_.steps;
+    const CombatantId body = b.body;
+    const ChargeSnap* pre = nullptr;
+    if (!b.steps.empty())
+        for (const auto& sn : b.steps.front().others) if (sn.id == body) pre = &sn;
+    const auto post = charge_pose(body);
+    const auto* bk = rules5e::find(state_, body);
+    if (!pre || !post || !bk || bk->dead) { steps.clear(); return; }
+    bool willing = false, forced = false, interrupted = false;
+    for (const auto& e : evs) {
+        if (e.actor != body) continue;
+        if (e.kind == rules5e::EventKind::Moved) (e.target != 0 ? forced : willing) = true;   // target != 0: forced or teleport
+        if (e.kind == rules5e::EventKind::MoveInterrupted) interrupted = true;
+    }
+    const auto& q = ls.request;
+    const Vec2i d{post->p.x - pre->pose.p.x, post->p.y - pre->pose.p.y};
+    int dir = -1;
+    for (int i = 0; i < 8; ++i) if (kChargeDirs[i] == d) dir = i;
+    // C-CHG: append only a willing, uninterrupted, same-footprint, same-altitude one-tile Move by the
+    // turn body (move_tiles == 1 and one of the eight adjacent steps). A multi-tile (>1) own-turn Move,
+    // for example a corpse or containment exit of more than one tile (move_tiles is the Chebyshev
+    // distance), clears the trail and is never appended. A corpse exit of exactly one tile has
+    // move_tiles == 1 and is appended like any other one-tile step. A forced move, or any other non-step
+    // that changes the body's pose, clears the trail the same way. A qualifying one-tile step changes
+    // pose and is appended. A legendary move is a LegendaryAction by a creature who is not the turn
+    // body, so it does not clear this body's trail. A readied move fires inside another step and does
+    // not clear the turn body's trail unless that body is the one who moved. Under-count only: the trail
+    // cannot record a charge the creature did not take one tile at a time.
+    const bool step = q.kind == ActionKind::Move && q.actor == body && q.move_tiles == 1 && q.alt_to == 0 && willing &&
+                      !forced && !interrupted && to && post->p == *to && post->n == pre->pose.n && post->alt == pre->pose.alt &&
+                      dir >= 0;
+    if (!step) {
+        if (forced || !(*post == pre->pose)) steps.clear();   // a non-step change of the body: the run breaks
+        return;
+    }
+    if (!steps.empty() && !(steps.back().to == pre->pose)) steps.clear();   // continuity
+    ChargeStep st;
+    st.from = pre->pose;
+    st.to = *post;
+    st.dir = uint8_t(dir);
+    st.mode = q.jump_ft != 0 ? uint8_t(0xFF) : q.move_mode;   // walk / fly / swim / climb / burrow, 0xFF a jump (recorded only)
+    for (const auto& sn : b.steps.front().others) if (sn.id != body) st.others.push_back(sn);
+    steps.push_back(std::move(st));
+}
+
+uint16_t Combat::charge_straight_ft(CombatantId charger, CombatantId target) const {
+    if (charger == 0 || charger != rules5e::turn_body(state_)) return 0;
+    const auto& tr = charge_trail_;
+    if (tr.key != turn_key() || tr.body != charger || tr.steps.empty()) return 0;
+    const auto now = charge_pose(charger);
+    if (!now || !(*now == tr.steps.back().to)) return 0;   // moved (shoved, teleported, ...) since its last step
+    const std::size_t n = tr.steps.size();
+    for (std::size_t k = 0; k < n; ++k) {   // the smallest valid k is the longest stretch
+        const ChargeSnap* r = nullptr;
+        for (const auto& sn : tr.steps[k].others) if (sn.id == target) r = &sn;
+        if (!r) continue;
+        const ChargePose& R = r->pose;   // the target's footprint at the start of the stretch
+        uint8_t dirs = 0;
+        bool ok = true;
+        for (std::size_t i = k; ok && i < n; ++i) {
+            const ChargeStep& st = tr.steps[i];
+            const int before = rect_distance(st.from.p, st.from.n, R.p, R.n);
+            const int after = rect_distance(st.to.p, st.to.n, R.p, R.n);
+            ok = after == before - 1;   // S2 (a): every step closes the planar gap by one tile
+            dirs = uint8_t(dirs | (1u << st.dir));
+        }
+        if (!ok) continue;
+        const int count = std::popcount(unsigned(dirs));
+        if (count > 2) continue;   // S2 (b): at most two directions ...
+        if (count == 2) {          // ... adjacent on the compass
+            const unsigned rot = unsigned(dirs) | (unsigned(dirs) << 8);
+            bool adjacent = false;
+            for (int i = 0; i < 8; ++i) adjacent = adjacent || ((rot >> i) & 3u) == 3u;
+            if (!adjacent) continue;
+        }
+        return uint16_t(std::min<std::size_t>(65535, 5 * (n - k)));
+    }
+    return 0;
+}
+
+uint16_t Combat::charge_for_request(const rules5e::ActionRequest& req) const {
+    if (req.kind != ActionKind::Attack || (req.special != 0 && req.special != 6)) return 0;
+    return charge_straight_ft(req.actor, req.target);
 }
 
 uint64_t Combat::hash() const {
@@ -3754,7 +3877,10 @@ std::optional<Combat> replay(ecs::Registry& reg, std::span<const world::Chunk* c
         c->derived_area_ = e.step.request.kind == ActionKind::CastSpell && e.to;   // logged targets came from an aim tile
         c->set_step_context(e.step.request);
         c->clear_forced();
-        rules5e::StepResult sr = rules5e::replay_step(c->state_, e.step);   // rules' replay; no decider
+        c->charge_begin();
+        rules5e::LoggedStep st = e.step;   // C-CHG: charge_straight_ft is re-derived from the replayed steps, never trusted
+        st.request.charge_straight_ft = c->charge_for_request(st.request);
+        rules5e::StepResult sr = rules5e::replay_step(c->state_, st);   // rules' replay; no decider
         if (!sr.ok || sr.desync || sr.status != StepStatus::Done) {
             if (error) *error = "replay desync at entry " + std::to_string(i) + ": " +
                                 (sr.ok ? std::string("logged decisions do not match") : std::string(sr.error));
@@ -3762,6 +3888,7 @@ std::optional<Combat> replay(ecs::Registry& reg, std::span<const world::Chunk* c
         }
         c->derived_area_ = false;
         c->complete(*sr.logged, sr.events, e.to, sr.teardown_begin);
+        c->charge_end(*sr.logged, sr.events, e.to);
         c->log_.push_back({*sr.logged, e.to});
     }
     return c;
@@ -3932,10 +4059,11 @@ std::optional<rules5e::FormStats> Combat::build_form(const rules5e::Combatant& w
             // owner's attack rows) is unreachable: no pool form has one, and the couatl has none. The
             // AttackIs erase above drops that rider with the other own on_hit riders.
             // DEFERRED 15, the other case: an own on_event trigger that is not AttackIs, whose
-            // RiderKind::BonusAttack e.value indexes the live attacks (encounter.cpp:1718-1720, grant
-            // at :1794-1795). MERGE keeps that trigger, so the index addresses the form's rows.
-            // Unreachable today: no pool form has one, the couatl has none, and gnoll and
-            // giant_hyena Rampage are already out by D4(e).
+            // RiderKind::BonusAttack e.value indexes the live attacks (encounter.cpp effect_applies,
+            // and the grant that stores e.value + 1). MERGE keeps that trigger, so the index
+            // addresses the form's rows. The one shipped instance is the warhorse Trampling Charge
+            // trait (C-PG, CONTENT_CONVENTIONS §75): hooves is index 0 in the form, and a couatl in
+            // that form grants the bonus hooves. Gnoll and giant hyena Rampage stay out by D4(e).
             // Own-actions gate (R-a): only this creature's feature ids and its synthetic save-action spell ids.
             // Change Shape's own feature id is never on the list, so revert and switch still work. Real spells are not listed.
             f.own_actions_gate = true;

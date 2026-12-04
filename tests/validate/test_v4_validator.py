@@ -1165,6 +1165,54 @@ class InnateInvisibility(unittest.TestCase):
         self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
 
 
+class SunlightSensitivity(unittest.TestCase):
+    """SUN: monster@5 trait sunlight_sensitivity. No parameters. A second declaration warns."""
+
+    def doc(self, schema="monster@5", effects=None):
+        if effects is None:
+            effects = [{"kind": "sunlight_sensitivity"}]
+        return {"$schema": schema, "id": "t.kobold",
+                "traits": [{"id": f"sun_{i}", "name": "Sunlight Sensitivity", "description": "x", "effect": e}
+                           for i, e in enumerate(effects)]}
+
+    def test_ok_and_refusals(self):
+        self.assertEqual(checks_v4.check_sunlight_sensitivity(self.doc(), "monster@5"), ([], []))
+        errs, warns = checks_v4.check_sunlight_sensitivity(
+            self.doc(effects=[{"kind": "sunlight_sensitivity"}, {"kind": "sunlight_sensitivity"}]), "monster@6")
+        self.assertEqual(errs, [])
+        self.assertTrue(any("duplicate sunlight_sensitivity" in w for w in warns), warns)
+        errs, _ = checks_v4.check_sunlight_sensitivity(self.doc("monster@4"), "monster@4")
+        self.assertTrue(any("needs a monster@5 file" in e for e in errs), errs)
+        errs, _ = checks_v4.check_sunlight_sensitivity(
+            self.doc(effects=[{"kind": "sunlight_sensitivity", "note": 1}]), "monster@5")
+        self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
+
+
+class BloodFrenzy(unittest.TestCase):
+    """C-BF (CONTENT_CONVENTIONS §78): open kind blood_frenzy. No parameters; monsters only. The duplicate warning is the shared
+    NO_STACK_EFFECT_KINDS one (validate_packs.effect_findings)."""
+
+    def doc(self, schema="monster@5", effects=None, key="traits"):
+        if effects is None:
+            effects = [{"kind": "blood_frenzy"}]
+        return {"$schema": schema, "id": "t.quipper",
+                key: [{"id": f"bf_{i}", "name": "Blood Frenzy", "description": "x", "effect": e} for i, e in enumerate(effects)]}
+
+    def test_ok_and_refusals(self):
+        for tag in ("monster@3", "monster@4", "monster@5", "monster@7"):
+            self.assertEqual(checks_v4.check_blood_frenzy(self.doc(tag), tag), ([], []), tag)
+        errs, _ = checks_v4.check_blood_frenzy(self.doc(effects=[{"kind": "blood_frenzy", "note": 1}]), "monster@5")
+        self.assertTrue(any("blood_frenzy: unknown key 'note'" in e for e in errs), errs)
+        errs, _ = checks_v4.check_blood_frenzy(self.doc("character@3", key="features"), "character@3")
+        self.assertTrue(any("blood_frenzy: only valid on monsters" in e for e in errs), errs)
+
+    def test_open_no_stack_kind(self):
+        self.assertIn("blood_frenzy", checks_v4.OPEN_EFFECT_KINDS_RG7)
+        self.assertIn("blood_frenzy", checks_v4.NO_STACK_EFFECT_KINDS)
+        for tag in ("monster@3", "monster@4", "monster@5", "monster@6", "monster@7"):
+            self.assertIn("blood_frenzy", checks_v4.TAG_TABLE[tag].effect_kinds, tag)
+
+
 class HorrificAppearance(unittest.TestCase):
     """B15: monster@5 trait horrific_appearance. An identical second declaration warns."""
 
@@ -1356,3 +1404,25 @@ class LoaderValidatorStrings(unittest.TestCase):
             self.assertIn(s, validator)
         for suffix in ("(7.2zb)", "(#214 follow-up)"):
             self.assertNotIn(suffix + '"', validator)
+
+
+class IfTargetProne(unittest.TestCase):
+    """C-PG: if_target_prone only on a hit-position bonus_attack, and every such rider has it."""
+
+    def test_positions(self):
+        def errs(doc):
+            out = []
+            checks_v4.check_if_target_prone(doc, out)
+            return out
+
+        hit = {"actions": [{"id": "claw", "on_hit": [{"kind": "bonus_attack", "attack_id": "bite", "if_target_prone": True}]}]}
+        self.assertEqual(errs(hit), [])
+        missing = {"actions": [{"id": "claw", "on_hit": [{"kind": "bonus_attack", "attack_id": "bite"}]}]}
+        self.assertTrue(any("needs if_target_prone" in e for e in errs(missing)))
+        for on in ("reduce_to_zero", "damage_dealt", "crit"):
+            doc = {"traits": [{"id": "bad", "effect": {"kind": "on_event", "on": on, "effects": [
+                {"kind": "bonus_attack", "attack_id": "bite", "if_target_prone": True}]}}]}
+            self.assertTrue(any("if_target_prone is a hit-trigger key" in e for e in errs(doc)), on)
+        crit = {"traits": [{"id": "bad", "effect": {"kind": "on_event", "on": "crit", "effects": [
+            {"kind": "bonus_attack", "attack_id": "bite"}]}}]}
+        self.assertTrue(any("crit trigger is refused" in e for e in errs(crit)))

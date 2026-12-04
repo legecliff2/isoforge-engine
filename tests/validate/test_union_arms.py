@@ -39,6 +39,7 @@ PREDICATE = {("weapon",): (S({"kind", "is"}), S()),
              ("damage_type_is", "damage_type_not"): (S({"kind", "types"}), S()),
              ("not_crit",): (S({"kind"}), S()),
              ("moved_at_least_ft",): (S({"kind", "ft"}), S()),
+             ("charged_straight",): (S({"kind", "ft"}), S()),   # C-CHG §74: ft required, beside moved_at_least_ft
              ("self_hp_below",): (S({"kind", "num", "den"}), S()),
              ("save",): (S({"kind", "ability"}), S({"dc", "dc_from_damage", "base"})),
              ("target_surprised", "ally_near_target", "weapon_attack", "subject_is_caster", "subject_hostile", "target_below_max_hp"): (S({"kind"}), S()),
@@ -51,10 +52,10 @@ RIDER = {("extra_damage",): (S({"kind", "damage"}), S({"scale", "when"})),
          ("apply_condition",): (S({"kind", "apply"}), S({"when"})),
          ("heal_self", "temp_hp"): (S({"kind"}), S({"dice", "amount", "amount_from", "when"})),
          ("set_hp",): (S({"kind", "value"}), S({"when"})),
-         ("bonus_attack",): (S({"kind", "attack_id"}), S({"when"})),
+         ("bonus_attack",): (S({"kind", "attack_id"}), S({"when", "if_target_prone"})),   # C-PG hit-position grant
          ("area_save",): (S({"kind", "area", "save", "damage", "on_success"}), S({"when"})),
          ("spend",): (S({"kind"}), S({"pool", "cost", "slot", "when"})),
-         ("forced_move",): (S({"kind", "mode", "feet"}), S({"save", "when"})),   # 7.2zb Open Hand
+         ("forced_move",): (S({"kind", "mode", "feet"}), S({"save", "when", "up_to", "then_prone"})),   # 7.2zb Open Hand; C-CHG up_to / then_prone
          ("apply_modifier",): (S({"kind", "modifier"}), S({"when"})),            # 7.2zb Open Hand
          ("grapple",): (S({"kind"}), S({"escape_dc", "when", "restrains", "exclusive", "max_grapples", "instead_of_damage", "no_damage", "max_size"})),   # R-G8 hit rider (sim #104); on_hit[] of actions[] weapon attacks only
          ("swallow",): (S({"kind", "damage", "capacity"}), S({"regurgitate", "exit_ft"}))}   # C-T T3 swallow rider

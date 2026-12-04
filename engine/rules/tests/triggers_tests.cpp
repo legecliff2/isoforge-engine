@@ -201,6 +201,30 @@ TEST_CASE("Charge / Pounce: moved_at_least_ft uses moved_ft of the owner's own t
     CHECK(walk(0) == 0);
 }
 
+TEST_CASE("C-CHG: charged_straight reads the Attack's charge_straight_ft, not moved_ft") {
+    Trigger charge; charge.id = kPounce; charge.on = TriggerOn::Hit; charge.limit = TriggerLimit::OncePerTurn;
+    charge.when = {pred(PredicateKind::MovedAtLeastFt, 20), pred(PredicateKind::ChargedStraight, 20)};
+    charge.effects = {extra({2, 6, 0})};
+    auto run = [&](int tiles, uint16_t straight) {
+        auto s = begin_encounter({rogue(1, {charge}), dummy(2)}, 4, nullptr, spell_hooks());
+        s.combatants[0].speed_ft = 60;
+        end_turns_until(s, 1);
+        s.budget.movement_ft = 60;
+        for (int i = 0; i < tiles; ++i) {
+            ActionRequest m{1, ActionKind::Move}; m.move_ft = 5; m.move_tiles = 1;
+            REQUIRE(step(s, m).ok);
+        }
+        ActionRequest a = stab(1, 2);
+        a.charge_straight_ft = straight;   // sim derives it; the rules only compare it with ft
+        return count(step(s, a).events, EventKind::FeatureTriggered);
+    };
+    CHECK(run(6, 15) == 0);   // turn total 30, final straight stretch 15 (M1)
+    CHECK(run(6, 20) == 1);
+    CHECK(run(4, 20) == 1);
+    CHECK(run(3, 20) == 0);   // moved_at_least_ft still gates: 15 ft moved
+    CHECK(run(4, 0) == 0);    // no stretch (sideways, away, or an off-turn attack)
+}
+
 TEST_CASE("weapon predicates do not apply to spell attacks (no Sneak Attack with Fire Bolt)") {
     auto r = rogue(1, {sneak()});
     r.spellcasting_ability = Ability::Int; r.caster_level = 5; r.proficiency_bonus = 3;

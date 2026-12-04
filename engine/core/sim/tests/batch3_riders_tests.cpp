@@ -342,7 +342,7 @@ TEST_CASE("vampire spawn drain: necrotic-only reduction, self-heal, target gate"
         rules5e::EncounterState s = c->state();
         auto r = rules5e::step(s, q);
         CHECK_FALSE(r.ok);
-        CHECK(std::string(r.error).find("willing, grappled by the attacker, incapacitated, or restrained") != std::string::npos);
+        CHECK(std::string(r.error).find("willing, grappled by the attacker, incapacitated, restrained, or prone") != std::string::npos);
         q.target_willing = true;
         r = rules5e::step(s, q);
         CHECK_FALSE(r.ok);

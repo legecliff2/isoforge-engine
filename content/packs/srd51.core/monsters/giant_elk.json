@@ -87,6 +87,10 @@
             {
               "kind": "moved_at_least_ft",
               "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
             }
           ]
         },
@@ -104,6 +108,10 @@
           "when": [
             {
               "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
               "ft": 20
             }
           ]
@@ -128,6 +136,7 @@
           "type": "bludgeoning"
         }
       ],
+      "target_requires_any": ["prone"],
       "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one prone creature. Hit: 22 (4d8 + 4) bludgeoning damage."
     }
   ]

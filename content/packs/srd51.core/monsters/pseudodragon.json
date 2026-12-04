@@ -56,7 +56,11 @@
     {
       "id": "keen_senses",
       "name": "Keen Senses",
-      "description": "The pseudodragon has advantage on Wisdom (Perception) checks that rely on sight, hearing, or smell."
+      "description": "The pseudodragon has advantage on Wisdom (Perception) checks that rely on sight, hearing, or smell.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["sight", "hearing", "smell"]
+      }
     },
     {
       "id": "magic_resistance",

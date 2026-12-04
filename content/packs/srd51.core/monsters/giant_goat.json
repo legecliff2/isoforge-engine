@@ -60,6 +60,10 @@
           {
             "kind": "moved_at_least_ft",
             "ft": 20
+          },
+          {
+            "kind": "charged_straight",
+            "ft": 20
           }
         ],
         "effects": [
@@ -90,7 +94,17 @@
     {
       "id": "sure_footed",
       "name": "Sure-Footed",
-      "description": "The goat has advantage on Strength and Dexterity saving throws made against effects that would knock it prone."
+      "description": "The goat has advantage on Strength and Dexterity saving throws made against effects that would knock it prone.",
+      "effect": {
+        "kind": "save_advantage",
+        "abilities": [
+          "str",
+          "dex"
+        ],
+        "save_vs_conditions": [
+          "prone"
+        ]
+      }
     }
   ],
   "actions": [

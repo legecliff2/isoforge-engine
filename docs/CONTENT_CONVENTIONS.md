@@ -657,7 +657,7 @@ All 33 srd51.core monster@4 files are now monster@5 with `derive: true`. `goblin
 - **Natural attacks:** `natural {dice, ability}`. Gelatinous Cube Pseudopod has `damage_ability: "none"`.
 - **Local weapons:** lizardfolk Heavy Club 1d6 and Spiked Shield 1d6, grimlock Spiked Bone Club 1d4. The 1d4 rider stays as `damage[1]`, unchecked.
 - **Structure:**
-  - `natural_armor`: animated armor 18, basilisk 13, black bear 11, black dragon wyrmling 15, boar 11, dire wolf 12, gargoyle 15, giant spider 11, lizardfolk 13, medusa 13, wolf 11.
+  - `natural_armor`: animated armor 18, basilisk 13, black bear 11, black dragon wyrmling 15, blue dragon wyrmling 17, boar 11, dire wolf 12, gargoyle 15, giant spider 11, green dragon wyrmling 16, lizardfolk 13, medusa 13, red dragon wyrmling 17, white dragon wyrmling 16, wolf 11.
   - Ogre: `weapon_dice_multiplier: 2`.
   - Bugbear Brute: `{kind: weapon_extra_dice, dice: 1, melee_only: true}`. It is read only by the derivation, so the sim still uses the printed dice.
 - **`hands`** is explicit: 0 for beasts, the dragon, the cube, the gargoyle, the swarm, the toad and the spider; 2 otherwise.
@@ -873,8 +873,11 @@ Parked monsters are soft-blocked from these playable encounters. A roster `arche
 - Printed SRD passives never include Keen Senses (wolf, hell hound: 10 + Perception exactly). The keen hook (§30) adds
   +5 only on a Wisdom (Perception) check that relies on a listed sense, and on the Hide / surprise passives described there.
   It never changes `passive_perception` or the printed number.
-- SRD 5.1 data blocks whose printed passive differs from 10 + Perception (5e-database copy): black bear, blink dog,
-  half-red dragon veteran, spider, swarm of ravens. Blink dog carries the reason (`srd_printed`, Perception +3, passive 10); the others are not authored.
+- SRD 5.1 data blocks whose printed passive differs from 10 + Perception (5e-database copy): black bear,
+  half-red dragon veteran, spider, swarm of ravens. The blink dog was listed here from that copy (passive 10) but was
+  corrected to the SRD 5.1 print of 13, which matches 10 + Perception +3, so it does not carry `passive_perception_reason`.
+  The half-red dragon veteran is authored: its printed Perception +2 and passive 12 already match (10 + the printed skill
+  total), so it does not need `passive_perception_reason`. The others are not authored.
 
 ## 26. Save-effect fail-by margin, success immunity, must see (monster@5, Tier-A)
 
@@ -946,7 +949,7 @@ Author it on a monster@5 trait:
 "effect": { "kind": "keen_senses", "senses": ["hearing", "smell"] }
 ```
 
-`senses` is a non-empty set of `sight`, `hearing`, and `smell` (unique). Several traits on one creature union the bits. A second trait that adds no new sense does nothing (validator warning). The loader refuses the kind on a character and on a file below monster@5. Wolf is stamped (`hearing`, `smell`). Other stat blocks that still carry the sentence as description only do not gain the bonus until an author adds the effect. Hell hound and winter wolf are in the pack with that sentence and no effect (the monster tests pin it); their printed passives, like the wolf's, are 10 + Perception and stay that.
+`senses` is a non-empty set of `sight`, `hearing`, and `smell` (unique). Several traits on one creature union the bits. A second trait that adds no new sense does nothing (validator warning). The loader refuses the kind on a character and on a file below monster@5. Wolf is stamped (`hearing`, `smell`). Batch 1 also stamps badger, black bear, brown bear, cat, and giant badger (`smell`); blink dog and dire wolf (`hearing`, `smell`); blood hawk, eagle, and giant eagle (`sight`); giant bat (`hearing`); and giant owl (`hearing`, `sight`). Batch 2 also stamps giant rat and lion (`smell`); killer whale (`hearing`); griffon and hippogriff (`sight`); giant vulture and owlbear (`sight`, `smell`); giant weasel, grimlock, hell hound, jackal, and mastiff (`hearing`, `smell`); and owl (`hearing`, `sight`). Batch 3 also stamps panther, polar bear, rat, saber-toothed tiger, swarm of rats, and tiger (`smell`); swarm of bats (`hearing`); scout (`hearing`, `sight`); vulture (`sight`, `smell`); winter wolf and worg (`hearing`, `smell`); and pseudodragon (`sight`, `hearing`, `smell`). Stat blocks that still carry the sentence as description only do not gain the bonus until an author adds the effect. Wererat, werewolf, weretiger, and werebear stay on HOLD. Winter wolf is stamped (`hearing`, `smell`); its printed passive, like the wolf's, is 10 + Perception and stays that.
 
 The loader stores `Combatant::keen_senses` (bits `kKeenSight` 1, `kKeenHearing` 2, `kKeenSmell` 4). Static content, not hashed. No `SIM_EVENTS` tag. `perception_senses` on an ability check is not folded into `log_hash` (same as `skill`, `dc`, and `check_mode`). Replay stores the request. A fight that never sets the mask hashes as before. When the mask changes who is hidden, that is the existing 0xC5 fold.
 
@@ -965,7 +968,7 @@ Hearing can be used when the subject is audible and the viewer is not Deafened. 
 
 **Surprise.** `surprised_by_stealth` has no per-pair light or audible fact. Keen Hearing (unless Deafened) and Keen Smell add +5 to the passive it compares, still not stacked, and still not written into the printed passive. Keen Sight does not: there is no light fact, and dim light might have cancelled it. Audible gating is the Hide hook only.
 
-**Active Perception.** `ActionKind::AbilityCheck` with `skill` Perception and `perception_senses` naming the senses that check relies on (the same bits). Zero means the check names no sense, and Keen Senses does not apply; the caller may still pass `check_mode`. With a target, light, sunlight, and whether sight works come from `sight(actor, target)` (no sight hook: everyone sees everyone, as today). With no target there is no light penalty, and a named sight check is treated as sight working. The field is refused on any other action or skill, and if any other bit is set. Active Search as its own action stays unmodelled; this is the roll.
+**Active Perception.** `ActionKind::AbilityCheck` with `skill` Perception and `perception_senses` naming the senses that check relies on (the same bits). Zero means the check names no sense, and Keen Senses does not apply; the caller may still pass `check_mode`. With a target, light, sunlight, and whether sight works come from `sight(actor, target)` (no sight hook: everyone sees everyone, as today). With no target there is no light penalty (the one exception is Sunlight Sensitivity, §73: the creature's own tile still says whether it is in sunlight), and a named sight check is treated as sight working. The field is refused on any other action or skill, and if any other bit is set. Active Search as its own action stays unmodelled; this is the roll.
 
 **Forms.** Wild Shape and Polymorph copy the beast's `keen_senses` through `FormStats` and restore the creature's own on revert. A druid in wolf form uses the wolf's hearing and smell. The druid's Wisdom is still the one Wild Shape keeps.
 
@@ -1052,7 +1055,7 @@ The primary `apply[]` entry must be a tracked condition with a repeat save (`end
 
 No new hash and no new `SIM_EVENTS` tag. `ActiveSpellEffect::escalates` is already folded under 0xAA while the repeat is pending, and cleared when the effect petrifies or ends.
 
-`srd51.monster.gorgon` authors the breath (cone 30 ft, Con DC 13, recharge 5–6, margin 0). "Until freed by the greater restoration spell" stays description only, as basilisk. Trampling Charge is the gore's `on_hit` (`moved_at_least_ft` 20, Str DC 16, prone untimed; elk / boar, so it does not also fire on hooves). The bonus-action hooves against the prone target stays a partial, the same gap as lion and tiger Pounce's bonus bite. "Straight toward" is not checked.
+`srd51.monster.gorgon` authors the breath (cone 30 ft, Con DC 13, recharge 5–6, margin 0). "Until freed by the greater restoration spell" stays description only, as basilisk. Trampling Charge is the gore's `on_hit` (`moved_at_least_ft` 20 + `charged_straight` 20, Str DC 16, prone untimed, and a `bonus_attack` hooves with `if_target_prone`; elk / boar, so it does not also fire on hooves). Hooves as an action stays ungated. The greater-restoration sentence is the remaining partial (CONTENT_CONVENTIONS §75).
 
 ## 35. Damageless restraining grapple, and pull (monster@5, B5)
 
@@ -1223,7 +1226,7 @@ Product calls:
 
 `fire_form` on the authored fire elemental includes the enter-and-stop clause and also the 1d10 contact fire. This flag does not apply that damage, so `fire_form` is not this id. The fire row stays partial. Whirlwind is §40. Whelm is §41. Freeze is §42.
 
-`srd51.monster.air_elemental` authors Air Form with this id. `srd51.monster.water_elemental` authors Water Form with `water_form`. The 1-inch gap stays description only on both. Counts are 204 authored and 6 deferred.
+`srd51.monster.air_elemental` authors Air Form with this id. `srd51.monster.water_elemental` authors Water Form with `water_form`. The 1-inch gap is unmodelled on both and accepted as final (a permanent grid-model limit; `docs/BESTIARY_STALE_AUDIT.md` §2.3 and §2.17). Counts are 204 authored and 6 deferred, the snapshot when this footer was last updated (2026-11-06), not the live ledger.
 
 ## 40. Whirlwind (monster@5 action `whirlwind`)
 
@@ -1708,7 +1711,7 @@ Product calls, not decided here:
 * **The built-in AI.** It uses the existing area-save policy: it will not catch an ally, and it wants two hostiles, or one when no attack is legal. The sentence does affect allies. Whether the AI should, and whether it should ignore undead when it counts hostiles, is not decided here.
 * **`aged_years` is not hashed.** A fight that differs only in the year counter hashes the same. The d4 still consumes the encounter RNG, which is already hashed.
 
-`srd51.monster.ghost` authors this action with those keys. Greater restoration does not reverse the years. No ability-score aging. `aged_years` is not hashed. Not magical. The built-in AI uses the existing area-save policy. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Etherealness is §51. Not full Ghost support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.ghost` authors this action with those keys. Greater restoration does not reverse the years. No ability-score aging. `aged_years` is not hashed. Not magical. The built-in AI uses the existing area-save policy. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Etherealness is §51. Not full Ghost support. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this action:
 
 * Possession is §59. `srd51.monster.ghost` authors it as a live `save_effect`. It is not succubus `charm_command`.
@@ -1752,7 +1755,7 @@ Product calls, not decided here:
 * **Two guardians, one wearer.** Sequential half-up of the remainder is what keeps "transferred" from handing out more hit points than the wearer took. A ruling that only the first guardian receives the half is not taken.
 * **No sight hook.** Nothing is transferred. A ruling that missing positions count as within 60 feet is not taken.
 
-`srd51.monster.shield_guardian` authors this trait (`radius_ft` 60) with the printed construct stat block. The damage sentence is the trait. Same plane, the telepathic call, and the distance and direction stay descriptive. There is no amulet item. Spell Storing stays description only (HOLD). The Shield reaction is §54. Regeneration is §55 (`regain`). Multiattack is two fist attacks. Not full Shield Guardian support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this trait (`radius_ft` 60) with the printed construct stat block. The damage sentence is the trait. Same plane, the telepathic call, and the distance and direction stay descriptive. There is no amulet item. Spell Storing stays description only (HOLD). The Shield reaction is §54. Regeneration is §55 (`regain`). Multiattack is two fist attacks. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this trait:
 
 * Spell Storing. `srd51.monster.shield_guardian` carries the SRD sentences as a description-only trait. No stored spell and no cast.
@@ -1800,7 +1803,7 @@ Product calls, not decided here:
 * **Incorporeal Movement** is not this action. The creature does not move through creatures or objects.
 * **The built-in AI** does not use the action. Whether it should is not decided here.
 
-`srd51.monster.ghost` authors this action (`kind: etherealness`). Deep Ethereal is not a value. The built-in AI does not use it. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Not full Ghost support. Hash 0xE6 only while some combatant is not Material. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.ghost` authors this action (`kind: etherealness`). Deep Ethereal is not a value. The built-in AI does not use it. Possession is §59. Ethereal Sight and Incorporeal Movement stay description only. Not full Ghost support. Hash 0xE6 only while some combatant is not Material. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this action:
 
 * Possession is §59. `srd51.monster.ghost` authors it as a live `save_effect`. It is not succubus `charm_command`.
@@ -1947,7 +1950,7 @@ Product calls, not decided here:
 * **The reactor does not see the d20.** The sentence says "makes an attack", not "makes an attack roll" and not "when hit". `AttackRolled` is the later window.
 * **No sight hook.** The reaction is not offered.
 
-`srd51.monster.shield_guardian` authors this reaction (`ally_attacked`, `ac_bonus` 2) with the `bound` trait. The bonus is for the triggering attack only. A natural 20 still hits. Product choice, separate from the SRD sentence: after one guardian grants +2, later guardians are not offered and do not spend for that attack. A decline offers the next. The bonus is 2 or 0. The wearer is spawn override `bound_wearer`, not an amulet item. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive on Bound. Regeneration is §55. Not full Shield Guardian support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this reaction (`ally_attacked`, `ac_bonus` 2) with the `bound` trait. The bonus is for the triggering attack only. A natural 20 still hits. Product choice, separate from the SRD sentence: after one guardian grants +2, later guardians are not offered and do not spend for that attack. A decline offers the next. The bonus is 2 or 0. The wearer is spawn override `bound_wearer`, not an amulet item. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive on Bound. Regeneration is §55. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
 Deferred, not this reaction:
 
 * Spell Storing. `srd51.monster.shield_guardian` carries the SRD sentences as a description-only trait. No stored spell and no cast.
@@ -1985,7 +1988,7 @@ Nothing authors `regen` (§31) and `regain` on the same creature. The loader doe
 
 No new `Combat::hash` tag and no new `SIM_EVENTS` tag. `regain` is static. Hit points and `Healed` are already hashed. Next free stays **0xE8**. Replay re-runs the turn. `FormStats` does not carry it. Shapechange is not this trait.
 
-`srd51.monster.shield_guardian` authors this trait (`amount` 10). The a6212be mirror prints "1 hit. point."; that period is a mirror typo. The authored sentence is "at least 1 hit point." Oni prints the same one-sentence shape and is not authored here. Vampire spawn is not this sentence. Spell Storing is not this trait. It stays description only (HOLD) on the shield guardian row. Not full Shield Guardian support. No new hash tag. Counts are 226 authored and 4 deferred.
+`srd51.monster.shield_guardian` authors this trait (`amount` 10). The a6212be mirror prints "1 hit. point."; that period is a mirror typo. The authored sentence is "at least 1 hit point." Oni prints the same one-sentence shape and is not authored here. Vampire spawn is not this sentence. Spell Storing is not this trait. It stays description only (HOLD) on the shield guardian row. Not full Shield Guardian support. No new hash tag. Counts are 231 authored and 4 deferred.
 ## 56. Healing Touch (monster@5 action `healing_touch`)
 
 SRD 5.1 unicorn Healing Touch. Verified against 5e-bits/5e-database commit a6212be (`src/2014/en/5e-SRD-Monsters.json`, index `unicorn`, `actions` entry Healing Touch). The description:
@@ -2024,7 +2027,7 @@ No new `Combat::hash` tag and no new `SIM_EVENTS` tag. The dice and the three us
 * A general cure for Lesser Restoration, Lay on Hands, or Greater Restoration. They do not call this cure. Lesser Restoration still ends one listed condition and does not cure a bite disease. Lay on Hands still does not spend 5 points to cure a disease or neutralize a poison. Greater Restoration's hit point maximum option still clears Life Drain only.
 * Legendary actions, including Heal Self. Spell Storing. `unicorn.json`.
 
-This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 226 authored and 4 deferred.
+This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 231 authored and 4 deferred.
 ## 57. Legendary actions (monster@7)
 
 A monster@7 file may declare `legendary_actions_per_round` (1-5) and `legendary_actions`. Each option has `id`, `name`, `cost` (1-3, default 1, at most the pool), `description`, and exactly one of `use` or `effect`. On a file that declared monster@1 through monster@6 the same array stays descriptive: the loader ignores an entry that has neither `use` nor `effect`, and a mechanical entry is a load error. The pool starts full (`la_cur` = `la_max`) and is not `Combatant::legendary_pool` (that pool is Legendary Resistance).
@@ -2159,7 +2162,7 @@ The 24-hour immunity is an `action_immunities` row (same-source when the action 
 
 Turn-owner state (reaction, Dodge, Disengage, Shield, Help, Reckless, gaze aversion, and an unused readied action) clears on the body at the start of the possessor's turn, and is skipped on the body's slot only while the link is live. The body's first own turn after the link ends resets Dodge, Shield and the reaction. A readied action the host prepared before the link expires when the link begins (`ReadyExpired`). Repeat saves, damage ticks, and reaction denial that other creatures tie to the body's turns stay on the body's slot. Stinking Cloud's `loses_action` save stays on the body's slot and does not carry into the possessor's budget. The cloud never costs the possessor an action. Recharge rows roll in `start_turn` for the slot holder, so they roll on the body's own slot and not on the ghost's turn.
 
-`passive_perception_override` is not recomputed from the ghost's Wisdom or from the dropped proficiency. Only the blink dog uses `srd_printed`, and it is not a humanoid, so a possession never reads that override.
+`passive_perception_override` is not recomputed from the ghost's Wisdom or from the dropped proficiency. No authored monster currently carries `srd_printed` (the blink dog was corrected to the SRD 5.1 print of 13, which matches 10 + Perception), so a possession never reads that override.
 
 Unlink while the body is in a form keeps that form. The class numbers FormStats does not carry are restored once from the link snapshot. Draconic Resilience is credited to the saved true-form maximum (and, when the link began in a form, it was taken from that saved maximum).
 
@@ -2192,7 +2195,7 @@ An explicit `forms[]` list bypasses D4, D4(e), and D4(f) and is kept in authored
 Deferred, not this section:
 
 * DEFERRED 15. An own Reaction whose use is an attack still carries `attack_index` into the creature's own rows. MERGE still unions the reaction rows. No pool form has `reactions[]`, and the couatl has none. A BonusAttack rider bound by `AttackIs` is unreachable for the same reason.
-* DEFERRED 15. An own `on_event` trigger that is not `AttackIs`, whose `RiderKind::BonusAttack` `e.value` indexes the live attacks (`encounter.cpp` `effect_applies`, the size check, and the grant that stores `e.value + 1`). MERGE keeps that trigger, so the index addresses the form's rows. Unreachable today: no pool form has one, the couatl has none, and gnoll and giant hyena Rampage are already excluded by D4(e).
+* DEFERRED 15. An own `on_event` trigger that is not `AttackIs`, whose `RiderKind::BonusAttack` `e.value` indexes the live attacks (`encounter.cpp` `effect_applies`, the size check, and the grant that stores `e.value + 1`). MERGE keeps that trigger, so the index addresses the form's rows. The one shipped instance is the warhorse Trampling Charge trait (C-PG, §75): the couatl in warhorse form charges, knocks the target prone, and the bonus hooves grant addresses the form's hooves row (index 0). Gnoll and giant hyena Rampage stay excluded by D4(e). No other pool form has one.
 * D10 (the deva's proficiency split), D11 (dragon legendary actions in a form), D13 (Possession of a body in a Change Shape form, and Change Shape while possessed or possessing), and the REPLACE profile. AI form choice stays deferred. The bite rule that would lift D4(e) is not built.
 
 ## 61. Dragon kit (`within_ft` and `lead_action`)
@@ -2217,9 +2220,9 @@ Frightful Presence and Wing Attack. The five adult chromatic dragons are authore
 
 The flight is not taken. Wing Attack resolves the save, damage and prone only; the dragon does not fly afterward. Deferred (legendary fly move, Q4).
 
-**L1.** The five adult chromatic dragons use these keys. Frightful Presence is a `save_effect` (`within_ft` 120, `total_cover` `no_skip`, `chooses_targets`, `aware_only`, the row's Wisdom DC, frightened 10 rounds, `repeat_save` `end_of_turn`, `immune_on_success` 24 hours `same_source`, `immune_on_end`). It is not magical. Multiattack's one option sets `lead_action` to that action. Legendary actions are Detect (`use.check` `perception`), Tail Attack (`use.attack` `tail`), and Wing Attack (cost 2, the D8 `save_effect`, untimed prone). Legendary Resistance is a `resources[]` pool whose id is `legendary_resistance`, max 3, recharge `long_rest`. The loader sets `Combatant::legendary_pool` from that id. The spend is still automatic (product choice M4). The trait text has no effect. Ice Walk and Amphibious stay descriptive. Lair actions and regional effects are not authored: monster@7 carries no lair key, and they are not stubbed. Counts are 226 authored and 4 deferred.
+**L1.** The five adult chromatic dragons use these keys. Frightful Presence is a `save_effect` (`within_ft` 120, `total_cover` `no_skip`, `chooses_targets`, `aware_only`, the row's Wisdom DC, frightened 10 rounds, `repeat_save` `end_of_turn`, `immune_on_success` 24 hours `same_source`, `immune_on_end`). It is not magical. Multiattack's one option sets `lead_action` to that action. Legendary actions are Detect (`use.check` `perception`), Tail Attack (`use.attack` `tail`), and Wing Attack (cost 2, the D8 `save_effect`, untimed prone). Legendary Resistance is a `resources[]` pool whose id is `legendary_resistance`, max 3, recharge `long_rest`. The loader sets `Combatant::legendary_pool` from that id. The spend is still automatic (product choice M4). The trait text has no effect. Ice Walk and Amphibious stay descriptive. Lair actions and regional effects are not authored: monster@7 carries no lair key, and they are not stubbed. Counts are 231 authored and 4 deferred.
 
-**L2.** The five adult metallic dragons use the same keys. The damage breath is the mechanical `save_effect` (recharge min 5, `on_success` half): adult brass Fire Breath (60-foot line; the SRD prints "an 60-foot line"), adult copper Acid Breath (60-foot line; the SRD prints "an 60-foot line"), adult bronze Lightning Breath (90-foot line), adult silver Cold Breath (60-foot cone), and adult gold Fire Breath (60-foot cone). The second breath is `kind: special` with no `usage`: Sleep Breath, Slowing Breath, Repulsion Breath, Paralyzing Breath, and Weakening Breath. Shared recharge is not two actions (CONTENT_CONVENTIONS 29). Change Shape on adult bronze, adult silver, and adult gold is a description-only action (no effect; REPLACE profile, CONTENT_CONVENTIONS §58). Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11). Adult brass and adult copper have no Change Shape. Amphibious on adult bronze and adult gold is descriptive. Adult silver Wing Attack is Dex DC 21 (a6212be's legendary text says DC 22; SRD 5.1 prints DC 21). Adult brass burrow speed is 30 (a6212be lists 40; SRD 5.1 prints 30). Counts are 226 authored and 4 deferred.
+**L2.** The five adult metallic dragons use the same keys. The damage breath is the mechanical `save_effect` (recharge min 5, `on_success` half): adult brass Fire Breath (60-foot line; the SRD prints "an 60-foot line"), adult copper Acid Breath (60-foot line; the SRD prints "an 60-foot line"), adult bronze Lightning Breath (90-foot line), adult silver Cold Breath (60-foot cone), and adult gold Fire Breath (60-foot cone). The second breath is `kind: special` with no `usage`: Sleep Breath, Slowing Breath, Repulsion Breath, Paralyzing Breath, and Weakening Breath. Shared recharge is not two actions (CONTENT_CONVENTIONS 29). Change Shape on adult bronze, adult silver, and adult gold is a description-only action (no effect; REPLACE profile, CONTENT_CONVENTIONS §58). Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11). Adult brass and adult copper have no Change Shape. Amphibious on adult bronze and adult gold is descriptive. Adult silver Wing Attack is Dex DC 21 (a6212be's legendary text says DC 22; SRD 5.1 prints DC 21). Adult brass burrow speed is 30 (a6212be lists 40; SRD 5.1 prints 30). Counts are 231 authored and 4 deferred.
 
 **L3.** The five ancient chromatic dragons use the L1 shape with the ancient numbers: Bite reach 15, Claw reach 10, Tail reach 20, Wing Attack `within_ft` 15 ("within 15 feet", as the PDF prints). They are the first authored Gargantuan stat blocks. `size` `gargantuan` gives a 4x4 footprint anchored at its min-x / min-y tile (`footprint_size` 4). Reach, `within_ft`, and area membership are measured edge to edge from the nearest tile of that footprint (`rect_distance`), which is the SRD's "within 15 feet of the dragon". A self-origin cone or line from the even 4x4 footprint starts at the footprint centre, as for every multi-tile creature (docs/proposals/AOE_MONSTER_ABILITIES.md, "Centre origin shortens reach"); that is the existing engine convention, not new here. They carry no `visual` key. `#484` added the gargantuan stand-in bin, so `bin_of` resolves size `gargantuan` to `standin_bin` `gargantuan` and kit `standin.gargantuan` (the same default as every other size). Ice Walk (ancient white) and Amphibious (ancient black and green) stay descriptive. No ancient chromatic block prints a Keen trait, so none carries `keen_senses`. SRD 5.1 prints no lair actions or regional effects for them, and none are authored.
 
@@ -2257,15 +2260,155 @@ On its own turn a Move whose `move_ft` is not `exit_ft` is refused: `inside a co
 
 **Corpse exit (T8, Q-T3).** A Step whose `to` is an unoccupied walkable tile in the corpse's footprint or within 5 ft (1 tile, the same 3D distance) is one Move with `move_ft` = `exit_ft`, whatever the tile. The logged `to` is that tile. Any other Step is refused: `inside a corpse: exit with exit_ft of movement`. Rules then spend that budget, end the effect, add Prone unless immune, and push kind 4.
 
-**AI (T12).** In a multiattack slot that has a `grappled_by_self` alternate, the built-in policy uses that alternate when the target is grappled by the user, Large or smaller (and not above the alternate's `target_max_size`), and alive. Otherwise it uses the listed attack. It still never spends a legendary action. The built-in AI does not use a standalone Swallow (description only; no AI hook). `driver.cpp` `swallow_slot` and `legal_swallow_target` only look inside a Multiattack. Giant toad and giant frog have no Multiattack, so the built-in AI does not use their Swallow.
+**AI (T12).** In a Multiattack slot that has a `grappled_by_self` alternate, the built-in policy uses that alternate when the target is grappled by the user, Large or smaller (and not above the alternate's `target_max_size`), and alive, and the stomach is not already full (a `contain == 2` effect whose caster is this user, unless that rider is `capacity: "unlimited"`). Otherwise it uses the listed attack. It still never spends a legendary action. When the policy would not start or continue a Multiattack, it uses a standalone Swallow weapon attack against a legal target. A standalone Swallow is a melee weapon attack whose on-hit trigger compiles to a `contain == 2` rider for that attack index. The `grappled_by_self` gate alone is not Swallow. Legal means a fresh Attack action, the sticky target is conscious and grappled by the user, not above that attack's `target_max_size`, the stomach is not full, and the target is in that attack's reach or would be after the same approach the picker already uses. The earliest such index is chosen, with `multiattack` 0. A melee Multiattack this policy would start keeps the Multiattack path, including when that option has no swallow alternate. Giant toad and giant frog have no Multiattack, so this branch is what uses their Swallow.
 
 **Limitations.**
 
 The altitude (`alt_ft`) a carried creature takes from its swallower is kept when it is regurgitated. The contract names a tile, not a landing altitude.
 
-The built-in policy does not shove a held creature prone when a legal Swallow target exists. Legal is the same test as the Swallow choice: a slot of the melee Multiattack the policy would start has a `grappled_by_self` alternate, the target is grappled by this creature, Large or smaller and not above that alternate's `target_max_size`, and alive, and the loadout allows the alternate. A shove is not a Multiattack slot, so taking it drops the rest of the Multiattack. When no legal Swallow target exists, a held creature that is not prone is still shoved prone.
+The built-in policy does not shove a held creature prone when a legal Swallow target exists. Legal is the same test as the Swallow choice, and it includes the standalone branch. A slot of the melee Multiattack the policy would start has a `grappled_by_self` alternate, the target is grappled by this creature, Large or smaller and not above that alternate's `target_max_size`, alive, the stomach is not full, and the loadout allows the alternate. Or the policy would not start a melee Multiattack, and a standalone Swallow is legal against that target (grappled by this creature, not above that attack's `target_max_size`, conscious, stomach not full). A shove is not a Multiattack slot, so taking it drops the rest of the Multiattack. When no legal Swallow target exists, a held creature that is not prone is still shoved prone. A full stomach is not a legal Swallow target, so that shove still happens.
+
+The built-in AI does not choose a corpse-exit Move for a creature swallowed by a giant toad or giant frog. It issues an ordinary Step toward a living hostile. `combat.cpp` rewrites a Step onto an unoccupied walkable tile in the corpse's footprint or within 5 feet into a Move of exactly `exit_ft` (5 on those rows), and the creature leaves prone. Any other move from inside the corpse is refused (`inside a corpse: exit with exit_ft of movement`).
 
 There is no nested or recursive swallow footprint. A swallowed creature that is itself a container gets none.
 
 **Not this section.** Swallowing a creature the bite's damage kills stays deferred: the attack's after-riders do not run on a dead target. Giant toad (`srd51.monster.giant_toad`) and giant frog (`srd51.monster.giant_frog`) are this weapon-attack Swallow: `variant_of` the bite, `grappled_by_self`, `target_max_size` medium or small, `capacity` one, acid 3d6 or 2d4, `exit_ft` 5, and no `regurgitate`. Line of sight, zones, and outbound targeting from inside are not given a new rule. Reflective Carapace, Siege Monster, and the tarrasque statistics row are not ruled here. A map with no walkable tile at all is not given a placement.
 
+Sections 63 through 72 are not used. The jump from §62 to §73 is intentional.
+
+## 73. Sunlight Sensitivity (monster@5 trait `sunlight_sensitivity`)
+
+SRD 5.1 Kobold and Wight Sunlight Sensitivity, the whole trait (SRD 5.1 print, kobold p.324 and wight p.354; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
+
+"Sunlight Sensitivity. While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
+
+The wight prints the same sentence with "the wight". The condition is the creature itself being in sunlight. It is not the creature's target, and not what it tries to perceive.
+
+```json
+{ "id": "sunlight_sensitivity", "name": "Sunlight Sensitivity", "description": "...", "effect": { "kind": "sunlight_sensitivity" } }
+```
+
+| key | rule | loader error |
+|---|---|---|
+| (none) | `kind` only. The sentence has no parameters | `sunlight_sensitivity: unknown key '...'` |
+
+Below monster@5 the loader says `sunlight_sensitivity needs a monster@5 file`. On a character it says `sunlight_sensitivity: only valid on monsters`. An identical second declaration adds nothing (validator warning). The loader sets `Combatant::sunlight_sensitive`, copied onto the combatant at spawn. It is static content, not hashed. `FormStats` does not carry it.
+
+What the sentence fixes:
+
+* **The creature in sunlight.** Rules read `Sight::viewer_in_sunlight`: the viewer's own tile, from sim's `TileLight.sunlight` (`LightSample` flag `kSunlight`). A sunlit target or subject does not count. Before this section the existing helper also fired when the subject tile was in sunlight, which the SRD sentence does not say. `sunlight_disadvantage(sensitive, sight)` is now `sensitive && viewer_in_sunlight`. No content set the flag before this section, so only tests exercised the old rule.
+* **Attack rolls.** Every attack roll by that creature, weapon or spell, melee or ranged, has disadvantage. It joins the other disadvantage sources in one resolution, so it cancels advantage and never stacks. Saving throws and ability checks other than the one below are not touched.
+* **Wisdom (Perception) checks that rely on sight.** A `perception_senses` check that names sight (§30) is at disadvantage. With a target the viewer tile comes from `sight(actor, target)`. With no target the creature's own tile is read (`sight(actor, actor)`), because the sentence needs only where the creature stands. A check that names no sight (hearing or smell only) is not affected, and a check that names no sense (`perception_senses` 0) is not a named sight check and is not affected. Passive Perception on the Hide path already takes the same -5 (`passive_sight_penalty`) and does not stack with dim light.
+* **No sunlight, no effect.** With no light driver (everyone is lit and nothing is sunlit) there is no sunlight fact and the creature rolls normally. A scenario must configure sunlight (an `Ambient` of kind `Sun`, or a `kSunlight` source such as Daylight).
+
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Replay re-runs the attack and the check.
+
+Limitations (not approximated):
+
+* **Surprise.** `surprised_by_stealth` has no per-pair light fact (§30), so a sunlit creature's passive Perception at the start of an encounter is not reduced. This is the same limit dim light has.
+* **Active Perception without a subject** is the one place a light fact is read with no target. A check that names sight but is not about a subject uses the creature's own sunlight only.
+* **Other rows.** Drow, drider, duergar, specter and wraith print the same sentence and still carry it as a description-only trait, as does the shadow's wider Sunlight Weakness (attack rolls, ability checks and saving throws; not this kind). They stay as they are until their own content change.
+* **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity.
+* **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
+
+`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 231 authored and 4 deferred.
+
+## 74. Charge, "straight toward" (`charged_straight`; `forced_move` `up_to` / `then_prone`; Sure-Footed)
+
+Contract: C-CHG v1.0 (`/workspace/contracts/c-chg-charge-straight-toward-v1.0.md`).
+
+SRD 5.1 Charge: "If the \<creature\> moves at least N feet straight toward a target and then hits it with a \<named\> attack on the same turn, …" N is 20 feet on boar, goat, giant goat, giant sea horse, giant boar, rhinoceros, elk and giant elk; 30 feet on the centaur (pike only, extra 3d6 piercing, no save); 10 feet on the minotaur and the minotaur skeleton (gore only). The print and the a6212be wording differ only in typography ("feet" / "ft.") except for Giant Sea Horse, whose print reads "It the target" (p.379). Pack descriptions are not rewritten in this section.
+
+`moved_at_least_ft` is still VERSION_BUMP_BATCH Q4: `TurnBudget::moved_ft` of the owner's own turn, `5 × move_tiles`, completed Moves only; it does not check direction. `charged_straight` (`{kind, ft}`, `ft` required and equal to the row's `moved_at_least_ft`) is the sim-derived fact that the **final stretch** of the turn's completed own-turn steps, of at least `ft` feet and ending at the attack tile, was a **Chebyshev-shortest path toward the creature hit**: every step strictly closes the planar footprint `rect_distance` to that creature's footprint as it stood at the start of the stretch, by exactly one tile, and the steps use at most two directions that are adjacent on the compass. **That is a shortest path, not a geometric straight line:** one 45° kink or an interleaving of two adjacent directions is accepted; a sideways step, a detour, or two non-adjacent directions is not. Diagonals are 5 ft (this is not 5/10/5). The same creature must still be in reach when the attack hits. Swim, jump and Dash tiles on completed own-turn Moves count; difficult terrain changes cost, not distance. **Any forced move, teleport, fall, size or footprint change, or vertical Move between the steps, including a shove after the last step, resets the stretch.** `charge_end` appends only a willing, uninterrupted, same-footprint, same-altitude one-tile Move by the turn body (`move_tiles == 1` and one of the eight adjacent steps). A multi-tile (>1) own-turn Move, for example a corpse or containment exit of more than one tile (`move_tiles` is the Chebyshev distance), clears the trail and is never appended. A corpse exit of exactly one tile has `move_tiles == 1` and is appended like any other one-tile step. A forced move, or any other non-step that changes the body's pose, clears the trail the same way. A qualifying one-tile step changes pose and is appended. A legendary move is a `LegendaryAction` by a creature who is not the turn body, so it does not clear this body's trail. A readied move fires inside another step and does not clear the turn body's trail unless that body is the one who moved. The consequence is under-count only, never a false charge. (Change Shape MERGE keeps the couatl's own size, §60, so taking a Large beast form does not change its footprint.) The fact is a derived, unhashed field on the Attack request (`ActionRequest::charge_straight_ft`, copied to the trigger context), re-derived from the replayed Moves; no new `EventKind`, no new hash tag, `kSimEventSchemaVersion` stays 14. An opportunity or readied attack off the owner's turn, or a reaction-depth attack, reads 0. **`charged_straight` is valid only on hit triggers and hit-time modifiers** (a melee `on_event` on `hit`, an attack-scoped `on_hit`, and the attack-roll and damage modifier contexts of that same attack); every other trigger context (`damage_dealt`, `reduce_to_zero`, any other event) does not carry the fact, reads 0 and never holds, so do not author it there. Both predicates appear in the same `when` list, for a trait-level melee `on_event` and for an attack-scoped `on_hit`.
+
+```json
+"when": [
+  { "kind": "weapon", "is": "melee" },
+  { "kind": "moved_at_least_ft", "ft": 20 },
+  { "kind": "charged_straight", "ft": 20 }
+]
+```
+
+The minotaur and minotaur skeleton failed-save clause is one DC 14 Strength save on an extended common@2 `forced_move` rider: `mode: push`, `feet: 10`, `up_to: true`, `then_prone: true`. On a failure the target is pushed up to 10 feet away and then knocked prone where it ends (`finalize_forced`: a new step after the push's `Moved` and after any fall it caused via `land_fall`; the existing `prone_if_blocked` step is unchanged). A 0-foot push still knocks prone; a creature immune to prone is pushed only; one already prone (or knocked prone by the landing) gets no second `ConditionAdded`; a creature the fall killed gets none. The rider's save reports prone to `SaveSource`, so save traits keyed to prone apply. `then_prone` needs a `save` (load error `forced_move: then_prone needs a save`); both keys are booleans. **The push is always the full 10 feet (or to the last free tile): the caller cannot choose a shorter push (`forced_feet` is not this action). That is a declared product call, not a partial (as Whirlwind, §40).** Open Hand riders without `up_to` / `then_prone` are unchanged.
+
+```json
+{ "kind": "forced_move", "save": { "ability": "str", "dc": 14 }, "mode": "push", "feet": 10,
+  "up_to": true, "then_prone": true,
+  "when": [ { "kind": "moved_at_least_ft", "ft": 10 }, { "kind": "charged_straight", "ft": 10 } ] }
+```
+
+Sure-Footed (SRD 5.1 print, goat p.381 and giant goat p.376, the same sentence including "The goat"; the mule p.384 prints it with "The mule" in place of "The goat"):
+
+"Sure-Footed. The goat has advantage on Strength and Dexterity saving throws made against effects that would knock it prone."
+
+Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex], save_vs_conditions: [prone]}`; the Charge riders and Whirlwind report prone to the save, so it applies exactly as printed.
+
+```json
+{ "kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"] }
+```
+
+Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, HOLD), weretiger (15 feet, claw `on_hit`, HOLD), and the unicorn (no file) still use `moved_at_least_ft` alone. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 231 authored and 4 deferred.
+
+## 75. Prone-target bonus attack (`prone` gate; `if_target_prone`)
+
+Contract: C-PG v1.0. The second clause of Pounce and Trampling Charge, and the "one prone creature" line on Stomp and on elk and giant elk Hooves.
+
+`target_requires_any` gains `prone` (`kTargetGateProne` = 32) on a monster@5 weapon attack. `prone` is in that shared enum, and the loader refuses it on a `save_effect` (`content.cpp` 1710 and 1718); the gate is weapon-attack only. The target must have the Prone condition. A single-bit miss is `target must be prone`. Any other combination that misses falls through to the generic gate message, which names prone. Stomp (elephant, triceratops, mammoth) is an ordinary action with that gate, listed after Gore, and the Trampling Charge grant reuses the same row. Elk and giant elk Hooves take the same gate. Cat Bite, warhorse Hooves and gorgon Hooves do not: the print lets those hit any target as an action.
+
+A `bonus_attack` rider in a hit position (an attack `on_hit`, or a trait `on_event` with `on: "hit"`) requires `if_target_prone: true`. Without it the loader refuses (`bonus_attack on a hit trigger needs if_target_prone`). On `reduce_to_zero` or `damage_dealt` the key is refused (`if_target_prone is a hit-trigger key`). On `crit` the rider is refused. Rampage is unchanged and stays unbound.
+
+At the hit, while the owner is the turn body, the bonus action is free, the attack is a weapon hit and the index is valid, the rider sets `TurnBudget::bonus_attack_grant` to the attack index + 1 and `TurnBudget::bonus_attack_target` to the creature just hit. The field is 0 when the grant is unbound. It is cleared where the grant is cleared (when the bonus attack is spent, and when Slow clears the grant) and set to 0 by a Rampage grant so a stale binding does not leak. It is not hashed and not serialized. Replay rebuilds it by re-running the hit.
+
+The prone check on a bound grant is at declaration, not at the grant. The grant is applied in `fire_hit_triggers`, before `riders.after` resolves the Strength save that may knock the target prone. When the bonus attack is declared, rules refuse it unless the target is the bound creature (`the bonus attack is against the creature just hit`) and that creature is prone (`the bonus attack needs a prone target`). A refusal leaves the grant set. There is no retarget. A dead target is still `target is dead`. Spending the grant clears it and spends the bonus action before the bonus attack's own hit, so that hit cannot grant again.
+
+The built-in AI, when the grant is bound, submits it only against that creature and only while it is prone, and does not retarget. The AI's choice of the first melee attack is unchanged: the cats list Bite before Claw, so the AI never selects Claw and never Pounces; Stomp is used only as the granted bonus attack. That is a note, not a partial (Rampage precedent). No new `EventKind`, hash tag or `ActionKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**.
+
+```json
+"on_hit": [
+  { "kind": "save_condition", "save": { "ability": "str", "dc": 12 }, "apply": [{ "condition": "prone" }],
+    "when": [ { "kind": "moved_at_least_ft", "ft": 20 }, { "kind": "charged_straight", "ft": 20 } ] },
+  { "kind": "bonus_attack", "attack_id": "bite", "if_target_prone": true,
+    "when": [ { "kind": "moved_at_least_ft", "ft": 20 }, { "kind": "charged_straight", "ft": 20 } ] }
+]
+```
+
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 231 authored and 4 deferred. Derived partials are 101.
+
+## 78. Blood Frenzy (monster trait `blood_frenzy`)
+
+Contract: C-BF v1.0 (an external design doc, not in this repo). Section 78 is taken from the Mechanics #2 block (73–82). §75 is the prone-target gate (C-PG). Sections 76 and 77 are not used, like the gap from §62 to §73.
+
+SRD 5.1 Blood Frenzy (SRD 5.1 print, quipper p.387, sahuagin p.343, swarm of quippers p.390, hunter shark p.382, giant shark p.379; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`):
+
+"Blood Frenzy. The quipper has advantage on melee attack rolls against any creature that doesn't have all its hit points."
+
+The sahuagin, the swarm ("The swarm") and both sharks ("The shark") print the same sentence with their own subject. The PDF prints a typographic apostrophe; the pack descriptions keep the a6212be ASCII apostrophe and are not rewritten. No other SRD 5.1 monster prints Blood Frenzy. Reef Shark has Pack Tactics, not this trait.
+
+```json
+{ "id": "blood_frenzy", "name": "Blood Frenzy", "description": "...", "effect": { "kind": "blood_frenzy" } }
+```
+
+| key | rule | loader error |
+|---|---|---|
+| (none) | `kind` only. The sentence has no parameters | `blood_frenzy: unknown key '...'` |
+
+An open kind, like `pack_tactics` (common@1 `$defs/effect`; no monster-local schema arm): live at `@3` and above, inert at `@1` / `@2`. On a character the loader says `blood_frenzy: only valid on monsters`. A second declaration adds nothing (validator warning, `NO_STACK_EFFECT_KINDS`). The loader fills one rules5e `RollTrait {Attack, Advantage, when = kWhenTargetDamaged | kWhenMeleeAttack}` on the creature, copied at spawn. It is static content, not hashed.
+
+What the sentence fixes:
+
+* **Melee attack rolls only.** `kWhenMeleeAttack` fails when the attack is ranged (`Attack::ranged`). A thrown weapon is a ranged attack, so the sahuagin's `spear_thrown` rolls normally against a damaged target while its bite, claws and spear in melee get advantage. A melee spell attack would qualify and a ranged one would not (none of these monsters has one). Saving throws, ability checks and grapple contests are not attack rolls and are not touched.
+* **"Doesn't have all its hit points."** The target's current hit points are below its current hit point maximum, `effective_hp_max` (Life Drain `hp_max_reduction`, bite-disease `disease_hp_max_reduction`, exhaustion 4 halving). A creature at its reduced maximum has all its hit points. Temporary hit points are not hit points: a full-HP creature with temporary hit points rolls normally against it, and a damaged one with temporary hit points still grants advantage. A creature at 0 hit points is below its maximum.
+* **Any creature.** No creature-type filter. Constructs and undead count.
+* **One advantage source.** It joins the other advantage and disadvantage sources in one resolution: any disadvantage (poisoned attacker, Dodge, an invisible target, and so on) cancels it to a normal roll, and a second advantage source changes nothing.
+
+Rules correction in the same change: `attack_trait_modes` compared the target's `hp` to raw `hp_max` for `kWhenTargetDamaged`; it now compares to `effective_hp_max`. No content used that predicate before this section, so no golden or pin moves.
+
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**.
+
+Limitations (not approximated):
+
+* **Forms.** Roll traits travel with a form's stats: `put_stats` copies `FormStats::roll_traits` onto the combatant (`engine/rules/src/encounter.cpp` ~9339), Wild Shape appends the beast's to its own (~9367), and a Change Shape form takes the roll traits of the creature it is built from (`combat.cpp` ~4045). A form that carries these roll traits therefore applies Blood Frenzy. None of the five monsters changes shape.
+* **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
+* **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
+
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 231 authored and 4 deferred. Derived partials are 98: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses).

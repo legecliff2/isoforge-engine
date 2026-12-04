@@ -989,6 +989,28 @@ std::optional<std::string> apply_pack_tactics(Archetype& a, const FeatureDecl&, 
     return std::nullopt;
 }
 
+// blood_frenzy {} (CONTENT_CONVENTIONS §78; SRD 5.1 quipper, sahuagin, swarm of quippers, hunter shark, giant shark):
+// advantage on melee attack rolls against any creature that doesn't have all its hit points. Fills the rules5e roll trait
+// {Attack, Advantage, kWhenTargetDamaged | kWhenMeleeAttack}; rules compares hp to effective_hp_max (temporary hit points
+// do not count) and has no creature-type filter. Open kind (live at @3 and above, like pack_tactics). No fields; refused on
+// a character. A second declaration adds nothing. Static data, not state: no hash tag.
+std::optional<std::string> apply_blood_frenzy(Archetype& a, const FeatureDecl& f, uint32_t, const FeatureBuildCtx&) {
+    if (a.schema_type != "monster") return f.id + ": blood_frenzy: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind")
+            return f.id + ": blood_frenzy: unknown key '" + it.key() + "'";
+    rules5e::RollTrait t{};
+    t.roll = rules5e::TraitRoll::Attack;
+    t.mode = rules5e::RollMode::Advantage;
+    t.when = uint16_t(rules5e::kWhenTargetDamaged | rules5e::kWhenMeleeAttack);
+    for (const rules5e::RollTrait& have : a.base.roll_traits)
+        if (have.roll == t.roll && have.mode == t.mode && have.when == t.when && have.target_conditions == 0 &&
+            have.target_types == 0)
+            return std::nullopt;
+    a.base.roll_traits.push_back(t);
+    return std::nullopt;
+}
+
 // R-G12 transforms (VERSION_BUMP_BATCH 7.2q hand-off, sim side; docs/proposals/SUMMONS_TRANSFORMS.md). Keys exactly as
 // common@2 $defs/wild_shape_effect / shapechanger_effect (#163); any other key is a load error ("unknown key", like the
 // rules polymorph loader), so the old sim-only keys (uses, recharge, ai, max_cr_by_level[].cr, forms[].speed_walk) and a
@@ -1644,6 +1666,19 @@ std::optional<std::string> apply_innate_invisibility(Archetype& a, const Feature
     return std::nullopt;
 }
 
+// sunlight_sensitivity {} (CONTENT_CONVENTIONS §73). Sets Combatant::sunlight_sensitive. Static config, copied at spawn,
+// not hashed. An identical second declaration adds nothing. SRD Kobold and Wight: while the creature itself is in sunlight
+// it has disadvantage on attack rolls and on sight-based Wisdom (Perception) checks. Rules reads the flag.
+std::optional<std::string> apply_sunlight_sensitivity(Archetype& a, const FeatureDecl& f, uint32_t, const FeatureBuildCtx& ctx) {
+    if (ctx.declared_version != 0 && ctx.declared_version < 5) return f.id + ": sunlight_sensitivity needs a monster@5 file";
+    if (a.schema_type != "monster") return f.id + ": sunlight_sensitivity: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind")
+            return f.id + ": sunlight_sensitivity: unknown key '" + it.key() + "'";
+    a.base.sunlight_sensitive = true;
+    return std::nullopt;
+}
+
 // horrific_appearance {radius_ft, save, immunity_hours} (CONTENT_CONVENTIONS §45). A feature aura (the ghast Stench
 // peer) whose StartTurn row is deferred for AppearanceResponse. Humanoid, sight, 1 minute frightened, end-of-turn
 // repeat at disadvantage in line of sight, immunity on success or when the effect ends, and avert-eyes are the kind.
@@ -1788,6 +1823,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("aggressive", {apply_aggressive});
     r.add_hook("reckless_attack", {apply_reckless_attack});
     r.add_hook("pack_tactics", {apply_pack_tactics});
+    r.add_hook("blood_frenzy", {apply_blood_frenzy});   // open kind (CONTENT_CONVENTIONS §78): monsters only, gated in the hook
     r.add_hook("metamagic", {apply_metamagic});
     r.add_hook("font_of_magic", {apply_font_of_magic});
     r.add_hook("sculpt_spells", {apply_sculpt_spells});
@@ -1805,6 +1841,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("bound", {apply_bound});                     // monster@5 (CONTENT_CONVENTIONS §50): gated in the hook
     r.add_hook("absorb", {apply_absorb});                   // monster@5 (CONTENT_CONVENTIONS §43): gated in the hook
     r.add_hook("innate_invisibility", {apply_innate_invisibility});   // monster@5 (CONTENT_CONVENTIONS §44): gated in the hook
+    r.add_hook("sunlight_sensitivity", {apply_sunlight_sensitivity});   // monster@5 (CONTENT_CONVENTIONS §73): gated in the hook
     r.add_hook("horrific_appearance", {apply_horrific_appearance});   // monster@5 (CONTENT_CONVENTIONS §45): gated in the hook
     r.add_hook("aura", {apply_aura});                       // monster@5 (batch 3 ghast Stench): gated in the hook
     r.add_hook("grant_die", {apply_grant_die});         // 7.2za Bardic Inspiration: gated in the hook

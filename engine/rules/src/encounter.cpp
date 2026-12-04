@@ -1048,6 +1048,7 @@ struct TrigCtx {                 // facts a predicate can read
     int dmg = 0;                 // damage taken / dealt (Save predicate dc_from_damage)
     CombatantId mod_caster = 0;  // 7.2u: the caster of the modifier whose `when` is evaluated (SubjectIsCaster)
     uint32_t bonus_attack = 0;   // 7.2zb: BonusAttack::id of the compiled bonus attack making this hit (AttackFromFeature)
+    uint16_t charge_ft = 0;      // C-CHG: Ctx::charge_ft for the request's own target, else 0 (ChargedStraight)
 };
 struct Ctx;
 struct TrigOut { bool set_hp = false; int16_t hp = 0; };
@@ -1236,6 +1237,9 @@ struct Ctx {
     // ActionRequest::mark_ability (a marked `ability: "chosen"` row).
     bool slot_cast = false;
     uint8_t mark_ability = 0;
+    // C-CHG (set by the Attack handler around do_attack only): ActionRequest::charge_straight_ft when the creature being
+    // attacked is the request's target, else 0.
+    uint16_t charge_ft = 0;
 };
 
 // R-G11 zone triggers (defined after damage_creature).
@@ -1460,6 +1464,14 @@ void finalize_forced(EncounterState& s, Ctx& ctx, std::vector<Event>& events) {
             }
             if (d.q.impact_per_ft > 0) whirl_impact(s, d.q, res, tail);   // B10: object impact, or the Dexterity save
             if (res.fell_ft > 0 && m && !m->dead) land_fall(s, d.q.mover, int(res.fell_ft), tail, true);   // altitude PR4
+            // C-CHG (minotaur Charge, "pushed ... and knocked prone"): after the push and after any fall it caused, whatever
+            // feet it moved. A creature the fall killed, one already prone (the landing) or one immune gets no prone.
+            if (d.q.prone_after)
+                if (Combatant* pm = find_mut(s, d.q.mover); pm && !pm->dead && !pm->has(Condition::Prone) &&
+                                                            !immune_to(s, *pm, Condition::Prone)) {
+                    add_condition(*pm, Condition::Prone);
+                    emit(tail, EventKind::ConditionAdded, pm->id, 0, int32_t(Condition::Prone));
+                }
             for (CombatantId other : res.out_of_reach_of) end_grapple_pair(s, d.q.mover, other, tail);
             const uint8_t saved_depth = ctx.depth;
             if (!s.zones.empty() && m && !m->dead &&   // R-G11: the move's zone triggers, before the next forced move
@@ -1719,6 +1731,7 @@ bool predicate_holds(EncounterState& s, Combatant& owner, const Combatant& subje
     case PredicateKind::DamageTypeNot: return (p.mask & x.types) == 0;
     case PredicateKind::NotCrit: return !x.crit;
     case PredicateKind::MovedAtLeastFt: return owner.id == turn_body(s) && s.budget.moved_ft >= p.a;   // the acting creature's turn
+    case PredicateKind::ChargedStraight: return owner.id == turn_body(s) && x.charge_ft >= p.a;   // C-CHG: sim's straight stretch
     case PredicateKind::SelfHpBelow: return int(owner.hp) * int(p.b) < int(owner.hp_max) * int(p.a);
     case PredicateKind::Save: {   // the owner rolls: a = Ability, b = DC (or the base with mask bit 0 = dc_from_damage)
         const int dc = int(p.b) + ((p.mask & 1u) ? x.dmg : 0);
@@ -1840,6 +1853,7 @@ bool run_event_triggers(EncounterState& s, Combatant& owner, Combatant& subject,
                 break;
             case RiderKind::BonusAttack:
                 s.budget.bonus_attack_grant = uint8_t(e.value + 1);   // spent by Attack with as_bonus_action
+                s.budget.bonus_attack_target = 0;   // C-PG: Rampage is unbound; a stale hit-binding must not leak
                 break;
             case RiderKind::AreaSave: {
                 const SpellDef* d = s.hooks.spells->find(e.spell_id);
@@ -2582,7 +2596,9 @@ bool fall_check(EncounterState& s, const EncounterState* before, std::vector<Eve
 struct HitRiderPiece { DiceExpr dice; DamageType type; bool same_as_weapon; };
 struct HitRiders { std::vector<HitRiderPiece> pieces; std::vector<uint32_t> after; };
 
-bool hit_effect_ok(const EncounterState& s, const RiderEffect& e) {
+// C-PG: a hit-position BonusAttack (if_target_prone) grants only on the turn body's own weapon hit, while the bonus
+// action is free and the index names an attack. The same guards as effect_applies' BonusAttack arm, for a hit.
+bool hit_effect_ok(const EncounterState& s, const Combatant& owner, const RiderEffect& e, bool is_spell) {
     switch (e.kind) {
     case RiderKind::ExtraDamage: return true;
     case RiderKind::SaveCondition: case RiderKind::ApplyCondition: {
@@ -2590,6 +2606,9 @@ bool hit_effect_ok(const EncounterState& s, const RiderEffect& e) {
         return d && d->kind == (e.kind == RiderKind::SaveCondition ? SpellEffectKind::Save : SpellEffectKind::ApplyCondition);
     }
     case RiderKind::Effect: return spell_def(s, e.spell_id) != nullptr;   // 7.2zb forced_move / apply_modifier riders
+    case RiderKind::BonusAttack:
+        return e.if_target_prone && !is_spell && !owner.dead && owner.id == turn_body(s) && s.budget.bonus_action &&
+               e.value >= 0 && std::size_t(e.value) < owner.attacks.size();
     default: return false;
     }
 }
@@ -2623,6 +2642,7 @@ HitRiders fire_hit_triggers(EncounterState& s, Ctx& ctx, Combatant& a, Combatant
     if (a.triggers.empty()) return out;
     TrigCtx x; x.atk = &atk; x.is_spell = is_spell; x.mode = mode; x.ally = ally_near; x.crit = crit; x.types = bit(atk.type);
     x.bonus_attack = ctx.bonus_attack_id;
+    x.charge_ft = ctx.depth == 0 ? ctx.charge_ft : 0;   // C-CHG ChargedStraight: the action's own attack, not a reaction's
     const uint32_t turn_stamp = uint32_t(s.round) << 16 | s.turn_index;
     if (a.trigger_turn_stamp != turn_stamp) { a.trigger_turn_stamp = turn_stamp; a.trigger_turn_mask = 0; }
     if (a.trigger_round_stamp != s.round) { a.trigger_round_stamp = s.round; a.trigger_round_mask = 0; }
@@ -2635,10 +2655,10 @@ HitRiders fire_hit_triggers(EncounterState& s, Ctx& ctx, Combatant& a, Combatant
         if (tr.limit == TriggerLimit::OncePerRound && (a.trigger_round_mask & m)) continue;
         if (trigger_recharging(s, a, tr)) continue;   // EC deferred monsters (flagged): usage recharge
         bool any = false;
-        for (const RiderEffect& e : tr.effects) if (hit_effect_ok(s, e)) any = true;
+        for (const RiderEffect& e : tr.effects) if (hit_effect_ok(s, a, e, is_spell)) any = true;
         if (ctx.grapple_instead) {   // Tier-A §27: no damage, so extra_damage riders do not fire; the others still do
             any = false;
-            for (const RiderEffect& e : tr.effects) if (hit_effect_ok(s, e) && e.kind != RiderKind::ExtraDamage) any = true;
+            for (const RiderEffect& e : tr.effects) if (hit_effect_ok(s, a, e, is_spell) && e.kind != RiderKind::ExtraDamage) any = true;
         }
         if (!any) continue;                                            // no hit effect: other kinds do not fire here
         bool ok = true, failed_save = false;
@@ -2651,13 +2671,13 @@ HitRiders fire_hit_triggers(EncounterState& s, Ctx& ctx, Combatant& a, Combatant
         int picked = -1;   // 7.2zb pick_one: the chosen effect index (auto: the first applicable)
         if (tr.pick_one)
             for (std::size_t k = 0; k < tr.effects.size(); ++k)
-                if (tr.effects[k].kind != RiderKind::Spend && hit_effect_ok(s, tr.effects[k])) { picked = int(k); break; }
+                if (tr.effects[k].kind != RiderKind::Spend && hit_effect_ok(s, a, tr.effects[k], is_spell)) { picked = int(k); break; }
         if (tr.choice == 1) {                                          // ask: HitRider window, the attacker decides
             if (a.dead || a.reaction_policy[std::size_t(ReactionTrigger::HitRider)] == ReactionPolicy::Never) continue;
             std::vector<ReactionOption> opts;
             if (tr.pick_one) {   // 7.2zb: one option per effect (slot_level = 1 + effect index)
                 for (std::size_t k = 0; k < tr.effects.size() && k < 255; ++k)
-                    if (tr.effects[k].kind != RiderKind::Spend && hit_effect_ok(s, tr.effects[k]))
+                    if (tr.effects[k].kind != RiderKind::Spend && hit_effect_ok(s, a, tr.effects[k], is_spell))
                         opts.push_back(ReactionOption{uint8_t(i), ReactionOptionKind::Rider, 0, tr.id, uint8_t(k + 1), false});
             } else
             for (uint8_t L : levels) opts.push_back(ReactionOption{uint8_t(i), ReactionOptionKind::Rider, 0, tr.id, L, false});
@@ -2689,10 +2709,13 @@ HitRiders fire_hit_triggers(EncounterState& s, Ctx& ctx, Combatant& a, Combatant
         emit(ev, EventKind::FeatureTriggered, a.id, t.id, int32_t(tr.id), int32_t(tr.on), 1);
         for (std::size_t k = 0; k < tr.effects.size(); ++k) {
             const RiderEffect& e = tr.effects[k];
-            if (!hit_effect_ok(s, e)) continue;
+            if (!hit_effect_ok(s, a, e, is_spell)) continue;
             if (tr.pick_one && int(k) != picked) continue;
             if (ctx.grapple_instead && e.kind == RiderKind::ExtraDamage) continue;
-            if (e.kind == RiderKind::ExtraDamage) {
+            if (e.kind == RiderKind::BonusAttack) {   // C-PG: grant now, bound to the creature just hit; queue nothing
+                s.budget.bonus_attack_grant = uint8_t(e.value + 1);
+                s.budget.bonus_attack_target = t.id;
+            } else if (e.kind == RiderKind::ExtraDamage) {
                 out.pieces.push_back({e.dice, e.type, e.same_as_weapon});
                 if (e.vs_types & bit(t.creature_type)) out.pieces.push_back({e.vs_dice, e.type, e.same_as_weapon});   // 7.2y bonus_vs
                 if (e.slot_dice.count > 0 && level > e.slot_base)      // scale.per_slot_level: +add_dice per level above base
@@ -2814,7 +2837,7 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
         if (!sight(s, t.id, a.id).can_see || is_hidden_from(s, a.id, t.id)) adv = true;
         const Sight at = sight(s, a.id, t.id);
         if (!at.can_see || is_hidden_from(s, t.id, a.id)) unseen_target = true;
-        if (sunlight_disadvantage(a.sunlight_sensitive, at)) unseen_target = true;   // SRD Sunlight Sensitivity (same disadvantage)
+        if (sunlight_disadvantage(a.sunlight_sensitive, at)) unseen_target = true;   // SRD Sunlight Sensitivity: the attacker in sunlight (§73)
     }
     if (!s.hidden.empty())
         s.hidden.erase(std::remove_if(s.hidden.begin(), s.hidden.end(), [&](const EncounterState::Hidden& h) { return h.who == a.id; }),
@@ -2867,7 +2890,7 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
             else if ((m.spec.stat == ModStat::AttacksAgainst || m.spec.stat == ModStat::Ac) && m.target == t.id) { owner = &t; subject = &a; }
             if (!owner) continue;
             TrigCtx x; x.atk = &atk; x.is_spell = spell_id != 0; x.mode = actx.mode; x.ally = ally_near_target;
-            x.mod_caster = m.caster;
+            x.mod_caster = m.caster; x.charge_ft = ctx.depth == 0 ? ctx.charge_ft : 0;
             m.gated = !when_ok(s, *owner, *subject, x, m.spec.when);
         }
         bool madv = false, mdis = false;
@@ -2984,7 +3007,7 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
                 if (m.spec.scope_ability != 0 && m.spec.scope_ability != scope_ability_of(a, atk)) continue;   // 7.2z Rage: Str
                 if (!m.spec.when.empty()) {
                     TrigCtx x; x.atk = &atk; x.is_spell = spell_id != 0; x.mode = atk_mode; x.ally = ally_near_target; x.crit = crit;
-                    x.types = bit(m.spec.has_damage_type ? m.spec.damage_type : atk.type);
+                    x.types = bit(m.spec.has_damage_type ? m.spec.damage_type : atk.type); x.charge_ft = ctx.depth == 0 ? ctx.charge_ft : 0;
                     if (!when_ok(s, a, t, x, m.spec.when)) continue;
                 }
                 int amt = m.spec.bonus;
@@ -4291,6 +4314,8 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             if (def.dice.count > 0 || def.dice.bonus > 0) dmg_types |= bit(def.damage_type);
             if (def.has_also_damage) dmg_types |= bit(def.also_damage_type);
             SaveSource src{def.magical, def.applies_condition ? bit(def.condition) : 0u, dmg_types};
+            for (const auto& xe : def.extra_effects)   // C-CHG SF4: a failed save is pushed and then knocked prone
+                if (xe.kind == SpellEffectKind::ForcedMove && xe.forced.then_prone) src.conditions |= bit(Condition::Prone);
             const bool spared = ctx.spared && std::find(ctx.spared->begin(), ctx.spared->end(), t->id) != ctx.spared->end();
             SaveResult r{};
             RollMode mode = RollMode::Normal;
@@ -4598,6 +4623,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             if (t->dead || t == &a) continue;
             if (def.forced.max_size >= 0 && int(t->size) > int(def.forced.max_size)) continue;   // too big: only the push is skipped
             ForcedMoveQuery q; q.mover = t->id; q.source = a.id; q.mode = def.forced.mode; q.feet = feet;
+            q.prone_after = def.forced.then_prone;   // C-CHG: prone after the push (finalize_forced)
             ctx.forced_queue.push_back(q);
             affected.push_back(t);
         }
@@ -6820,7 +6846,8 @@ StepResult step_impl(EncounterState& s, Ctx& ctx, const ActionRequest& req) {
         }
         if (req.kind == ActionKind::Attack) {
             s.budget.slow_attacked = true; s.budget.attacks_remaining = 0; s.budget.sequence = 0; s.budget.sequence_pos = 0;
-            s.budget.bonus_attack_grant = 0; s.budget.bonus_option = 0; s.budget.bonus_remaining = 0;
+            s.budget.bonus_attack_grant = 0; s.budget.bonus_attack_target = 0;
+            s.budget.bonus_option = 0; s.budget.bonus_remaining = 0;
         }
     }
     return r;
@@ -6862,6 +6889,8 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
                 const Sight v = sight(s, c->id, req.target);   // no hook: Sight{} (everyone sees everyone)
                 penalty = passive_sight_penalty(v, c->sunlight_sensitive);
                 sight_works = v.sense == Sense::Sight;
+            } else if (c->sunlight_sensitive && (relies & kKeenSight) != 0) {
+                if (sunlight_disadvantage(true, sight(s, c->id, c->id))) penalty = -5;   // §73: no subject, so its own tile says whether it is in sunlight
             }
             const KeenPerception kp = keen_perception(c->keen_senses, relies, penalty, sight_works);
             mode = combine_modes(mode == RollMode::Advantage || kp.mode == RollMode::Advantage,
@@ -7391,6 +7420,12 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         Combatant* t = find_mut(s, req.target);
         if (!t || t == &a) return fail("bad target");
         if (t->dead) return fail("target is dead");
+        // C-PG: a bound grant is spent against the creature just hit, and only while that creature is prone.
+        // A refusal does not spend the grant (the budget is stored later, and a failed step restores it).
+        if (granted && b.bonus_attack_target != 0) {
+            if (t->id != b.bonus_attack_target) return fail("the bonus attack is against the creature just hit");
+            if (!t->has(Condition::Prone)) return fail("the bonus attack needs a prone target");
+        }
         if (const auto why = plane_affect_refusal(a, *t); !why.empty()) return fail(why);
         if (cover_of(s, a.id, t->id, false, 0) == Cover::Total) return fail("target has total cover");
         if (charmed_by(s, a.id, t->id)) return fail("a charmed creature cannot attack its charmer");
@@ -7435,6 +7470,7 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         } else if (granted) {
             b.bonus_action = false;
             b.bonus_attack_grant = 0;
+            b.bonus_attack_target = 0;
         } else if (b.sequence != 0) {                                            // multiattack in progress
             if (req.multiattack != 0 && req.multiattack != b.sequence) return fail("another multiattack is in progress");
             if (b.sequence > a.multiattacks.size()) return fail("bad multiattack");
@@ -7493,12 +7529,14 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         }
         ctx.bonus_attack_id = bopt ? bopt->id : 0;   // 7.2zb AttackFromFeature
         ctx.grapple_instead = req.grapple_instead;
+        ctx.charge_ft = t->id == req.target ? req.charge_straight_ft : 0;   // C-CHG ChargedStraight (the request's own target)
         const CombatantId engulf_target = t->id;
         const bool hit = do_attack(s, ctx, a, *t, a.attacks[req.attack_index], req.target_within_5ft, out.events,
                   req.ranged_hostile_within_5ft || req.beyond_normal_range, 0, req.ally_near_target,
                   bopt && bopt->has_damage ? &bopt->damage : nullptr, req.two_handed_grip);
         ctx.bonus_attack_id = 0;
         ctx.grapple_instead = false;
+        ctx.charge_ft = 0;
         note_engulf_swing(s.budget, engulf_target, hit);   // B7
         finish_engulf_both(s, ctx, a, out.events);
         check_end(s, out.events);
@@ -8546,11 +8584,13 @@ std::string_view target_gate_reason(const EncounterState& s, const Combatant& a,
     if ((g & kTargetGateIncapacitated) && counts_as_incapacitated(t)) return {};
     if ((g & kTargetGateRestrained) && t.has(Condition::Restrained)) return {};
     if ((g & kTargetGateCharmedBySelf) && charmed_by(s, t.id, a.id)) return {};
+    if ((g & kTargetGateProne) && t.has(Condition::Prone)) return {};   // C-PG: Stomp / elk Hooves
     if (g == kTargetGateGrappledBySelf) return "target must be grappled by the user";
     if (g == kTargetGateCharmedBySelf) return "target must be charmed by the user";
     if (g == kTargetGateWilling) return "target must be willing";
+    if (g == kTargetGateProne) return "target must be prone";
     if (g == (kTargetGateCharmedBySelf | kTargetGateWilling)) return "target must be charmed by the user or willing";
-    return "target must be willing, grappled by the attacker, incapacitated, or restrained";
+    return "target must be willing, grappled by the attacker, incapacitated, restrained, or prone";
 }
 
 std::vector<CombatantId> grappled_by(const EncounterState& s, CombatantId g) {

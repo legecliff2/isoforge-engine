@@ -26,11 +26,11 @@ Search order:
 - Both then fall through to `{standin_root}/frames/{bin}/attach.json`.
 - Then the shared table in `AttachPoints` (`game/vertical_slice/src/equip_visuals.hpp`).
 
-The only `attach.json` under `content/art/` is `content/art/paperdoll/medium/attach.json`. No monster kit and no generic frame bin ships one.
+The `attach.json` files under `content/art/` are `content/art/paperdoll/medium/attach.json` and `content/art/paperdoll/small/attach.json` (added in #471). No monster kit and no generic frame bin ships one.
 
 ### Paperdoll medium (H4 mannequin)
 
-`content/art/paperdoll/` contains only `medium/attach.json`. There is no paperdoll sprite in that directory. The file's points, in screen pixels from the token anchor:
+`content/art/paperdoll/` contains `medium/attach.json` and `small/attach.json`. There is no paperdoll sprite in that directory. The medium file's points, in screen pixels from the token anchor:
 
 | key | se | ne |
 |---|---|---|
@@ -43,9 +43,24 @@ The only `attach.json` under `content/art/` is `content/art/paperdoll/medium/att
 
 `ne` has no `neck` key, so that point stays the shared neck `(0, 2)`. Away facings do not draw the neck (below), so the stored ne neck is unused by the neck layer. Pinned by `equip attach: paperdoll uses the humanoid table; a medium stand-in does not` in `game/vertical_slice/tests/equip_visuals_tests.cpp`.
 
+### Paperdoll small (#471)
+
+`content/art/paperdoll/small/attach.json` is the short-body humanoid attach table added in #471. `load_body_attach` reads it when `visual_kind` is `"paperdoll"` and the bin is `small`. Production does not select that bin yet: `attach_table_bin` (`game/vertical_slice/src/equip_visuals.cpp`) keeps the medium table while `eng::sim::kSizeShortRuntime` is false. Tests force the hook on to read this file (`paperdoll short body: hook stays off, and a forced seam picks the small table and override` in `game/vertical_slice/tests/equip_visuals_tests.cpp`). Its points, in screen pixels from the token anchor:
+
+| key | se | ne |
+|---|---|---|
+| `main` | [4, 6] | [4, 6] |
+| `off` | [-4, 6] | [-4, 6] |
+| `back` | [-2, -6] | [-1, -6] |
+| `hip-main` | [1, -3] | [4, -3] |
+| `hip-off` | [-5, -3] | [-6, -3] |
+| `neck` | [1, -8] | [-1, -8] |
+
+Unlike medium, `ne` includes a `neck` key. Away facings still do not draw the neck, so that stored point is unused by the neck layer.
+
 ### Monster SRD bins
 
-The original 37 directories under `content/art/monster_standins/srd/` are medium bins, and 22 further slugs also have a `huge/` bin; none contains `attach.json`. Those 37 slugs are: `azer`, `barbed-devil`, `basilisk`, `bearded-devil`, `blink-dog`, `couatl`, `death-dog`, `dryad`, `erinyes`, `ettercap`, `gargoyle`, `gray-ooze`, `green-hag`, `grick`, `harpy`, `hell-hound`, `invisible-stalker`, `lemure`, `medusa`, `night-hag`, `rust-monster`, `satyr`, `sea-hag`, `shrieker`, `succubus-incubus`, `swarm-of-bats`, `swarm-of-beetles`, `swarm-of-centipedes`, `swarm-of-insects`, `swarm-of-poisonous-snakes`, `swarm-of-quippers`, `swarm-of-rats`, `swarm-of-ravens`, `swarm-of-spiders`, `swarm-of-wasps`, `violet-fungus`, `xorn`.
+The original 37 directories under `content/art/monster_standins/srd/` contain only a `medium/` bin, and 22 further directories contain only a `huge/` bin; none contains `attach.json`. Those 37 medium slugs are: `azer`, `barbed-devil`, `basilisk`, `bearded-devil`, `blink-dog`, `couatl`, `death-dog`, `dryad`, `erinyes`, `ettercap`, `gargoyle`, `gray-ooze`, `green-hag`, `grick`, `harpy`, `hell-hound`, `invisible-stalker`, `lemure`, `medusa`, `night-hag`, `rust-monster`, `satyr`, `sea-hag`, `shrieker`, `succubus-incubus`, `swarm-of-bats`, `swarm-of-beetles`, `swarm-of-centipedes`, `swarm-of-insects`, `swarm-of-poisonous-snakes`, `swarm-of-quippers`, `swarm-of-rats`, `swarm-of-ravens`, `swarm-of-spiders`, `swarm-of-wasps`, `violet-fungus`, `xorn`. Those 22 huge slugs are: `adult-black-dragon`, `adult-blue-dragon`, `adult-brass-dragon`, `adult-bronze-dragon`, `adult-copper-dragon`, `adult-gold-dragon`, `adult-green-dragon`, `adult-red-dragon`, `adult-silver-dragon`, `adult-white-dragon`, `awakened-tree`, `elephant`, `giant-ape`, `giant-constrictor-snake`, `giant-crocodile`, `giant-elk`, `giant-shark`, `hill-giant`, `killer-whale`, `mammoth`, `stone-giant`, `triceratops`. Five further directories contain only a `gargantuan/` bin and no `attach.json`: `content/art/monster_standins/srd/ancient-black-dragon/gargantuan/`, `content/art/monster_standins/srd/ancient-blue-dragon/gargantuan/`, `content/art/monster_standins/srd/ancient-green-dragon/gargantuan/`, `content/art/monster_standins/srd/ancient-red-dragon/gargantuan/`, and `content/art/monster_standins/srd/ancient-white-dragon/gargantuan/`.
 
 A stand-in of one of these bodies therefore does not load a per-monster attach table. The same test checks `content/art/monster_standins/srd/green-hag/medium/attach.json` is absent and that `srd51.monster.green_hag` at medium comes back unloaded.
 
@@ -64,7 +79,7 @@ The shared `se` and `ne` points are the same values. West negates x.
 | `hip_off` | (-6, 8) |
 | `neck` | (0, 2) |
 
-An unknown bin (`standin_canvas` width 0) returns this table immediately and does not read a file.
+A bin that is not an equipment bin returns this table immediately and does not read a file. `load_body_attach` (`game/vertical_slice/src/equip_visuals.cpp`) checks `is_equip_bin` (`game/presentation/src/equip_art.cpp`) first: that function is true only for `tiny`, `small`, `medium`, `large`, and `huge`. Gargantuan and any other name, including colossal, fail the check, even though `standin_canvas` (`game/presentation/src/standin.cpp`) now returns a non-zero canvas for `gargantuan`. Monster body stand-in art goes up to the `gargantuan` bin; equipment and gear art stop at `huge`.
 
 ## Items with authored sprites
 

@@ -221,8 +221,7 @@ AttachPoints attach_points(const BodyAttach& body, Facing facing) {
 
 BodyAttach load_body_attach(const std::filesystem::path& standin_root, std::string_view monster_id, std::string_view bin,
                             std::string_view visual_kind) {
-    const bool known = eng::presentation::standin_canvas(bin).w != 0;
-    if (!known) return shared_body_attach();
+    if (!eng::presentation::is_equip_bin(bin)) return shared_body_attach();
     const std::string bin_name(bin);
     if (visual_kind == "paperdoll") {
         if (auto body = read_attach_file(standin_root.parent_path() / "paperdoll" / bin_name / "attach.json")) return *body;

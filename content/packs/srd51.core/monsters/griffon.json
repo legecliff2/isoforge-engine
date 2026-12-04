@@ -47,7 +47,11 @@
     {
       "id": "keen_sight",
       "name": "Keen Sight",
-      "description": "The griffon has advantage on Wisdom (Perception) checks that rely on sight."
+      "description": "The griffon has advantage on Wisdom (Perception) checks that rely on sight.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": ["sight"]
+      }
     },
     {
       "id": "multiattack",

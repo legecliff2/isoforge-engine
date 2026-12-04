@@ -208,6 +208,13 @@ std::optional<std::string> compile_rider(const std::string& where, const Json& r
         return std::nullopt;
     }
     if (k == "bonus_attack") {   // Rampage: value = index into the owner's attacks, resolved from attack_id
+        for (auto it = r.begin(); it != r.end(); ++it)
+            if (it.key() != "kind" && it.key() != "attack_id" && it.key() != "when" && it.key() != "if_target_prone")
+                return where + ": bonus_attack: unknown key '" + it.key() + "'";
+        if (auto ip = r.find("if_target_prone"); ip != r.end()) {   // C-PG: hit-position grant, const true
+            if (!ip->is_boolean() || !ip->get<bool>()) return where + ": if_target_prone must be true";
+            e.if_target_prone = true;
+        }
         const std::string aid = r.contains("attack_id") && r["attack_id"].is_string() ? r["attack_id"].get<std::string>() : "";
         for (std::size_t i = 0; i < rc.attacks.size(); ++i)
             if (rc.attacks[i]->value("id", "") == aid && !aid.empty()) {
@@ -254,16 +261,22 @@ std::optional<std::string> compile_rider(const std::string& where, const Json& r
     }
     if (k == "forced_move") {   // 7.2zb Open Hand: a synthetic SpellDef: [Save (fixed DC) ->] ForcedMove push (forced-movement path)
         for (auto it = r.begin(); it != r.end(); ++it)
-            if (it.key() != "kind" && it.key() != "save" && it.key() != "mode" && it.key() != "feet" && it.key() != "when")
+            if (it.key() != "kind" && it.key() != "save" && it.key() != "mode" && it.key() != "feet" && it.key() != "when" &&
+                it.key() != "up_to" && it.key() != "then_prone")   // C-CHG §74: up_to / then_prone (minotaur Charge)
                 return where + ": forced_move: unknown key '" + it.key() + "'";
         if (r.value("mode", "") != "push") return where + ": forced_move: mode must be push";
         const int ft = geti(r, "feet");
         if (ft < 5 || ft > 60 || ft % 5 != 0) return where + ": forced_move: feet must be 5..60, a multiple of 5";
+        for (const char* b : {"up_to", "then_prone"})
+            if (auto bv = r.find(b); bv != r.end() && !bv->is_boolean()) return where + ": forced_move: " + b + " must be a boolean";
+        const bool then_prone = r.value("then_prone", false);
+        if (then_prone && !r.contains("save")) return where + ": forced_move: then_prone needs a save";
         rules5e::SpellDef d;
         d.content_id = rc.arch + "#forced_move." + std::to_string(rc.synth.size());
         d.id = rules5e::spell_id_of(d.content_id);
         d.level = 0; d.casting_time = rules5e::CastingTime::Action; d.is_spell = false; d.magical = false; d.targets = 1;
         rules5e::ForcedMoveSpec fm{}; fm.mode = 1; fm.feet = uint16_t(ft);
+        fm.up_to = r.value("up_to", false); fm.then_prone = then_prone;
         if (auto sv = r.find("save"); sv != r.end()) {
             const auto ab = sv->is_object() ? ability_of(sv->value("ability", "")) : std::nullopt;
             const int dc = sv->is_object() ? geti(*sv, "dc") : 0;
@@ -569,6 +582,24 @@ std::optional<std::string> add_trigger(const std::string& arch, const std::strin
     return std::nullopt;
 }
 
+// C-PG: a bonus_attack on a hit trigger requires if_target_prone. The key is refused everywhere else.
+// A bonus_attack on crit is refused. Rampage (reduce_to_zero / damage_dealt) stays without the key.
+std::optional<std::string> check_hit_bonus_attack(const std::string& where, rules5e::TriggerOn on, const Json& effects) {
+    if (!effects.is_array()) return std::nullopt;
+    const bool hit = on == rules5e::TriggerOn::Hit;
+    for (const Json& r : effects) {
+        if (!r.is_object()) continue;
+        const bool bonus = r.value("kind", "") == "bonus_attack";
+        const bool flag = r.contains("if_target_prone");
+        if (flag && !bonus) return where + ": if_target_prone is a bonus_attack key";
+        if (flag && !hit) return where + ": if_target_prone is a hit-trigger key";
+        if (bonus && on == rules5e::TriggerOn::Crit) return where + ": bonus_attack on a crit trigger is refused";
+        const bool flag_true = flag && r["if_target_prone"].is_boolean() && r["if_target_prone"].get<bool>();
+        if (bonus && hit && !flag_true) return where + ": bonus_attack on a hit trigger needs if_target_prone";
+    }
+    return std::nullopt;
+}
+
 // `effect` is an on_event effect object. Returns an error, or sets `unsupported` (listed, not compiled).
 std::optional<std::string> compile_on_event(const std::string& arch, const std::string& owner, const Json& effect, const Json& doc, const RiderCtx& rc,
                                             std::map<uint32_t, std::string>& ids, rules5e::Combatant& c, bool& unsupported,
@@ -665,6 +696,7 @@ std::optional<std::string> compile_on_event(const std::string& arch, const std::
     }
     auto ef = effect.find("effects");
     if (ef == effect.end() || !ef->is_array() || ef->empty()) return where + ": needs effects[]";
+    if (auto e = check_hit_bonus_attack(where, t.on, *ef)) return e;   // C-PG
     for (const Json& r : *ef) if (auto e = compile_rider(where, r, doc, rc, t.effects)) return e;
     if (usage_spend) t.effects.push_back(*usage_spend);
     if (t.pick_one)
@@ -3315,7 +3347,8 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             for (const Json& v : *tg) {
                 const std::string k = v.is_string() ? v.get<std::string>() : "";
                 const uint8_t b = k == "willing" ? rules5e::kTargetGateWilling : k == "grappled_by_self" ? rules5e::kTargetGateGrappledBySelf
-                                : k == "incapacitated" ? rules5e::kTargetGateIncapacitated : k == "restrained" ? rules5e::kTargetGateRestrained : 0;
+                                : k == "incapacitated" ? rules5e::kTargetGateIncapacitated : k == "restrained" ? rules5e::kTargetGateRestrained
+                                : k == "prone" ? rules5e::kTargetGateProne : 0;
                 if (b == 0) return a.id + ": action " + aid + ": target_requires_any: unknown gate '" + k + "'";
                 if (g & b) return a.id + ": action " + aid + ": target_requires_any: duplicate gate '" + k + "'";
                 g |= b;
@@ -3511,7 +3544,8 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             for (const Json& v : *tg) {
                 const std::string key = v.is_string() ? v.get<std::string>() : "";
                 const uint8_t b = key == "willing" ? rules5e::kTargetGateWilling : key == "grappled_by_self" ? rules5e::kTargetGateGrappledBySelf
-                                : key == "incapacitated" ? rules5e::kTargetGateIncapacitated : key == "restrained" ? rules5e::kTargetGateRestrained : 0;
+                                : key == "incapacitated" ? rules5e::kTargetGateIncapacitated : key == "restrained" ? rules5e::kTargetGateRestrained
+                                : key == "prone" ? rules5e::kTargetGateProne : 0;
                 if (b == 0) return a.id + ": action " + aid + ": target_requires_any: unknown gate '" + key + "'";
                 if (g & b) return a.id + ": action " + aid + ": target_requires_any: duplicate gate '" + key + "'";
                 g |= b;
@@ -3644,6 +3678,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             auto oh = act.find("on_hit");
             if (oh == act.end()) continue;
             if (!oh->is_array()) return a.id + ": bad on_hit";
+            if (auto e = check_hit_bonus_attack(a.id + ": " + act.value("id", "?") + " on_hit", rules5e::TriggerOn::Hit, *oh)) return *e;
             for (std::size_t ri = 0; ri < oh->size(); ++ri) {
                 if ((*oh)[ri].is_object() && (*oh)[ri].value("kind", "") == "grapple") {   // R-G8: sim applies it on the hit
                     const Json& g = (*oh)[ri];

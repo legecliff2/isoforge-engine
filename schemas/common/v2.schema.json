@@ -586,7 +586,8 @@
             "owner_creature_type",
             "subject_hostile",
             "target_below_max_hp",
-            "attack_from_feature"
+            "attack_from_feature",
+            "charged_straight"
           ]
         },
         "is": {
@@ -795,6 +796,30 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "charged_straight"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "ft"
+            ],
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "ft"
+              ]
+            }
+          },
+          "description": "C-CHG (CONTENT_CONVENTIONS §74): the hit is the turn body's own attack after a straight final stretch toward the creature hit of at least ft feet (S2). Authored beside moved_at_least_ft with the same ft."
         },
         {
           "if": {
@@ -1076,6 +1101,10 @@
         "attack_id": {
           "$ref": "../common/v1.schema.json#/$defs/local_id"
         },
+        "if_target_prone": {
+          "const": true,
+          "description": "C-PG (CONTENT_CONVENTIONS §75): bonus_attack on a hit trigger only. The grant is bound to the creature just hit, and the bonus attack is refused unless that creature is prone when it is declared."
+        },
         "area": {
           "$ref": "#/$defs/area"
         },
@@ -1228,6 +1257,16 @@
           "maximum": 60,
           "multipleOf": 5,
           "description": "7.2zb forced_move: distance in feet."
+        },
+        "up_to": {
+          "type": "boolean",
+          "default": false,
+          "description": "C-CHG forced_move: feet is a maximum (spell@1 ForcedMoveSpec.up_to). The push still walks the full feet to the last free tile; ActionRequest::forced_feet is CastSpell only (CONTENT_CONVENTIONS §74)."
+        },
+        "then_prone": {
+          "type": "boolean",
+          "default": false,
+          "description": "C-CHG forced_move: on a failed save, after the push (and any fall) has resolved, the creature is knocked prone where it ends, untimed, even after a 0 ft push. Requires save."
         },
         "modifier": {
           "$ref": "#/$defs/modifier",
@@ -1419,7 +1458,8 @@
               "enum": [
                 "kind",
                 "attack_id",
-                "when"
+                "when",
+                "if_target_prone"
               ]
             }
           }
@@ -1557,7 +1597,24 @@
                 "save",
                 "mode",
                 "feet",
-                "when"
+                "when",
+                "up_to",
+                "then_prone"
+              ]
+            },
+            "if": {
+              "required": [
+                "then_prone"
+              ],
+              "properties": {
+                "then_prone": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "save"
               ]
             }
           },
