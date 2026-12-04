@@ -123,6 +123,11 @@ DEVIATIONS = {
     "green-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index green-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be tags Poison Breath success_type none; the SRD 5.1 sentence (and the a6212be desc) says 'or half as much damage on a successful one', so on_success is half (the print wins, as adult red Fire Breath). a6212be names the action Poison Breath and carries Recharge 5-6 in usage (as black dragon wyrmling). Amphibious is description-only (as black dragon wyrmling). Poison Breath is not an attack row.",
     "red-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index red-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be names the action Fire Breath and carries Recharge 5-6 in usage; authored the same way (as black dragon wyrmling). Fire Breath is not an attack row.",
     "half-red-dragon-veteran": "The fixture row was absent. Appended at authoring from 5e-database a6212be index half-red-dragon-veteran (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Longsword (both grips) and Shortsword print +5 and Heavy Crossbow prints +3 (the table agrees); the derivation at CR 5 (PB +3) gives +6, +6 and +4. Carried as attack_bonus overrides with reasons (printed value wins, as black bear, ghoul and mule). Athletics +5 and Perception +2 are the SRD 5.1 print; a6212be lists no skill proficiencies at all. Neither total is mod + PB (+6, +3) or expertise (+9, +6); validate_packs.PRINTED_SKILL_TOTALS allowlists both (as priest Religion and night hag). passive Perception 12 = 10 + 2. a6212be names the action Fire Breath and carries Recharge 5-6 in usage (as black dragon wyrmling). Multiattack and Fire Breath are not attack rows.",
+    "brass-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index brass-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. xp: the table lists 100 XP; SRD 5.1 prints Challenge 1 (200 XP), and the SRD is authoritative (CR 1 = 200 XP, as riding-horse). a6212be nests Fire Breath and Sleep Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (name without the wrapper, usage recharge min 5, on_success half; a6212be success_type half agrees) and Sleep Breath as description-only (CONTENT_CONVENTIONS 29: shared recharge is not two actions, as young brass). SRD and a6212be print 'an 20-foot line'; the authored sentence keeps that wording. Fire Breath and Sleep Breath are not attack rows.",
+    "copper-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index copper-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Acid Breath and Slowing Breath under one Breath Weapons action. Authored Acid Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Slowing Breath as description-only (CONTENT_CONVENTIONS 29, as young copper). SRD and a6212be print 'an 20-foot line'; the authored sentence keeps that wording. Acid Breath and Slowing Breath are not attack rows.",
+    "bronze-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index bronze-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Lightning Breath and Repulsion Breath under one Breath Weapons action. Authored Lightning Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Repulsion Breath as description-only (CONTENT_CONVENTIONS 29, as adult bronze). Amphibious is description-only (as black dragon wyrmling). Lightning Breath and Repulsion Breath are not attack rows.",
+    "silver-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index silver-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Cold Breath and Paralyzing Breath under one Breath Weapons action. Authored Cold Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Paralyzing Breath as description-only (CONTENT_CONVENTIONS 29, as adult silver). Cold Breath and Paralyzing Breath are not attack rows.",
+    "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as adult gold). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
@@ -168,7 +173,9 @@ class MonsterTable(unittest.TestCase):
                     self.assertEqual(d["hit_points"], {"average": t["hp"], "formula": t["hp_roll"]})
                 if idx == "deep-gnome":
                     self.assertEqual(t["xp"], 50)   # the pinned mirror value stays verbatim (DEVIATIONS)
-                self.assertEqual(d["challenge"]["xp"], 100 if idx == "deep-gnome" else 50 if idx == "riding-horse" else t["xp"])
+                if idx == "brass-dragon-wyrmling":
+                    self.assertEqual(t["xp"], 100)   # a6212be lists 100 XP; SRD 5.1 prints 200 (DEVIATIONS)
+                self.assertEqual(d["challenge"]["xp"], 200 if idx == "brass-dragon-wyrmling" else 100 if idx == "deep-gnome" else 50 if idx == "riding-horse" else t["xp"])
                 rating = d["challenge"]["rating"]
                 self.assertEqual(CR[rating] if rating in CR else int(rating), t["cr"])
                 if idx == "giant-wasp":
@@ -3167,6 +3174,130 @@ class MonsterTable(unittest.TestCase):
         validator = (ROOT / "tools/validate/validate_packs.py").read_text(encoding="utf-8")
         self.assertIn('("srd51.monster.half_red_dragon_veteran", "athletics"): 5,', validator)
         self.assertIn('("srd51.monster.half_red_dragon_veteran", "perception"): 2,', validator)
+
+        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+            self.assertNotIn(idx, TABLE)
+            self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
+
+    def test_wy2_metallic_wyrmlings(self):
+        # Wave-1 batch WY2: brass, copper, bronze, silver and gold dragon wyrmlings,
+        # monster@5 with derive. No new Deferred rows. Count headings stay at main's 231/4.
+        # The damage breath is the mechanical save_effect. The second breath of the shared
+        # recharge stays description-only (CONTENT_CONVENTIONS 29, as young brass / young copper
+        # and the adult metallics). Bronze and gold Amphibious is description-only (black wyrmling).
+        # None of the five SRD blocks prints Keen Hearing, Keen Sight, or Keen Smell.
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        note = (
+            "Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions "
+            "(CONTENT_CONVENTIONS 29)."
+        )
+        wyrmlings = {
+            # idx: (alignment, AC, natural base, HP, formula, speed, abilities, saves, skills, immunity, CR, XP,
+            #       bite to-hit, bite dice, breath id, breath name, save, area, breath dice,
+            #       second id, second sentence fragment, amphibious)
+            "brass-dragon-wyrmling": ("chaotic good", 16, 16, 16, "3d8+3", {"walk": 30, "burrow": 15, "fly": 60},
+                                      (15, 10, 13, 10, 11, 13), {"dex": 2, "con": 3, "wis": 2, "cha": 3},
+                                      {"perception": 4, "stealth": 2}, "fire", "1", 200, 4, "1d10+2",
+                                      "fire_breath", "Fire Breath", {"ability": "dex", "dc": 11},
+                                      {"shape": "line", "size_ft": 20, "width_ft": 5}, "4d6",
+                                      "sleep_breath", "fall unconscious for 1 minute", False),
+            "copper-dragon-wyrmling": ("chaotic good", 16, 15, 22, "4d8+4", {"walk": 30, "climb": 30, "fly": 60},
+                                       (15, 12, 13, 14, 11, 13), {"dex": 3, "con": 3, "wis": 2, "cha": 3},
+                                       {"perception": 4, "stealth": 3}, "acid", "1", 200, 4, "1d10+2",
+                                       "acid_breath", "Acid Breath", {"ability": "dex", "dc": 11},
+                                       {"shape": "line", "size_ft": 20, "width_ft": 5}, "4d8",
+                                       "slowing_breath", "its speed is halved", False),
+            "bronze-dragon-wyrmling": ("lawful good", 17, 17, 32, "5d8+10", {"walk": 30, "fly": 60, "swim": 30},
+                                       (17, 10, 15, 12, 11, 15), {"dex": 2, "con": 4, "wis": 2, "cha": 4},
+                                       {"perception": 4, "stealth": 2}, "lightning", "2", 450, 5, "1d10+3",
+                                       "lightning_breath", "Lightning Breath", {"ability": "dex", "dc": 12},
+                                       {"shape": "line", "size_ft": 40, "width_ft": 5}, "3d10",
+                                       "repulsion_breath", "pushed 30 feet away from the dragon", True),
+            "silver-dragon-wyrmling": ("lawful good", 17, 17, 45, "6d8+18", {"walk": 30, "fly": 60},
+                                       (19, 10, 17, 12, 11, 15), {"dex": 2, "con": 5, "wis": 2, "cha": 4},
+                                       {"perception": 4, "stealth": 2}, "cold", "2", 450, 6, "1d10+4",
+                                       "cold_breath", "Cold Breath", {"ability": "con", "dc": 13},
+                                       {"shape": "cone", "size_ft": 15}, "4d8",
+                                       "paralyzing_breath", "be paralyzed for 1 minute", False),
+            "gold-dragon-wyrmling": ("lawful good", 17, 15, 60, "8d8+24", {"walk": 30, "fly": 60, "swim": 30},
+                                     (19, 14, 17, 14, 11, 16), {"dex": 4, "con": 5, "wis": 2, "cha": 5},
+                                     {"perception": 4, "stealth": 4}, "fire", "3", 700, 6, "1d10+4",
+                                     "fire_breath", "Fire Breath", {"ability": "dex", "dc": 13},
+                                     {"shape": "cone", "size_ft": 15}, "4d10",
+                                     "weakening_breath", "disadvantage on Strength-based attack rolls", True),
+        }
+        for idx, (align, ac, base, hp, roll, speed, ab, saves, skills, imm, cr, xp,
+                  th, bite_dice, bid, bname, save, area, bdice, sid, fragment, amph) in wyrmlings.items():
+            with self.subTest(monster=idx):
+                d = load(idx)
+                self.assertEqual((d["$schema"], d["derive"]), ("monster@5", True))
+                self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), ("medium", "dragon", align, 0))
+                self.assertNotIn("tags", d)
+                self.assertNotIn("equipment", d)
+                self.assertEqual(d["armor_class"], {"value": ac, "note": "natural armor"})
+                self.assertEqual(d["natural_armor"], {"base": base, "dex": True})
+                self.assertEqual(d["hit_points"], {"average": hp, "formula": roll})
+                self.assertEqual(d["speed"], speed)
+                self.assertEqual(tuple(d["abilities"][k] for k in ("str", "dex", "con", "int", "wis", "cha")), ab)
+                self.assertEqual(d["saving_throws"], saves)
+                self.assertEqual(d["skills"], skills)
+                self.assertEqual(d["damage_immunities"], [imm])
+                self.assertNotIn("damage_resistances", d)
+                self.assertNotIn("condition_immunities", d)
+                self.assertEqual(d["senses"], {"blindsight": 10, "darkvision": 60, "passive_perception": 14})
+                self.assertNotIn("keen_senses", d)
+                self.assertFalse(any(t.get("effect", {}).get("kind") == "keen_senses" for t in d.get("traits", [])))
+                self.assertEqual(d["languages"], ["Draconic"])
+                self.assertEqual(d["challenge"], {"rating": cr, "xp": xp})
+                self.assertEqual(d["proficiency_bonus"], 2)
+                self.assertEqual([a["id"] for a in d["actions"]], ["bite", bid, sid])
+                bite = act(idx, "bite")
+                self.assertEqual(bite["natural"], {"dice": "1d10", "ability": "str"})
+                self.assertNotIn("attack_bonus", bite)
+                self.assertEqual((bite["kind"], bite["to_hit"], bite["reach"], bite["targets"], bite["damage"]),
+                                 ("melee_weapon_attack", th, 5, 1, [{"dice": bite_dice, "type": "piercing"}]))
+                self.assertEqual(len(bite["damage"]), 1)
+                breath = act(idx, bid)
+                self.assertEqual(breath["name"], bname)
+                self.assertEqual(breath["kind"], "save_effect")
+                self.assertEqual(breath["save"], save)
+                self.assertEqual(breath["origin"], "self")
+                self.assertEqual(breath["area"], area)
+                self.assertEqual(breath["damage"], [{"dice": bdice, "type": imm}])
+                self.assertEqual((breath["on_success"], breath["usage"]), ("half", {"kind": "recharge", "min": 5}))
+                self.assertNotIn("apply", breath)
+                self.assertIn("half as much damage on a successful one", breath["description"])
+                self.assertNotIn("(Recharge", breath["name"])
+                second = act(idx, sid)
+                self.assertEqual(second["kind"], "special")
+                self.assertEqual(set(second), {"id", "name", "kind", "description"})
+                self.assertIn(fragment, second["description"])
+                self.assertIn(note, second["description"])
+                self.assertNotIn("effect", second)
+                self.assertNotIn("usage", second)
+                self.assertNotIn("save", second)
+                self.assertNotIn("area", second)
+                self.assertNotIn("apply", second)
+                self.assertEqual(sum(1 for a in d["actions"] if a.get("usage", {}).get("kind") == "recharge"), 1)
+                self.assertEqual([a["name"] for a in TABLE[idx]["attacks"]], ["Bite"])
+                if amph:
+                    self.assertEqual(d["traits"], [{
+                        "id": "amphibious", "name": "Amphibious",
+                        "description": "The dragon can breathe air and water.",
+                    }])
+                else:
+                    self.assertNotIn("traits", d)
+        # Printed "an 20-foot line" is kept (PDF and a6212be agree). Not the adult-brass "a 60-foot" normalization.
+        for idx, bid in (("brass-dragon-wyrmling", "fire_breath"), ("copper-dragon-wyrmling", "acid_breath")):
+            desc = act(idx, bid)["description"]
+            self.assertIn("an 20-foot line", desc)
+            self.assertNotIn("a 20-foot line", desc)
+        # a6212be lists 100 XP. SRD 5.1 prints Challenge 1 (200 XP).
+        self.assertEqual(TABLE["brass-dragon-wyrmling"]["xp"], 100)
+        self.assertEqual(load("brass-dragon-wyrmling")["challenge"]["xp"], 200)
 
         for idx in ("mage", "unicorn", "mimic", "doppelganger"):
             self.assertNotIn(idx, TABLE)
