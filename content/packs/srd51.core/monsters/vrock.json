@@ -159,30 +159,9 @@
     },
     {
       "id": "stunning_screech",
-      "name": "Stunning Screech",
-      "kind": "area_effect",
-      "description": "The vrock emits a horrific screech. Each creature within 20 feet of it that can hear it and that isn't a demon must succeed on a DC 14 Constitution saving throw or be stunned until the end of the vrock's next turn. (area_effect: self-origin sphere radius 20, Constitution DC 14, stunned until_end_of_caster_next_turn, usage per_day 1. The printed name is Stunning Screech (1/Day); the suffix is the usage, as Lightning Strike. 'can hear' is not gated. 'isn't a demon' is not gated: not_creature_type is a rider predicate, demon is not a creature type, and area_effect rejects that key. exclude_creature_types is save_effect only and would skip every fiend. See docs/SRD_MONSTERS_DEFERRED.md.)",
-      "save": {
-        "ability": "con",
-        "dc": 14
-      },
-      "origin": "self",
-      "area": {
-        "shape": "sphere",
-        "size_ft": 20
-      },
-      "apply": [
-        {
-          "condition": "stunned",
-          "duration": {
-            "kind": "until_end_of_caster_next_turn"
-          }
-        }
-      ],
-      "usage": {
-        "kind": "per_day",
-        "uses": 1
-      }
+      "name": "Stunning Screech (1/Day)",
+      "kind": "special",
+      "description": "The vrock emits a horrific screech. Each creature within 20 feet of it that can hear it and that isn't a demon must succeed on a DC 14 Constitution saving throw or be stunned until the end of the vrock's next turn. (Descriptive only: an ungated screech would stun other demons and ignore the can-hear condition. No area_effect and no usage. See docs/SRD_MONSTERS_DEFERRED.md.)"
     }
   ]
 }
