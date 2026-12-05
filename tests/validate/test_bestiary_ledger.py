@@ -7,7 +7,7 @@ content_validate_* files; this PR does not register a ctest name):
   python3 tools/validate/run_unittest_file.py tests/validate/test_bestiary_ledger.py
 
 ledger.py and validate_bridge.py must not import Tk. Counts are pinned to the
-ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran), the five L3 ancient chromatic dragons, the GI batch (frost giant, fire giant, cloud giant, storm giant, and treant), the five WY2 metallic dragon wyrmlings (brass, copper, bronze, silver, and gold), the five L4 ancient metallic dragons (ancient brass, ancient copper, ancient bronze, ancient silver, and ancient gold), and the GL batch (flesh golem, clay golem, stone golem, iron golem, and flying sword): 256 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, the half-red dragon veteran, the five ancient chromatic dragons, the base veteran, cloud giant, storm giant, and treant, the five WY2 metallic dragon wyrmlings, the five L4 ancient metallic dragons, and the five GL monsters are honest partials. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
+ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran), the five L3 ancient chromatic dragons, the GI batch (frost giant, fire giant, cloud giant, storm giant, and treant), the five WY2 metallic dragon wyrmlings (brass, copper, bronze, silver, and gold), the five L4 ancient metallic dragons (ancient brass, ancient copper, ancient bronze, ancient silver, and ancient gold), the GL batch (flesh golem, clay golem, stone golem, iron golem, and flying sword), and the L5 tarrasque: 257 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, the half-red dragon veteran, the five ancient chromatic dragons, the base veteran, cloud giant, storm giant, and treant, the five WY2 metallic dragon wyrmlings, the five L4 ancient metallic dragons, the five GL monsters, and the L5 tarrasque are honest partials. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
 """
 from __future__ import annotations
 
@@ -88,13 +88,13 @@ class LedgerTests(unittest.TestCase):
         for name in ("ledger.py", "validate_bridge.py"):
             self.assertEqual(_imports_tk(EDITOR / name), [], name)
 
-    def test_counts_match_headings_256_and_4(self):
+    def test_counts_match_headings_257_and_4(self):
         book = self.book
-        self.assertEqual(book.authored_expected, 256)
-        self.assertEqual(len(book.authored), 256)
+        self.assertEqual(book.authored_expected, 257)
+        self.assertEqual(len(book.authored), 257)
         self.assertEqual(book.parked_expected, 4)
         self.assertEqual(len(book.parked), 4)
-        self.assertEqual(len(book.partial), 122)   # 117 after cloud giant, storm giant, and treant, the five WY2 metallic dragon wyrmlings, and the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword)
+        self.assertEqual(len(book.partial), 123)   # 117 after cloud giant, storm giant, and treant, the five WY2 metallic dragon wyrmlings, and the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque
         self.assertEqual(book.count_errors(), ())
         partial_ids = {row.monster_id for row in book.partial}
         for mid in ("srd51.monster.panther", "srd51.monster.tiger", "srd51.monster.saber_toothed_tiger",
@@ -114,7 +114,8 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.ancient_bronze_dragon", "srd51.monster.ancient_silver_dragon",
                     "srd51.monster.ancient_gold_dragon",
                     "srd51.monster.flesh_golem", "srd51.monster.clay_golem", "srd51.monster.stone_golem",
-                    "srd51.monster.iron_golem", "srd51.monster.flying_sword"):
+                    "srd51.monster.iron_golem", "srd51.monster.flying_sword",
+                    "srd51.monster.tarrasque"):
             self.assertIn(mid, partial_ids)
 
     def test_partial_is_subset_of_authored(self):
