@@ -96,7 +96,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack",
-      "description": "The nalfeshnee uses Horror Nimbus if it can. It then makes three attacks: one with its bite and two with its claws. (lead_action horror_nimbus, CONTENT_CONVENTIONS §61.)",
+      "description": "The nalfeshnee uses Horror Nimbus if it can. It then makes three attacks: one with its bite and two with its claws. (lead_action horror_nimbus, CONTENT_CONVENTIONS §61. The print is mandatory when Horror Nimbus is available. The engine treats Horror Nimbus as an optional lead action, so a controller may skip it while it's available.)",
       "effect": {
         "kind": "multiattack",
         "options": [
