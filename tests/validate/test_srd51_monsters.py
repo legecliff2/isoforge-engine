@@ -166,11 +166,15 @@ DEVIATIONS = {
     "stone-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slow: SRD 5.1 prints 'Slow (Recharge 5–6)'; a6212be names it 'Slow' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
     "iron-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slam and Sword: a6212be and SRD 5.1 both print +13; Str 24 (+7) and PB 5 derive +12, so the printed value is an attack_bonus override on both. Poison Breath: SRD 5.1 prints 'Poison Breath (Recharge 6)'; the authored name has no recharge suffix and the recharge is usage {recharge, min 6} (wyrmling convention).",
     "flying-sword": "Condition immunities: a6212be lists blinded twice and omits deafened. SRD 5.1 prints blinded, charmed, deafened, frightened, paralyzed, petrified, poisoned; the content follows the SRD line (shambling mound).",
+    "deva": "The fixture row was absent. Appended at authoring (CE) from 5e-database a6212be index deva (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Qualified resistance: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait resistances.nonmagical (as grick); damage_resistances lists radiant only.",
+    "planetar": "The fixture row was absent. Appended at authoring (CE) from 5e-database a6212be index planetar (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Qualified resistance: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait resistances.nonmagical (as grick); damage_resistances lists radiant only.",
+    "djinni": "The fixture row was absent. Appended at authoring (CE) from 5e-database a6212be index djinni (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Scimitar: a6212be stores the extra 1d6 as a choose-one damage entry (lightning or thunder) with no fixed damage_dice, so the reduced row pins the fixed 2d6+5 slashing entry only. The content authors 2d6 + 5 slashing; the 1d6 lightning-or-thunder (djinni's choice) is description only.",
+    "efreeti": "The fixture row was absent. Appended at authoring (CE) from 5e-database a6212be index efreeti (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Elemental Demise: a6212be says 'equipment the djinni was wearing or carrying'; SRD 5.1 p.310 prints 'the efreeti'. Innate Spellcasting: a6212be writes 'innate spell casting ability'; SRD 5.1 prints 'innate spellcasting ability'. The descriptions use the PDF wording. Hurl Flame is a ranged spell attack with one range, so range is 120/120 (barbed devil).",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
 
-QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes")
+QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes", "deva", "planetar")
 QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem", "tarrasque")
 
 
@@ -337,6 +341,9 @@ class MonsterTable(unittest.TestCase):
                         if (idx, a["id"]) == ("barbed-devil", "hurl_flame"):
                             # SRD spell attack: one range. The loader allows long == normal (no long-range band).
                             self.assertEqual((n, lng), (150, 150))
+                        elif (idx, a["id"]) == ("efreeti", "hurl_flame"):
+                            # SRD spell attack: one range, the barbed devil shape (range 120 ft.).
+                            self.assertEqual((n, lng), (120, 120))
                         else:
                             self.assertLess(n, lng)
 
@@ -6169,6 +6176,135 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((ls["kind"], ls["natural"], ls["to_hit"], ls["reach"], ls["damage"], "weapon" in ls),
                          ("melee_weapon_attack", {"dice": "1d8", "ability": "str"}, 3, 5, [{"dice": "1d8+1", "type": "slashing"}], False))
         self.assertEqual([x["id"] for x in fs["actions"]], ["longsword"])
+
+    def test_ce_celestials_and_genies(self):
+        # Wave batch CE (MCI#3): deva, planetar, djinni and efreeti at monster@5, derive true.
+        # Existing mechanisms only where they match SRD 5.1 exactly: the qualified resistance, magic_weapons (Angelic Weapons,
+        # erinyes shape), Magic Resistance save_advantage, and the barbed devil Hurl Flame shape. Healing Touch is description
+        # only: CONTENT_CONVENTIONS §56 fixes the unicorn's 2d8 + 2 and 3/Day. Counts change only in the count commit.
+
+        def tr(d):
+            return {t["id"]: t for t in d["traits"]}
+
+        def acts(d):
+            return {a["id"]: a for a in d["actions"]}
+
+        def opts(d):
+            return {o["id"]: o["attacks"] for t in d["traits"] if t.get("effect", {}).get("kind") == "multiattack"
+                    for o in t["effect"]["options"]}
+
+        rows = {
+            # idx: (size, type, alignment, ac, natural base, hp, speed, abilities, saves, skills, senses, languages, cr, xp, pb)
+            "deva": ("medium", "celestial", "lawful good", 17, 13, (136, "16d8+64"), {"walk": 30, "fly": 90}, (18, 18, 18, 17, 20, 20),
+                     {"wis": 9, "cha": 9}, {"insight": 9, "perception": 9}, {"darkvision": 120, "passive_perception": 19},
+                     ["all", "telepathy 120 ft."], "10", 5900, 4),
+            "planetar": ("large", "celestial", "lawful good", 19, 14, (200, "16d10+112"), {"walk": 40, "fly": 120}, (24, 20, 24, 19, 22, 25),
+                         {"con": 12, "wis": 11, "cha": 12}, {"perception": 11}, {"truesight": 120, "passive_perception": 21},
+                         ["all", "telepathy 120 ft."], "16", 15000, 5),
+            "djinni": ("large", "elemental", "chaotic good", 17, 15, (161, "14d10+84"), {"walk": 30, "fly": 90}, (21, 15, 22, 15, 16, 20),
+                       {"dex": 6, "wis": 7, "cha": 9}, None, {"darkvision": 120, "passive_perception": 13}, ["Auran"], "11", 7200, 4),
+            "efreeti": ("large", "elemental", "lawful evil", 17, 16, (200, "16d10+112"), {"walk": 40, "fly": 60}, (22, 12, 24, 16, 15, 16),
+                        {"int": 7, "wis": 6, "cha": 7}, None, {"darkvision": 120, "passive_perception": 12}, ["Ignan"], "11", 7200, 4),
+        }
+        for idx, (size, typ, al, ac, nat, hp, speed, ab, saves, skills, senses, lang, cr, xp, pb) in rows.items():
+            with self.subTest(monster=idx):
+                d = load(idx)
+                self.assertEqual((d["$schema"], d["derive"], d["id"]), ("monster@5", True, "srd51.monster." + idx))
+                self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), (size, typ, al, 2))
+                self.assertNotIn("tags", d)   # no shapechanger tag (Z3), no subtype
+                self.assertEqual(d["armor_class"], {"value": ac, "note": "natural armor"})
+                self.assertEqual(d["natural_armor"], {"base": nat, "dex": True})
+                self.assertEqual(nat + (ab[1] - 10) // 2, ac)
+                self.assertEqual(d["hit_points"], {"average": hp[0], "formula": hp[1]})
+                self.assertEqual(d["speed"], speed)
+                self.assertEqual([d["abilities"][k] for k in ("str", "dex", "con", "int", "wis", "cha")], list(ab))
+                self.assertEqual(d["saving_throws"], saves)
+                self.assertEqual(d.get("skills"), skills)
+                self.assertEqual((d["senses"], d["languages"]), (senses, lang))
+                self.assertEqual((d["challenge"], d["proficiency_bonus"]), ({"rating": cr, "xp": xp}, pb))
+                self.assertEqual(d.get("weapon_dice_multiplier"), None if size == "medium" else 2)
+                self.assertNotIn("spellcasting", d)   # Z2: innate lists are description only
+                self.assertNotIn("forms", d)
+                self.assertNotIn("legendary_actions", d)
+                t = tr(d)
+                self.assertNotIn("effect", t["innate_spellcasting"])
+                self.assertIn("Z2", t["innate_spellcasting"]["description"])
+                for a in d["actions"]:
+                    self.assertNotIn(a["kind"], ("healing_touch", "whirlwind"), a["id"])
+                    if a["kind"] == "special":
+                        self.assertNotIn("usage", a)
+                        self.assertTrue("Descriptive only" in a["description"] or "description only" in a["description"], a["id"])
+
+        for idx, who, extra, wpn in (("deva", "deva", "4d8", "mace"), ("planetar", "planetar", "5d8", "greatsword")):
+            with self.subTest(monster=idx):
+                d, t = load(idx), tr(load(idx))
+                self.assertEqual(d["damage_resistances"], ["radiant"])
+                self.assertEqual(d["condition_immunities"], ["charmed", "exhaustion", "frightened"])
+                self.assertNotIn("damage_immunities", d)
+                self.assertEqual(t["damage_resistances_nonmagical"]["effect"],
+                                 {"kind": "damage_mitigation", "resistances": {"nonmagical": ["bludgeoning", "piercing", "slashing"]}})
+                self.assertIn("nonmagical attacks.", t["damage_resistances_nonmagical"]["description"])
+                self.assertEqual(t["angelic_weapons"]["effect"], {"kind": "magic_weapons"})
+                self.assertTrue(t["angelic_weapons"]["description"].startswith(
+                    f"The {who}'s weapon attacks are magical. When the {who} hits with any weapon, the weapon deals an extra {extra} radiant damage (included in the attack)."))
+                self.assertEqual(t["magic_resistance"]["effect"], {"kind": "save_advantage", "magical": True})
+                self.assertEqual(opts(d), {f"{wpn}_x2": [wpn, wpn]})
+                self.assertEqual(acts(d)[wpn]["damage"][1], {"dice": extra, "type": "radiant"})
+                ht = acts(d)["healing_touch"]
+                self.assertEqual(ht["kind"], "special")
+                self.assertIn("§56", ht["description"])
+                self.assertIn("is freed from any curse, disease, poison, blindness, or deafness.", ht["description"])
+        deva, plan = load("deva"), load("planetar")
+        self.assertEqual([x["id"] for x in deva["actions"]], ["mace", "healing_touch", "change_shape"])
+        self.assertEqual([x["id"] for x in plan["actions"]], ["greatsword", "healing_touch"])
+        self.assertEqual([x["id"] for x in deva["traits"]],
+                         ["damage_resistances_nonmagical", "angelic_weapons", "innate_spellcasting", "magic_resistance", "multiattack"])
+        self.assertEqual([x["id"] for x in plan["traits"]],
+                         ["damage_resistances_nonmagical", "angelic_weapons", "divine_awareness", "innate_spellcasting", "magic_resistance", "multiattack"])
+        self.assertNotIn("effect", tr(plan)["divine_awareness"])
+        self.assertEqual((acts(deva)["healing_touch"]["name"], acts(plan)["healing_touch"]["name"]), ("Healing Touch (3/Day)", "Healing Touch (4/Day)"))
+        self.assertIn("20 (4d8 + 2)", acts(deva)["healing_touch"]["description"])
+        self.assertIn("30 (6d8 + 3)", acts(plan)["healing_touch"]["description"])
+        mace = acts(deva)["mace"]
+        self.assertEqual((mace["weapon"], mace["ability"], mace["to_hit"], mace["reach"], mace["damage"]),
+                         ("srd51.item.mace", "str", 8, 5, [{"dice": "1d6+4", "type": "bludgeoning"}, {"dice": "4d8", "type": "radiant"}]))
+        gs = acts(plan)["greatsword"]
+        self.assertEqual((gs["weapon"], gs["use"], gs["to_hit"], gs["damage"]),
+                         ("srd51.item.greatsword", "two_hands", 12, [{"dice": "4d6+7", "type": "slashing"}, {"dice": "5d8", "type": "radiant"}]))
+        cs = acts(deva)["change_shape"]
+        self.assertEqual(cs["kind"], "special")
+        self.assertIn("Z3", cs["description"])
+        self.assertIn("pool stays 42", cs["description"])
+
+        dj, ef = load("djinni"), load("efreeti")
+        self.assertEqual((dj["damage_immunities"], ef["damage_immunities"]), (["lightning", "thunder"], ["fire"]))
+        for d in (dj, ef):
+            self.assertNotIn("damage_resistances", d)
+            self.assertNotIn("condition_immunities", d)
+            self.assertNotIn("effect", tr(d)["elemental_demise"])
+            self.assertFalse(any(t.get("effect", {}).get("kind") in ("magic_weapons", "save_advantage") for t in d["traits"]))
+        self.assertIn("the efreeti was wearing or carrying", tr(ef)["elemental_demise"]["description"])   # a6212be: "the djinni" (DEVIATIONS)
+        self.assertIn("innate spellcasting ability", tr(ef)["innate_spellcasting"]["description"])
+        self.assertEqual([x["id"] for x in dj["traits"]], ["elemental_demise", "innate_spellcasting", "multiattack"])
+        self.assertEqual([x["id"] for x in ef["traits"]], ["elemental_demise", "innate_spellcasting", "multiattack"])
+        self.assertEqual(opts(dj), {"scimitar_x3": ["scimitar"] * 3})
+        self.assertEqual(opts(ef), {"scimitar_x2": ["scimitar"] * 2, "hurl_flame_x2": ["hurl_flame"] * 2})
+        self.assertEqual([x["id"] for x in dj["actions"]], ["scimitar", "create_whirlwind"])
+        self.assertEqual([x["id"] for x in ef["actions"]], ["scimitar", "hurl_flame"])
+        ds = acts(dj)["scimitar"]
+        self.assertEqual((ds["weapon"], ds["to_hit"], ds["damage"]), ("srd51.item.scimitar", 9, [{"dice": "2d6+5", "type": "slashing"}]))
+        self.assertIn("lightning or thunder damage (djinni's choice)", ds["description"])   # the 1d6 choice is description only
+        self.assertEqual(acts(dj)["create_whirlwind"]["kind"], "special")
+        es = acts(ef)["scimitar"]
+        self.assertEqual((es["weapon"], es["to_hit"], es["damage"]),
+                         ("srd51.item.scimitar", 10, [{"dice": "2d6+6", "type": "slashing"}, {"dice": "2d6", "type": "fire"}]))
+        hf = acts(ef)["hurl_flame"]
+        self.assertEqual((hf["kind"], hf["natural"], hf["ability"], hf["attack_bonus"]["value"], hf["to_hit"], hf["range"], hf["targets"], hf["damage"]),
+                         ("ranged_weapon_attack", {"dice": "5d6", "ability": "dex", "damage_ability": "none"}, "none", 7, 7, [120, 120], 1,
+                          [{"dice": "5d6", "type": "fire"}]))
+        self.assertTrue(hf["description"].startswith("Ranged Spell Attack: +7 to hit, range 120 ft., one target. Hit: 17 (5d6) fire damage."))
+        bd = acts(load("barbed-devil"))["hurl_flame"]
+        self.assertEqual({k for k in bd} - {"damage", "description"}, {k for k in hf} - {"damage", "description"})   # barbed devil spell-attack shape
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))

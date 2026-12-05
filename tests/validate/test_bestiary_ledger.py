@@ -115,7 +115,8 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.ancient_gold_dragon",
                     "srd51.monster.flesh_golem", "srd51.monster.clay_golem", "srd51.monster.stone_golem",
                     "srd51.monster.iron_golem", "srd51.monster.flying_sword",
-                    "srd51.monster.tarrasque"):
+                    "srd51.monster.tarrasque",
+                    "srd51.monster.deva", "srd51.monster.planetar", "srd51.monster.djinni", "srd51.monster.efreeti"):
             self.assertIn(mid, partial_ids)
 
     def test_partial_is_subset_of_authored(self):

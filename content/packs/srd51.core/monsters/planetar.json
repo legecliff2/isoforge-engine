@@ -1,0 +1,165 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.planetar",
+  "name": "Planetar",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "celestial",
+  "alignment": "lawful good",
+  "armor_class": {
+    "value": 19,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 14,
+    "dex": true
+  },
+  "hands": 2,
+  "equipment": [
+    {
+      "item": "srd51.item.greatsword",
+      "equipped": true
+    }
+  ],
+  "hit_points": {
+    "average": 200,
+    "formula": "16d10+112"
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 120
+  },
+  "abilities": {
+    "str": 24,
+    "dex": 20,
+    "con": 24,
+    "int": 19,
+    "wis": 22,
+    "cha": 25
+  },
+  "saving_throws": {
+    "con": 12,
+    "wis": 11,
+    "cha": 12
+  },
+  "skills": {
+    "perception": 11
+  },
+  "damage_resistances": [
+    "radiant"
+  ],
+  "condition_immunities": [
+    "charmed",
+    "exhaustion",
+    "frightened"
+  ],
+  "senses": {
+    "truesight": 120,
+    "passive_perception": 21
+  },
+  "languages": [
+    "all",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "16",
+    "xp": 15000
+  },
+  "proficiency_bonus": 5,
+  "weapon_dice_multiplier": 2,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks. (SRD 5.1 says attacks. a6212be says weapons. The qualified resistance is resistances.nonmagical. Radiant is the plain damage_resistances entry.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "angelic_weapons",
+      "name": "Angelic Weapons",
+      "description": "The planetar's weapon attacks are magical. When the planetar hits with any weapon, the weapon deals an extra 5d8 radiant damage (included in the attack). (The extra 5d8 radiant is the second damage entry on Greatsword, included in the attack, as erinyes Hellish Weapons.)",
+      "effect": {
+        "kind": "magic_weapons"
+      }
+    },
+    {
+      "id": "divine_awareness",
+      "name": "Divine Awareness",
+      "description": "The planetar knows if it hears a lie. (Descriptive only: no lie detection; the sim has no speech or deception model. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The planetar's spellcasting ability is Charisma (spell save DC 20). The planetar can innately cast the following spells, requiring no material components:\nAt will: detect evil and good, invisibility (self only)\n3/day each: blade barrier, dispel evil and good, flame strike, raise dead\n1/day each: commune, control weather, insect plague\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (blade barrier, flame strike, raise dead, commune, control weather and insect plague; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The planetar has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The planetar makes two melee attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "greatsword_x2",
+            "attacks": [
+              "greatsword",
+              "greatsword"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "greatsword",
+      "name": "Greatsword",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.greatsword",
+      "use": "two_hands",
+      "ability": "str",
+      "to_hit": 12,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d6+7",
+          "type": "slashing"
+        },
+        {
+          "dice": "5d8",
+          "type": "radiant"
+        }
+      ],
+      "description": "Melee Weapon Attack: +12 to hit, reach 5 ft., one target. Hit: 21 (4d6 + 7) slashing damage plus 22 (5d8) radiant damage."
+    },
+    {
+      "id": "healing_touch",
+      "name": "Healing Touch (4/Day)",
+      "kind": "special",
+      "description": "The planetar touches another creature. The target magically regains 30 (6d8 + 3) hit points and is freed from any curse, disease, poison, blindness, or deafness. (Descriptive only: the healing_touch action (CONTENT_CONVENTIONS §56) is the unicorn sentence with fixed numbers, 2d8 + 2 and 3/Day, and no dice or usage key, so it cannot carry 6d8 + 3 4/Day without approximating. The curse, blindness and deafness cures are wider than §56. No heal, no usage row, and no recharge on a description-only action. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}

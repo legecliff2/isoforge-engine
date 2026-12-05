@@ -1,0 +1,152 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.efreeti",
+  "name": "Efreeti",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "elemental",
+  "alignment": "lawful evil",
+  "armor_class": {
+    "value": 17,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 16,
+    "dex": true
+  },
+  "hands": 2,
+  "equipment": [
+    {
+      "item": "srd51.item.scimitar",
+      "equipped": true
+    }
+  ],
+  "hit_points": {
+    "average": 200,
+    "formula": "16d10+112"
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 60
+  },
+  "abilities": {
+    "str": 22,
+    "dex": 12,
+    "con": 24,
+    "int": 16,
+    "wis": 15,
+    "cha": 16
+  },
+  "saving_throws": {
+    "int": 7,
+    "wis": 6,
+    "cha": 7
+  },
+  "damage_immunities": [
+    "fire"
+  ],
+  "senses": {
+    "darkvision": 120,
+    "passive_perception": 12
+  },
+  "languages": [
+    "Ignan"
+  ],
+  "challenge": {
+    "rating": "11",
+    "xp": 7200
+  },
+  "proficiency_bonus": 4,
+  "weapon_dice_multiplier": 2,
+  "traits": [
+    {
+      "id": "elemental_demise",
+      "name": "Elemental Demise",
+      "description": "If the efreeti dies, its body disintegrates in a flash of fire and puff of smoke, leaving behind only equipment the efreeti was wearing or carrying. (Descriptive only: no disintegration or body removal on death. Death is the existing path. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The efreeti's innate spellcasting ability is Charisma (spell save DC 15, +7 to hit with spell attacks). It can innately cast the following spells, requiring no material components:\nAt will: detect magic\n3/day: enlarge/reduce, tongues\n1/day each: conjure elemental (fire elemental only), gaseous form, invisibility, major image, plane shift, wall of fire\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (conjure elemental, plane shift and wall of fire; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The efreeti makes two scimitar attacks or uses its Hurl Flame twice.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "scimitar_x2",
+            "attacks": [
+              "scimitar",
+              "scimitar"
+            ]
+          },
+          {
+            "id": "hurl_flame_x2",
+            "attacks": [
+              "hurl_flame",
+              "hurl_flame"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "scimitar",
+      "name": "Scimitar",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.scimitar",
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+6",
+          "type": "slashing"
+        },
+        {
+          "dice": "2d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 13 (2d6 + 6) slashing damage plus 7 (2d6) fire damage."
+    },
+    {
+      "id": "hurl_flame",
+      "name": "Hurl Flame",
+      "kind": "ranged_weapon_attack",
+      "natural": {
+        "dice": "5d6",
+        "ability": "dex",
+        "damage_ability": "none"
+      },
+      "ability": "none",
+      "attack_bonus": {
+        "value": 7,
+        "reason": "SRD 5.1 Efreeti Hurl Flame prints +7 (Cha +3 + PB 4). natural.ability is str or dex only; Str 22 derives +10 and Dex 12 derives +5. ability none: a Str or Dex reduction does not recompute it."
+      },
+      "to_hit": 7,
+      "range": [
+        120,
+        120
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "5d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Ranged Spell Attack: +7 to hit, range 120 ft., one target. Hit: 17 (5d6) fire damage. (Range is 120/120: one range, no long-range band. The printed bonus is Cha +3 + PB 4. natural.ability is str or dex only, so attack_bonus carries +7 and ability is none, as barbed devil Hurl Flame.)"
+    }
+  ]
+}
