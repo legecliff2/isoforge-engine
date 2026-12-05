@@ -1,0 +1,166 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.clay_golem",
+  "name": "Clay Golem",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "construct",
+  "alignment": "unaligned",
+  "armor_class": {
+    "value": 14,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 15,
+    "dex": true
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 133,
+    "formula": "14d10+56"
+  },
+  "speed": {
+    "walk": 20
+  },
+  "abilities": {
+    "str": 20,
+    "dex": 9,
+    "con": 18,
+    "int": 3,
+    "wis": 8,
+    "cha": 1
+  },
+  "damage_immunities": [
+    "acid",
+    "poison",
+    "psychic"
+  ],
+  "condition_immunities": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "petrified",
+    "poisoned"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "passive_perception": 9
+  },
+  "languages": [
+    "understands the languages of its creator but can't speak"
+  ],
+  "challenge": {
+    "rating": "9",
+    "xp": 5000
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "damage_immunities_nonmagical",
+      "name": "Damage Immunities",
+      "description": "Immune to bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine. (SRD 5.1 says attacks. a6212be says weapons. The qualified immunity is immunities.nonmagical_not_adamantine; the other types are the plain damage_immunities entries.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "immunities": {
+          "nonmagical_not_adamantine": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "acid_absorption",
+      "name": "Acid Absorption",
+      "description": "Whenever the golem is subjected to acid damage, it takes no damage and instead regains a number of hit points equal to the acid damage dealt. (The printed acid immunity does not zero the regain. The amount is the acid component before immunity, resistance, and vulnerability. See docs/CONTENT_CONVENTIONS.md §43.)",
+      "effect": {
+        "kind": "absorb",
+        "by": [
+          "acid"
+        ]
+      }
+    },
+    {
+      "id": "berserk",
+      "name": "Berserk",
+      "description": "Whenever the golem starts its turn with 60 hit points or fewer, roll a d6. On a 6, the golem goes berserk. On each of its turns while berserk, the golem attacks the nearest creature it can see. If no creature is near enough to move to and attack, the golem attacks an object, with preference for an object smaller than itself. Once the golem goes berserk, it continues to do so until it is destroyed or regains all its hit points. (Descriptive only: no berserk state, no start-of-turn d6 at a hit point threshold, no forced nearest-creature targeting, and no object attacks. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "immutable_form",
+      "name": "Immutable Form",
+      "description": "The golem is immune to any spell or effect that would alter its form. (Descriptive only: no immunity to form-altering spells or effects; polymorph (CONTENT_CONVENTIONS §9) is not refused on this creature. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The golem has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "magic_weapons",
+      "name": "Magic Weapons",
+      "description": "The golem's weapon attacks are magical.",
+      "effect": {
+        "kind": "magic_weapons"
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The golem makes two slam attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "slam_x2",
+            "attacks": [
+              "slam",
+              "slam"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "slam",
+      "name": "Slam",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d10",
+        "ability": "str"
+      },
+      "attack_bonus": {
+        "value": 8,
+        "reason": "SRD Clay Golem Slam prints +8; damage 2d10 + 5 fits Str 20 (+5), Str + PB 4 = +9 (the printed value wins; a6212be also +8)"
+      },
+      "ability": "str",
+      "to_hit": 8,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d10+5",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +8 to hit, reach 5 ft., one target. Hit: 16 (2d10 + 5) bludgeoning damage. If the target is a creature, it must succeed on a DC 15 Constitution saving throw or have its hit point maximum reduced by an amount equal to the damage taken. The target dies if this attack reduces its hit point maximum to 0. The reduction lasts until removed by the greater restoration spell or other magic. (The hit point maximum reduction is descriptive only: the `drain` max_hp key is Life Drain, which a long rest clears, and this reduction lasts until greater restoration or other magic. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "haste",
+      "name": "Haste (Recharge 5–6)",
+      "kind": "special",
+      "description": "Until the end of its next turn, the golem magically gains a +2 bonus to its AC, has advantage on Dexterity saving throws, and can use its slam attack as a bonus action. (Descriptive only: no self-buff action with a timed +2 AC, Dexterity-save advantage, and a bonus-action slam until the end of its next turn, and no recharge on a description-only action. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}
