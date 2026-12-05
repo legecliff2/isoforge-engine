@@ -132,6 +132,9 @@ DEVIATIONS = {
     "azer": "AC: the table lists 15 (natural armor) and 17 (with shield); the SRD line is 17 and the shield is equipped (as lizardfolk). Warhammer's second damage option is the versatile 1d10 + 3 line from the attack text, plus the same 1d6 fire (as salamander Spear).",
     "barbed-devil": "damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wraith). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks that aren't silvered.' Hurl Flame is a ranged spell attack with one range, so range is 150/150.",
     "bearded-devil": "damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wraith). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks that aren't silvered.' Beard damage is the printed 1d8 + 2 (Str derives 1d8 + 3).",
+    "bone-devil": "The fixture row was absent. Appended at authoring (DV) from 5e-database a6212be index bone-devil (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed-devil). a6212be says 'nonmagical weapons that aren't silvered'; SRD 5.1 prints 'nonmagical attacks that aren't silvered'. Sting prints +8 / 2d8+4 piercing plus 5d6 poison; Str 18 and PB 4 derive both, so there is no attack_bonus and no damage_override. The poison save is the on_hit save_condition (Con DC 14, poisoned 10 rounds, repeat_save end_of_turn, from the 1 minute print). Devil's Sight is descriptive only. Verbatim grammar: none.",
+    "horned-devil": "The fixture row was absent. Appended at authoring (DV) from 5e-database a6212be index horned-devil (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed-devil). a6212be says 'nonmagical weapons that aren't silvered'; SRD 5.1 prints 'nonmagical attacks not made with silvered weapons'. The trait description uses the PDF wording. Fork and Tail derive +10 from Str 22 and PB 4 (no override). Hurl Flame prints +7 / 4d6: Str 22 would derive +10 and Dex 17 derives +7 only because Dex +3 equals Cha +3, so attack_bonus +7 and ability none carry it (barbed-devil Hurl Flame, range 150/150, one range). Multiattack prints 'two with its fork and one with its tail' and Hurl Flame in place of any melee attack: the six multisets are the options (erinyes). Infernal Wound (tail) is deferred entirely: no on_hit and no stub (bearded-devil Glaive). Devil's Sight is descriptive only. Verbatim grammar: none.",
+    "ice-devil": "The fixture row was absent. Appended at authoring (DV) from 5e-database a6212be index ice-devil (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists nothing (the DB's resistance list is only the qualified entry): the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed-devil). a6212be says 'nonmagical weapons that aren't silvered'; SRD 5.1 prints 'nonmagical attacks that aren't silvered'. damage_immunities: a6212be lists fire and poison; SRD 5.1 prints cold, fire, and poison (a wrong value: corrected, and the pinned row stays verbatim, IMMUNITY_ERRATA). Wall of Ice: SRD 5.1 prints 'Wall of Ice (Recharge 6)'; a6212be names it 'Wall of Ice' and has no usage key. The authored special action keeps the printed name and has no usage key (description only; clay-golem Haste). Bite, Claws, and Tail derive +10 from Str 21 and PB 5 (no override); each also deals 3d6 cold on its own damage line. Multiattack is one option (bite, claws, tail). Devil's Sight is descriptive only. Verbatim grammar: none.",
     "night-hag": "The fixture row was absent. Appended at authoring from 5e-database a6212be index night-hag (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and fire: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed devil). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 line is 'Damage Resistances cold, fire; bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.' Deception +7, Insight +6, Perception +6, and Stealth +6 are printed totals (each ability modifier + PB + 1). validate_packs.PRINTED_SKILL_TOTALS allowlists them (as priest Religion). Change Shape, Etherealness, and Nightmare Haunting are not attacks.",
     "erinyes": "The fixture row was absent (the index was not in the table). Appended at authoring from 5e-database a6212be index erinyes (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold: the qualified 'nonmagical weapons that aren't silvered' entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wight). SRD 5.1 prints 'nonmagical attacks that aren't silvered'; the authored sentence follows the SRD. Longsword and Longbow each carry the printed extra 3d8 poison. Parry is not an attack. There is no rope of entanglement on this block.",
     "adult-brass-dragon": "speed.burrow: a6212be lists burrow 40 ft. SRD 5.1 prints burrow 30 ft. Authored as burrow 30 (the SRD is authoritative, as crocodile). The pinned speed stays the mirror value.",
@@ -176,7 +179,10 @@ DEVIATIONS = {
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
 
-QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes")
+# Mirror errors in damage immunities: monster -> list as printed in the SRD 5.1 block (DEVIATIONS).
+IMMUNITY_ERRATA = {"ice-devil": ["cold", "fire", "poison"]}
+
+QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "bone-devil", "horned-devil", "ice-devil", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes")
 QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem", "tarrasque")
 
 
@@ -244,6 +250,9 @@ class MonsterTable(unittest.TestCase):
                 self.assertEqual(d.get("damage_vulnerabilities", []), t["damage_vulnerabilities"])
                 if idx in QUALIFIED_IMMUNITIES:   # the qualified "nonmagical weapons" entry is a damage_mitigation immunity (DEVIATIONS)
                     self.assertEqual(d.get("damage_immunities", []), [r for r in t["damage_immunities"] if "nonmagical" not in r])
+                elif idx in IMMUNITY_ERRATA:
+                    self.assertEqual(t["damage_immunities"], ["fire", "poison"])   # the pinned mirror value stays verbatim (DEVIATIONS)
+                    self.assertEqual(d.get("damage_immunities", []), IMMUNITY_ERRATA[idx])
                 else:
                     self.assertEqual(d.get("damage_immunities", []), t["damage_immunities"])
                 if idx in QUALIFIED_RESISTANCES:   # the qualified "nonmagical weapons" entry is a damage_mitigation trait (DEVIATIONS)
@@ -340,7 +349,7 @@ class MonsterTable(unittest.TestCase):
                         self.assertIn("reach", a)
                     if a["kind"] == "ranged_weapon_attack":
                         n, lng = a["range"]
-                        if (idx, a["id"]) == ("barbed-devil", "hurl_flame"):
+                        if (idx, a["id"]) in (("barbed-devil", "hurl_flame"), ("horned-devil", "hurl_flame")):
                             # SRD spell attack: one range. The loader allows long == normal (no long-range band).
                             self.assertEqual((n, lng), (150, 150))
                         else:
@@ -5073,6 +5082,148 @@ class MonsterTable(unittest.TestCase):
             self.assertIn(idx, DEFERRED)
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
+
+    def test_dv_bone_horned_ice_devils(self):
+        # DV: bone devil, horned devil, ice devil. Honest partials (Devil's Sight everywhere).
+        # Imp and quasit stay held and are not touched here.
+
+        def trait(idx, tid):
+            return {t["id"]: t for t in load(idx)["traits"]}[tid]
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        def opts(idx):
+            return {o["id"]: o["attacks"] for t in load(idx)["traits"] if t.get("effect", {}).get("kind") == "multiattack"
+                    for o in t["effect"]["options"]}
+
+        mitigation = {"kind": "damage_mitigation",
+                      "resistances": {"nonmagical_not_silvered": ["bludgeoning", "piercing", "slashing"]}}
+        for idx in ("bone-devil", "horned-devil", "ice-devil"):
+            d = load(idx)
+            self.assertEqual((d["size"], d["type"], d["tags"], d["alignment"], d["hands"]),
+                             ("large", "fiend", ["devil"], "lawful evil", 2))
+            self.assertTrue(d["derive"])
+            self.assertEqual(d["condition_immunities"], ["poisoned"])
+            self.assertEqual(d["languages"], ["Infernal", "telepathy 120 ft."])
+            self.assertEqual(trait(idx, "damage_resistances_nonmagical")["effect"], mitigation)
+            self.assertEqual(trait(idx, "magic_resistance")["effect"], {"kind": "save_advantage", "magical": True})
+            self.assertNotIn("effect", trait(idx, "devils_sight"))
+            self.assertIn("Descriptive only", trait(idx, "devils_sight")["description"])
+            self.assertEqual(d["senses"].get("darkvision"), 120)
+            self.assertNotIn("keen_senses", {t.get("effect", {}).get("kind") for t in d["traits"]})
+            self.assertNotIn("visual", d)
+
+        bone = load("bone-devil")
+        self.assertEqual(bone["natural_armor"], {"base": 16, "dex": True})
+        self.assertEqual(bone["armor_class"]["value"], 19)
+        self.assertEqual(bone["hit_points"], {"average": 142, "formula": "15d10+60"})
+        self.assertEqual(bone["speed"], {"walk": 40, "fly": 40})
+        self.assertEqual(bone["saving_throws"], {"int": 5, "wis": 6, "cha": 7})
+        self.assertEqual(bone["skills"], {"deception": 7, "insight": 6})
+        self.assertEqual(bone["proficiency_bonus"], 4)
+        self.assertEqual(bone["damage_resistances"], ["cold"])
+        self.assertEqual(bone["damage_immunities"], ["fire", "poison"])
+        self.assertEqual(bone["senses"], {"darkvision": 120, "passive_perception": 12})
+        self.assertIn("nonmagical attacks that aren't silvered",
+                      trait("bone-devil", "damage_resistances_nonmagical")["description"])
+        self.assertEqual(opts("bone-devil"), {"claws_sting": ["claw", "claw", "sting"]})
+        claw = act("bone-devil", "claw")
+        sting = act("bone-devil", "sting")
+        self.assertEqual(claw["natural"], {"dice": "1d8", "ability": "str"})
+        self.assertNotIn("attack_bonus", claw)
+        self.assertEqual((claw["to_hit"], claw["reach"], claw["damage"]),
+                         (8, 10, [{"dice": "1d8+4", "type": "slashing"}]))
+        self.assertEqual(sting["natural"], {"dice": "2d8", "ability": "str"})
+        self.assertNotIn("attack_bonus", sting)
+        self.assertNotIn("damage_override", sting)
+        self.assertEqual((sting["to_hit"], sting["reach"], sting["damage"]), (8, 10, [
+            {"dice": "2d8+4", "type": "piercing"}, {"dice": "5d6", "type": "poison"}]))
+        self.assertEqual(sting["on_hit"], [{
+            "kind": "save_condition",
+            "save": {"ability": "con", "dc": 14},
+            "apply": [{"condition": "poisoned", "duration": {"kind": "rounds", "n": 10}, "repeat_save": "end_of_turn"}],
+        }])
+        self.assertIn("1 minute", sting["description"])
+
+        horned = load("horned-devil")
+        self.assertEqual(horned["natural_armor"], {"base": 15, "dex": True})
+        self.assertEqual(horned["armor_class"]["value"], 18)
+        self.assertEqual(horned["hit_points"], {"average": 178, "formula": "17d10+85"})
+        self.assertEqual(horned["speed"], {"walk": 20, "fly": 60})
+        self.assertEqual(horned["saving_throws"], {"str": 10, "dex": 7, "wis": 7, "cha": 7})
+        self.assertNotIn("skills", horned)
+        self.assertEqual(horned["proficiency_bonus"], 4)
+        self.assertEqual(horned["damage_resistances"], ["cold"])
+        self.assertEqual(horned["damage_immunities"], ["fire", "poison"])
+        self.assertEqual(horned["senses"], {"darkvision": 120, "passive_perception": 13})
+        self.assertIn("nonmagical attacks not made with silvered weapons",
+                      trait("horned-devil", "damage_resistances_nonmagical")["description"])
+        self.assertEqual(opts("horned-devil"), {
+            "fork_fork_tail": ["fork", "fork", "tail"],
+            "fork_fork_hurl_flame": ["fork", "fork", "hurl_flame"],
+            "fork_tail_hurl_flame": ["fork", "tail", "hurl_flame"],
+            "fork_hurl_flame_x2": ["fork", "hurl_flame", "hurl_flame"],
+            "tail_hurl_flame_x2": ["tail", "hurl_flame", "hurl_flame"],
+            "hurl_flame_x3": ["hurl_flame", "hurl_flame", "hurl_flame"],
+        })
+        fork = act("horned-devil", "fork")
+        tail = act("horned-devil", "tail")
+        flame = act("horned-devil", "hurl_flame")
+        self.assertEqual(fork["natural"], {"dice": "2d8", "ability": "str"})
+        self.assertNotIn("attack_bonus", fork)
+        self.assertEqual((fork["to_hit"], fork["reach"], fork["damage"]),
+                         (10, 10, [{"dice": "2d8+6", "type": "piercing"}]))
+        self.assertEqual(tail["natural"], {"dice": "1d8", "ability": "str"})
+        self.assertNotIn("attack_bonus", tail)
+        self.assertEqual((tail["to_hit"], tail["reach"], tail["damage"]),
+                         (10, 10, [{"dice": "1d8+6", "type": "piercing"}]))
+        self.assertNotIn("on_hit", tail)
+        self.assertIn("Infernal Wound is deferred entirely", tail["description"])
+        self.assertIn("No stub", tail["description"])
+        self.assertEqual(flame["kind"], "ranged_weapon_attack")
+        self.assertEqual(flame["natural"], {"dice": "4d6", "ability": "dex", "damage_ability": "none"})
+        self.assertEqual(flame["ability"], "none")
+        self.assertEqual(flame["attack_bonus"]["value"], 7)
+        self.assertIn("Cha +3 + PB 4", flame["attack_bonus"]["reason"])
+        self.assertEqual((flame["to_hit"], flame["range"], flame["damage"]),
+                         (7, [150, 150], [{"dice": "4d6", "type": "fire"}]))
+        self.assertNotIn("on_hit", flame)
+        self.assertIn("descriptive only", flame["description"])
+        self.assertIn("catches fire", flame["description"])
+
+        ice = load("ice-devil")
+        self.assertEqual(ice["natural_armor"], {"base": 16, "dex": True})
+        self.assertEqual(ice["armor_class"]["value"], 18)
+        self.assertEqual(ice["hit_points"], {"average": 180, "formula": "19d10+76"})
+        self.assertEqual(ice["speed"], {"walk": 40})
+        self.assertEqual(ice["saving_throws"], {"dex": 7, "con": 9, "wis": 7, "cha": 9})
+        self.assertNotIn("skills", ice)
+        self.assertEqual(ice["proficiency_bonus"], 5)
+        self.assertNotIn("damage_resistances", ice)
+        self.assertEqual(ice["damage_immunities"], ["cold", "fire", "poison"])
+        self.assertEqual(TABLE["ice-devil"]["damage_immunities"], ["fire", "poison"])
+        self.assertEqual(ice["senses"], {"blindsight": 60, "darkvision": 120, "passive_perception": 12})
+        self.assertEqual(opts("ice-devil"), {"bite_claws_tail": ["bite", "claws", "tail"]})
+        for aid, nat, reach, hit, kind in (("bite", "2d6", 5, "2d6+5", "piercing"), ("claws", "2d4", 5, "2d4+5", "slashing"),
+                                           ("tail", "2d6", 10, "2d6+5", "bludgeoning")):
+            a = act("ice-devil", aid)
+            self.assertEqual(a["natural"], {"dice": nat, "ability": "str"}, aid)
+            self.assertNotIn("attack_bonus", a)
+            self.assertEqual((a["to_hit"], a["reach"], a["damage"]), (10, reach, [
+                {"dice": hit, "type": kind}, {"dice": "3d6", "type": "cold"}]), aid)
+            self.assertNotIn("on_hit", a)
+        wall = act("ice-devil", "wall_of_ice")
+        self.assertEqual(wall["kind"], "special")
+        self.assertEqual(wall["name"], "Wall of Ice (Recharge 6)")
+        self.assertNotIn("usage", wall)
+        self.assertNotIn("effect", wall)
+        self.assertIn("DC 17 Dexterity", wall["description"])
+        self.assertIn("DC 17 Constitution", wall["description"])
+        self.assertIn("Descriptive only", wall["description"])
+
+        for idx in ("imp", "quasit"):
+            self.assertFalse((PACK / "monsters" / f"{idx}.json").exists(), idx)
 
     def test_l1_adult_chromatic_dragons(self):
         flight = (
