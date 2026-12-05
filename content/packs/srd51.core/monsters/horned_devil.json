@@ -207,10 +207,6 @@
         "damage_ability": "none"
       },
       "ability": "none",
-      "attack_bonus": {
-        "value": 7,
-        "reason": "SRD 5.1 Horned Devil Hurl Flame prints +7 (Cha +3 + PB 4). natural.ability is str or dex only; Str 22 would derive +10, and Dex 17 derives +7 only because Dex +3 happens to equal Cha +3. ability none: a Str or Dex change does not recompute it."
-      },
       "to_hit": 7,
       "range": [
         150,
@@ -223,7 +219,7 @@
           "type": "fire"
         }
       ],
-      "description": "Ranged Spell Attack: +7 to hit, range 150 ft., one target. Hit: 14 (4d6) fire damage. If the target is a flammable object that isn't being worn or carried, it also catches fire. (The flammable-object clause is descriptive only, as fire elemental Ignite. The attack is the 4d6 fire. Range is 150/150: one range, no long-range band. The printed bonus is Cha +3 + PB 4. natural.ability is str or dex only, so attack_bonus carries +7 and ability is none. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "Ranged Spell Attack: +7 to hit, range 150 ft., one target. Hit: 14 (4d6) fire damage. If the target is a flammable object that isn't being worn or carried, it also catches fire. (The flammable-object clause is descriptive only, as fire elemental Ignite. The attack is the 4d6 fire. Range is 150/150: one range, no long-range band. The printed bonus is Cha +3 + PB 4. natural.ability is str or dex only; Dex 17 derives +7 only because Dex +3 equals Cha +3, so there is no attack_bonus (the override would not be needed). ability is none: a Str or Dex reduction does not recompute it. See docs/SRD_MONSTERS_DEFERRED.md.)"
     }
   ]
 }
