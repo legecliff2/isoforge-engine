@@ -166,6 +166,12 @@ DEVIATIONS = {
     "stone-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slow: SRD 5.1 prints 'Slow (Recharge 5–6)'; a6212be names it 'Slow' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
     "iron-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slam and Sword: a6212be and SRD 5.1 both print +13; Str 24 (+7) and PB 5 derive +12, so the printed value is an attack_bonus override on both. Poison Breath: SRD 5.1 prints 'Poison Breath (Recharge 6)'; the authored name has no recharge suffix and the recharge is usage {recharge, min 6} (wyrmling convention).",
     "flying-sword": "Condition immunities: a6212be lists blinded twice and omits deafened. SRD 5.1 prints blinded, charmed, deafened, frightened, paralyzed, petrified, poisoned; the content follows the SRD line (shambling mound).",
+    "young-blue-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-blue-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Lightning Breath: a6212be prints 'a 60-foot line'. SRD 5.1 p.284 prints 'an 60-foot line'. Authored the PDF wording (as the brass dragon wyrmling keeps 'an 20-foot line'). Lightning Breath is not an attack row.",
+    "young-green-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-green-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Poison Breath is not an attack row. Amphibious is description-only (as young black). Change Shape is not on the SRD 5.1 young block.",
+    "young-red-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-red-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Fire Breath is not an attack row. Change Shape is not on the SRD 5.1 young block.",
+    "young-bronze-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-bronze-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Lightning Breath and Repulsion Breath under one Breath Weapons action. Authored Lightning Breath as the mechanical save_effect (usage recharge min 5, on_success half) and Repulsion Breath as description-only (CONTENT_CONVENTIONS 29, as young brass). Amphibious is description-only (as young black). Change Shape is not on the SRD 5.1 young block (p.295) and is not in that object's action list. Lightning Breath and Repulsion Breath are not attack rows.",
+    "young-silver-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-silver-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Cold Breath and Paralyzing Breath under one Breath Weapons action. Authored Cold Breath as the mechanical save_effect (usage recharge min 5, on_success half) and Paralyzing Breath as description-only (CONTENT_CONVENTIONS 29, as young brass). Change Shape is not on the SRD 5.1 young block (p.303) and is not in that object's action list. Cold Breath and Paralyzing Breath are not attack rows.",
+    "young-gold-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-gold-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as young brass). Amphibious is description-only (as young black). Change Shape is not on the SRD 5.1 young block (p.300) and is not in that object's action list. Fire Breath and Weakening Breath are not attack rows.",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
@@ -6169,6 +6175,186 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((ls["kind"], ls["natural"], ls["to_hit"], ls["reach"], ls["damage"], "weapon" in ls),
                          ("melee_weapon_attack", {"dice": "1d8", "ability": "str"}, 3, 5, [{"dice": "1d8+1", "type": "slashing"}], False))
         self.assertEqual([x["id"] for x in fs["actions"]], ["longsword"])
+
+    def test_yd_young_dragons(self):
+        # YD, monster@5 with derive, from the young white / young brass / young black / young copper files.
+        # SRD 5.1 pp.283-284 (blue), 285-286 (green), 288 (red), 295 (bronze), 303 (silver), 300 (gold).
+        # No errata. The damage breath is the mechanical save_effect. Bronze Repulsion, silver Paralyzing,
+        # and gold Weakening stay description-only (CONTENT_CONVENTIONS 29: shared recharge is not two actions).
+        # Change Shape is not printed on these young blocks (it is on the adult and ancient bronze, silver,
+        # and gold). Amphibious on green, bronze, and gold is the young black sentence. No Keen trait is printed.
+        shared = (
+            "(Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions "
+            "(CONTENT_CONVENTIONS 29). "
+        )
+        expect = {
+            "young-blue-dragon": {
+                "align": "lawful evil", "cr": "9", "xp": 5000, "pb": 4, "ac": 18, "base": 18,
+                "hp": (152, "16d10+64"), "speed": {"walk": 40, "burrow": 20, "fly": 80},
+                "abilities": {"str": 21, "dex": 10, "con": 19, "int": 14, "wis": 13, "cha": 17},
+                "saves": {"dex": 4, "con": 8, "wis": 5, "cha": 7},
+                "skills": {"perception": 9, "stealth": 4}, "immune": ["lightning"],
+                "senses": {"blindsight": 30, "darkvision": 120, "passive_perception": 19},
+                "amphibious": False, "conditions": None, "mod": 5, "hit": 9,
+                "extra": {"dice": "1d10", "type": "lightning"},
+                "breath": ("lightning_breath", "dex", 16, {"shape": "line", "size_ft": 60, "width_ft": 5}, "10d10", "lightning"),
+                "line": "an 60-foot line that is 5 feet wide",
+                "second": None, "actions": ["bite", "claw", "lightning_breath"],
+            },
+            "young-green-dragon": {
+                "align": "lawful evil", "cr": "8", "xp": 3900, "pb": 3, "ac": 18, "base": 17,
+                "hp": (136, "16d10+48"), "speed": {"walk": 40, "fly": 80, "swim": 40},
+                "abilities": {"str": 19, "dex": 12, "con": 17, "int": 16, "wis": 13, "cha": 15},
+                "saves": {"dex": 4, "con": 6, "wis": 4, "cha": 5},
+                "skills": {"deception": 5, "perception": 7, "stealth": 4}, "immune": ["poison"],
+                "senses": {"blindsight": 30, "darkvision": 120, "passive_perception": 17},
+                "amphibious": True, "conditions": ["poisoned"], "mod": 4, "hit": 7,
+                "extra": {"dice": "2d6", "type": "poison"},
+                "breath": ("poison_breath", "con", 14, {"shape": "cone", "size_ft": 30}, "12d6", "poison"),
+                "line": None,
+                "second": None, "actions": ["bite", "claw", "poison_breath"],
+            },
+            "young-red-dragon": {
+                "align": "chaotic evil", "cr": "10", "xp": 5900, "pb": 4, "ac": 18, "base": 18,
+                "hp": (178, "17d10+85"), "speed": {"walk": 40, "climb": 40, "fly": 80},
+                "abilities": {"str": 23, "dex": 10, "con": 21, "int": 14, "wis": 11, "cha": 19},
+                "saves": {"dex": 4, "con": 9, "wis": 4, "cha": 8},
+                "skills": {"perception": 8, "stealth": 4}, "immune": ["fire"],
+                "senses": {"blindsight": 30, "darkvision": 120, "passive_perception": 18},
+                "amphibious": False, "conditions": None, "mod": 6, "hit": 10,
+                "extra": {"dice": "1d6", "type": "fire"},
+                "breath": ("fire_breath", "dex", 17, {"shape": "cone", "size_ft": 30}, "16d6", "fire"),
+                "line": None,
+                "second": None, "actions": ["bite", "claw", "fire_breath"],
+            },
+            "young-bronze-dragon": {
+                "align": "lawful good", "cr": "8", "xp": 3900, "pb": 3, "ac": 18, "base": 18,
+                "hp": (142, "15d10+60"), "speed": {"walk": 40, "fly": 80, "swim": 40},
+                "abilities": {"str": 21, "dex": 10, "con": 19, "int": 14, "wis": 13, "cha": 17},
+                "saves": {"dex": 3, "con": 7, "wis": 4, "cha": 6},
+                "skills": {"insight": 4, "perception": 7, "stealth": 3}, "immune": ["lightning"],
+                "senses": {"blindsight": 30, "darkvision": 120, "passive_perception": 17},
+                "amphibious": True, "conditions": None, "mod": 5, "hit": 8,
+                "extra": None,
+                "breath": ("lightning_breath", "dex", 15, {"shape": "line", "size_ft": 60, "width_ft": 5}, "10d10", "lightning"),
+                "line": "a 60-foot line that is 5 feet wide",
+                "second": ("repulsion_breath", shared + "Mechanical repulsion push, a 40-foot push, and a forced move are not authored. Lightning Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "actions": ["bite", "claw", "lightning_breath", "repulsion_breath"],
+            },
+            "young-silver-dragon": {
+                "align": "lawful good", "cr": "9", "xp": 5000, "pb": 4, "ac": 18, "base": 18,
+                "hp": (168, "16d10+80"), "speed": {"walk": 40, "fly": 80},
+                "abilities": {"str": 23, "dex": 10, "con": 21, "int": 14, "wis": 11, "cha": 19},
+                "saves": {"dex": 4, "con": 9, "wis": 4, "cha": 8},
+                "skills": {"arcana": 6, "history": 6, "perception": 8, "stealth": 4}, "immune": ["cold"],
+                "senses": {"blindsight": 30, "darkvision": 120, "passive_perception": 18},
+                "amphibious": False, "conditions": None, "mod": 6, "hit": 10,
+                "extra": None,
+                "breath": ("cold_breath", "con", 17, {"shape": "cone", "size_ft": 30}, "12d8", "cold"),
+                "line": None,
+                "second": ("paralyzing_breath", shared + "Mechanical paralysis, a paralyzed condition, and a repeat save are not authored. Cold Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "actions": ["bite", "claw", "cold_breath", "paralyzing_breath"],
+            },
+            "young-gold-dragon": {
+                "align": "lawful good", "cr": "10", "xp": 5900, "pb": 4, "ac": 18, "base": 16,
+                "hp": (178, "17d10+85"), "speed": {"walk": 40, "fly": 80, "swim": 40},
+                "abilities": {"str": 23, "dex": 14, "con": 21, "int": 16, "wis": 13, "cha": 20},
+                "saves": {"dex": 6, "con": 9, "wis": 5, "cha": 9},
+                "skills": {"insight": 5, "perception": 9, "persuasion": 9, "stealth": 6}, "immune": ["fire"],
+                "senses": {"blindsight": 30, "darkvision": 120, "passive_perception": 19},
+                "amphibious": True, "conditions": None, "mod": 6, "hit": 10,
+                "extra": None,
+                "breath": ("fire_breath", "dex", 17, {"shape": "cone", "size_ft": 30}, "10d10", "fire"),
+                "line": None,
+                "second": ("weakening_breath", shared + "Mechanical Weakening, disadvantage on Strength-based attack rolls, Strength checks, and Strength saves, and a repeat save are not authored. Fire Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "actions": ["bite", "claw", "fire_breath", "weakening_breath"],
+            },
+        }
+        for idx, want in expect.items():
+            d = load(idx)
+            self.assertEqual(d["$schema"], "monster@5")
+            self.assertIs(d["derive"], True)
+            self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
+            self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]),
+                             ("large", "dragon", want["align"], 0))
+            self.assertEqual(d["natural_armor"], {"base": want["base"], "dex": True})
+            self.assertEqual(d["armor_class"], {"value": want["ac"], "note": "natural armor"})
+            self.assertEqual(d["hit_points"], {"average": want["hp"][0], "formula": want["hp"][1]})
+            self.assertEqual(d["speed"], want["speed"])
+            self.assertEqual(d["abilities"], want["abilities"])
+            self.assertEqual(d["saving_throws"], want["saves"])
+            self.assertEqual(d["skills"], want["skills"])
+            self.assertEqual(d["damage_immunities"], want["immune"])
+            self.assertEqual(d.get("condition_immunities"), want["conditions"])
+            self.assertEqual(d["senses"], want["senses"])
+            self.assertEqual(d["languages"], ["Common", "Draconic"])
+            self.assertEqual(d["challenge"], {"rating": want["cr"], "xp": want["xp"]})
+            self.assertEqual(d["proficiency_bonus"], want["pb"])
+            self.assertNotIn("tags", d)
+            self.assertNotIn("shapechanger", d)
+            self.assertNotIn("equipment", d)
+            self.assertNotIn("keen_senses", json.dumps(d))
+            self.assertFalse(any(t.get("effect", {}).get("kind") == "keen_senses" for t in d["traits"]))
+            traits = {t["id"]: t for t in d["traits"]}
+            if want["amphibious"]:
+                self.assertEqual(list(traits), ["amphibious", "multiattack"])
+                amph = traits["amphibious"]
+                self.assertNotIn("effect", amph)
+                self.assertEqual(amph["description"], "The dragon can breathe air and water.")
+                self.assertNotIn("Descriptive only", amph["description"])
+                self.assertNotIn("partial", amph["description"])
+            else:
+                self.assertEqual(list(traits), ["multiattack"])
+                self.assertNotIn("amphibious", traits)
+            self.assertEqual(traits["multiattack"]["effect"], {
+                "kind": "multiattack",
+                "options": [{"id": "bite_claws", "attacks": ["bite", "claw", "claw"]}],
+            })
+            actions = {a["id"]: a for a in d["actions"]}
+            self.assertEqual([a["id"] for a in d["actions"]], want["actions"])
+            self.assertNotIn("change_shape", actions)
+            self.assertNotIn("Change Shape", json.dumps(d))
+            bite = actions["bite"]
+            self.assertEqual(bite["natural"], {"dice": "2d10", "ability": "str"})
+            self.assertNotIn("attack_bonus", bite)
+            self.assertEqual(bite["to_hit"], want["hit"])
+            self.assertEqual(bite["reach"], 10)
+            piercing = [{"dice": f"2d10+{want['mod']}", "type": "piercing"}]
+            if want["extra"]:
+                self.assertEqual(bite["damage"], piercing + [want["extra"]])
+            else:
+                self.assertEqual(bite["damage"], piercing)
+            claw = actions["claw"]
+            self.assertEqual(claw["natural"], {"dice": "2d6", "ability": "str"})
+            self.assertNotIn("attack_bonus", claw)
+            self.assertEqual((claw["to_hit"], claw["reach"], claw["damage"]),
+                             (want["hit"], 5, [{"dice": f"2d6+{want['mod']}", "type": "slashing"}]))
+            bid, ability, dc, area, dice, dtype = want["breath"]
+            breath = actions[bid]
+            self.assertEqual(breath["kind"], "save_effect")
+            self.assertEqual(breath["save"], {"ability": ability, "dc": dc})
+            self.assertEqual(breath["origin"], "self")
+            self.assertEqual(breath["area"], area)
+            self.assertEqual(breath["damage"], [{"dice": dice, "type": dtype}])
+            self.assertEqual((breath["on_success"], breath["usage"]), ("half", {"kind": "recharge", "min": 5}))
+            self.assertIn("half as much damage on a successful one", breath["description"])
+            self.assertNotIn("apply", breath)
+            if want["line"]:
+                self.assertIn(want["line"], breath["description"])
+            if want["second"]:
+                sid, note = want["second"]
+                second = actions[sid]
+                self.assertEqual(set(second), {"id", "name", "kind", "description"})
+                self.assertEqual(second["kind"], "special")
+                self.assertIn(note, second["description"])
+                self.assertIn("Descriptive only", second["description"])
+                self.assertIn("shared recharge", second["description"])
+            self.assertEqual(sum(1 for a in d["actions"] if a.get("usage", {}).get("kind") == "recharge"), 1)
+            self.assertEqual([a["name"] for a in TABLE[idx]["attacks"]], ["Bite", "Claw"])
+            self.assertIn(idx, DEVIATIONS)
+        blue = {a["id"]: a for a in load("young-blue-dragon")["actions"]}["lightning_breath"]["description"]
+        self.assertIn("an 60-foot line", blue)
+        self.assertNotIn("a 60-foot line", blue)
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))
