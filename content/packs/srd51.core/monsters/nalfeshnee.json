@@ -1,0 +1,201 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.nalfeshnee",
+  "name": "Nalfeshnee",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "fiend",
+  "tags": [
+    "demon"
+  ],
+  "alignment": "chaotic evil",
+  "armor_class": {
+    "value": 18,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 18,
+    "dex": true
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 184,
+    "formula": "16d10+96"
+  },
+  "speed": {
+    "walk": 20,
+    "fly": 30
+  },
+  "abilities": {
+    "str": 21,
+    "dex": 10,
+    "con": 22,
+    "int": 19,
+    "wis": 12,
+    "cha": 15
+  },
+  "saving_throws": {
+    "con": 11,
+    "int": 9,
+    "wis": 6,
+    "cha": 7
+  },
+  "damage_resistances": [
+    "cold",
+    "fire",
+    "lightning"
+  ],
+  "damage_immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "poisoned"
+  ],
+  "senses": {
+    "truesight": 120,
+    "passive_perception": 11
+  },
+  "languages": [
+    "Abyssal",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "13",
+    "xp": 10000
+  },
+  "proficiency_bonus": 5,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks. (SRD 5.1 says attacks. a6212be says weapons. The qualified resistance is resistances.nonmagical. Cold, fire, and lightning are the plain damage_resistances entries.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The nalfeshnee has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The nalfeshnee uses Horror Nimbus if it can. It then makes three attacks: one with its bite and two with its claws. (lead_action horror_nimbus, CONTENT_CONVENTIONS §61. The print is mandatory when Horror Nimbus is available. The engine treats Horror Nimbus as an optional lead action, so a controller may skip it while it's available.)",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "bite_claws",
+            "attacks": [
+              "bite",
+              "claw",
+              "claw"
+            ],
+            "lead_action": "horror_nimbus"
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "5d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "5d10+5",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 32 (5d10 + 5) piercing damage."
+    },
+    {
+      "id": "claw",
+      "name": "Claw",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d6",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d6+5",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 15 (3d6 + 5) slashing damage."
+    },
+    {
+      "id": "horror_nimbus",
+      "name": "Horror Nimbus",
+      "kind": "save_effect",
+      "description": "The nalfeshnee magically emits scintillating, multicolored light. Each creature within 15 feet of the nalfeshnee that can see the light must succeed on a DC 15 Wisdom saving throw or be frightened for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. If a creature's saving throw is successful or the effect ends for it, the creature is immune to the nalfeshnee's Horror Nimbus for the next 24 hours. (save_effect: self-origin sphere 15, Wisdom DC 15, magical, target_must_see_source, frightened 10 rounds, repeat_save end_of_turn, immune_on_success 24 hours same_source, immune_on_end, usage recharge min 5. The printed name is Horror Nimbus (Recharge 5-6); the suffix is the usage, as Lightning Strike.)",
+      "origin": "self",
+      "area": {
+        "shape": "sphere",
+        "size_ft": 15
+      },
+      "save": {
+        "ability": "wis",
+        "dc": 15
+      },
+      "magical": true,
+      "target_must_see_source": true,
+      "apply": [
+        {
+          "condition": "frightened",
+          "duration": {
+            "kind": "rounds",
+            "n": 10
+          },
+          "repeat_save": "end_of_turn"
+        }
+      ],
+      "immune_on_success": {
+        "hours": 24,
+        "scope": "same_source"
+      },
+      "immune_on_end": true,
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport",
+      "kind": "teleport",
+      "description": "The nalfeshnee magically teleports, along with any equipment it is wearing or carrying, up to 120 feet to an unoccupied space it can see.",
+      "feet": 120
+    }
+  ]
+}
