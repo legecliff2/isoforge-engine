@@ -1,0 +1,164 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.deva",
+  "name": "Deva",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "medium",
+  "type": "celestial",
+  "alignment": "lawful good",
+  "armor_class": {
+    "value": 17,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 13,
+    "dex": true
+  },
+  "hands": 2,
+  "equipment": [
+    {
+      "item": "srd51.item.mace",
+      "equipped": true
+    }
+  ],
+  "hit_points": {
+    "average": 136,
+    "formula": "16d8+64"
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 90
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 18,
+    "con": 18,
+    "int": 17,
+    "wis": 20,
+    "cha": 20
+  },
+  "saving_throws": {
+    "wis": 9,
+    "cha": 9
+  },
+  "skills": {
+    "insight": 9,
+    "perception": 9
+  },
+  "damage_resistances": [
+    "radiant"
+  ],
+  "condition_immunities": [
+    "charmed",
+    "exhaustion",
+    "frightened"
+  ],
+  "senses": {
+    "darkvision": 120,
+    "passive_perception": 19
+  },
+  "languages": [
+    "all",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "10",
+    "xp": 5900
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks. (SRD 5.1 says attacks. a6212be says weapons. The qualified resistance is resistances.nonmagical. Radiant is the plain damage_resistances entry.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "angelic_weapons",
+      "name": "Angelic Weapons",
+      "description": "The deva's weapon attacks are magical. When the deva hits with any weapon, the weapon deals an extra 4d8 radiant damage (included in the attack). (The extra 4d8 radiant is the second damage entry on Mace, included in the attack, as erinyes Hellish Weapons.)",
+      "effect": {
+        "kind": "magic_weapons"
+      }
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The deva's spellcasting ability is Charisma (spell save DC 17). The deva can innately cast the following spells, requiring only verbal components:\nAt will: detect evil and good\n1/day each: commune, raise dead\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (commune and raise dead are 5th level; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The deva has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The deva makes two melee attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "mace_x2",
+            "attacks": [
+              "mace",
+              "mace"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "mace",
+      "name": "Mace",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.mace",
+      "ability": "str",
+      "to_hit": 8,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d6+4",
+          "type": "bludgeoning"
+        },
+        {
+          "dice": "4d8",
+          "type": "radiant"
+        }
+      ],
+      "description": "Melee Weapon Attack: +8 to hit, reach 5 ft., one target. Hit: 7 (1d6 + 4) bludgeoning damage plus 18 (4d8) radiant damage."
+    },
+    {
+      "id": "healing_touch",
+      "name": "Healing Touch (3/Day)",
+      "kind": "special",
+      "description": "The deva touches another creature. The target magically regains 20 (4d8 + 2) hit points and is freed from any curse, disease, poison, blindness, or deafness. (Descriptive only: the healing_touch action (CONTENT_CONVENTIONS §56) is the unicorn sentence with fixed numbers, 2d8 + 2 and 3/Day, and no dice or usage key, so it cannot carry 4d8 + 2 3/Day without approximating. The curse, blindness and deafness cures are wider than §56. No heal, no usage row, and no recharge on a description-only action. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "change_shape",
+      "name": "Change Shape",
+      "kind": "special",
+      "description": "The deva magically polymorphs into a humanoid or beast that has a challenge rating equal to or less than its own, or back into its true form. It reverts to its true form if it dies. Any equipment it is wearing or carrying is absorbed or borne by the new form (the deva's choice).\nIn a new form, the deva retains its game statistics and ability to speak, but its AC, movement modes, Strength, Dexterity, and special senses are replaced by those of the new form, and it gains any statistics and capabilities (except class features, legendary actions, and lair actions) that the new form has but that it lacks. (Change Shape is description only (Z3 / R5). The couatl MERGE engine (CONTENT_CONVENTIONS §60) and Shapechange are not used: no form list, no shapechanger tag, and the Change Shape pool stays 42. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}
