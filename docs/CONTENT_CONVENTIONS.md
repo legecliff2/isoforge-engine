@@ -2381,7 +2381,7 @@ The built-in AI, when the grant is bound, submits it only against that creature 
 ]
 ```
 
-Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 275 authored and 4 deferred. Derived partials are 136.
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 275 authored and 4 deferred. Derived partials are 137.
 
 ## 78. Blood Frenzy (monster trait `blood_frenzy`)
 
@@ -2420,4 +2420,4 @@ Limitations (not approximated):
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
 * **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
-`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 275 authored and 4 deferred. Derived partials are 136: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, and glabrezu (DM1).
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 275 authored and 4 deferred. Derived partials are 137: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1).
