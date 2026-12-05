@@ -55,6 +55,8 @@ ANCIENT_METALLIC = {
     "ancient-silver-dragon",
     "ancient-gold-dragon",
 }
+# L5 tarrasque. monster@7, Gargantuan. No visual key: bin_of resolves size to standin.gargantuan (#484).
+TARRASQUE = {"tarrasque"}
 # Authored attacks with no table damage option: the table copies one damage line per attack, the SRD text has a second.
 EXTRA_ATTACKS = {
     ("bugbear", "javelin_thrown"): "SRD: 5 (1d6 + 2) piercing damage at range; the table lists only the melee 2d6 + 2.",
@@ -157,13 +159,14 @@ DEVIATIONS = {
     "copper-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index copper-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Acid Breath and Slowing Breath under one Breath Weapons action. Authored Acid Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Slowing Breath as description-only (CONTENT_CONVENTIONS 29, as young copper). SRD and a6212be print 'an 20-foot line'; the authored sentence keeps that wording. Acid Breath and Slowing Breath are not attack rows.",
     "bronze-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index bronze-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Lightning Breath and Repulsion Breath under one Breath Weapons action. Authored Lightning Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Repulsion Breath as description-only (CONTENT_CONVENTIONS 29, as adult bronze). Amphibious is description-only (as black dragon wyrmling). Lightning Breath and Repulsion Breath are not attack rows.",
     "silver-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index silver-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Cold Breath and Paralyzing Breath under one Breath Weapons action. Authored Cold Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Paralyzing Breath as description-only (CONTENT_CONVENTIONS 29, as adult silver). Cold Breath and Paralyzing Breath are not attack rows.",
+    "tarrasque": "The fixture row was absent. Appended at authoring (L5) from 5e-database a6212be index tarrasque (src/2014/en/5e-SRD-Monsters.json). damage_immunities lists fire and poison only: the qualified entry lives in the damage_mitigation trait effect (immunities.nonmagical, the couatl pattern). a6212be writes it as 'bludgeoning, piercing, and slashing from nonmagical weapons'; SRD 5.1 p.350 prints 'from nonmagical attacks', and the trait description uses the PDF wording. Legendary actions: a6212be and the PDF print Attack (claw or tail) and Chomp (bite or Swallow) as one option each; the authored file splits each into two same-cost options (R3 ruling, exact).",
     "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as adult gold). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
 
 QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes")
-QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear")
+QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "tarrasque")
 
 
 def load(idx):
@@ -184,7 +187,7 @@ class MonsterTable(unittest.TestCase):
         for idx in AUTHORED:
             with self.subTest(monster=idx):
                 t, d = TABLE[idx], load(idx)
-                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults and the L3 and L4 ancients are monster@7
+                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, and the L5 tarrasque are monster@7
                 self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
                 self.assertEqual(d["name"], t["name"])
                 self.assertEqual(d["size"], t["size"].lower())
@@ -5741,6 +5744,118 @@ class MonsterTable(unittest.TestCase):
             desc = {a["id"]: a for a in load(idx)["actions"]}[bid]["description"]
             self.assertIn("a 90-foot line that is 10 feet wide", desc)
             self.assertNotIn("an 90-foot line", desc)
+
+
+    def test_l5_tarrasque(self):
+        # SRD 5.1 pp.350-351 (Monsters (T)), no errata. a6212be index tarrasque is the pinned row.
+        fp_limit = (
+            "Model limitation, not exact SRD: a creature on the far side of a wall, with no Hide result, "
+            "stays eligible, and so does a creature swallowed by another monster."
+        )
+        self.assertEqual(TARRASQUE, {"tarrasque"})
+        d = load("tarrasque")
+        t = TABLE["tarrasque"]
+        self.assertEqual(d["$schema"], "monster@7")
+        self.assertIs(d["derive"], True)
+        self.assertEqual((d["size"], t["size"]), ("gargantuan", "Gargantuan"))
+        self.assertEqual((d["type"], d["alignment"]), ("monstrosity", "unaligned"))
+        self.assertNotIn("tags", d)   # (titan) is a descriptor, not an engine tag
+        self.assertNotIn("visual", d)   # default bin_of: size gargantuan -> standin.gargantuan (#484)
+        self.assertEqual(d["natural_armor"], {"base": 25, "dex": True})
+        self.assertEqual(d["armor_class"], {"value": 25, "note": "natural armor"})
+        self.assertEqual(d["hit_points"], {"average": 676, "formula": "33d20+330"})
+        self.assertEqual(d["speed"], {"walk": 40})
+        self.assertEqual(d["abilities"], {"str": 30, "dex": 11, "con": 30, "int": 3, "wis": 11, "cha": 11})
+        self.assertEqual(d["saving_throws"], {"int": 5, "wis": 9, "cha": 9})
+        self.assertNotIn("skills", d)
+        self.assertEqual(d["senses"], {"blindsight": 120, "passive_perception": 10})
+        self.assertNotIn("keen_senses", d)   # no Keen Hearing, Sight, or Smell is printed
+        self.assertEqual(d["languages"], [])   # the SRD prints "Languages —"
+        self.assertEqual(d["damage_immunities"], ["fire", "poison"])
+        self.assertEqual(t["damage_immunities"][-1], "bludgeoning, piercing, and slashing from nonmagical weapons")
+        self.assertEqual(d["condition_immunities"], ["charmed", "frightened", "paralyzed", "poisoned"])
+        self.assertEqual(d["proficiency_bonus"], 9)
+        self.assertEqual(d["challenge"], {"rating": "30", "xp": 155000})
+        for k in ("spellcasting", "lair_actions", "lair", "innate_spellcasting", "reactions", "shapechanger"):
+            self.assertNotIn(k, d)
+        self.assertEqual(d["resources"], [{
+            "id": "legendary_resistance", "name": "Legendary Resistance", "max": 3, "recharge": "long_rest",
+        }])
+        traits = {x["id"]: x for x in d["traits"]}
+        self.assertEqual(list(traits), ["damage_immunities_nonmagical", "legendary_resistance", "magic_resistance",
+                                        "reflective_carapace", "siege_monster", "multiattack"])
+        self.assertEqual(traits["damage_immunities_nonmagical"]["effect"], {
+            "kind": "damage_mitigation", "immunities": {"nonmagical": ["bludgeoning", "piercing", "slashing"]}})
+        self.assertIn("from nonmagical attacks", traits["damage_immunities_nonmagical"]["description"])
+        self.assertNotIn("effect", traits["legendary_resistance"])
+        self.assertIn("automatic, product choice M4", traits["legendary_resistance"]["description"])
+        self.assertEqual(traits["magic_resistance"]["effect"], {"kind": "save_advantage", "magical": True})
+        for tid, opening in (("reflective_carapace", "Any time the tarrasque is targeted by a magic missile spell, a line spell,"),
+                             ("siege_monster", "The tarrasque deals double damage to objects and structures.")):
+            self.assertNotIn("effect", traits[tid])   # description only (L5 kick)
+            self.assertTrue(traits[tid]["description"].startswith(opening))
+            self.assertIn("(Descriptive only:", traits[tid]["description"])
+        self.assertIn("turning the caster into the target.", traits["reflective_carapace"]["description"])
+        self.assertEqual(traits["multiattack"]["effect"], {"kind": "multiattack", "options": [{
+            "id": "bite_claws_horns_tail", "attacks": ["bite", "claw", "claw", "horns", "tail"],
+            "instead": {"bite": "swallow"}, "lead_action": "frightful_presence",
+        }]})
+        self.assertIn("It then makes five attacks", traits["multiattack"]["description"])
+        actions = {a["id"]: a for a in d["actions"]}
+        self.assertEqual(list(actions), ["bite", "claw", "horns", "tail", "frightful_presence", "swallow"])
+        for aid, reach, dice, dtype in (("bite", 10, "4d12+10", "piercing"), ("claw", 15, "4d8+10", "slashing"),
+                                        ("horns", 10, "4d10+10", "piercing"), ("tail", 20, "4d6+10", "bludgeoning")):
+            a = actions[aid]
+            self.assertEqual((a["kind"], a["reach"], a["to_hit"], a["targets"]), ("melee_weapon_attack", reach, 19, 1), aid)
+            self.assertEqual(a["natural"], {"dice": dice.split("+")[0], "ability": "str"}, aid)
+            self.assertEqual(a["damage"], [{"dice": dice, "type": dtype}], aid)
+            self.assertIn(f"+19 to hit, reach {reach} ft.", a["description"])
+        self.assertEqual(actions["bite"]["on_hit"], [{"kind": "grapple", "escape_dc": 20, "restrains": True, "exclusive": True}])
+        self.assertEqual(actions["tail"]["on_hit"], [{"kind": "save_condition", "save": {"ability": "str", "dc": 20},
+                                                      "apply": [{"condition": "prone"}]}])
+        for aid in ("claw", "horns"):
+            self.assertNotIn("on_hit", actions[aid])
+        fp = actions["frightful_presence"]
+        self.assertEqual((fp["kind"], fp["origin"], fp["within_ft"], fp["total_cover"]), ("save_effect", "self", 120, "no_skip"))
+        self.assertIs(fp["chooses_targets"], True)
+        self.assertIs(fp["aware_only"], True)
+        self.assertIs(fp["repeat_disadvantage_in_sight"], True)   # D4: the tarrasque prints the in-sight clause
+        self.assertEqual(fp["save"], {"ability": "wis", "dc": 17})
+        self.assertEqual(fp["apply"], [{"condition": "frightened", "duration": {"kind": "rounds", "n": 10},
+                                        "repeat_save": "end_of_turn"}])
+        self.assertEqual(fp["immune_on_success"], {"hours": 24, "scope": "same_source"})
+        self.assertIs(fp["immune_on_end"], True)
+        self.assertNotIn("magical", fp)
+        self.assertIn("with disadvantage if the tarrasque is within line of sight", fp["description"])
+        self.assertIn(fp_limit, fp["description"])
+        sw = actions["swallow"]
+        self.assertEqual((sw["kind"], sw["variant_of"], sw["target_max_size"]), ("melee_weapon_attack", "bite", "large"))
+        self.assertEqual(sw["target_requires_any"], ["grappled_by_self"])
+        for k in ("to_hit", "reach", "damage", "natural"):
+            self.assertNotIn(k, sw)   # variant_of copies them from the bite (§62 T1)
+        self.assertEqual(sw["on_hit"], [{"kind": "swallow", "damage": {"dice": "16d6", "type": "acid"}, "capacity": "unlimited",
+                                         "regurgitate": {"dc": 20, "damage": 60, "all": True}, "exit_ft": 30}])
+        self.assertIn("56 (16d6) acid damage", sw["description"])
+        self.assertIn("60 damage or more on a single turn", sw["description"])
+        self.assertIn("using 30 feet of movement, exiting prone", sw["description"])
+        self.assertEqual(d["legendary_actions_per_round"], 3)
+        legs = d["legendary_actions"]
+        self.assertEqual([(a["id"], a.get("cost", 1), a["use"]) for a in legs], [
+            ("attack_claw", 1, {"attack": "claw"}),
+            ("attack_tail", 1, {"attack": "tail"}),
+            ("move", 1, {"move": "half_speed"}),
+            ("chomp_bite", 2, {"attack": "bite"}),
+            ("chomp_swallow", 2, {"attack": "swallow"}),
+        ])
+        for a in legs:
+            self.assertNotIn("effect", a)
+        for a in legs[:2]:
+            self.assertTrue(a["description"].startswith("The tarrasque makes one claw attack or tail attack. (R3 split"))
+        self.assertEqual(legs[2]["description"], "The tarrasque moves up to half its speed.")
+        for a in legs[3:]:
+            self.assertTrue(a["description"].startswith("The tarrasque makes one bite attack or uses its Swallow. (R3 split"))
+        self.assertEqual([a["name"] for a in t["attacks"]], ["Bite", "Claw", "Horns", "Tail"])
+        self.assertIn("tarrasque", DEVIATIONS)
 
     def test_gi_giants_and_treant(self):
         # Wave 1 batch GI (MCI#3): frost, fire, cloud and storm giants and the treant. Cloud giant alignment is the
