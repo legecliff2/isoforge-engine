@@ -1,0 +1,121 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.djinni",
+  "name": "Djinni",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "elemental",
+  "alignment": "chaotic good",
+  "armor_class": {
+    "value": 17,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 15,
+    "dex": true
+  },
+  "hands": 2,
+  "equipment": [
+    {
+      "item": "srd51.item.scimitar",
+      "equipped": true
+    }
+  ],
+  "hit_points": {
+    "average": 161,
+    "formula": "14d10+84"
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 90
+  },
+  "abilities": {
+    "str": 21,
+    "dex": 15,
+    "con": 22,
+    "int": 15,
+    "wis": 16,
+    "cha": 20
+  },
+  "saving_throws": {
+    "dex": 6,
+    "wis": 7,
+    "cha": 9
+  },
+  "damage_immunities": [
+    "lightning",
+    "thunder"
+  ],
+  "senses": {
+    "darkvision": 120,
+    "passive_perception": 13
+  },
+  "languages": [
+    "Auran"
+  ],
+  "challenge": {
+    "rating": "11",
+    "xp": 7200
+  },
+  "proficiency_bonus": 4,
+  "weapon_dice_multiplier": 2,
+  "traits": [
+    {
+      "id": "elemental_demise",
+      "name": "Elemental Demise",
+      "description": "If the djinni dies, its body disintegrates into a warm breeze, leaving behind only equipment the djinni was wearing or carrying. (Descriptive only: no disintegration or body removal on death. Death is the existing path. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The djinni's innate spellcasting ability is Charisma (spell save DC 17, +9 to hit with spell attacks). It can innately cast the following spells, requiring no material components:\nAt will: detect evil and good, detect magic, thunderwave\n3/day each: create food and water (can create wine instead of water), tongues, wind walk\n1/day each: conjure elemental (air elemental only), creation, gaseous form, invisibility, major image, plane shift\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (wind walk, conjure elemental, creation and plane shift; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The djinni makes three scimitar attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "scimitar_x3",
+            "attacks": [
+              "scimitar",
+              "scimitar",
+              "scimitar"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "scimitar",
+      "name": "Scimitar",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.scimitar",
+      "ability": "str",
+      "to_hit": 9,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+5",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +9 to hit, reach 5 ft., one target. Hit: 12 (2d6 + 5) slashing damage plus 3 (1d6) lightning or thunder damage (djinni's choice). (The 3 (1d6) lightning or thunder damage is descriptive only: a damage entry has one fixed type and there is no per-hit damage-type choice, so the 1d6 is not authored rather than fixed to one type. The attack is the 2d6 + 5 slashing. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "create_whirlwind",
+      "name": "Create Whirlwind",
+      "kind": "special",
+      "description": "A 5-foot-radius, 30-foot-tall cylinder of swirling air magically forms on a point the djinni can see within 120 feet of it. The whirlwind lasts as long as the djinni maintains concentration (as if concentrating on a spell). Any creature but the djinni that enters the whirlwind must succeed on a DC 18 Strength saving throw or be restrained by it. The djinni can move the whirlwind up to 60 feet as an action, and creatures restrained by the whirlwind move with it. The whirlwind ends if the djinni loses sight of it.\nA creature can use its action to free a creature restrained by the whirlwind, including itself, by succeeding on a DC 18 Strength check. If the check succeeds, the creature is no longer restrained and moves to the nearest space outside the whirlwind. (Descriptive only: no persistent movable whirlwind zone, no enter-triggered Strength save, no restrained-moves-with-it carry, and no Strength-check escape. Not the air elemental Whirlwind (CONTENT_CONVENTIONS whirlwind action). See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}
