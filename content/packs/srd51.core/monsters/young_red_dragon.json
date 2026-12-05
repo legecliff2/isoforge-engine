@@ -1,0 +1,158 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.young_red_dragon",
+  "name": "Young Red Dragon",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "dragon",
+  "alignment": "chaotic evil",
+  "armor_class": {
+    "value": 18,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 18,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 178,
+    "formula": "17d10+85"
+  },
+  "speed": {
+    "walk": 40,
+    "climb": 40,
+    "fly": 80
+  },
+  "abilities": {
+    "str": 23,
+    "dex": 10,
+    "con": 21,
+    "int": 14,
+    "wis": 11,
+    "cha": 19
+  },
+  "saving_throws": {
+    "dex": 4,
+    "con": 9,
+    "wis": 4,
+    "cha": 8
+  },
+  "skills": {
+    "perception": 8,
+    "stealth": 4
+  },
+  "damage_immunities": [
+    "fire"
+  ],
+  "senses": {
+    "blindsight": 30,
+    "darkvision": 120,
+    "passive_perception": 18
+  },
+  "languages": [
+    "Common",
+    "Draconic"
+  ],
+  "challenge": {
+    "rating": "10",
+    "xp": 5900
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The dragon makes three attacks: one with its bite and two with its claws.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "bite_claws",
+            "attacks": [
+              "bite",
+              "claw",
+              "claw"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d10+6",
+          "type": "piercing"
+        },
+        {
+          "dice": "1d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 17 (2d10 + 6) piercing damage plus 3 (1d6) fire damage."
+    },
+    {
+      "id": "claw",
+      "name": "Claw",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d6",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+6",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 13 (2d6 + 6) slashing damage."
+    },
+    {
+      "id": "fire_breath",
+      "name": "Fire Breath",
+      "kind": "save_effect",
+      "description": "The dragon exhales fire in a 30-foot cone. Each creature in that area must make a DC 17 Dexterity saving throw, taking 56 (16d6) fire damage on a failed save, or half as much damage on a successful one.",
+      "save": {
+        "ability": "dex",
+        "dc": 17
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 30
+      },
+      "damage": [
+        {
+          "dice": "16d6",
+          "type": "fire"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    }
+  ]
+}
