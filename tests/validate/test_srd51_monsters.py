@@ -158,12 +158,17 @@ DEVIATIONS = {
     "bronze-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index bronze-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Lightning Breath and Repulsion Breath under one Breath Weapons action. Authored Lightning Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Repulsion Breath as description-only (CONTENT_CONVENTIONS 29, as adult bronze). Amphibious is description-only (as black dragon wyrmling). Lightning Breath and Repulsion Breath are not attack rows.",
     "silver-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index silver-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Cold Breath and Paralyzing Breath under one Breath Weapons action. Authored Cold Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Paralyzing Breath as description-only (CONTENT_CONVENTIONS 29, as adult silver). Cold Breath and Paralyzing Breath are not attack rows.",
     "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as adult gold). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
+    "flesh-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Lightning Absorption is absorb by lightning beside the printed lightning immunity (shambling mound, CONTENT_CONVENTIONS 43).",
+    "clay-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slam: a6212be and SRD 5.1 both print +8; Str 20 (+5) and PB 4 derive +9, so the printed value is an attack_bonus override. Haste: SRD 5.1 prints 'Haste (Recharge 5–6)'; a6212be names it 'Haste' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
+    "stone-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slow: SRD 5.1 prints 'Slow (Recharge 5–6)'; a6212be names it 'Slow' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
+    "iron-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slam and Sword: a6212be and SRD 5.1 both print +13; Str 24 (+7) and PB 5 derive +12, so the printed value is an attack_bonus override on both. Poison Breath: SRD 5.1 prints 'Poison Breath (Recharge 6)'; the authored name has no recharge suffix and the recharge is usage {recharge, min 6} (wyrmling convention).",
+    "flying-sword": "Condition immunities: a6212be lists blinded twice and omits deafened. SRD 5.1 prints blinded, charmed, deafened, frightened, paralyzed, petrified, poisoned; the content follows the SRD line (shambling mound).",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
 
 QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes")
-QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear")
+QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem")
 
 
 def load(idx):
@@ -247,6 +252,10 @@ class MonsterTable(unittest.TestCase):
                 elif idx == "shambling-mound":
                     self.assertEqual(t["condition_immunities"], ["blinded", "blinded", "exhaustion"])
                     self.assertEqual(d["condition_immunities"], ["blinded", "deafened", "exhaustion"])
+                elif idx == "flying-sword":
+                    # a6212be lists blinded twice and omits deafened; SRD 5.1 prints deafened (DEVIATIONS).
+                    self.assertEqual(t["condition_immunities"], ["blinded", "charmed", "blinded", "frightened", "paralyzed", "petrified", "poisoned"])
+                    self.assertEqual(d["condition_immunities"], ["blinded", "charmed", "deafened", "frightened", "paralyzed", "petrified", "poisoned"])
                 elif idx == "swarm-of-spiders":
                     # a6212be omits grappled. The SRD variant does not drop the base swarm immunity (DEVIATIONS).
                     self.assertEqual(t["condition_immunities"], ["charmed", "frightened", "paralyzed", "petrified", "prone", "restrained", "stunned"])
@@ -5900,6 +5909,151 @@ class MonsterTable(unittest.TestCase):
         self.assertTrue(at["description"].endswith(" (Descriptive only: no creature-spawn construct and no tree objects in the world, as wraith Create Specter. See docs/SRD_MONSTERS_DEFERRED.md.)"))
         self.assertEqual([x["id"] for x in treant["actions"]], ["slam", "rock", "animate_trees"])
         self.assertFalse(any(t.get("effect", {}).get("kind") == "keen_senses" for t in treant["traits"]))
+
+    def test_gl_golems_and_flying_sword(self):
+        # Wave 1 batch GL (MCI#3): flesh, clay, stone and iron golems and the flying sword at monster@5, derive true.
+        # Existing mechanisms only where they match SRD 5.1 exactly: the qualified immunity, absorb (CONTENT_CONVENTIONS 43),
+        # Magic Resistance save_advantage, magic_weapons, and the recharge cone save_effect. The rest is description only.
+        # Counts change only in the count commit.
+
+        def tr(d):
+            return {t["id"]: t for t in d["traits"]}
+
+        def acts(d):
+            return {a["id"]: a for a in d["actions"]}
+
+        def opts(d):
+            return {o["id"]: o["attacks"] for t in d["traits"] if t.get("effect", {}).get("kind") == "multiattack"
+                    for o in t["effect"]["options"]}
+
+        lang = ["understands the languages of its creator but can't speak"]
+        ci = ["charmed", "exhaustion", "frightened", "paralyzed", "petrified", "poisoned"]
+        golems = {
+            # idx: (size, alignment, ac, natural base, hp, speed, abilities, immunities, senses, cr, xp, pb)
+            "flesh-golem": ("medium", "neutral", {"value": 9}, None, (93, "11d8+44"), {"walk": 30}, (19, 9, 18, 6, 10, 5),
+                            ["lightning", "poison"], {"darkvision": 60, "passive_perception": 10}, "5", 1800, 3),
+            "clay-golem": ("large", "unaligned", {"value": 14, "note": "natural armor"}, 15, (133, "14d10+56"), {"walk": 20},
+                           (20, 9, 18, 3, 8, 1), ["acid", "poison", "psychic"], {"darkvision": 60, "passive_perception": 9}, "9", 5000, 4),
+            "stone-golem": ("large", "unaligned", {"value": 17, "note": "natural armor"}, 18, (178, "17d10+85"), {"walk": 30},
+                            (22, 9, 20, 3, 11, 1), ["poison", "psychic"], {"darkvision": 120, "passive_perception": 10}, "10", 5900, 4),
+            "iron-golem": ("large", "unaligned", {"value": 20, "note": "natural armor"}, 21, (210, "20d10+100"), {"walk": 30},
+                           (24, 9, 20, 3, 11, 1), ["fire", "poison", "psychic"], {"darkvision": 120, "passive_perception": 10}, "16", 15000, 5),
+        }
+        absorbs = {"flesh-golem": "lightning", "clay-golem": "acid", "iron-golem": "fire"}
+        for idx, (size, al, ac, nat, hp, speed, ab, imm, senses, cr, xp, pb) in golems.items():
+            with self.subTest(monster=idx):
+                d = load(idx)
+                self.assertEqual((d["$schema"], d["derive"], d["id"]), ("monster@5", True, "srd51.monster." + idx.replace("-", "_")))
+                self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), (size, "construct", al, 2))
+                self.assertEqual(d["armor_class"], ac)
+                self.assertEqual(d.get("natural_armor"), None if nat is None else {"base": nat, "dex": True})
+                self.assertNotIn("equipment", d)
+                self.assertNotIn("saving_throws", d)
+                self.assertNotIn("skills", d)
+                self.assertEqual(d["hit_points"], {"average": hp[0], "formula": hp[1]})
+                self.assertEqual(d["speed"], speed)
+                self.assertEqual([d["abilities"][k] for k in ("str", "dex", "con", "int", "wis", "cha")], list(ab))
+                self.assertEqual((d["damage_immunities"], d["condition_immunities"]), (imm, ci))
+                self.assertNotIn("damage_resistances", d)
+                self.assertEqual((d["senses"], d["languages"]), (senses, lang))
+                self.assertEqual((d["challenge"], d["proficiency_bonus"]), ({"rating": cr, "xp": xp}, pb))
+                t = tr(d)
+                self.assertEqual(t["damage_immunities_nonmagical"]["effect"],
+                                 {"kind": "damage_mitigation", "immunities": {"nonmagical_not_adamantine": ["bludgeoning", "piercing", "slashing"]}})
+                self.assertEqual(t["magic_resistance"]["effect"], {"kind": "save_advantage", "magical": True})
+                self.assertEqual(t["magic_weapons"]["effect"], {"kind": "magic_weapons"})
+                im = t["immutable_form"]
+                self.assertEqual("effect" in im, False)
+                self.assertTrue(im["description"].startswith("The golem is immune to any spell or effect that would alter its form. (Descriptive only:"))
+                if idx in absorbs:
+                    a = t[absorbs[idx] + "_absorption"]
+                    self.assertEqual(a["effect"], {"kind": "absorb", "by": [absorbs[idx]]})
+                    self.assertIn(absorbs[idx], d["damage_immunities"])   # the printed immunity stays (CONTENT_CONVENTIONS 43)
+                else:
+                    self.assertFalse(any(x.get("effect", {}).get("kind") == "absorb" for x in d["traits"]))
+                if idx in ("flesh-golem", "clay-golem"):
+                    self.assertNotIn("effect", t["berserk"])
+                    self.assertIn("(Descriptive only: no berserk state", t["berserk"]["description"])
+                else:
+                    self.assertNotIn("berserk", t)
+                self.assertFalse(any(x.get("effect", {}).get("kind") == "keen_senses" for x in d["traits"]))   # no Keen trait is printed
+
+        flesh = load("flesh-golem")
+        self.assertEqual([t["id"] for t in flesh["traits"]],
+                         ["damage_immunities_nonmagical", "berserk", "aversion_of_fire", "immutable_form", "lightning_absorption",
+                          "magic_resistance", "magic_weapons", "multiattack"])
+        self.assertNotIn("effect", tr(flesh)["aversion_of_fire"])
+        self.assertIn("DC 15 Charisma (Persuasion) check", tr(flesh)["berserk"]["description"])
+        self.assertEqual(opts(flesh), {"slam_x2": ["slam", "slam"]})
+        s = acts(flesh)["slam"]
+        self.assertEqual((s["natural"], s["to_hit"], s["reach"], s["damage"], "attack_bonus" in s),
+                         ({"dice": "2d8", "ability": "str"}, 7, 5, [{"dice": "2d8+4", "type": "bludgeoning"}], False))
+        self.assertEqual([a["id"] for a in flesh["actions"]], ["slam"])
+
+        clay = load("clay-golem")
+        self.assertEqual([t["id"] for t in clay["traits"]],
+                         ["damage_immunities_nonmagical", "acid_absorption", "berserk", "immutable_form", "magic_resistance",
+                          "magic_weapons", "multiattack"])
+        self.assertEqual(opts(clay), {"slam_x2": ["slam", "slam"]})
+        a = acts(clay)
+        s = a["slam"]
+        self.assertEqual((s["natural"], s["to_hit"], s["attack_bonus"]["value"], s["ability"], s["reach"], s["damage"]),
+                         ({"dice": "2d10", "ability": "str"}, 8, 8, "str", 5, [{"dice": "2d10+5", "type": "bludgeoning"}]))
+        self.assertNotIn("drain", s)   # the reduction lasts until greater restoration; Life Drain clears on a long rest
+        self.assertNotIn("on_hit", s)
+        self.assertIn("(The hit point maximum reduction is descriptive only:", s["description"])
+        h = a["haste"]
+        self.assertEqual(set(h), {"id", "name", "kind", "description"})
+        self.assertEqual((h["name"], h["kind"]), ("Haste (Recharge 5\u20136)", "special"))
+        self.assertEqual([x["id"] for x in clay["actions"]], ["slam", "haste"])
+
+        stone = load("stone-golem")
+        self.assertEqual([t["id"] for t in stone["traits"]],
+                         ["damage_immunities_nonmagical", "immutable_form", "magic_resistance", "magic_weapons", "multiattack"])
+        self.assertEqual(opts(stone), {"slam_x2": ["slam", "slam"]})
+        a = acts(stone)
+        self.assertEqual((a["slam"]["natural"], a["slam"]["to_hit"], a["slam"]["damage"], "attack_bonus" in a["slam"]),
+                         ({"dice": "3d8", "ability": "str"}, 10, [{"dice": "3d8+6", "type": "bludgeoning"}], False))
+        sl = a["slow"]
+        self.assertEqual(set(sl), {"id", "name", "kind", "description"})
+        self.assertEqual((sl["name"], sl["kind"]), ("Slow (Recharge 5\u20136)", "special"))
+        self.assertTrue(sl["description"].startswith("The golem targets one or more creatures it can see within 10 feet of it."))
+        self.assertEqual([x["id"] for x in stone["actions"]], ["slam", "slow"])
+
+        iron = load("iron-golem")
+        self.assertEqual([t["id"] for t in iron["traits"]],
+                         ["damage_immunities_nonmagical", "fire_absorption", "immutable_form", "magic_resistance", "magic_weapons",
+                          "multiattack"])
+        self.assertEqual(opts(iron), {"slam_x2": ["slam", "slam"], "sword_x2": ["sword", "sword"], "slam_sword": ["slam", "sword"]})
+        a = acts(iron)
+        self.assertEqual((a["slam"]["natural"], a["slam"]["to_hit"], a["slam"]["attack_bonus"]["value"], a["slam"]["reach"], a["slam"]["damage"]),
+                         ({"dice": "3d8", "ability": "str"}, 13, 13, 5, [{"dice": "3d8+7", "type": "bludgeoning"}]))
+        self.assertEqual((a["sword"]["natural"], a["sword"]["to_hit"], a["sword"]["attack_bonus"]["value"], a["sword"]["reach"], a["sword"]["damage"]),
+                         ({"dice": "3d10", "ability": "str"}, 13, 13, 10, [{"dice": "3d10+7", "type": "slashing"}]))
+        pb = a["poison_breath"]
+        self.assertEqual((pb["kind"], pb["save"], pb["origin"], pb["area"], pb["damage"], pb["on_success"], pb["usage"]),
+                         ("save_effect", {"ability": "con", "dc": 19}, "self", {"shape": "cone", "size_ft": 15},
+                          [{"dice": "10d8", "type": "poison"}], "half", {"kind": "recharge", "min": 6}))
+        self.assertEqual([x["id"] for x in iron["actions"]], ["slam", "sword", "poison_breath"])
+
+        fs = load("flying-sword")
+        self.assertEqual((fs["$schema"], fs["derive"], fs["id"]), ("monster@5", True, "srd51.monster.flying_sword"))
+        self.assertEqual((fs["size"], fs["type"], fs["alignment"], fs["hands"]), ("small", "construct", "unaligned", 0))
+        self.assertEqual((fs["armor_class"], fs["natural_armor"]), ({"value": 17, "note": "natural armor"}, {"base": 15, "dex": True}))
+        self.assertEqual((fs["hit_points"], fs["speed"]), ({"average": 17, "formula": "5d6"}, {"walk": 0, "fly": 50, "hover": True}))
+        self.assertEqual([fs["abilities"][k] for k in ("str", "dex", "con", "int", "wis", "cha")], [12, 15, 11, 1, 5, 1])
+        self.assertEqual(fs["saving_throws"], {"dex": 4})
+        self.assertEqual((fs["damage_immunities"], fs["senses"], fs["languages"]),
+                         (["poison", "psychic"], {"blindsight": 60, "passive_perception": 7}, []))
+        self.assertEqual((fs["challenge"], fs["proficiency_bonus"]), ({"rating": "1/4", "xp": 50}, 2))
+        self.assertEqual([t["id"] for t in fs["traits"]], ["antimagic_susceptibility", "false_appearance"])
+        self.assertFalse(any("effect" in t for t in fs["traits"]))   # animated armor: both description only
+        self.assertEqual(tr(fs)["false_appearance"]["description"],
+                         "While the sword remains motionless and isn't flying, it is indistinguishable from a normal sword.")
+        ls = acts(fs)["longsword"]
+        self.assertEqual((ls["kind"], ls["natural"], ls["to_hit"], ls["reach"], ls["damage"], "weapon" in ls),
+                         ("melee_weapon_attack", {"dice": "1d8", "ability": "str"}, 3, 5, [{"dice": "1d8+1", "type": "slashing"}], False))
+        self.assertEqual([x["id"] for x in fs["actions"]], ["longsword"])
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))
