@@ -133,6 +133,7 @@ TEST_CASE("CE angels: Angelic Weapons, the qualified resistance, Magic Resistanc
         CHECK((a->base.resistances & kBps) == 0u);
         CHECK((a->base.resistances & rules5e::bit(DamageType::Radiant)) != 0u);
         CHECK(magic_resistance(a->base));
+        CHECK(a->save_actions.empty());   // Healing Touch compiles no save row
         const auto* w = find_attack(a->base, r.weapon);
         REQUIRE(w);
         CHECK(int(w->to_hit) == r.to_hit);

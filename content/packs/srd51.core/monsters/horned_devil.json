@@ -1,0 +1,225 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.horned_devil",
+  "name": "Horned Devil",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "fiend",
+  "tags": [
+    "devil"
+  ],
+  "alignment": "lawful evil",
+  "armor_class": {
+    "value": 18,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 15,
+    "dex": true
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 178,
+    "formula": "17d10+85"
+  },
+  "speed": {
+    "walk": 20,
+    "fly": 60
+  },
+  "abilities": {
+    "str": 22,
+    "dex": 17,
+    "con": 21,
+    "int": 12,
+    "wis": 16,
+    "cha": 17
+  },
+  "saving_throws": {
+    "str": 10,
+    "dex": 7,
+    "wis": 7,
+    "cha": 7
+  },
+  "damage_resistances": [
+    "cold"
+  ],
+  "damage_immunities": [
+    "fire",
+    "poison"
+  ],
+  "condition_immunities": [
+    "poisoned"
+  ],
+  "senses": {
+    "darkvision": 120,
+    "passive_perception": 13
+  },
+  "languages": [
+    "Infernal",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "11",
+    "xp": 7200
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical_not_silvered": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "devils_sight",
+      "name": "Devil's Sight",
+      "description": "Magical darkness doesn't impede the devil's darkvision. (Descriptive only: no engine flag.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The devil has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The devil makes three melee attacks: two with its fork and one with its tail. It can use Hurl Flame in place of any melee attack.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "fork_fork_tail",
+            "attacks": [
+              "fork",
+              "fork",
+              "tail"
+            ]
+          },
+          {
+            "id": "fork_fork_hurl_flame",
+            "attacks": [
+              "fork",
+              "fork",
+              "hurl_flame"
+            ]
+          },
+          {
+            "id": "fork_tail_hurl_flame",
+            "attacks": [
+              "fork",
+              "tail",
+              "hurl_flame"
+            ]
+          },
+          {
+            "id": "fork_hurl_flame_x2",
+            "attacks": [
+              "fork",
+              "hurl_flame",
+              "hurl_flame"
+            ]
+          },
+          {
+            "id": "tail_hurl_flame_x2",
+            "attacks": [
+              "tail",
+              "hurl_flame",
+              "hurl_flame"
+            ]
+          },
+          {
+            "id": "hurl_flame_x3",
+            "attacks": [
+              "hurl_flame",
+              "hurl_flame",
+              "hurl_flame"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "fork",
+      "name": "Fork",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d8",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d8+6",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 15 (2d8 + 6) piercing damage."
+    },
+    {
+      "id": "tail",
+      "name": "Tail",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "1d8",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d8+6",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 10 (1d8 + 6) piercing damage. If the target is a creature other than an undead or a construct, it must succeed on a DC 17 Constitution saving throw or lose 10 (3d6) hit points at the start of each of its turns due to an infernal wound. Each time the devil hits the wounded target with this attack, the damage dealt by the wound increases by 10 (3d6). Any creature can take an action to stanch the wound with a successful DC 12 Wisdom (Medicine) check. The wound also closes if the target receives magical healing. (Infernal Wound is deferred entirely. It goes through Rules first. No stub: no on_hit, no save, no ongoing damage. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "hurl_flame",
+      "name": "Hurl Flame",
+      "kind": "ranged_weapon_attack",
+      "natural": {
+        "dice": "4d6",
+        "ability": "dex",
+        "damage_ability": "none"
+      },
+      "ability": "none",
+      "to_hit": 7,
+      "range": [
+        150,
+        150
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Ranged Spell Attack: +7 to hit, range 150 ft., one target. Hit: 14 (4d6) fire damage. If the target is a flammable object that isn't being worn or carried, it also catches fire. (The flammable-object clause is descriptive only, as fire elemental Ignite. The attack is the 4d6 fire. Range is 150/150: one range, no long-range band. The printed bonus is Cha +3 + PB 4. natural.ability is str or dex only; Dex 17 derives +7 only because Dex +3 equals Cha +3, so there is no attack_bonus (the override would not be needed). ability is none: a Str or Dex reduction does not recompute it. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}
