@@ -1,0 +1,238 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.pit_fiend",
+  "name": "Pit Fiend",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "fiend",
+  "tags": [
+    "devil"
+  ],
+  "alignment": "lawful evil",
+  "armor_class": {
+    "value": 19,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 17,
+    "dex": true
+  },
+  "equipment": [
+    {
+      "item": "srd51.item.mace",
+      "equipped": true
+    }
+  ],
+  "weapon_dice_multiplier": 2,
+  "hands": 2,
+  "hit_points": {
+    "average": 300,
+    "formula": "24d10+168"
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 60
+  },
+  "abilities": {
+    "str": 26,
+    "dex": 14,
+    "con": 24,
+    "int": 22,
+    "wis": 18,
+    "cha": 24
+  },
+  "saving_throws": {
+    "dex": 8,
+    "con": 13,
+    "wis": 10
+  },
+  "damage_resistances": [
+    "cold"
+  ],
+  "damage_immunities": [
+    "fire",
+    "poison"
+  ],
+  "condition_immunities": [
+    "poisoned"
+  ],
+  "senses": {
+    "truesight": 120,
+    "passive_perception": 14
+  },
+  "languages": [
+    "Infernal",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "20",
+    "xp": 25000
+  },
+  "proficiency_bonus": 6,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks that aren't silvered. (SRD 5.1 says nonmagical attacks that aren't silvered. a6212be says weapons. The qualified resistance is resistances.nonmagical_not_silvered, as the DV devils. Cold is the plain damage_resistances entry.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical_not_silvered": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "fear_aura",
+      "name": "Fear Aura",
+      "description": "Any creature hostile to the pit fiend that starts its turn within 20 feet of the pit fiend must make a DC 21 Wisdom saving throw, unless the pit fiend is incapacitated. On a failed save, the creature is frightened until the start of its next turn. If a creature's saving throw is successful, the creature is immune to the pit fiend's Fear Aura for the next 24 hours. (Descriptive only: the monster@5 aura trait (ghast Stench) has no hostile-only filter: it saves every creature that starts its turn in the radius, allies included. It also keeps working while the owner is incapacitated. The only allegiance key in the engine is the spell zone's aura_allies_only, which is the opposite filter. No aura row, no save, and no frightened. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The pit fiend's spellcasting ability is Charisma (spell save DC 21). The pit fiend can innately cast the following spells, requiring no material components:\nAt will: detect magic, fireball\n3/day each: hold monster, wall of fire\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (hold monster, wall of fire; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The pit fiend has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "magic_weapons",
+      "name": "Magic Weapons",
+      "description": "The pit fiend's weapon attacks are magical.",
+      "effect": {
+        "kind": "magic_weapons"
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The pit fiend makes four attacks: one with its bite, one with its claw, one with its mace, and one with its tail.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "bite_claw_mace_tail",
+            "attacks": [
+              "bite",
+              "claw",
+              "mace",
+              "tail"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "4d6",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 14,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d6+8",
+          "type": "piercing"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "save_condition",
+          "save": {
+            "ability": "con",
+            "dc": 21
+          },
+          "apply": [
+            {
+              "condition": "poisoned",
+              "repeat_save": "end_of_turn"
+            }
+          ]
+        }
+      ],
+      "description": "Melee Weapon Attack: +14 to hit, reach 5 ft., one target. Hit: 22 (4d6 + 8) piercing damage. The target must succeed on a DC 21 Constitution saving throw or become poisoned. While poisoned in this way, the target can't regain hit points, and it takes 21 (6d6) poison damage at the start of each of its turns. The poisoned target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. (The Con DC 21 poisoned condition with the end-of-turn repeat save is the on_hit save_condition, with no duration: it lasts until a repeat save succeeds. The can't-regain-hit-points clause is descriptive only (as bearded devil Beard). The 21 (6d6) poison damage at the start of each of its turns is descriptive only: a save_condition rider carries no start-of-turn damage. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "claw",
+      "name": "Claw",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d8",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 14,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d8+8",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 17 (2d8 + 8) slashing damage."
+    },
+    {
+      "id": "mace",
+      "name": "Mace",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.mace",
+      "use": "one_hand",
+      "ability": "str",
+      "to_hit": 14,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+8",
+          "type": "bludgeoning"
+        },
+        {
+          "dice": "6d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 15 (2d6 + 8) bludgeoning damage plus 21 (6d6) fire damage. (weapon_dice_multiplier 2: 1d6 x2. Reach 10 is the print.)"
+    },
+    {
+      "id": "tail",
+      "name": "Tail",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 14,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d10+8",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 24 (3d10 + 8) bludgeoning damage."
+    }
+  ]
+}

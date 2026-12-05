@@ -1,0 +1,96 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.nightmare",
+  "name": "Nightmare",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "fiend",
+  "alignment": "neutral evil",
+  "armor_class": {
+    "value": 13,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 11,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 68,
+    "formula": "8d10+24"
+  },
+  "speed": {
+    "walk": 60,
+    "fly": 90
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 15,
+    "con": 16,
+    "int": 10,
+    "wis": 13,
+    "cha": 15
+  },
+  "damage_immunities": [
+    "fire"
+  ],
+  "senses": {
+    "passive_perception": 11
+  },
+  "languages": [
+    "understands Abyssal, Common, and Infernal but can't speak"
+  ],
+  "challenge": {
+    "rating": "3",
+    "xp": 700
+  },
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "id": "confer_fire_resistance",
+      "name": "Confer Fire Resistance",
+      "description": "The nightmare can grant resistance to fire damage to anyone riding it. (Descriptive only: there is no mount or rider model, so there is no rider to grant resistance to. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "illumination",
+      "name": "Illumination",
+      "description": "The nightmare sheds bright light in a 10-foot radius and dim light for an additional 10 feet. (Descriptive only: no creature light source is authored for it (T&C ruling for DM2). See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ],
+  "actions": [
+    {
+      "id": "hooves",
+      "name": "Hooves",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d8",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 6,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d8+4",
+          "type": "bludgeoning"
+        },
+        {
+          "dice": "2d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) bludgeoning damage plus 7 (2d6) fire damage."
+    },
+    {
+      "id": "ethereal_stride",
+      "name": "Ethereal Stride",
+      "kind": "special",
+      "description": "The nightmare and up to three willing creatures within 5 feet of it magically enter the Ethereal Plane from the Material Plane, or vice versa. (Descriptive only: not the ghost's etherealness action (CONTENT_CONVENTIONS §51), which moves only its user; there is no way to carry up to three willing creatures. kind special, no effect, as succubus and night hag. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}

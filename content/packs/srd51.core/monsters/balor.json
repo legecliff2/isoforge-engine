@@ -1,0 +1,194 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.balor",
+  "name": "Balor",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "fiend",
+  "tags": [
+    "demon"
+  ],
+  "alignment": "chaotic evil",
+  "armor_class": {
+    "value": 19,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 17,
+    "dex": true
+  },
+  "equipment": [
+    {
+      "item": "srd51.item.longsword",
+      "equipped": true
+    }
+  ],
+  "weapon_dice_multiplier": 3,
+  "hands": 2,
+  "hit_points": {
+    "average": 262,
+    "formula": "21d12+126"
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 80
+  },
+  "abilities": {
+    "str": 26,
+    "dex": 15,
+    "con": 22,
+    "int": 20,
+    "wis": 16,
+    "cha": 22
+  },
+  "saving_throws": {
+    "str": 14,
+    "con": 12,
+    "wis": 9,
+    "cha": 12
+  },
+  "damage_resistances": [
+    "cold",
+    "lightning"
+  ],
+  "damage_immunities": [
+    "fire",
+    "poison"
+  ],
+  "condition_immunities": [
+    "poisoned"
+  ],
+  "senses": {
+    "truesight": 120,
+    "passive_perception": 13
+  },
+  "languages": [
+    "Abyssal",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "19",
+    "xp": 22000
+  },
+  "proficiency_bonus": 6,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks. (SRD 5.1 says nonmagical attacks. a6212be says weapons. The qualified resistance is resistances.nonmagical (as grick and the CE angels). Cold and lightning are the plain damage_resistances entries.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "death_throes",
+      "name": "Death Throes",
+      "description": "When the balor dies, it explodes, and each creature within 30 feet of it must make a DC 20 Dexterity saving throw, taking 70 (20d6) fire damage on a failed save, or half as much damage on a successful one. The explosion ignites flammable objects in that area that aren't being worn or carried, and it destroys the balor's weapons. (Descriptive only: no on-death explosion is compiled (T&C ruling for DM2). No save, no damage, no ignition, and no weapon destruction. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "fire_aura",
+      "name": "Fire Aura",
+      "description": "At the start of each of the balor's turns, each creature within 5 feet of it takes 10 (3d6) fire damage, and flammable objects in the aura that aren't being worn or carried ignite. A creature that touches the balor or hits it with a melee attack while within 5 feet of it takes 10 (3d6) fire damage. (Descriptive only: the monster@5 aura trait is a start-of-turn save for a condition, not owner-turn damage, and there is no passive on-hit-by damage construct (as salamander Heated Body). No damage and no ignition. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The balor has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "magic_weapons",
+      "name": "Magic Weapons",
+      "description": "The balor's weapon attacks are magical.",
+      "effect": {
+        "kind": "magic_weapons"
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The balor makes two attacks: one with its longsword and one with its whip.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "longsword_whip",
+            "attacks": [
+              "longsword",
+              "whip"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "longsword",
+      "name": "Longsword",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.longsword",
+      "use": "one_hand",
+      "ability": "str",
+      "to_hit": 14,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d8+8",
+          "type": "slashing"
+        },
+        {
+          "dice": "3d8",
+          "type": "lightning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 21 (3d8 + 8) slashing damage plus 13 (3d8) lightning damage. If the balor scores a critical hit, it rolls damage dice three times, instead of twice. (One-handed grip; weapon_dice_multiplier 3: 1d8 x3. The critical-hit clause is descriptive only: no per-attack critical dice multiplier, so a critical hit doubles the dice as usual. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "whip",
+      "name": "Whip",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d6",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 14,
+      "reach": 30,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+8",
+          "type": "slashing"
+        },
+        {
+          "dice": "3d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Melee Weapon Attack: +14 to hit, reach 30 ft., one target. Hit: 15 (2d6 + 8) slashing damage plus 10 (3d6) fire damage, and the target must succeed on a DC 20 Strength saving throw or be pulled up to 25 feet toward the balor. (A natural attack: the whip item is 1d4, and 1d4 x3 is not the printed 2d6. The pull is descriptive only: the on_hit forced_move rider is push only (mode push), and the pull action kind moves only a creature the user grapples (target_requires_any grappled_by_self). Neither carries a Strength save then a pull of up to 25 feet. No save and no movement. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport",
+      "kind": "teleport",
+      "feet": 120,
+      "description": "The balor magically teleports, along with any equipment it is wearing or carrying, up to 120 feet to an unoccupied space it can see. (Teleport kind, feet 120, at will: no usage and no with_attack, as blink dog Teleport without the bite. The built-in AI does not pick a destination.)"
+    }
+  ]
+}
