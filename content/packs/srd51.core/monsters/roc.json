@@ -1,0 +1,136 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.roc",
+  "name": "Roc",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "gargantuan",
+  "type": "monstrosity",
+  "alignment": "unaligned",
+  "armor_class": {
+    "value": 15,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 15,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 248,
+    "formula": "16d20+80"
+  },
+  "speed": {
+    "walk": 20,
+    "fly": 120
+  },
+  "abilities": {
+    "str": 28,
+    "dex": 10,
+    "con": 20,
+    "int": 3,
+    "wis": 10,
+    "cha": 9
+  },
+  "saving_throws": {
+    "dex": 4,
+    "con": 9,
+    "wis": 4,
+    "cha": 3
+  },
+  "skills": {
+    "perception": 4
+  },
+  "senses": {
+    "passive_perception": 14
+  },
+  "languages": [],
+  "challenge": {
+    "rating": "11",
+    "xp": 7200
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "keen_sight",
+      "name": "Keen Sight",
+      "description": "The roc has advantage on Wisdom (Perception) checks that rely on sight.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": [
+          "sight"
+        ]
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The roc makes two attacks: one with its beak and one with its talons.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "beak_talons",
+            "attacks": [
+              "beak",
+              "talons"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "beak",
+      "name": "Beak",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "4d8",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 13,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d8+9",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +13 to hit, reach 10 ft., one target. Hit: 27 (4d8 + 9) piercing damage."
+    },
+    {
+      "id": "talons",
+      "name": "Talons",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "4d6",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 13,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d6+9",
+          "type": "slashing"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "grapple",
+          "escape_dc": 19,
+          "restrains": true,
+          "exclusive": true
+        }
+      ],
+      "description": "Melee Weapon Attack: +13 to hit, reach 5 ft., one target. Hit: 23 (4d6 + 9) slashing damage, and the target is grappled (escape DC 19). Until this grapple ends, the target is restrained, and the roc can't use its talons on another target. (Grapple escape DC 19, restrains, exclusive. The print states no size cap on this grapple, so max_size is not set (remorhaz bite). The roc does not carry a grappled creature when it flies: the print does not say it does. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}
