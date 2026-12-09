@@ -155,7 +155,7 @@ class Mn1Swallow(unittest.TestCase):
         by_id = {row.monster_id: row for row in book.authored}
         behir = by_id["srd51.monster.behir"]
         rem = by_id["srd51.monster.remorhaz"]
-        self.assertFalse(behir.partial)   # ruling 4 does not flip the tag
+        self.assertTrue(behir.partial)   # the killed-by-bite swallow limit is the partial reason
         self.assertTrue(rem.partial)       # still Heated Body only
         self.assertIn("**partial**", behir.notes)
         self.assertIn("a target the bite kills is not swallowed", behir.notes)
