@@ -1,6 +1,6 @@
 // Wave 1 batch SM1: SRD 5.1 bat, lizard, weasel, spider, octopus and the diseased giant rat variant (content only).
 // Flat 1-damage bites carry their printed to-hit (rat shape). Keen Hearing / Keen Hearing and Smell / Keen Smell are
-// keen_senses. Echolocation, Spider Climb, Web Sense, Web Walker, Hold Breath, Underwater Camouflage, Water Breathing,
+// keen_senses. Echolocation is the §79 `echolocation` kind (echolocation_content_tests.cpp). Spider Climb, Web Sense, Web Walker, Hold Breath, Underwater Camouflage, Water Breathing,
 // Ink Cloud and the diseased rat's disease are description only: no engine state.
 #include <doctest/doctest.h>
 
@@ -58,6 +58,7 @@ TEST_CASE("SM1 bat loads a +0 flat bite, blindsight 60, and Keen Hearing only") 
     CHECK(c.blindsight_ft == 60);
     CHECK(c.darkvision_ft == 0);
     CHECK(c.keen_senses == uint8_t(rules5e::kKeenHearing));
+    CHECK(c.echolocation);   // §79: no blindsight while deafened
     REQUIRE(c.attacks.size() == 1);
     bite_of(c, "bite", 0, 5, 0, 0, 1, DamageType::Piercing);
     CHECK(c.multiattacks.empty());

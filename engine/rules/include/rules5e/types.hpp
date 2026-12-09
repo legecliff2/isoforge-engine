@@ -833,12 +833,18 @@ struct Combatant {
     // these, Blinded / Deafened and sim's per-pair SightFacts (per-tile light from any source; LIGHTING.md).
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
     bool sunlight_sensitive = false;   // SRD Sunlight Sensitivity (kobold, wight)
+    // SRD Echolocation (bat, giant bat, swarm of bats, darkmantle, killer whale; CONTENT_CONVENTIONS §79): "can't use its
+    // blindsight while deafened". Static content (the `echolocation` trait kind), copied at spawn, not hashed. Only the
+    // blindsight of a creature with this flag is gated; any other blindsight is untouched.
+    bool echolocation = false;
     std::vector<SaveAdvantage> save_advantages;   // appended (7.2z, static content, not folded): Danger Sense
     // appended (7.2za, static content, not folded): Jack of All Trades. Bit 0: half the proficiency bonus (rounded down) on
     // ability checks without proficiency; bit 1: on initiative.
     uint8_t half_proficiency = 0;
     bool thieves_tools = false;        // appended (7.2y): proficient with thieves' tools (UseObject 3 adds the proficiency bonus)
     constexpr bool has(Condition c) const { return (conditions & bit(c)) != 0; }
+    // The blindsight range the creature can use right now (0 = none): Echolocation turns it off while Deafened.
+    constexpr uint16_t blindsight_in_use_ft() const { return echolocation && has(Condition::Deafened) ? uint16_t(0) : blindsight_ft; }
     // appended (control conditions, 7.2v): challenge rating * 8 (CR 1/2 = 4) for Destroy Undead; -1 = unknown (never destroyed).
     int16_t cr8 = -1;
     // appended (7.2zb, static content, not folded): costed bonus-action grants and per-spell modifications (see the structs).

@@ -52,7 +52,10 @@
     {
       "id": "echolocation",
       "name": "Echolocation",
-      "description": "The whale can't use its blindsight while deafened."
+      "description": "The whale can't use its blindsight while deafened.",
+      "effect": {
+        "kind": "echolocation"
+      }
     },
     {
       "id": "hold_breath",

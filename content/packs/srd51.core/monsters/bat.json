@@ -44,7 +44,10 @@
     {
       "id": "echolocation",
       "name": "Echolocation",
-      "description": "The bat can't use its blindsight while deafened."
+      "description": "The bat can't use its blindsight while deafened.",
+      "effect": {
+        "kind": "echolocation"
+      }
     },
     {
       "id": "keen_hearing",
