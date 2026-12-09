@@ -2421,3 +2421,41 @@ Limitations (not approximated):
 * **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
 `srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 280 authored and 4 deferred. Derived partials are 142: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2).
+
+## 79. Echolocation (monster trait `echolocation`)
+
+Section 79 is the next free number after §78 on main b1316b69 (no open branch or PR defines a heading above 78). It sits in the same Mechanics #2 block (73–82).
+
+SRD 5.1 Echolocation (SRD 5.1 print; page cites from `SRD_CC_v5.1.pdf`, checked against the repo's `srd51r.txt`):
+
+"Echolocation. The bat can't use its blindsight while deafened." (Bat, p.367; Giant Bat, p.373)
+"Echolocation. The swarm can't use its blindsight while deafened." (Swarm of Bats, p.389)
+"Echolocation. The darkmantle can't use its blindsight while deafened." (Darkmantle, p.270)
+"Echolocation. The whale can't use its blindsight while deafened." (Killer Whale, p.383)
+
+The PDF prints a typographic apostrophe; the pack descriptions keep the ASCII apostrophe and are not rewritten. No other SRD 5.1 monster prints Echolocation. The grimlock's Blind Senses is a different trait ("while deafened and unable to smell", ledger L30) and does not use this kind.
+
+```json
+{ "id": "echolocation", "name": "Echolocation", "description": "...", "effect": { "kind": "echolocation" } }
+```
+
+| key | rule | loader error |
+|---|---|---|
+| (none) | `kind` only. The sentence has no parameters | `echolocation: unknown key '...'` |
+
+An open kind, like `pack_tactics` and `blood_frenzy` (common@1 `$defs/effect`; no monster-local schema arm): live at `@3` and above, inert at `@1` / `@2`. On a character the loader says `echolocation: only valid on monsters`. A second declaration adds nothing (validator warning, `NO_STACK_EFFECT_KINDS`). The loader sets `Combatant::echolocation` (static content, copied at spawn, not hashed).
+
+What the sentence fixes:
+
+* **Only this creature's blindsight, only while Deafened.** `Combatant::blindsight_in_use_ft()` returns 0 when `echolocation` is set and the creature has the Deafened condition, else `blindsight_ft`. `derive_sight` (`engine/rules/src/encounter.cpp`) reads that value for the blindsight sense and for the "blindsight clears obscurement" step, `fooled_by_illusion` (Mirror Image, Blur `exempt_senses`) reads it too, and the sim's per-viewer `senses_of` (`engine/core/sim/src/visibility.cpp`) passes it to the visibility map. The range comes back when Deafened ends.
+* **Other blindsight is untouched.** A creature without the kind keeps its blindsight while deafened (shrieker, hunter shark, shambling mound, grimlock, the dragons). The kind gates nothing but the creature that declares it.
+* **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
+* **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. Silence zones, spells that merely prevent sound, and the "unable to smell" clause of Blind Senses are not modelled.
+
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Content is static, so no golden or pin moves.
+
+Limitations (not approximated):
+
+* **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape.
+
+`srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. Bat (SM1, open PR #511) is not on main at the time of writing; it adds the same trait when it lands. The ledger partial flags and counts do not change: the four rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).

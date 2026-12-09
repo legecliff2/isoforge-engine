@@ -558,7 +558,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(load("giant-owl")["skills"], {"perception": 5, "stealth": 4})
         self.assertEqual(load("giant-owl")["languages"],
                          ["Giant Owl", "understands Common, Elvish, and Sylvan but can't speak"])
-        self.assertNotIn("effect", {t["id"]: t for t in load("giant-bat")["traits"]}["echolocation"])
+        self.assertEqual({t["id"]: t for t in load("giant-bat")["traits"]}["echolocation"]["effect"], {"kind": "echolocation"})   # §79
         self.assertEqual({t["id"]: t for t in load("giant-bat")["traits"]}["keen_hearing"]["effect"],
                          {"kind": "keen_senses", "senses": ["hearing"]})
         self.assertEqual(load("giant-bat")["actions"][0]["natural"]["ability"], "str")
@@ -652,7 +652,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(act("swarm-of-bats", "bites")["natural"]["damage_ability"], "none")
         self.assertEqual((act("swarm-of-bats", "bites")["reach"], act("swarm-of-bats", "bites")["half_hp_damage"]), (0, "1d4"))
         self.assertNotIn("effect", trait("swarm-of-bats", "swarm"))
-        self.assertNotIn("effect", trait("swarm-of-bats", "echolocation"))
+        self.assertEqual(trait("swarm-of-bats", "echolocation")["effect"], {"kind": "echolocation"})   # §79
         self.assertEqual(trait("swarm-of-bats", "keen_hearing")["effect"],
                          {"kind": "keen_senses", "senses": ["hearing"]})
         ravens = load("swarm-of-ravens")
@@ -718,6 +718,29 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(dog["skills"], {"perception": 3, "stealth": 5})
         self.assertEqual(dog["senses"], {"passive_perception": 13})
         self.assertNotIn("passive_perception_reason", dog)
+
+    def test_echolocation_stamp_matches_srd_print(self):
+        # CONTENT_CONVENTIONS §79. SRD 5.1 prints "The <creature> can't use its blindsight while deafened." on bat (p.367),
+        # giant bat (p.373), swarm of bats (p.389), darkmantle (p.270) and killer whale (p.383). Only a creature that prints
+        # the trait carries the `echolocation` kind; blindsight from any other source (shrieker, hunter shark, grimlock,
+        # shambling mound, dragons) has none, so it keeps working while deafened.
+        want = {"giant-bat": "bat", "swarm-of-bats": "swarm", "darkmantle": "darkmantle", "killer-whale": "whale"}
+        for idx, subject in want.items():
+            with self.subTest(monster=idx):
+                tr = {t["id"]: t for t in load(idx)["traits"]}["echolocation"]
+                self.assertEqual(tr["effect"], {"kind": "echolocation"})
+                self.assertEqual(tr["description"], f"The {subject} can't use its blindsight while deafened.")
+                self.assertGreater(load(idx)["senses"]["blindsight"], 0)
+        stamped = set()
+        for path in sorted((ROOT / "content" / "packs" / "srd51.core" / "monsters").glob("*.json")):
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            if any((t.get("effect") or {}).get("kind") == "echolocation" for t in doc.get("traits", [])):
+                stamped.add(path.stem.replace("_", "-"))
+        self.assertEqual(stamped, set(want))
+        for idx in ("shrieker", "hunter-shark", "grimlock", "shambling-mound"):
+            with self.subTest(control=idx):
+                self.assertGreater(load(idx)["senses"]["blindsight"], 0)
+                self.assertNotIn(idx, stamped)
 
     def test_keen_senses_batch_2(self):
         # Batch 2 stamps keen_senses on the existing Keen trait. Senses follow the SRD sentence.
@@ -1015,7 +1038,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(crush["natural"], {"dice": "1d6", "ability": "str"})
         self.assertEqual(crush["damage"], [{"dice": "1d6+3", "type": "bludgeoning"}])
         self.assertNotIn("on_hit", crush)
-        self.assertNotIn("effect", trait("darkmantle", "echolocation"))
+        self.assertEqual(trait("darkmantle", "echolocation")["effect"], {"kind": "echolocation"})   # §79
         self.assertNotIn("effect", trait("darkmantle", "false_appearance"))
         aura = act("darkmantle", "darkness_aura")
         self.assertEqual(aura["kind"], "special")

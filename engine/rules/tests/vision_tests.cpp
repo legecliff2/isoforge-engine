@@ -386,3 +386,48 @@ TEST_CASE("vision lighting: dispels_light (SRD Darkness / Daylight level compari
     CHECK(dispels_light(3, 2));    // mirror: Daylight (3) dispels Darkness (2)
     CHECK_FALSE(dispels_light(3, 4));
 }
+
+TEST_CASE("Echolocation (§79): blindsight is off while Deafened and returns when it ends; other blindsight is untouched") {
+    SightFacts dark; dark.distance_ft = 30; dark.subject.light = Light::Dark;   // sight fails; only blindsight perceives
+    Combatant bat = monster(1); bat.blindsight_ft = 60; bat.echolocation = true;
+    CHECK(bat.blindsight_in_use_ft() == 60);
+    CHECK(derive_sight(bat, dark).sense == Sense::Blindsight);
+    add_condition(bat, Condition::Deafened);
+    CHECK(bat.blindsight_in_use_ft() == 0);
+    CHECK(bat.blindsight_ft == 60);   // the stat itself is not rewritten
+    Sight deaf = derive_sight(bat, dark);
+    CHECK(deaf.sense == Sense::None); CHECK_FALSE(deaf.can_see); CHECK_FALSE(deaf.perceives);
+    remove_condition(bat, Condition::Deafened);   // Deafened ends: the range is back
+    CHECK(bat.blindsight_in_use_ft() == 60);
+    CHECK(derive_sight(bat, dark).sense == Sense::Blindsight);
+
+    // Control: blindsight with no Echolocation (shrieker, hunter shark, dragons) keeps working while Deafened.
+    Combatant shark = monster(2); shark.blindsight_ft = 60;
+    add_condition(shark, Condition::Deafened);
+    CHECK(shark.blindsight_in_use_ft() == 60);
+    CHECK(derive_sight(shark, dark).sense == Sense::Blindsight);
+    CHECK(derive_sight(shark, dark).can_see);
+
+    // Only blindsight is gated. A deafened echolocator keeps tremorsense, truesight and plain sight, and still loses nothing
+    // while Blinded (Blinded does not touch blindsight).
+    Combatant mixed = monster(3); mixed.blindsight_ft = 60; mixed.tremorsense_ft = 60; mixed.echolocation = true;
+    add_condition(mixed, Condition::Deafened);
+    CHECK(derive_sight(mixed, dark).sense == Sense::Tremorsense);   // tremorsense is a different sense: unchanged
+    SightFacts airborne = dark; airborne.subject_grounded = false;
+    CHECK(derive_sight(mixed, airborne).sense == Sense::None);      // and blindsight does not come back
+    Combatant lit = monster(4); lit.blindsight_ft = 60; lit.echolocation = true; add_condition(lit, Condition::Deafened);
+    SightFacts bright; bright.distance_ft = 30;
+    CHECK(derive_sight(lit, bright).sense == Sense::Sight);
+    Combatant blind_bat = monster(5); blind_bat.blindsight_ft = 60; blind_bat.echolocation = true;
+    add_condition(blind_bat, Condition::Blinded);
+    CHECK(derive_sight(blind_bat, dark).sense == Sense::Blindsight);
+
+    // Range: blindsight clears obscurement inside it, so the dim-light penalty also follows the gate.
+    SightFacts hazy; hazy.distance_ft = 30; hazy.subject.obscured = Obscured::Light;
+    Combatant echo = monster(6); echo.blindsight_ft = 60; echo.echolocation = true;
+    CHECK(passive_sight_penalty(derive_sight(echo, hazy)) == 0);
+    add_condition(echo, Condition::Deafened);
+    CHECK(passive_sight_penalty(derive_sight(echo, hazy)) == -5);
+    remove_condition(echo, Condition::Deafened);
+    CHECK(passive_sight_penalty(derive_sight(echo, hazy)) == 0);
+}

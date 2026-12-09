@@ -156,6 +156,17 @@ declaration adds nothing (the validator warns). No `SIM_EVENTS` tag.
 
 Example: `{ "kind": "blood_frenzy" }`
 
+### `echolocation` (static, open kind)
+
+No fields. SRD Echolocation (bat, giant bat, swarm of bats, darkmantle, killer whale; CONTENT_CONVENTIONS §79): "can't use its
+blindsight while deafened". Sets `Combatant::echolocation`; rules5e `derive_sight`, `fooled_by_illusion` and the sim's
+visibility `senses_of` then read the creature's blindsight as 0 while it has the Deafened condition (`blindsight_in_use_ft`).
+Blindsight on a creature that does not declare the kind is not gated. Open kind like `pack_tactics` (live at @3 and above).
+Refused on a character; any key other than `kind` is a load error. A second declaration adds nothing (the validator warns).
+No `SIM_EVENTS` tag.
+
+Example: `{ "kind": "echolocation" }`
+
 ### `keen_senses` (static, monster@5)
 
 `senses` (required): a non-empty unique list of `sight`, `hearing`, `smell`. SRD Keen Hearing and Smell and the other named-sense traits (CONTENT_CONVENTIONS §30). The loader ORs the bits into `Combatant::keen_senses`. Advantage on a Wisdom (Perception) check that relies on a listed sense; the printed passive is not increased. A second declaration that adds no new sense does nothing (the validator warns). Refused below monster@5 and on a character. No `SIM_EVENTS` tag.
