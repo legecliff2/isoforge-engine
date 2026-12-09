@@ -2032,7 +2032,7 @@ No new `Combat::hash` tag and no new `SIM_EVENTS` tag. The dice and the three us
 * A general cure for Lesser Restoration, Lay on Hands, or Greater Restoration. They do not call this cure. Lesser Restoration still ends one listed condition and does not cure a bite disease. Lay on Hands still does not spend 5 points to cure a disease or neutralize a poison. Greater Restoration's hit point maximum option still clears Life Drain only.
 * Legendary actions, including Heal Self. Spell Storing. `unicorn.json`.
 
-This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 280 authored and 4 deferred.
+This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 286 authored and 4 deferred.
 ## 57. Legendary actions (monster@7)
 
 A monster@7 file may declare `legendary_actions_per_round` (1-5) and `legendary_actions`. Each option has `id`, `name`, `cost` (1-3, default 1, at most the pool), `description`, and exactly one of `use` or `effect`. On a file that declared monster@1 through monster@6 the same array stays descriptive: the loader ignores an entry that has neither `use` nor `effect`, and a mechanical entry is a load error. The pool starts full (`la_cur` = `la_max`) and is not `Combatant::legendary_pool` (that pool is Legendary Resistance).
@@ -2381,7 +2381,7 @@ The built-in AI, when the grant is bound, submits it only against that creature 
 ]
 ```
 
-Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 286 authored and 4 deferred. Derived partials are 142.
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 286 authored and 4 deferred. Derived partials are 144.
 
 ## 78. Blood Frenzy (monster trait `blood_frenzy`)
 
@@ -2420,4 +2420,4 @@ Limitations (not approximated):
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
 * **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
-`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 286 authored and 4 deferred. Derived partials are 142: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2).
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 286 authored and 4 deferred. Derived partials are 144: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2), plus octopus and giant rat (diseased) (SM1).

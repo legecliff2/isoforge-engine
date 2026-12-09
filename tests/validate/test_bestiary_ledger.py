@@ -182,6 +182,14 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(green.name, "Green Hag")
         self.assertEqual(green.path, ledger.DEFAULT_MONSTERS_DIR / "green_hag.json")
         self.assertEqual(kobold.path, ledger.DEFAULT_MONSTERS_DIR / "kobold.json")
+        weasel = by_id["srd51.monster.weasel"]
+        self.assertEqual(weasel.name, "Weasel")
+        self.assertFalse(weasel.partial)
+        self.assertIn("keen_senses", weasel.notes)
+        self.assertEqual(weasel.path, ledger.DEFAULT_MONSTERS_DIR / "weasel.json")
+        bite = next(a for a in json.loads(weasel.path.read_text(encoding="utf-8"))["actions"] if a["id"] == "bite")
+        self.assertIn("one target", bite["description"])
+        self.assertNotIn("one creature", bite["description"])
         will = by_id["srd51.monster.will_o_wisp"]
         self.assertEqual(will.name, "Will-o'-Wisp")
         self.assertTrue(will.path.is_file())
