@@ -6862,7 +6862,8 @@ class MonsterTable(unittest.TestCase):
             self.assertNotIn("with_attack", tp)
         self.assertEqual(mar["reactions"], [{
             "id": "parry", "name": "Parry",
-            "description": "The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon.",
+            "description": ("The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon. "
+                         "(Data only: the loader lists the being_hit ac_bonus reaction effect as unsupported, so this reaction does not fire. See docs/SRD_COMBAT_COVERAGE.md.)"),
             "window": {"kind": "being_hit", "melee_only": True, "requires_sight": True},
             "effect": {"kind": "ac_bonus", "bonus": 5}}])
 
