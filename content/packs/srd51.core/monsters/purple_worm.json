@@ -54,7 +54,7 @@
     {
       "id": "tunneler",
       "name": "Tunneler",
-      "description": "The worm can burrow through solid rock at half its burrow speed and leaves a 10-foot-diameter tunnel in its wake. (Descriptive only, an engine limit named here and on the ledger row: burrow is the speed entry, and tunnelling through solid rock or leaving a passable tunnel is out of scope (CONTENT_CONVENTIONS §17). No rock-burrow rate and no tunnel terrain. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The worm can burrow through solid rock at half its burrow speed and leaves a 10-foot-diameter tunnel in its wake. (Descriptive only, an engine limit named here and on the ledger row: burrow is the speed entry, and there is no engine support for tunnelling through solid rock or leaving a passable tunnel (CONTENT_CONVENTIONS §17). No rock-burrow rate and no tunnel terrain. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "multiattack",

@@ -1,0 +1,103 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.homunculus",
+  "name": "Homunculus",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "tiny",
+  "type": "construct",
+  "alignment": "neutral",
+  "armor_class": {
+    "value": 13,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 11,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 5,
+    "formula": "2d4"
+  },
+  "speed": {
+    "walk": 20,
+    "fly": 40
+  },
+  "abilities": {
+    "str": 4,
+    "dex": 15,
+    "con": 11,
+    "int": 10,
+    "wis": 10,
+    "cha": 7
+  },
+  "damage_immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "charmed",
+    "poisoned"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "passive_perception": 10
+  },
+  "languages": [
+    "understands the languages of its creator but can't speak"
+  ],
+  "challenge": {
+    "rating": "0",
+    "xp": 10
+  },
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "id": "telepathic_bond",
+      "name": "Telepathic Bond",
+      "description": "While the homunculus is on the same plane of existence as its master, it can magically convey what it senses to its master, and the two can communicate telepathically. (Descriptive only: there is no master link, shared senses or telepathy in the engine. Engine limit, named here and on the ledger row. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "flat": 1,
+        "ability": "dex"
+      },
+      "to_hit": 4,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "flat": 1,
+          "type": "piercing"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "save_condition",
+          "save": {
+            "ability": "con",
+            "dc": 10
+          },
+          "apply": [
+            {
+              "condition": "poisoned",
+              "duration": {
+                "kind": "rounds",
+                "n": 10
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 1 piercing damage, and the target must succeed on a DC 10 Constitution saving throw or be poisoned for 1 minute. If the saving throw fails by 5 or more, the target is instead poisoned for 5 (1d10) minutes and unconscious while poisoned in this way. (The poison is a save_condition rider, Con DC 10, poisoned 10 rounds = 1 minute, as pseudodragon Sting. The fail-by-5 clause is descriptive only: the CONTENT_CONVENTIONS §26 margin key also_on_fail_by is save_effect-only and takes no on_hit rider, and it ALSO applies a second condition for the primary's duration, while the print INSTEAD sets a rolled 1d10-minute duration with unconscious while poisoned. So a target that fails by 5 or more is poisoned for 1 minute and stays conscious. Engine limit, named here and on the ledger row. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}
