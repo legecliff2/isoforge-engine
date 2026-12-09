@@ -1,4 +1,4 @@
-// Echolocation (CONTENT_CONVENTIONS §79; SRD 5.1 bat, giant bat, swarm of bats, darkmantle, killer whale): "The <creature>
+// Echolocation (CONTENT_CONVENTIONS §79; SRD 5.1 bat, giant bat, swarm of bats, darkmantle): "The <creature>
 // can't use its blindsight while deafened." The open loader kind `echolocation` sets Combatant::echolocation; rules5e
 // derive_sight and the sim's per-viewer senses read the creature's blindsight as 0 while it is Deafened. Static data: no
 // hash tag, goldens unchanged.
@@ -20,10 +20,10 @@ using rules5e::Condition;
 
 namespace {
 const std::string kRoot = ENGINE_SOURCE_ROOT;
-// Every authored SRD 5.1 monster that prints Echolocation, with its blindsight range. 
+// The four SRD 5.1 monsters whose Echolocation carries the kind (the killer whale prints it too and is not stamped), with blindsight range.
 struct Echo { const char* id; uint16_t blindsight; };
 const Echo kEcho[] = {{"srd51.monster.bat", 60}, {"srd51.monster.giant_bat", 60}, {"srd51.monster.swarm_of_bats", 60},
-                      {"srd51.monster.darkmantle", 60}, {"srd51.monster.killer_whale", 120}};
+                      {"srd51.monster.darkmantle", 60}};
 // Blindsight without Echolocation: it keeps working while deafened.
 const Echo kControl[] = {{"srd51.monster.hunter_shark", 30}, {"srd51.monster.shrieker", 30}, {"srd51.monster.grimlock", 30},
                          {"srd51.monster.shambling_mound", 60}};

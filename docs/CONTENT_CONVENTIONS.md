@@ -2431,9 +2431,8 @@ SRD 5.1 Echolocation (SRD 5.1 print; page cites from `SRD_CC_v5.1.pdf`, checked 
 "Echolocation. The bat can't use its blindsight while deafened." (Bat, p.367; Giant Bat, p.373)
 "Echolocation. The swarm can't use its blindsight while deafened." (Swarm of Bats, p.389)
 "Echolocation. The darkmantle can't use its blindsight while deafened." (Darkmantle, p.270)
-"Echolocation. The whale can't use its blindsight while deafened." (Killer Whale, p.383)
 
-The PDF prints a typographic apostrophe; the pack descriptions keep the ASCII apostrophe and are not rewritten. No other SRD 5.1 monster prints Echolocation. The grimlock's Blind Senses is a different trait ("while deafened and unable to smell", ledger L30) and does not use this kind.
+The PDF prints a typographic apostrophe; the pack descriptions keep the ASCII apostrophe and are not rewritten. The killer whale also prints Echolocation (p.383: "The whale can't use its blindsight while deafened.") but is not in scope: it carries no effect, as on main. The grimlock's Blind Senses is a different trait ("while deafened and unable to smell", ledger L30) and does not use this kind.
 
 ```json
 { "id": "echolocation", "name": "Echolocation", "description": "...", "effect": { "kind": "echolocation" } }
@@ -2456,6 +2455,6 @@ No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSi
 
 Limitations (not approximated):
 
-* **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape.
+* **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the four monsters changes shape.
 
-`srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts (286 authored, 4 deferred, 144 partial) do not change: the five rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
+`srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats` and `srd51.monster.darkmantle` author this trait. The ledger partial flags and counts (286 authored, 4 deferred, 144 partial) do not change: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).

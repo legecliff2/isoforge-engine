@@ -105,7 +105,7 @@ Owner: Tools & Content. Companion to `docs/SRD_COMBAT_COVERAGE.md` (Rules) and `
 | Merfolk | 1/8 | spear: one-handed, two-handed, thrown (guard convention); walk 10, swim 40 | Amphibious descriptive |
 | Plesiosaurus | 2 | bite reach 10; walk 20, swim 40 | Hold Breath descriptive (as lizardfolk) |
 | Reef Shark | 1/2 | Pack Tactics (`pack_tactics`); bite; swim-only speed `{walk: 0, swim: 40}`; blindsight 30 | Water Breathing descriptive |
-| Killer Whale | 3 | bite 5d6 + 4; swim-only speed `{walk: 0, swim: 60}`; blindsight 120 | Echolocation is the `echolocation` kind (CONTENT_CONVENTIONS §79: no blindsight while deafened). Hold Breath descriptive. Keen Hearing is `keen_senses` |
+| Killer Whale | 3 | bite 5d6 + 4; swim-only speed `{walk: 0, swim: 60}`; blindsight 120 | Echolocation / Hold Breath descriptive. Keen Hearing is `keen_senses` |
 | Cat | 0 | claws as flat damage `{flat: 1, type: slashing}` (#295, CONTENT_CONVENTIONS 19); `attack_bonus` 0 (printed +0 does not derive); climb 30 | Keen Smell is `keen_senses` |
 | Crab | 0 | claw as flat damage `{flat: 1, type: bludgeoning}` (#295), `natural {flat: 1, ability: dex}`; `attack_bonus` 0 (printed +0 does not derive); swim 20, blindsight 30 | Amphibious descriptive |
 | Poisonous Snake | 1/8 | bite as flat damage `{flat: 1, type: piercing}` (#295) + `on_hit save_condition` (Con DC 10, 2d4 poison, half on success); swim 30, blindsight 10 | |

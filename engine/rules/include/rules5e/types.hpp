@@ -833,7 +833,7 @@ struct Combatant {
     // these, Blinded / Deafened and sim's per-pair SightFacts (per-tile light from any source; LIGHTING.md).
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
     bool sunlight_sensitive = false;   // SRD Sunlight Sensitivity (kobold, wight)
-    // SRD Echolocation (bat, giant bat, swarm of bats, darkmantle, killer whale; CONTENT_CONVENTIONS §79): "can't use its
+    // SRD Echolocation (bat, giant bat, swarm of bats, darkmantle; CONTENT_CONVENTIONS §79): "can't use its
     // blindsight while deafened". Static content (the `echolocation` trait kind), copied at spawn, not hashed. Only the
     // blindsight of a creature with this flag is gated; any other blindsight is untouched.
     bool echolocation = false;
