@@ -132,6 +132,10 @@ class LedgerTests(unittest.TestCase):
         for mid in ("srd51.monster.purple_worm", "srd51.monster.dragon_turtle"):   # MNG: the swallow and Tunneler, and Amphibious and the underwater sentence, are description only
             self.assertIn(mid, partial_ids)
         self.assertNotIn("srd51.monster.roc", partial_ids)   # MNG: the roc is fully authored
+        for mid in ("srd51.monster.homunculus", "srd51.monster.assassin"):   # MISC: the fail-by-5 clause and Telepathic Bond, and Assassinate, are description only
+            self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.warhorse_skeleton", "srd51.monster.ogre_zombie"):   # MISC: fully authored
+            self.assertNotIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
                     "srd51.monster.hezrou"):

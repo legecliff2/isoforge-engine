@@ -182,6 +182,10 @@ DEVIATIONS = {
     "roc": "The fixture row was absent. Appended at authoring (MNG) from 5e-database a6212be index roc (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Gargantuan (4x4 footprint, CONTENT_CONVENTIONS §61 L3). The Talons grapple has no size cap (the print states none).",
     "purple-worm": "The fixture row was absent. Appended at authoring (MNG) from 5e-database a6212be index purple-worm (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Print vs formula (not errata): SRD 5.1 p.341 prints +9 to hit on the Bite and the Tail Stinger, and a6212be agrees; Str 28 (+9) + PB 5 gives +14. The print wins (attack_bonus 9, as mule Hooves), so the table match is +9. Swallow gap (T&C ruling: description only, partial): the Bite's DC 19 Dexterity save, swallow, 6d6 acid, DC 21 regurgitation and 20-foot corpse exit have no row; the bite damage is live. CONTENT_CONVENTIONS §62 does not fit: its swallow rider takes no saving throw, and its target_max_size would refuse the whole bite against a Huge or Gargantuan target, where the print only skips the swallow. The 7.2w save_condition contain path does not fit: it holds one creature at a time, regurgitates only that one, and frees the creature instantly when the worm dies; the print has no one-at-a-time limit, regurgitates all swallowed creatures, and needs 20 feet of movement to leave the corpse.",
     "dragon-turtle": "The fixture row was absent. Appended at authoring (MNG) from 5e-database a6212be index dragon-turtle (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be's Multiattack option names 'Claws'; the action and the SRD 5.1 p.304 line are 'Claw', which the content uses. Print vs formula (not errata): the Tail prints DC 20 (8 + PB 6 + Str 7 gives 21) and Steam Breath prints DC 18 (8 + PB 6 + Con 5 gives 19); fixed DCs, the print wins, and a6212be agrees. The descriptions use the PDF wording.",
+    "warhorse-skeleton": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index warhorse-skeleton (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. AC 13 'barding scraps' is ac_adjust +2 (10 + Dex 1 + 2), as skeleton 'armor scraps'. The print has no Trampling Charge.",
+    "ogre-zombie": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index ogre-zombie (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Undead Fortitude is the zombie's on_event drop_to_zero set_hp trait verbatim. Morningstar is the item with weapon_dice_multiplier 2 (2d8 + 4), as ogre.",
+    "homunculus": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index homunculus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. The Bite's fail-by-5 clause (instead poisoned for 1d10 minutes and unconscious) is description only: CONTENT_CONVENTIONS §26 also_on_fail_by is save_effect-only and adds rather than replaces, so the print does not fit it (engine limit; partial). Telepathic Bond is description only. The descriptions use the PDF wording.",
+    "assassin": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index assassin (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Shortsword and Light Crossbow: a6212be lists the 7d6 poison as a second hit-damage entry; SRD 5.1 p.396 prints it as a Con DC 15 save for half, so the content carries it as a save_condition rider and the table match is the piercing component alone (ATTACK_DAMAGE_DB_PDF_GAP; the print wins). DC 15 is the print (print-vs-formula note, not errata: 8 + PB 3 + Con 2 derives 13). Sneak Attack: a6212be says 'extra 13 (4d6)' and 'within 5 ft.'; the print says 14 (4d6) and 5 feet, which the description uses. Assassinate is description only (no monster key for the first-turn advantage or the crit against a surprised creature; engine limit; partial). Evasion compiles as the evasion trait kind.",
     "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as adult gold). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
     "flesh-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Lightning Absorption is absorb by lightning beside the printed lightning immunity (shambling mound, CONTENT_CONVENTIONS 43).",
     "clay-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slam: a6212be and SRD 5.1 both print +8; Str 20 (+5) and PB 4 derive +9, so the printed value is an attack_bonus override. Haste: SRD 5.1 prints 'Haste (Recharge 5–6)'; a6212be names it 'Haste' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
@@ -209,7 +213,10 @@ HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
 IMMUNITY_ERRATA = {"ice-devil": ["cold", "fire", "poison"]}
 
 # Mirror gaps in attack damage (a6212be DB vs SRD 5.1 PDF; the print wins, not SRD errata): (monster, table attack name) -> damage_options as printed in the SRD 5.1 block (DEVIATIONS).
-ATTACK_DAMAGE_DB_PDF_GAP = {("pit-fiend", "Mace"): [[["2d6+8", "bludgeoning"], ["6d6", "fire"]]]}
+ATTACK_DAMAGE_DB_PDF_GAP = {("pit-fiend", "Mace"): [[["2d6+8", "bludgeoning"], ["6d6", "fire"]]],
+                           # the assassin's 7d6 poison is a Con DC 15 save for half (a save_condition rider), not hit damage (DEVIATIONS)
+                           ("assassin", "Shortsword"): [[["1d6+3", "piercing"]]],
+                           ("assassin", "Light Crossbow"): [[["1d8+3", "piercing"]]]}
 
 QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes", "deva", "planetar", "bone-devil", "horned-devil", "ice-devil", "glabrezu", "hezrou", "nalfeshnee", "vrock", "marilith", "balor", "pit-fiend", "magmin")
 QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem", "tarrasque")
@@ -7070,6 +7077,89 @@ class MonsterTable(unittest.TestCase):
             "on_success": "half", "usage": {"kind": "recharge", "min": 5}})
         self.assertIn("Being underwater doesn't grant resistance against this damage.", steam["description"])
         self.assertIn("descriptive only", steam["description"])
+
+    def test_misc_warhorse_skeleton_ogre_zombie_homunculus_assassin(self):
+        # MISC: warhorse skeleton, ogre zombie, homunculus, assassin. Only existing mechanisms: ac_adjust (skeleton), set_hp
+        # Undead Fortitude (zombie), a save_condition poison rider, evasion, Sneak Attack (spy). Telepathic Bond, the
+        # homunculus fail-by-5 clause and Assassinate are description only (engine limits, named in the JSON and the ledger).
+
+        def traits(idx):
+            return {t["id"]: t for t in load(idx).get("traits", [])}
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        for idx in ("warhorse-skeleton", "ogre-zombie", "homunculus", "assassin"):
+            d = load(idx)
+            self.assertEqual(d["$schema"], "monster@5")
+            self.assertTrue(d["derive"])
+            self.assertNotIn("visual", d)
+            self.assertNotIn("reactions", d)
+            self.assertNotIn("legendary_actions", d)
+
+        ws = load("warhorse-skeleton")
+        self.assertEqual((ws["size"], ws["type"], ws["alignment"], ws["hands"]), ("large", "undead", "lawful evil", 0))
+        self.assertEqual(ws["armor_class"], {"value": 13, "note": "barding scraps"})
+        self.assertEqual(ws["ac_adjust"]["value"], 2)   # 13 = 10 + Dex 1 + 2, as skeleton armor scraps
+        self.assertEqual(ws["hit_points"], {"average": 22, "formula": "3d10+6"})
+        self.assertEqual(ws["speed"], {"walk": 60})
+        self.assertEqual(ws["damage_vulnerabilities"], ["bludgeoning"])
+        self.assertEqual(ws["condition_immunities"], ["exhaustion", "poisoned"])
+        self.assertNotIn("traits", ws)   # the print has no Trampling Charge
+        h = act("warhorse-skeleton", "hooves")
+        self.assertEqual((h["to_hit"], h["reach"], h["natural"], h["damage"]),
+                         (6, 5, {"dice": "2d6", "ability": "str"}, [{"dice": "2d6+4", "type": "bludgeoning"}]))
+
+        oz = load("ogre-zombie")
+        self.assertEqual((oz["size"], oz["type"], oz["alignment"]), ("large", "undead", "neutral evil"))
+        self.assertEqual((oz["armor_class"], oz["saving_throws"], oz["weapon_dice_multiplier"]), ({"value": 8}, {"wis": 0}, 2))
+        self.assertEqual(oz["hit_points"], {"average": 85, "formula": "9d10+36"})
+        self.assertEqual(traits("ogre-zombie")["undead_fortitude"]["effect"], traits("zombie")["undead_fortitude"]["effect"])
+        self.assertEqual(traits("ogre-zombie")["undead_fortitude"]["description"], traits("zombie")["undead_fortitude"]["description"])
+        m = act("ogre-zombie", "morningstar")
+        self.assertEqual((m["weapon"], m["to_hit"], m["damage"]), ("srd51.item.morningstar", 6, [{"dice": "2d8+4", "type": "bludgeoning"}]))
+
+        hm = load("homunculus")
+        self.assertEqual((hm["size"], hm["type"], hm["alignment"], hm["hands"]), ("tiny", "construct", "neutral", 0))
+        self.assertEqual((hm["armor_class"]["value"], hm["natural_armor"]), (13, {"base": 11, "dex": True}))
+        self.assertEqual(hm["speed"], {"walk": 20, "fly": 40})
+        self.assertEqual(hm["condition_immunities"], ["charmed", "poisoned"])
+        bond = traits("homunculus")["telepathic_bond"]
+        self.assertNotIn("effect", bond)
+        self.assertIn("Engine limit, named here and on the ledger row", bond["description"])
+        b = act("homunculus", "bite")
+        self.assertEqual((b["to_hit"], b["natural"], b["damage"]), (4, {"flat": 1, "ability": "dex"}, [{"flat": 1, "type": "piercing"}]))
+        self.assertEqual(b["on_hit"], [{"kind": "save_condition", "save": {"ability": "con", "dc": 10},
+                                        "apply": [{"condition": "poisoned", "duration": {"kind": "rounds", "n": 10}}]}])
+        self.assertNotIn("also_on_fail_by", json.dumps(b["on_hit"]))   # §26 is save_effect-only, and the print replaces rather than adds
+        self.assertIn("The fail-by-5 clause is descriptive only", b["description"])
+        self.assertIn("Engine limit, named here and on the ledger row", b["description"])
+
+        asn = load("assassin")
+        self.assertEqual((asn["size"], asn["type"], asn["alignment"]), ("medium", "humanoid", "any non-good alignment"))
+        self.assertEqual(asn["armor_class"], {"value": 15, "note": "studded leather"})
+        self.assertEqual(asn["saving_throws"], {"dex": 6, "int": 4})
+        self.assertEqual(asn["skills"], {"acrobatics": 6, "deception": 3, "perception": 3, "stealth": 9})   # Stealth is expertise
+        self.assertEqual(asn["damage_resistances"], ["poison"])
+        t = traits("assassin")
+        self.assertNotIn("effect", t["assassinate"])
+        self.assertIn("Engine limit, named here and on the ledger row", t["assassinate"]["description"])
+        self.assertEqual(t["evasion"]["effect"], {"kind": "evasion"})
+        self.assertEqual(t["sneak_attack"]["effect"], {
+            "kind": "on_event", "on": "hit", "limit": "once_per_turn", "when": [{"kind": "advantage_or_ally_adjacent"}],
+            "effects": [{"kind": "extra_damage", "damage": [{"dice": "4d6", "type": "same_as_weapon"}]}]})
+        self.assertIn("extra 14 (4d6)", t["sneak_attack"]["description"])   # the print; a6212be says 13
+        self.assertEqual(t["multiattack"]["effect"]["options"], [{"id": "shortsword_x2", "attacks": ["shortsword", "shortsword"]}])
+        poison = [{"kind": "save_condition", "save": {"ability": "con", "dc": 15},
+                   "damage": [{"dice": "7d6", "type": "poison"}], "on_success": "half"}]
+        for aid, dice in (("shortsword", "1d6+3"), ("light_crossbow", "1d8+3")):
+            a = act("assassin", aid)
+            self.assertEqual((a["to_hit"], a["damage"], a["on_hit"]), (6, [{"dice": dice, "type": "piercing"}], poison))
+            self.assertIn("print-vs-formula note, not errata", a["description"])
+        self.assertEqual(act("assassin", "light_crossbow")["range"], [80, 320])
+
+        for idx in ("homunculus", "assassin"):
+            self.assertIn("print", DEVIATIONS[idx])
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))
