@@ -140,6 +140,12 @@ DEVIATIONS = {
     "hezrou": "The fixture row was absent. Appended at authoring (DM1) from 5e-database a6212be index hezrou (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold, fire, and lightning: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical, as deva). a6212be says 'nonmagical weapons'; SRD 5.1 prints 'nonmagical attacks'. The claw action is named Claws in a6212be; SRD 5.1 prints Claw, and the authored name is Claw. Bite and Claw derive +7 from Str 19 and PB 3 (no override). Stench is not an attack. Verbatim grammar: none.",
     "nalfeshnee": "The fixture row was absent. Appended at authoring (DM1) from 5e-database a6212be index nalfeshnee (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold, fire, and lightning: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical, as deva). a6212be says 'nonmagical weapons'; SRD 5.1 prints 'nonmagical attacks'. Bite and Claw derive +10 from Str 21 and PB 5 (no override). Horror Nimbus: SRD 5.1 prints 'Horror Nimbus (Recharge 5-6)'; a6212be names it 'Horror Nimbus' with the recharge in usage. The authored name has no recharge suffix and the recharge is usage {recharge, min 5} (storm-giant Lightning Strike). Horror Nimbus and Teleport are not attacks. Verbatim grammar: none.",
     "vrock": "The fixture row was absent. Appended at authoring (DM1) from 5e-database a6212be index vrock (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold, fire, and lightning: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical, as deva). a6212be says 'nonmagical weapons'; SRD 5.1 prints 'nonmagical attacks'. Beak and Talons derive +6 from Str 17 and PB 3 (no override). Spores: SRD 5.1 prints 'Spores (Recharge 6)'; a6212be names it 'Spores' with the recharge in usage. The authored special action keeps the printed name and has no usage key (description only; clay-golem Haste). Stunning Screech: SRD 5.1 prints 'Stunning Screech (1/Day)' and 'until the end of the vrock's next turn.'; a6212be names it 'Stunning Screech', stores per day 1, and prints 'next turn .' with a space before the period. The authored special action keeps the printed name and the PDF sentence (no space before the period) and has no usage key (description only; an ungated screech would stun other demons and ignore can-hear). Spores and Stunning Screech are not attacks. Verbatim grammar: none.",
+    "bat": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index bat (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +0 / 1 piercing (one creature): a flat attack with the printed to-hit, as rat (no natural block). Echolocation is descriptive only. Keen Hearing is keen_senses (hearing). Verbatim grammar: none.",
+    "lizard": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index lizard (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +0 / 1 piercing: a flat attack, as rat. No traits. Verbatim grammar: none.",
+    "weasel": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index weasel (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +5 / 1 piercing: a flat attack with the printed to-hit. Keen Hearing and Smell is keen_senses (hearing, smell). Perception +3 and Stealth +5 are the printed skills (Dex +3, PB 2; Perception is proficient). a6212be's bite desc says 'one creature'; the SRD 5.1 print says 'one target' and the authored description follows the print. Verbatim grammar: none.",
+    "spider": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index spider (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. passive Perception: a6212be lists 12; SRD 5.1 prints 10 (Wis 10 and no Perception skill), a wrong value, corrected to the print (the reduced fixture row carries no senses). Bite prints +4 / 1 piercing plus a DC 9 Constitution save or 2 (1d4) poison (no half on a success): the damage is flat 1 with an on_hit save_condition (on_success none). Spider Climb, Web Sense, and Web Walker are descriptive only (as giant-spider). Verbatim grammar: none.",
+    "octopus": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index octopus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Tentacles prints +4 / 1 bludgeoning plus a grapple (escape DC 10, exclusive); a flat attack with the printed to-hit and an on_hit grapple (no restrain: the octopus block prints no restrained clause, unlike giant-octopus). Ink Cloud is a description-only special action with no usage key (as giant-octopus; a6212be's 'recharge after rest' usage is not encoded). Hold Breath, Underwater Camouflage, and Water Breathing are descriptive only. a6212be lists Ink Cloud with attack_bonus 0; it is not an attack and the reduced row omits it. Verbatim grammar: none.",
+    "giant-rat-diseased": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index giant-rat-diseased (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Variant of Giant Rat: the same statistics, traits (Keen Smell as keen_senses, Pack Tactics), CR 1/8 (25 XP), and the printed Bite +4 / 1d4+2 (Dex derives both, no override). a6212be prints the bite average as '3 (1d4 + 2)'; SRD 5.1 prints '4 (1d4 + 2)': a wrong number, corrected in the description (the dice and bonus are unchanged). The disease is description only: the print (Con DC 10, no hit point regain except by magical means, maximum -3 (1d6) every 24 hours, death at 0) is not the CONTENT_CONVENTIONS 36 schedule (poisoned, repeat saves, cure on success) and not mummy curse.no_regain_hp (which would also block magical healing). No on_hit, no curse, no save. Verbatim grammar: none.",
     "night-hag": "The fixture row was absent. Appended at authoring from 5e-database a6212be index night-hag (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and fire: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed devil). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 line is 'Damage Resistances cold, fire; bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.' Deception +7, Insight +6, Perception +6, and Stealth +6 are printed totals (each ability modifier + PB + 1). validate_packs.PRINTED_SKILL_TOTALS allowlists them (as priest Religion). Change Shape, Etherealness, and Nightmare Haunting are not attacks.",
     "erinyes": "The fixture row was absent (the index was not in the table). Appended at authoring from 5e-database a6212be index erinyes (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold: the qualified 'nonmagical weapons that aren't silvered' entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wight). SRD 5.1 prints 'nonmagical attacks that aren't silvered'; the authored sentence follows the SRD. Longsword and Longbow each carry the printed extra 3d8 poison. Parry is not an attack. There is no rope of entanglement on this block.",
     "adult-brass-dragon": "speed.burrow: a6212be lists burrow 40 ft. SRD 5.1 prints burrow 30 ft. Authored as burrow 30 (the SRD is authoritative, as crocodile). The pinned speed stays the mirror value.",
@@ -5239,6 +5245,129 @@ class MonsterTable(unittest.TestCase):
 
         for idx in ("imp", "quasit"):
             self.assertFalse((PACK / "monsters" / f"{idx}.json").exists(), idx)
+
+    def test_sm1_small_beasts(self):
+        # SM1: bat, lizard, weasel, spider, octopus, and the diseased giant rat variant. monster@5, derive: true.
+        # Description-only (no engine state): Echolocation, Spider Climb, Web Sense, Web Walker, Hold Breath,
+        # Underwater Camouflage, Water Breathing, Ink Cloud, and the diseased rat's disease.
+
+        def trait(idx, tid):
+            return {t["id"]: t for t in load(idx)["traits"]}[tid]
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        def desc_only(idx, tid):
+            self.assertNotIn("effect", trait(idx, tid), (idx, tid))
+
+        for idx in ("bat", "lizard", "weasel", "spider", "octopus", "giant-rat-diseased"):
+            d = load(idx)
+            self.assertEqual(d["$schema"], "monster@5", idx)
+            self.assertTrue(d["derive"], idx)
+            self.assertEqual((d["type"], d["alignment"], d["hands"]), ("beast", "unaligned", 0), idx)
+            self.assertNotIn("visual", d, idx)
+            self.assertNotIn("natural_armor", d, idx)
+            self.assertEqual(d["proficiency_bonus"], 2, idx)
+            self.assertEqual(d["languages"], [], idx)
+
+        def flat_attack(idx, aid, to_hit, kind="piercing"):
+            a = act(idx, aid)
+            self.assertEqual((a["kind"], a["to_hit"], a["reach"], a["targets"], a["damage"]),
+                             ("melee_weapon_attack", to_hit, 5, 1, [{"flat": 1, "type": kind}]), (idx, aid))
+            for key in ("natural", "attack_bonus", "damage_override"):
+                self.assertNotIn(key, a, (idx, aid, key))
+            return a
+
+        bat = load("bat")
+        self.assertEqual((bat["size"], bat["armor_class"], bat["hit_points"], bat["speed"]),
+                         ("tiny", {"value": 12}, {"average": 1, "formula": "1d4-1"}, {"walk": 5, "fly": 30}))
+        self.assertEqual(bat["abilities"], {"str": 2, "dex": 15, "con": 8, "int": 2, "wis": 12, "cha": 4})
+        self.assertEqual(bat["senses"], {"blindsight": 60, "passive_perception": 11})
+        self.assertEqual(bat["challenge"], {"rating": "0", "xp": 10})
+        self.assertNotIn("skills", bat)
+        desc_only("bat", "echolocation")
+        self.assertEqual(trait("bat", "keen_hearing")["effect"], {"kind": "keen_senses", "senses": ["hearing"]})
+        self.assertEqual({t["id"] for t in bat["traits"]}, {"echolocation", "keen_hearing"})
+        self.assertNotIn("on_hit", flat_attack("bat", "bite", 0))
+        self.assertIn("one creature", act("bat", "bite")["description"])
+
+        liz = load("lizard")
+        self.assertEqual((liz["size"], liz["armor_class"], liz["hit_points"], liz["speed"]),
+                         ("tiny", {"value": 10}, {"average": 2, "formula": "1d4"}, {"walk": 20, "climb": 20}))
+        self.assertEqual(liz["abilities"], {"str": 2, "dex": 11, "con": 10, "int": 1, "wis": 8, "cha": 3})
+        self.assertEqual(liz["senses"], {"darkvision": 30, "passive_perception": 9})
+        self.assertEqual(liz["traits"], [])
+        self.assertNotIn("on_hit", flat_attack("lizard", "bite", 0))
+
+        wea = load("weasel")
+        self.assertEqual((wea["size"], wea["armor_class"], wea["hit_points"], wea["speed"]),
+                         ("tiny", {"value": 13}, {"average": 1, "formula": "1d4-1"}, {"walk": 30}))
+        self.assertEqual(wea["abilities"], {"str": 3, "dex": 16, "con": 8, "int": 2, "wis": 12, "cha": 3})
+        self.assertEqual(wea["skills"], {"perception": 3, "stealth": 5})
+        self.assertEqual(wea["senses"], {"passive_perception": 13})
+        self.assertNotIn("passive_perception_reason", wea)
+        self.assertEqual(trait("weasel", "keen_hearing_and_smell")["effect"],
+                         {"kind": "keen_senses", "senses": ["hearing", "smell"]})
+        self.assertNotIn("on_hit", flat_attack("weasel", "bite", 5))
+
+        spi = load("spider")
+        self.assertEqual((spi["size"], spi["armor_class"], spi["hit_points"], spi["speed"]),
+                         ("tiny", {"value": 12}, {"average": 1, "formula": "1d4-1"}, {"walk": 20, "climb": 20}))
+        self.assertEqual(spi["abilities"], {"str": 2, "dex": 14, "con": 8, "int": 1, "wis": 10, "cha": 2})
+        self.assertEqual(spi["skills"], {"stealth": 4})
+        self.assertEqual(spi["senses"], {"darkvision": 30, "passive_perception": 10})   # a6212be lists 12; the print is 10
+        self.assertNotIn("passive_perception_reason", spi)
+        for tid in ("spider_climb", "web_sense", "web_walker"):
+            desc_only("spider", tid)
+        self.assertEqual({t["id"] for t in spi["traits"]}, {"spider_climb", "web_sense", "web_walker"})
+        self.assertEqual(flat_attack("spider", "bite", 4)["on_hit"], [{
+            "kind": "save_condition", "save": {"ability": "con", "dc": 9},
+            "damage": [{"dice": "1d4", "type": "poison"}], "on_success": "none"}])
+        self.assertIn("DC 9 Constitution saving throw or take 2 (1d4) poison damage", act("spider", "bite")["description"])
+
+        octo = load("octopus")
+        self.assertEqual((octo["size"], octo["armor_class"], octo["hit_points"], octo["speed"]),
+                         ("small", {"value": 12}, {"average": 3, "formula": "1d6"}, {"walk": 5, "swim": 30}))
+        self.assertEqual(octo["abilities"], {"str": 4, "dex": 15, "con": 11, "int": 3, "wis": 10, "cha": 4})
+        self.assertEqual(octo["skills"], {"perception": 2, "stealth": 4})
+        self.assertEqual(octo["senses"], {"darkvision": 30, "passive_perception": 12})
+        for tid in ("hold_breath", "underwater_camouflage", "water_breathing"):
+            desc_only("octopus", tid)
+        self.assertIn("30 minutes", trait("octopus", "hold_breath")["description"])
+        tent = flat_attack("octopus", "tentacles", 4, "bludgeoning")
+        self.assertEqual(tent["on_hit"], [{"kind": "grapple", "escape_dc": 10, "exclusive": True}])
+        ink = act("octopus", "ink_cloud")
+        self.assertEqual(ink["kind"], "special")
+        self.assertEqual(ink["name"], "Ink Cloud (Recharges after a Short or Long Rest)")
+        for key in ("usage", "effect", "save_effect", "area_effect"):
+            self.assertNotIn(key, ink, key)
+        self.assertIn("5-foot-radius", ink["description"])
+        self.assertIn("Descriptive only", ink["description"])
+
+        gr, rat = load("giant-rat-diseased"), load("giant-rat")
+        for key in ("size", "armor_class", "hit_points", "speed", "abilities", "senses", "challenge", "traits"):
+            self.assertEqual(gr[key], rat[key], key)
+        self.assertEqual(gr["challenge"], {"rating": "1/8", "xp": 25})
+        self.assertEqual(gr["id"], "srd51.monster.giant_rat_diseased")
+        self.assertEqual(gr["name"], "Giant Rat (Diseased)")
+        bite = act("giant-rat-diseased", "bite")
+        base = act("giant-rat", "bite")
+        for key in ("kind", "natural", "to_hit", "reach", "targets", "damage"):
+            self.assertEqual(bite[key], base[key], key)
+        self.assertEqual((bite["to_hit"], bite["damage"]), (4, [{"dice": "1d4+2", "type": "piercing"}]))
+        # The disease is description only: no save, no curse, no disease schedule, no poisoned rider.
+        for key in ("on_hit", "curse", "disease", "save_effect"):
+            self.assertNotIn(key, bite, key)
+        self.assertIn("Hit: 4 (1d4 + 2) piercing damage.", bite["description"])   # a6212be prints 3; the print is 4
+        self.assertIn("DC 10 Constitution saving throw or contract a disease", bite["description"])
+        self.assertIn("can't regain hit points except by magical means", bite["description"])
+        self.assertIn("decreases by 3 (1d6) every 24 hours", bite["description"])
+        self.assertIn("Descriptive only", bite["description"])
+        self.assertEqual(trait("giant-rat-diseased", "keen_smell")["effect"], {"kind": "keen_senses", "senses": ["smell"]})
+        self.assertEqual(trait("giant-rat-diseased", "pack_tactics")["effect"], {"kind": "pack_tactics"})
+
+        for idx in ("hawk", "frog", "sea_horse"):
+            self.assertFalse((PACK / "monsters" / f"{idx}.json").exists(), idx)   # pool-pin blocked (couatl pool stays 42)
 
     def test_l1_adult_chromatic_dragons(self):
         flight = (

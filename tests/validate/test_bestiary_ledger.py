@@ -123,6 +123,8 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.dretch", "srd51.monster.vrock", "srd51.monster.glabrezu",
                     "srd51.monster.nalfeshnee"):
             self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.octopus", "srd51.monster.giant_rat_diseased"):   # SM1: Ink Cloud and the disease are description only
+            self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
                     "srd51.monster.hezrou"):
