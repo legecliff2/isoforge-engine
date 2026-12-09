@@ -157,7 +157,14 @@ class Mn1Swallow(unittest.TestCase):
         rem = by_id["srd51.monster.remorhaz"]
         self.assertFalse(behir.partial)   # ruling 4 does not flip the tag
         self.assertTrue(rem.partial)       # still Heated Body only
-        self.assertIn("No partial flag", behir.notes)
+        self.assertIn("**partial**", behir.notes)
+        self.assertIn("a target the bite kills is not swallowed", behir.notes)
+        self.assertIn(
+            "A target the bite kills is not swallowed: the swallow rider runs only on a live target.",
+            act(load("behir"), "swallow")["description"])
+        self.assertIn(
+            "A target the bite kills is not swallowed: the swallow rider runs only on a live target.",
+            act(load("remorhaz"), "swallow")["description"])
         self.assertIn("not a second partial reason", rem.notes)
         for row in (behir, rem):
             self.assertIn("T&C ruling 4", row.notes)

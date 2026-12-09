@@ -127,7 +127,7 @@ class LedgerTests(unittest.TestCase):
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.octopus", "srd51.monster.giant_rat_diseased"):   # SM1: Ink Cloud and the disease are description only
             self.assertIn(mid, partial_ids)
-        for mid in ("srd51.monster.remorhaz", "srd51.monster.tyrannosaurus_rex"):   # MN1: Heated Body, and the same-target ban, are description only. Behir is not partial.
+        for mid in ("srd51.monster.behir", "srd51.monster.remorhaz", "srd51.monster.tyrannosaurus_rex"):   # MN1: killed-by-bite swallow, Heated Body, and the same-target ban.
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
@@ -186,6 +186,8 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(weasel.name, "Weasel")
         self.assertFalse(weasel.partial)
         self.assertIn("keen_senses", weasel.notes)
+        self.assertIn("one target", weasel.notes)
+        self.assertIn("one creature", weasel.notes)
         self.assertEqual(weasel.path, ledger.DEFAULT_MONSTERS_DIR / "weasel.json")
         bite = next(a for a in json.loads(weasel.path.read_text(encoding="utf-8"))["actions"] if a["id"] == "bite")
         self.assertIn("one target", bite["description"])
