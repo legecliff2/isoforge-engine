@@ -125,6 +125,8 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.marilith", "srd51.monster.balor", "srd51.monster.pit_fiend",
                     "srd51.monster.nightmare", "srd51.monster.magmin"):
             self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.remorhaz", "srd51.monster.tyrannosaurus_rex"):   # MN1: Heated Body, and the same-target ban, are description only. Behir is not partial.
+            self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
                     "srd51.monster.hezrou"):
