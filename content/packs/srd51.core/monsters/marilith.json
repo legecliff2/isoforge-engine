@@ -1,0 +1,210 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.marilith",
+  "name": "Marilith",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "fiend",
+  "tags": [
+    "demon"
+  ],
+  "alignment": "chaotic evil",
+  "armor_class": {
+    "value": 18,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 13,
+    "dex": true
+  },
+  "equipment": [
+    {
+      "item": "srd51.item.longsword",
+      "equipped": true
+    }
+  ],
+  "weapon_dice_multiplier": 2,
+  "hands": 2,
+  "hit_points": {
+    "average": 189,
+    "formula": "18d10+90"
+  },
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 20,
+    "con": 20,
+    "int": 18,
+    "wis": 16,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 9,
+    "con": 10,
+    "wis": 8,
+    "cha": 10
+  },
+  "damage_resistances": [
+    "cold",
+    "fire",
+    "lightning"
+  ],
+  "damage_immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "poisoned"
+  ],
+  "senses": {
+    "truesight": 120,
+    "passive_perception": 13
+  },
+  "languages": [
+    "Abyssal",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "16",
+    "xp": 15000
+  },
+  "proficiency_bonus": 5,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks. (SRD 5.1 says nonmagical attacks. a6212be says weapons. The qualified resistance is resistances.nonmagical (as grick and the CE angels). Cold, fire and lightning are the plain damage_resistances entries.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The marilith has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "magic_weapons",
+      "name": "Magic Weapons",
+      "description": "The marilith's weapon attacks are magical.",
+      "effect": {
+        "kind": "magic_weapons"
+      }
+    },
+    {
+      "id": "reactive",
+      "name": "Reactive",
+      "description": "The marilith can take one reaction on every turn in a combat. (Descriptive only: the engine refreshes one reaction per round at the start of the creature's own turn; there is no per-turn reaction refresh. a6212be writes 'in combat'; SRD 5.1 prints 'in a combat'. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The marilith makes seven attacks: six with its longswords and one with its tail.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "longsword_x6_tail",
+            "attacks": [
+              "longsword",
+              "longsword",
+              "longsword",
+              "longsword",
+              "longsword",
+              "longsword",
+              "tail"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "longsword",
+      "name": "Longsword",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.longsword",
+      "use": "one_hand",
+      "ability": "str",
+      "to_hit": 9,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d8+4",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +9 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) slashing damage. (One-handed grip: the print has no two-handed line. weapon_dice_multiplier 2: 1d8 x2.)"
+    },
+    {
+      "id": "tail",
+      "name": "Tail",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 9,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d10+4",
+          "type": "bludgeoning"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "grapple",
+          "escape_dc": 19,
+          "restrains": true,
+          "exclusive": true,
+          "max_size": "medium"
+        }
+      ],
+      "description": "Melee Weapon Attack: +9 to hit, reach 10 ft., one creature. Hit: 15 (2d10 + 4) bludgeoning damage. If the target is Medium or smaller, it is grappled (escape DC 19). Until this grapple ends, the target is restrained, the marilith can automatically hit the target with its tail, and the marilith can't make tail attacks against other targets. (The automatic hit while grappled is descriptive only: no auto-hit construct, as salamander Tail. Grapple (escape DC 19, max_size medium), restrained, and the exclusive tail lock are the on_hit. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport",
+      "kind": "teleport",
+      "feet": 120,
+      "description": "The marilith magically teleports, along with any equipment it is wearing or carrying, up to 120 feet to an unoccupied space it can see. (Teleport kind, feet 120, at will: no usage and no with_attack, as blink dog Teleport without the bite. The built-in AI does not pick a destination.)"
+    }
+  ],
+  "reactions": [
+    {
+      "id": "parry",
+      "name": "Parry",
+      "description": "The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon.",
+      "window": {
+        "kind": "being_hit",
+        "melee_only": true,
+        "requires_sight": true
+      },
+      "effect": {
+        "kind": "ac_bonus",
+        "bonus": 5
+      }
+    }
+  ]
+}

@@ -58,7 +58,12 @@ class Dm1Demons(unittest.TestCase):
         option = trait(doc, "multiattack")["effect"]["options"][0]
         self.assertEqual(option["lead_action"], "horror_nimbus")
         self.assertEqual(option["attacks"], ["bite", "claw", "claw"])
-        self.assertIn("optional lead action", trait(doc, "multiattack")["description"])
+        self.assertEqual((nimbus["origin"], nimbus["area"]), ("self", {"shape": "sphere", "size_ft": 15}))
+        self.assertEqual(nimbus["apply"], [
+            {"condition": "frightened", "duration": {"kind": "rounds", "n": 10}, "repeat_save": "end_of_turn"}])
+        self.assertIn("The print is mandatory when Horror Nimbus is available. The engine treats Horror Nimbus as an "
+                      "optional lead action, so a controller may skip it while it's available.",
+                      trait(doc, "multiattack")["description"])
         self.assertTrue(trait(doc, "multiattack")["description"].startswith(
             "The nalfeshnee uses Horror Nimbus if it can."))
 
@@ -70,6 +75,17 @@ class Dm1Demons(unittest.TestCase):
             "max_grapples": 2,
             "max_size": "medium",
         }])
+
+    def test_glabrezu_innate_and_cast_alternative_are_description_only(self):
+        doc = load("glabrezu")
+        innate = trait(doc, "innate_spellcasting")
+        self.assertNotIn("effect", innate)
+        self.assertIn("Descriptive only", innate["description"])
+        self.assertNotIn("spellcasting", doc)
+        multi = trait(doc, "multiattack")
+        self.assertIn("Alternatively, it makes two attacks with its pincers and casts one spell.", multi["description"])
+        self.assertIn("two-pincers-and-cast-a-spell alternative is description only", multi["description"])
+        self.assertEqual(multi["effect"]["options"], [{"id": "pincers_fists", "attacks": ["pincer", "pincer", "fist", "fist"]}])
 
     def test_description_only_actions_have_no_usage_and_no_effect(self):
         for name, aid in (
