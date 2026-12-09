@@ -94,7 +94,7 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(len(book.authored), 275)
         self.assertEqual(book.parked_expected, 4)
         self.assertEqual(len(book.parked), 4)
-        self.assertEqual(len(book.partial), 137)   # 136 after dretch, vrock, and glabrezu, plus nalfeshnee (DM1). Hezrou is not partial. Prior: 133 after the DV batch, plus dretch, vrock, and glabrezu. Prior: 130 after the CE batch, plus the three DV devils (bone devil, horned devil, and ice devil). Prior: 126 after the YD batch, plus the four CE monsters (deva, planetar, djinni, and efreeti). Prior: 123 after the L5 tarrasque, plus young bronze, young silver, and young gold (YD). Young blue, young green, and young red are not partial
+        self.assertEqual(len(book.partial), 137)   # 137 after the DV batch, plus dretch, vrock, glabrezu, and nalfeshnee (DM1). Hezrou is not partial. Prior: 130 after the CE batch, plus the three DV devils (bone devil, horned devil, and ice devil). Prior: 126 after the YD batch, plus the four CE monsters (deva, planetar, djinni, and efreeti). Prior: 123 after the L5 tarrasque, plus young bronze, young silver, and young gold (YD). Young blue, young green, and young red are not partial
         self.assertEqual(book.count_errors(), ())
         partial_ids = {row.monster_id for row in book.partial}
         for mid in ("srd51.monster.panther", "srd51.monster.tiger", "srd51.monster.saber_toothed_tiger",
