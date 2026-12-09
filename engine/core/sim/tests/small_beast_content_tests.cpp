@@ -19,10 +19,10 @@ ContentLibrary library() {
     REQUIRE(l.load(sample_set()).empty());
     return l;
 }
-const Archetype& arch_of(ContentLibrary& lib, const std::string& id) {
+const Archetype* arch_of(ContentLibrary& lib, const std::string& id) {
     const auto* a = lib.find("srd51.monster." + id);
     REQUIRE(a);
-    return *a;
+    return a;
 }
 int attack_index(const rules5e::Combatant& c, const char* id) {
     for (int i = 0; i < int(c.attacks.size()); ++i)
@@ -48,7 +48,7 @@ const rules5e::Attack& bite_of(const rules5e::Combatant& c, const char* id, int 
 
 TEST_CASE("SM1 bat loads a +0 flat bite, blindsight 60, and Keen Hearing only") {
     auto lib = library();
-    const auto& arch = arch_of(lib, "bat");
+    const auto& arch = *arch_of(lib, "bat");
     const auto& c = arch.base;
     CHECK(c.size == rules5e::Size::Tiny);
     CHECK(c.ac == 12);
@@ -67,7 +67,7 @@ TEST_CASE("SM1 bat loads a +0 flat bite, blindsight 60, and Keen Hearing only") 
 
 TEST_CASE("SM1 lizard loads a +0 flat bite and climb 20, with no keen sense") {
     auto lib = library();
-    const auto& arch = arch_of(lib, "lizard");
+    const auto& arch = *arch_of(lib, "lizard");
     const auto& c = arch.base;
     CHECK(c.size == rules5e::Size::Tiny);
     CHECK(c.ac == 10);
@@ -83,7 +83,7 @@ TEST_CASE("SM1 lizard loads a +0 flat bite and climb 20, with no keen sense") {
 
 TEST_CASE("SM1 weasel loads a +5 flat bite and Keen Hearing and Smell") {
     auto lib = library();
-    const auto& arch = arch_of(lib, "weasel");
+    const auto& arch = *arch_of(lib, "weasel");
     const auto& c = arch.base;
     CHECK(c.size == rules5e::Size::Tiny);
     CHECK(c.ac == 13);
@@ -97,7 +97,7 @@ TEST_CASE("SM1 weasel loads a +5 flat bite and Keen Hearing and Smell") {
 
 TEST_CASE("SM1 spider loads a +4 flat bite with the DC 9 Constitution poison save, and no half on a success") {
     auto lib = library();
-    const auto& arch = arch_of(lib, "spider");
+    const auto& arch = *arch_of(lib, "spider");
     const auto& c = arch.base;
     CHECK(c.size == rules5e::Size::Tiny);
     CHECK(c.ac == 12);
@@ -122,7 +122,7 @@ TEST_CASE("SM1 spider loads a +4 flat bite with the DC 9 Constitution poison sav
 
 TEST_CASE("SM1 octopus loads a +4 flat grappling Tentacles (DC 10, exclusive, no restrain) and no Ink Cloud action") {
     auto lib = library();
-    const auto& arch = arch_of(lib, "octopus");
+    const auto& arch = *arch_of(lib, "octopus");
     const auto& c = arch.base;
     CHECK(c.size == rules5e::Size::Small);
     CHECK(c.ac == 12);
@@ -145,8 +145,8 @@ TEST_CASE("SM1 octopus loads a +4 flat grappling Tentacles (DC 10, exclusive, no
 
 TEST_CASE("SM1 diseased giant rat is the Giant Rat with CR 1/8 and a bite that carries no disease rider") {
     auto lib = library();
-    const auto& arch = arch_of(lib, "giant_rat_diseased");
-    const auto& base = arch_of(lib, "giant_rat");
+    const auto& arch = *arch_of(lib, "giant_rat_diseased");
+    const auto& base = *arch_of(lib, "giant_rat");
     const auto& c = arch.base;
     CHECK(c.size == rules5e::Size::Small);
     CHECK(c.ac == 12);
