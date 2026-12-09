@@ -1,0 +1,20 @@
+{
+  "base": "characters/fighter_1.json",
+  "sets": [
+    [
+      [
+        "features",
+        2
+      ],
+      {
+        "id": "echolocation_1",
+        "name": "Echolocation",
+        "effect": {
+          "kind": "echolocation"
+        }
+      }
+    ]
+  ],
+  "severity": "error",
+  "expect": "echolocation: only valid on monsters"
+}

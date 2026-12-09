@@ -1679,6 +1679,19 @@ std::optional<std::string> apply_sunlight_sensitivity(Archetype& a, const Featur
     return std::nullopt;
 }
 
+// echolocation {} (CONTENT_CONVENTIONS §79; SRD 5.1 bat, giant bat, swarm of bats, darkmantle, killer whale): "The <creature> can't
+// use its blindsight while deafened." Sets Combatant::echolocation; rules5e derive_sight (and the sim's per-viewer senses) then
+// read the creature's blindsight as 0 while it has the Deafened condition. Open kind (live at @3 and above, like pack_tactics).
+// No fields; refused on a character. Static config, copied at spawn, not hashed. A second declaration adds nothing.
+std::optional<std::string> apply_echolocation(Archetype& a, const FeatureDecl& f, uint32_t, const FeatureBuildCtx&) {
+    if (a.schema_type != "monster") return f.id + ": echolocation: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind")
+            return f.id + ": echolocation: unknown key '" + it.key() + "'";
+    a.base.echolocation = true;
+    return std::nullopt;
+}
+
 // horrific_appearance {radius_ft, save, immunity_hours} (CONTENT_CONVENTIONS §45). A feature aura (the ghast Stench
 // peer) whose StartTurn row is deferred for AppearanceResponse. Humanoid, sight, 1 minute frightened, end-of-turn
 // repeat at disadvantage in line of sight, immunity on success or when the effect ends, and avert-eyes are the kind.
@@ -1824,6 +1837,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("reckless_attack", {apply_reckless_attack});
     r.add_hook("pack_tactics", {apply_pack_tactics});
     r.add_hook("blood_frenzy", {apply_blood_frenzy});   // open kind (CONTENT_CONVENTIONS §78): monsters only, gated in the hook
+    r.add_hook("echolocation", {apply_echolocation});   // open kind (CONTENT_CONVENTIONS §79): monsters only, gated in the hook
     r.add_hook("metamagic", {apply_metamagic});
     r.add_hook("font_of_magic", {apply_font_of_magic});
     r.add_hook("sculpt_spells", {apply_sculpt_spells});

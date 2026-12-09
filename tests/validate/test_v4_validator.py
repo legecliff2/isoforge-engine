@@ -1213,6 +1213,31 @@ class BloodFrenzy(unittest.TestCase):
             self.assertIn("blood_frenzy", checks_v4.TAG_TABLE[tag].effect_kinds, tag)
 
 
+class Echolocation(unittest.TestCase):
+    """CONTENT_CONVENTIONS §79: open kind echolocation. No parameters; monsters only. The duplicate warning is the shared
+    NO_STACK_EFFECT_KINDS one (validate_packs.effect_findings)."""
+
+    def doc(self, schema="monster@5", effects=None, key="traits"):
+        if effects is None:
+            effects = [{"kind": "echolocation"}]
+        return {"$schema": schema, "id": "t.bat",
+                key: [{"id": f"ec_{i}", "name": "Echolocation", "description": "x", "effect": e} for i, e in enumerate(effects)]}
+
+    def test_ok_and_refusals(self):
+        for tag in ("monster@3", "monster@4", "monster@5", "monster@7"):
+            self.assertEqual(checks_v4.check_echolocation(self.doc(tag), tag), ([], []), tag)
+        errs, _ = checks_v4.check_echolocation(self.doc(effects=[{"kind": "echolocation", "note": 1}]), "monster@5")
+        self.assertTrue(any("echolocation: unknown key 'note'" in e for e in errs), errs)
+        errs, _ = checks_v4.check_echolocation(self.doc("character@3", key="features"), "character@3")
+        self.assertTrue(any("echolocation: only valid on monsters" in e for e in errs), errs)
+
+    def test_open_no_stack_kind(self):
+        self.assertIn("echolocation", checks_v4.OPEN_EFFECT_KINDS_RG7)
+        self.assertIn("echolocation", checks_v4.NO_STACK_EFFECT_KINDS)
+        for tag in ("monster@3", "monster@4", "monster@5", "monster@6", "monster@7"):
+            self.assertIn("echolocation", checks_v4.TAG_TABLE[tag].effect_kinds, tag)
+
+
 class HorrificAppearance(unittest.TestCase):
     """B15: monster@5 trait horrific_appearance. An identical second declaration warns."""
 

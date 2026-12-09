@@ -1,0 +1,33 @@
+{
+  "base": "monsters/goblin.json",
+  "sets": [
+    [
+      [
+        "traits",
+        1
+      ],
+      {
+        "id": "echolocation_1",
+        "name": "Echolocation",
+        "effect": {
+          "kind": "echolocation"
+        }
+      }
+    ],
+    [
+      [
+        "traits",
+        2
+      ],
+      {
+        "id": "echolocation_2",
+        "name": "Echolocation",
+        "effect": {
+          "kind": "echolocation"
+        }
+      }
+    ]
+  ],
+  "severity": "warning",
+  "expect": "duplicate 'echolocation' effect"
+}
