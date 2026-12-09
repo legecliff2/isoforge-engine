@@ -104,6 +104,9 @@ TEST_CASE("MN1 behir: constrict grapple, lightning line, and one-at-a-time swall
     REQUIRE(a->grapple_on_hit.count(uint8_t(constrict)) == 1);
     const auto& g = a->grapple_on_hit.at(uint8_t(constrict));
     CHECK(g.escape_dc == 16);
+    // (a) restrains is the flag grapple() reads. It adds Restrained and sets owns_restrained
+    // (engine/rules/src/encounter.cpp, the restrains branch). release_grapple_restraint clears that
+    // Restrained when the grapple ends and no other restraint holds.
     CHECK(g.restrains);
     CHECK_FALSE(g.exclusive);
     CHECK(g.max_grapples == 1);
@@ -116,10 +119,14 @@ TEST_CASE("MN1 behir: constrict grapple, lightning line, and one-at-a-time swall
     CHECK(sw.damage.count == 3);
     CHECK(sw.damage.sides == 10);
     CHECK(sw.damage.bonus == 6);
+    // (b) Attack refuses this row before the roll: target_gate_refusal
+    // ("target must be grappled by the user") and target_too_large ("target is too large").
+    // legal_actions omits a row either refusal would reject.
     CHECK(sw.target_requires_any == rules5e::kTargetGateGrappledBySelf);
     CHECK(sw.target_max_size == int8_t(rules5e::Size::Medium));
     const auto* rider = contain_rider(lib, *a);
     REQUIRE(rider);
+    CHECK(rider->condition == rules5e::Condition::Restrained);
     CHECK(rider->contain_dice.count == 6);
     CHECK(rider->contain_dice.sides == 6);
     CHECK(rider->contain_damage_type == DamageType::Acid);
@@ -173,10 +180,12 @@ TEST_CASE("MN1 remorhaz: exclusive bite, unlimited swallow, heated body is not a
     CHECK(g.max_size == -1);
     const auto& sw = c.attacks[std::size_t(swallow)];
     CHECK(sw.to_hit == 11);
+    // Same Attack refusals as the behir: already grappled by this remorhaz, and Medium or smaller.
     CHECK(sw.target_requires_any == rules5e::kTargetGateGrappledBySelf);
     CHECK(sw.target_max_size == int8_t(rules5e::Size::Medium));
     const auto* rider = contain_rider(lib, *a);
     REQUIRE(rider);
+    CHECK(rider->condition == rules5e::Condition::Restrained);
     CHECK(rider->contain_dice.count == 6);
     CHECK(rider->contain_dice.sides == 6);
     CHECK(rider->contain_damage_type == DamageType::Acid);

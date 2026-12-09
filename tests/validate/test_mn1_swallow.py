@@ -4,11 +4,19 @@
 from __future__ import annotations
 
 import json
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = ROOT / "content/packs/srd51.core/monsters"
+sys.path.insert(0, str(ROOT / "tools/bestiary_editor"))
+sys.path.insert(0, str(ROOT / "tests/validate"))
+
+import ledger  # noqa: E402
+from test_srd51_monsters import DEVIATIONS  # noqa: E402
+
+KILL_LIMIT = "no exception for a target the bite kills"
 
 
 def load(name: str) -> dict:
@@ -118,6 +126,46 @@ class Mn1Swallow(unittest.TestCase):
         }])
         self.assertNotIn("on_hit", act(doc, "tail"))
         self.assertNotIn("target_max_size", act(doc, "bite"))
+
+    def test_rulings_gates_and_killed_target_deviation(self):
+        # (a) Constrict restrains while grappled. The flag is what grapple() reads
+        # (engine/rules/src/encounter.cpp, the restrains branch that adds Restrained and owns_restrained).
+        self.assertIs(act(load("behir"), "constrict")["on_hit"][0]["restrains"], True)
+        # (b) Both Swallows name the two gates the Attack step refuses before the roll:
+        # target_gate_refusal ("target must be grappled by the user") and target_too_large ("target is too large").
+        for name in ("behir", "remorhaz"):
+            swallow = act(load(name), "swallow")
+            self.assertEqual(swallow["target_requires_any"], ["grappled_by_self"], name)
+            self.assertEqual(swallow["target_max_size"], "medium", name)
+            self.assertNotIn("instead", trait(load(name), "multiattack")["effect"]["options"][0]
+                             if name == "behir" else {})
+        # (c)(d) The rider carries the trigger the rules already implement. Placement within 10 ft
+        # is Combat::place_regurgitated (kind 2, distance <= 2 tiles). The corpse Move must spend exit_ft
+        # and then adds Prone (ActionKind::Move when contain_exit_ft is set).
+        for name, dc, all_flag in (("behir", 14, None), ("remorhaz", 15, True)):
+            rider = act(load(name), "swallow")["on_hit"][0]
+            self.assertEqual(rider["exit_ft"], 15, name)
+            self.assertEqual(rider["regurgitate"]["dc"], dc, name)
+            self.assertEqual(rider["regurgitate"]["damage"], 30, name)
+            if all_flag is None:
+                self.assertNotIn("all", rider["regurgitate"])
+            else:
+                self.assertIs(rider["regurgitate"]["all"], True)
+        book = ledger.load_ledger()
+        by_id = {row.monster_id: row for row in book.authored}
+        behir = by_id["srd51.monster.behir"]
+        rem = by_id["srd51.monster.remorhaz"]
+        self.assertFalse(behir.partial)   # ruling 4 does not flip the tag
+        self.assertTrue(rem.partial)       # still Heated Body only
+        self.assertIn("No partial flag", behir.notes)
+        self.assertIn("not a second partial reason", rem.notes)
+        for row in (behir, rem):
+            self.assertIn("T&C ruling 4", row.notes)
+            self.assertIn("t.dead", row.notes)
+        self.assertIn(KILL_LIMIT, DEVIATIONS["behir"])
+        self.assertIn(KILL_LIMIT, DEVIATIONS["remorhaz"])
+        self.assertIn("also swallowed", DEVIATIONS["behir"])
+        self.assertIn("takes the bite's damage and is swallowed", DEVIATIONS["remorhaz"])
 
 
 if __name__ == "__main__":
