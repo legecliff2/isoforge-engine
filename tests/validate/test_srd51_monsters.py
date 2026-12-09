@@ -179,6 +179,9 @@ DEVIATIONS = {
     "bronze-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index bronze-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Lightning Breath and Repulsion Breath under one Breath Weapons action. Authored Lightning Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Repulsion Breath as description-only (CONTENT_CONVENTIONS 29, as adult bronze). Amphibious is description-only (as black dragon wyrmling). Lightning Breath and Repulsion Breath are not attack rows.",
     "silver-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index silver-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Cold Breath and Paralyzing Breath under one Breath Weapons action. Authored Cold Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Paralyzing Breath as description-only (CONTENT_CONVENTIONS 29, as adult silver). Cold Breath and Paralyzing Breath are not attack rows.",
     "tarrasque": "The fixture row was absent. Appended at authoring (L5) from 5e-database a6212be index tarrasque (src/2014/en/5e-SRD-Monsters.json). damage_immunities lists fire and poison only: the qualified entry lives in the damage_mitigation trait effect (immunities.nonmagical, the couatl pattern). a6212be writes it as 'bludgeoning, piercing, and slashing from nonmagical weapons'; SRD 5.1 p.350 prints 'from nonmagical attacks', and the trait description uses the PDF wording. Legendary actions: a6212be and the PDF print Attack (claw or tail) and Chomp (bite or Swallow) as one option each; the authored file splits each into two same-cost options (R3 ruling, exact).",
+    "roc": "The fixture row was absent. Appended at authoring (MNG) from 5e-database a6212be index roc (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Gargantuan (4x4 footprint, CONTENT_CONVENTIONS §61 L3). The Talons grapple has no size cap (the print states none).",
+    "purple-worm": "The fixture row was absent. Appended at authoring (MNG) from 5e-database a6212be index purple-worm (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite and Tail Stinger: SRD 5.1 p.341 prints +9 to hit and a6212be agrees; Str 28 (+9) + PB 5 derives +14. The printed value wins (attack_bonus 9, as mule Hooves), so the table match is +9. The Bite's swallow is description only (no save, no contain, no acid); the bite damage is live.",
+    "dragon-turtle": "The fixture row was absent. Appended at authoring (MNG) from 5e-database a6212be index dragon-turtle (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be's Multiattack option names 'Claws'; the action and the SRD 5.1 p.304 line are 'Claw', which the content uses. The Tail DC 20 and the Steam Breath DC 18 are the printed values (fixed DCs, not derived). The descriptions use the PDF wording.",
     "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as adult gold). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
     "flesh-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Lightning Absorption is absorb by lightning beside the printed lightning immunity (shambling mound, CONTENT_CONVENTIONS 43).",
     "clay-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slam: a6212be and SRD 5.1 both print +8; Str 20 (+5) and PB 4 derive +9, so the printed value is an attack_bonus override. Haste: SRD 5.1 prints 'Haste (Recharge 5–6)'; a6212be names it 'Haste' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
@@ -6950,6 +6953,109 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(touch["natural"], {"dice": "2d6", "ability": "dex", "damage_ability": "none"})
         self.assertNotIn("on_hit", touch)
         self.assertIn("Until a creature takes an action", touch["description"])
+
+    def test_mng_roc_purple_worm_dragon_turtle(self):
+        # MNG: roc, purple worm, dragon turtle. All Gargantuan (4x4 footprint, no visual key). Only existing mechanisms:
+        # the grapple rider, keen_senses, save_condition, forced_move then_prone, a recharge save_effect cone.
+        # The purple worm's swallow, Tunneler, Amphibious and the steam's underwater clause are description only.
+
+        def trait(idx, tid):
+            return {t["id"]: t for t in load(idx)["traits"]}[tid]
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        def opts(idx):
+            return {o["id"]: o["attacks"] for t in load(idx)["traits"] if t.get("effect", {}).get("kind") == "multiattack"
+                    for o in t["effect"]["options"]}
+
+        def check_attack(idx, aid, to_hit, reach, damage, dice):
+            a = act(idx, aid)
+            self.assertEqual((a["kind"], a["to_hit"], a["reach"], a["targets"], a["damage"]),
+                             ("melee_weapon_attack", to_hit, reach, 1, damage), (idx, aid))
+            self.assertEqual(a["natural"], {"dice": dice, "ability": "str"}, (idx, aid))
+            return a
+
+        for idx in ("roc", "purple-worm", "dragon-turtle"):
+            d = load(idx)
+            self.assertEqual(d["$schema"], "monster@5")
+            self.assertTrue(d["derive"])
+            self.assertEqual(d["size"], "gargantuan")
+            self.assertEqual(d["hands"], 0)
+            self.assertNotIn("visual", d)   # bin_of(gargantuan) -> standin.gargantuan (#484)
+            self.assertNotIn("reactions", d)
+            self.assertNotIn("legendary_actions", d)
+
+        roc = load("roc")
+        self.assertEqual((roc["type"], roc["alignment"]), ("monstrosity", "unaligned"))
+        self.assertEqual((roc["armor_class"]["value"], roc["natural_armor"]), (15, {"base": 15, "dex": True}))
+        self.assertEqual(roc["hit_points"], {"average": 248, "formula": "16d20+80"})
+        self.assertEqual(roc["speed"], {"walk": 20, "fly": 120})
+        self.assertEqual(roc["saving_throws"], {"dex": 4, "con": 9, "wis": 4, "cha": 3})
+        self.assertEqual(roc["skills"], {"perception": 4})
+        self.assertEqual(roc["senses"], {"passive_perception": 14})
+        self.assertEqual((roc["challenge"], roc["proficiency_bonus"]), ({"rating": "11", "xp": 7200}, 4))
+        self.assertEqual(trait("roc", "keen_sight")["effect"], {"kind": "keen_senses", "senses": ["sight"]})
+        self.assertEqual(opts("roc"), {"beak_talons": ["beak", "talons"]})
+        beak = check_attack("roc", "beak", 13, 10, [{"dice": "4d8+9", "type": "piercing"}], "4d8")
+        self.assertNotIn("on_hit", beak)
+        talons = check_attack("roc", "talons", 13, 5, [{"dice": "4d6+9", "type": "slashing"}], "4d6")
+        self.assertEqual(talons["on_hit"], [{"kind": "grapple", "escape_dc": 19, "restrains": True, "exclusive": True}])
+        self.assertIn("can't use its talons on another target", talons["description"])
+
+        pw = load("purple-worm")
+        self.assertEqual((pw["type"], pw["alignment"]), ("monstrosity", "unaligned"))
+        self.assertEqual((pw["armor_class"]["value"], pw["natural_armor"]), (18, {"base": 20, "dex": True}))
+        self.assertEqual(pw["hit_points"], {"average": 247, "formula": "15d20+90"})
+        self.assertEqual(pw["speed"], {"walk": 50, "burrow": 30})
+        self.assertEqual(pw["saving_throws"], {"con": 11, "wis": 4})
+        self.assertNotIn("skills", pw)
+        self.assertEqual(pw["senses"], {"blindsight": 30, "tremorsense": 60, "passive_perception": 9})
+        self.assertEqual((pw["challenge"], pw["proficiency_bonus"]), ({"rating": "15", "xp": 13000}, 5))
+        tun = trait("purple-worm", "tunneler")
+        self.assertNotIn("effect", tun)
+        self.assertIn("Descriptive only", tun["description"])
+        self.assertEqual(opts("purple-worm"), {"bite_stinger": ["bite", "tail_stinger"]})
+        bite = check_attack("purple-worm", "bite", 9, 10, [{"dice": "3d8+9", "type": "piercing"}], "3d8")
+        sting = check_attack("purple-worm", "tail_stinger", 9, 10, [{"dice": "3d6+9", "type": "piercing"}], "3d6")
+        for a in (bite, sting):   # SRD 5.1 prints +9; Str 28 (+9) + PB 5 derives +14. The print wins.
+            self.assertEqual(a["attack_bonus"]["value"], 9)
+            self.assertIn("prints +9", a["attack_bonus"]["reason"])
+        # The swallow is description only: no rider, no variant, no Swallow action, no save on the bite.
+        self.assertNotIn("on_hit", bite)
+        self.assertNotIn("variant_of", bite)
+        self.assertNotIn("swallow", {a["id"] for a in pw["actions"]})
+        self.assertIn("The swallow is descriptive only", bite["description"])
+        self.assertIn("20 feet of movement", bite["description"])
+        self.assertEqual(sting["on_hit"], [{"kind": "save_condition", "save": {"ability": "con", "dc": 19},
+                                            "damage": [{"dice": "12d6", "type": "poison"}], "on_success": "half"}])
+
+        dt = load("dragon-turtle")
+        self.assertEqual((dt["type"], dt["alignment"]), ("dragon", "neutral"))
+        self.assertEqual((dt["armor_class"]["value"], dt["natural_armor"]), (20, {"base": 20, "dex": True}))
+        self.assertEqual(dt["hit_points"], {"average": 341, "formula": "22d20+110"})
+        self.assertEqual(dt["speed"], {"walk": 20, "swim": 40})
+        self.assertEqual(dt["saving_throws"], {"dex": 6, "con": 11, "wis": 7})
+        self.assertEqual(dt["damage_resistances"], ["fire"])
+        self.assertEqual(dt["senses"], {"darkvision": 120, "passive_perception": 11})
+        self.assertEqual(dt["languages"], ["Aquan", "Draconic"])
+        self.assertEqual((dt["challenge"], dt["proficiency_bonus"]), ({"rating": "17", "xp": 18000}, 6))
+        self.assertNotIn("effect", trait("dragon-turtle", "amphibious"))   # descriptive, as the dragons
+        self.assertEqual(opts("dragon-turtle"), {"bite_claws": ["bite", "claw", "claw"], "bite_tail": ["bite", "tail"]})
+        check_attack("dragon-turtle", "bite", 13, 15, [{"dice": "3d12+7", "type": "piercing"}], "3d12")
+        check_attack("dragon-turtle", "claw", 13, 10, [{"dice": "2d8+7", "type": "slashing"}], "2d8")
+        tail = check_attack("dragon-turtle", "tail", 13, 15, [{"dice": "3d12+7", "type": "bludgeoning"}], "3d12")
+        self.assertEqual(tail["on_hit"], [{"kind": "forced_move", "save": {"ability": "str", "dc": 20}, "mode": "push",
+                                           "feet": 10, "up_to": True, "then_prone": True}])
+        for aid in ("bite", "claw", "tail"):
+            self.assertNotIn("attack_bonus", act("dragon-turtle", aid))
+        steam = act("dragon-turtle", "steam_breath")
+        self.assertEqual({k: steam[k] for k in ("kind", "save", "origin", "area", "damage", "on_success", "usage")}, {
+            "kind": "save_effect", "save": {"ability": "con", "dc": 18}, "origin": "self",
+            "area": {"shape": "cone", "size_ft": 60}, "damage": [{"dice": "15d6", "type": "fire"}],
+            "on_success": "half", "usage": {"kind": "recharge", "min": 5}})
+        self.assertIn("Being underwater doesn't grant resistance against this damage.", steam["description"])
+        self.assertIn("descriptive only", steam["description"])
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))

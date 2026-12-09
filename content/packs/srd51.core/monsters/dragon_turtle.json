@@ -1,0 +1,192 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.dragon_turtle",
+  "name": "Dragon Turtle",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "gargantuan",
+  "type": "dragon",
+  "alignment": "neutral",
+  "armor_class": {
+    "value": 20,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 20,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 341,
+    "formula": "22d20+110"
+  },
+  "speed": {
+    "walk": 20,
+    "swim": 40
+  },
+  "abilities": {
+    "str": 25,
+    "dex": 10,
+    "con": 20,
+    "int": 10,
+    "wis": 12,
+    "cha": 12
+  },
+  "saving_throws": {
+    "dex": 6,
+    "con": 11,
+    "wis": 7
+  },
+  "damage_resistances": [
+    "fire"
+  ],
+  "senses": {
+    "darkvision": 120,
+    "passive_perception": 11
+  },
+  "languages": [
+    "Aquan",
+    "Draconic"
+  ],
+  "challenge": {
+    "rating": "17",
+    "xp": 18000
+  },
+  "proficiency_bonus": 6,
+  "traits": [
+    {
+      "id": "amphibious",
+      "name": "Amphibious",
+      "description": "The dragon turtle can breathe air and water."
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The dragon turtle makes three attacks: one with its bite and two with its claws. It can make one tail attack in place of its two claw attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "bite_claws",
+            "attacks": [
+              "bite",
+              "claw",
+              "claw"
+            ]
+          },
+          {
+            "id": "bite_tail",
+            "attacks": [
+              "bite",
+              "tail"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d12",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 13,
+      "reach": 15,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d12+7",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +13 to hit, reach 15 ft., one target. Hit: 26 (3d12 + 7) piercing damage."
+    },
+    {
+      "id": "claw",
+      "name": "Claw",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d8",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 13,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d8+7",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +13 to hit, reach 10 ft., one target. Hit: 16 (2d8 + 7) slashing damage."
+    },
+    {
+      "id": "tail",
+      "name": "Tail",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d12",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 13,
+      "reach": 15,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d12+7",
+          "type": "bludgeoning"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "forced_move",
+          "save": {
+            "ability": "str",
+            "dc": 20
+          },
+          "mode": "push",
+          "feet": 10,
+          "up_to": true,
+          "then_prone": true
+        }
+      ],
+      "description": "Melee Weapon Attack: +13 to hit, reach 15 ft., one target. Hit: 26 (3d12 + 7) bludgeoning damage. If the target is a creature, it must succeed on a DC 20 Strength saving throw or be pushed up to 10 feet away from the dragon turtle and knocked prone. (One DC 20 Strength save on a forced_move rider, mode push, feet 10, up_to, then_prone (CONTENT_CONVENTIONS §74, as the minotaur's Charge). The push is always the full 10 feet, or to the last free tile: a declared product call, not a gap.)"
+    },
+    {
+      "id": "steam_breath",
+      "name": "Steam Breath",
+      "kind": "save_effect",
+      "description": "The dragon turtle exhales scalding steam in a 60-foot cone. Each creature in that area must make a DC 18 Constitution saving throw, taking 52 (15d6) fire damage on a failed save, or half as much damage on a successful one. Being underwater doesn't grant resistance against this damage. (Recharge 5-6 is usage recharge min 5. The last sentence is descriptive only: the engine grants no resistance for being underwater, so there is nothing to override. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "save": {
+        "ability": "con",
+        "dc": 18
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 60
+      },
+      "damage": [
+        {
+          "dice": "15d6",
+          "type": "fire"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    }
+  ]
+}
