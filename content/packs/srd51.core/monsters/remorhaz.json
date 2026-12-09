@@ -1,0 +1,121 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.remorhaz",
+  "name": "Remorhaz",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "monstrosity",
+  "alignment": "unaligned",
+  "armor_class": {
+    "value": 17,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 16,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 195,
+    "formula": "17d12+85"
+  },
+  "speed": {
+    "walk": 30,
+    "burrow": 20
+  },
+  "abilities": {
+    "str": 24,
+    "dex": 13,
+    "con": 21,
+    "int": 4,
+    "wis": 10,
+    "cha": 5
+  },
+  "damage_immunities": [
+    "cold",
+    "fire"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "tremorsense": 60,
+    "passive_perception": 10
+  },
+  "languages": [],
+  "challenge": {
+    "rating": "11",
+    "xp": 7200
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "heated_body",
+      "name": "Heated Body",
+      "description": "A creature that touches the remorhaz or hits it with a melee attack while within 5 feet of it takes 10 (3d6) fire damage. (Descriptive only: the 3d6 contact fire has no passive on-hit-by construct, as salamander Heated Body and azer Heated Body. Heated Weapons is not on this block. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "6d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 11,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "6d10+7",
+          "type": "piercing"
+        },
+        {
+          "dice": "3d6",
+          "type": "fire"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "grapple",
+          "escape_dc": 17,
+          "restrains": true,
+          "exclusive": true
+        }
+      ],
+      "description": "Melee Weapon Attack: +11 to hit, reach 10 ft., one target. Hit: 40 (6d10 + 7) piercing damage plus 10 (3d6) fire damage. If the target is a creature, it is grappled (escape DC 17). Until this grapple ends, the target is restrained, and the remorhaz can't bite another target. (Grapple escape DC 17, restrains, exclusive. The print states no size cap on this grapple. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "swallow",
+      "name": "Swallow",
+      "kind": "melee_weapon_attack",
+      "description": "The remorhaz makes one bite attack against a Medium or smaller creature it is grappling. If the attack hits, that creature takes the bite's damage and is swallowed, and the grapple ends. While swallowed, the creature is blinded and restrained, it has total cover against attacks and other effects outside the remorhaz, and it takes 21 (6d6) acid damage at the start of each of the remorhaz's turns. If the remorhaz takes 30 damage or more on a single turn from a creature inside it, the remorhaz must succeed on a DC 15 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, which fall prone in a space within 10 feet of the remorhaz. If the remorhaz dies, a swallowed creature is no longer restrained by it and can escape from the corpse using 15 feet of movement, exiting prone. (Swallow, CONTENT_CONVENTIONS §62: variant_of bite, target_requires_any grappled_by_self, target_max_size medium, swallow rider acid 6d6, capacity unlimited, regurgitate DC 15 at 30 damage with all, exit_ft 15. The print says regurgitate all swallowed creatures and does not say one at a time. A target the bite kills is not swallowed: the swallow rider runs only on a live target. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "variant_of": "bite",
+      "target_requires_any": [
+        "grappled_by_self"
+      ],
+      "target_max_size": "medium",
+      "on_hit": [
+        {
+          "kind": "swallow",
+          "damage": {
+            "dice": "6d6",
+            "type": "acid"
+          },
+          "capacity": "unlimited",
+          "regurgitate": {
+            "dc": 15,
+            "damage": 30,
+            "all": true
+          },
+          "exit_ft": 15
+        }
+      ]
+    }
+  ]
+}
