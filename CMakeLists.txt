@@ -173,6 +173,10 @@ if(ENGINE_BUILD_TESTS AND ENGINE_CONTENT_VALIDATE)
         add_test(NAME content_validate_srd51_monsters
                  COMMAND "${_venv_py}" "${_ut_runner}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/validate/test_srd51_monsters.py"
                  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+        # DM1 demon pins (hezrou Stench, nalfeshnee Nimbus/Teleport/lead, glabrezu pincer, description-only actions).
+        add_test(NAME content_validate_dm1_demons
+                 COMMAND "${_venv_py}" "${_ut_runner}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/validate/test_dm1_demons.py"
+                 WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
         # srd51.core character@4 class levels (Fighter / Cleric / Wizard 1-5) vs the 5e-database class tables.
         add_test(NAME content_validate_srd51_classes
                  COMMAND "${_venv_py}" "${_ut_runner}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/validate/test_srd51_classes.py"
@@ -211,7 +215,7 @@ if(ENGINE_BUILD_TESTS AND ENGINE_CONTENT_VALIDATE)
         set_tests_properties(content_validate_negative content_validate_packset content_validate_tests
                              content_validate_lint content_validate_arms content_validate_migrations content_validate_legendary
                              content_validate_equip_kit content_validate_equip_kit_atlas
-                             content_validate_srd51_monsters content_validate_srd51_classes
+                             content_validate_srd51_monsters content_validate_dm1_demons content_validate_srd51_classes
                              content_validate_srd51_spells content_validate_v4 content_validate_equipment
                              content_validate_spell_batch3 content_validate_spell_batch_zg content_validate_spell_batch_zi content_validate_spell_batch_zj content_validate_spell_imbue_mirror
                              PROPERTIES LABELS python_only)

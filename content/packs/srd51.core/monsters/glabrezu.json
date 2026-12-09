@@ -1,0 +1,174 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.glabrezu",
+  "name": "Glabrezu",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "fiend",
+  "tags": [
+    "demon"
+  ],
+  "alignment": "chaotic evil",
+  "armor_class": {
+    "value": 17,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 15,
+    "dex": true
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 157,
+    "formula": "15d10+75"
+  },
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 20,
+    "dex": 15,
+    "con": 21,
+    "int": 19,
+    "wis": 17,
+    "cha": 16
+  },
+  "saving_throws": {
+    "str": 9,
+    "con": 9,
+    "wis": 7,
+    "cha": 7
+  },
+  "damage_resistances": [
+    "cold",
+    "fire",
+    "lightning"
+  ],
+  "damage_immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "poisoned"
+  ],
+  "senses": {
+    "truesight": 120,
+    "passive_perception": 13
+  },
+  "languages": [
+    "Abyssal",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "9",
+    "xp": 5000
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks. (SRD 5.1 says attacks. a6212be says weapons. The qualified resistance is resistances.nonmagical. Cold, fire, and lightning are the plain damage_resistances entries.)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The glabrezu's spellcasting ability is Intelligence (spell save DC 16). The glabrezu can innately cast the following spells, requiring no material components:\nAt will: darkness, detect magic, dispel magic\n1/day each: confusion, fly, power word stun\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (confusion is 4th level and power word stun is 8th; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The glabrezu has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The glabrezu makes four attacks: two with its pincers and two with its fists. Alternatively, it makes two attacks with its pincers and casts one spell. (The standard four attacks are the one mechanical option. The two-pincers-and-cast-a-spell alternative is description only: innate spellcasting is not a spell action, Z2. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "pincers_fists",
+            "attacks": [
+              "pincer",
+              "pincer",
+              "fist",
+              "fist"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "pincer",
+      "name": "Pincer",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 9,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d10+5",
+          "type": "bludgeoning"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "grapple",
+          "escape_dc": 15,
+          "max_grapples": 2,
+          "max_size": "medium"
+        }
+      ],
+      "description": "Melee Weapon Attack: +9 to hit, reach 10 ft., one target. Hit: 16 (2d10 + 5) bludgeoning damage. If the target is a Medium or smaller creature, it is grappled (escape DC 15). The glabrezu has two pincers, each of which can grapple only one target."
+    },
+    {
+      "id": "fist",
+      "name": "Fist",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d4",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 9,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d4+2",
+          "type": "bludgeoning"
+        }
+      ],
+      "damage_override": {
+        "dice": "2d4+2",
+        "reason": "SRD 5.1 Glabrezu Fist prints 7 (2d4 + 2); Str 20 derives 2d4 + 5. a6212be stores the same 2d4+2."
+      },
+      "description": "Melee Weapon Attack: +9 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) bludgeoning damage."
+    }
+  ]
+}

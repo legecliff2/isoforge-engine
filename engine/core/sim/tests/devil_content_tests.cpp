@@ -159,8 +159,17 @@ TEST_CASE("DV bone devil loads Claw, the poisoning Sting, and one Multiattack") 
     const int claw = attack_index(c, "claw"), sting = attack_index(c, "sting");
     CHECK(std::vector<uint8_t>(c.multiattacks[0].attacks.begin(), c.multiattacks[0].attacks.end()) ==
           std::vector<uint8_t>{uint8_t(claw), uint8_t(claw), uint8_t(sting)});
-    // The Con DC 14 poisoned rider rides on the Sting only.
-    CHECK(arch->trigger_spell_ids.size() >= 1);
+    // The Con DC 14 poisoned rider rides on the Sting only. SRD: poisoned for 1 minute,
+    // repeat the saving throw at the end of each of its turns.
+    REQUIRE(arch->trigger_spell_ids.size() == 1);
+    const auto* sting_save = lib.spells()->find(arch->trigger_spell_ids[0]);
+    REQUIRE(sting_save);
+    CHECK(sting_save->save_ability == rules5e::Ability::Con);
+    CHECK(sting_save->fixed_dc == 14);
+    CHECK(sting_save->condition == rules5e::Condition::Poisoned);
+    CHECK(sting_save->expiry == uint8_t(rules5e::Expiry::Rounds));
+    CHECK(sting_save->duration_rounds == 10);
+    CHECK(sting_save->repeat_save == rules5e::RepeatSave::EndOfTurn);
 }
 
 TEST_CASE("DV horned devil loads Fork, Tail, the 150 ft Hurl Flame, and the six Multiattack options") {
