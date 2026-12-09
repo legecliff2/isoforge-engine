@@ -2431,8 +2431,9 @@ SRD 5.1 Echolocation (SRD 5.1 print; page cites from `SRD_CC_v5.1.pdf`, checked 
 "Echolocation. The bat can't use its blindsight while deafened." (Bat, p.367; Giant Bat, p.373)
 "Echolocation. The swarm can't use its blindsight while deafened." (Swarm of Bats, p.389)
 "Echolocation. The darkmantle can't use its blindsight while deafened." (Darkmantle, p.270)
+"Echolocation. The whale can't use its blindsight while deafened." (Killer Whale, p.383)
 
-The PDF prints a typographic apostrophe; the pack descriptions keep the ASCII apostrophe and are not rewritten. The killer whale also prints Echolocation (p.383: "The whale can't use its blindsight while deafened.") but is not in scope: it carries no effect, as on main. The grimlock's Blind Senses is a different trait ("while deafened and unable to smell", ledger L30) and does not use this kind.
+The PDF prints a typographic apostrophe; the pack descriptions keep the ASCII apostrophe and are not rewritten. These are the only five SRD 5.1 prints of the trait. The grimlock's Blind Senses is a different trait ("while deafened and unable to smell", ledger L30) and does not use this kind.
 
 ```json
 { "id": "echolocation", "name": "Echolocation", "description": "...", "effect": { "kind": "echolocation" } }
@@ -2449,12 +2450,12 @@ What the sentence fixes:
 * **Only this creature's blindsight, only while Deafened.** `Combatant::blindsight_in_use_ft()` returns 0 when `echolocation` is set and the creature has the Deafened condition, else `blindsight_ft`. `derive_sight` (`engine/rules/src/encounter.cpp`) reads that value for the blindsight sense and for the "blindsight clears obscurement" step, `fooled_by_illusion` (Mirror Image, Blur `exempt_senses`) reads it too, and the sim's per-viewer `senses_of` (`engine/core/sim/src/visibility.cpp`) passes it to the visibility map. The range comes back when Deafened ends.
 * **Other blindsight is untouched.** A creature without the kind keeps its blindsight while deafened (shrieker, hunter shark, shambling mound, grimlock, the dragons). The kind gates nothing but the creature that declares it.
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
-* **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. Silence zones, spells that merely prevent sound, and the "unable to smell" clause of Blind Senses are not modelled.
+* **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
 No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Content is static, so no golden or pin moves.
 
-Limitations (not approximated):
+Limitations:
 
-* **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the four monsters changes shape.
+* **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list).
 
-`srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats` and `srd51.monster.darkmantle` author this trait. The ledger partial flags and counts (286 authored, 4 deferred, 144 partial) do not change: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
+`srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts (289 authored, 4 deferred, 147 partial) do not change: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).

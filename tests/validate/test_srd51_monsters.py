@@ -730,10 +730,10 @@ class MonsterTable(unittest.TestCase):
 
     def test_echolocation_stamp_matches_srd_print(self):
         # CONTENT_CONVENTIONS §79. SRD 5.1 prints "The <creature> can't use its blindsight while deafened." on bat (p.367),
-        # giant bat (p.373), swarm of bats (p.389) and darkmantle (p.270); those four carry the `echolocation` kind. The killer whale
-        # prints it too (p.383) but is out of scope and is not stamped. Blindsight from any other source (shrieker, hunter shark, grimlock,
+        # giant bat (p.373), swarm of bats (p.389), darkmantle (p.270) and killer whale (p.383); all five carry the `echolocation`
+        # kind and nothing else does. Blindsight from any other source (shrieker, hunter shark, grimlock,
         # shambling mound, dragons) has none, so it keeps working while deafened.
-        want = {"bat": "bat", "giant-bat": "bat", "swarm-of-bats": "swarm", "darkmantle": "darkmantle"}
+        want = {"bat": "bat", "giant-bat": "bat", "swarm-of-bats": "swarm", "darkmantle": "darkmantle", "killer-whale": "whale"}
         for idx, subject in want.items():
             with self.subTest(monster=idx):
                 tr = {t["id"]: t for t in load(idx)["traits"]}["echolocation"]

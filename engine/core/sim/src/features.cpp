@@ -1679,7 +1679,7 @@ std::optional<std::string> apply_sunlight_sensitivity(Archetype& a, const Featur
     return std::nullopt;
 }
 
-// echolocation {} (CONTENT_CONVENTIONS §79; SRD 5.1 bat, giant bat, swarm of bats, darkmantle): "The <creature> can't
+// echolocation {} (CONTENT_CONVENTIONS §79; SRD 5.1 bat, giant bat, swarm of bats, darkmantle, killer whale): "The <creature> can't
 // use its blindsight while deafened." Sets Combatant::echolocation; rules5e derive_sight (and the sim's per-viewer senses) then
 // read the creature's blindsight as 0 while it has the Deafened condition. Open kind (live at @3 and above, like pack_tactics).
 // No fields; refused on a character. Static config, copied at spawn, not hashed. A second declaration adds nothing.
