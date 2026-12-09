@@ -22,7 +22,7 @@ CR = {"0": 0, "1/8": 0.125, "1/4": 0.25, "1/2": 0.5}
 # Authored in this batch (monster@4, converted to monster@5 with derive: true). The goblin stays monster@3 (not part of this batch).
 AUTHORED = sorted(TABLE)
 # Deferred (docs/SRD_MONSTERS_DEFERRED.md "Deferred", 280 authored / 4 deferred): batch 3 and tier-A triage (mimic and doppelganger; green hag left when the stat block was authored). Quipper left the deferred list (Blood Frenzy is `blood_frenzy`, CONTENT_CONVENTIONS §78, also on swarm of quippers; swim-only walk 0). Giant Crab left once max_grapples landed (Druid gap G). Constrictor Snake and Elk left in CR 0.25 batch B. Giant Frog left in batch A (Swallow pattern); it stays authored and is not restored from batch B's stale deferred row. Giant Goat, Giant Sea Horse and Warhorse left in CR 1/2 batch D. CR 1/2 batch E (ice mephit, dust mephit, magma mephit, cockatrice, sahuagin) is authored; Cockatrice petrify stays partial; Sahuagin stays partial only for Shark Telepathy and Limited Amphibiousness (Blood Frenzy is `blood_frenzy`, §78), not new deferred monsters. Crocodile and Rust Monster left in CR 1/2 batch F (explicit partials, not a silent re-defer). Lion and tiger left in CR 1 batch G. C-PG clears panther and tiger; lion stays partial for Running Leap only. Giant eagle, giant vulture and hippogriff are authored in that batch; none of them has Flyby on the SRD block. Duergar left in CR 1 batch H (Enlarge, Invisibility, and Duergar Resilience stay partials on the authored monster). CR 2 batch I authored polar bear, giant boar, giant elk, rhinoceros, saber-toothed tiger and hunter shark; polar bear is complete; giant boar and rhinoceros are complete (Charge is `charged_straight`, CONTENT_CONVENTIONS §74). Giant elk stays partial for the untyped extra 2d6 only (Hooves is the prone gate, C-PG; Charge is `charged_straight`). Saber-toothed tiger clears (Pounce is `charged_straight` plus the prone-bound bonus bite, C-PG). Hunter shark is complete (Blood Frenzy is `blood_frenzy`, §78). CR 2 batch J authored centaur, griffon, pegasus, ankheg, giant constrictor snake and minotaur skeleton; Centaur Charge is pike on_hit only (not a melee on_event). Minotaur Skeleton's 10-foot push is the gore `on_hit` `forced_move` (`up_to`, `then_prone`) with `moved_at_least_ft` 10 and `charged_straight` 10 (CONTENT_CONVENTIONS §74). CR 2 batch K authored druid, priest, merrow and wererat (druid's four missing spells stay in the trait text only; priest Divine Eminence is text only and Religion +4 is the printed total; merrow Pull is text only; wererat is the humanoid form, with shapechange, bite and the curse as text). Sea hag is a new deferral. Mimic stays deferred. CR 2 batch L authored grick, swarm of poisonous snakes, gibbering mouther, will-o'-wisp and ochre jelly. Grick's beak-if-tentacles-hit gate stays in the Multiattack description. Gibbering Mouther Blinding Spittle is a point-origin sphere save_effect (recharge 5-6). Will-o'-wisp Consume Life, Ephemeral, Incorporeal Movement, Variable Illumination and Invisibility stay description only on the authored monster. Ochre Jelly Split stays a description-only trait. CR 3 batch M authored giant scorpion, minotaur, hell hound and winter wolf (no new deferrals). Minotaur has no Multiattack (one greataxe or one gore). CR 3 batch N authored manticore, werewolf and phase spider. Manticore Tail Spike Regrowth spike count is description only and the row stays green. Werewolf is the humanoid form (a6212be werewolf-human); hybrid/wolf AC 12, wolf speed 40, bite, claws and the lycanthropy curse stay description only. Phase spider Ethereal Jaunt stays description only (no Ethereal Plane). Stealth +6 is expertise (Dex +2 and 2×PB). CR 4 batch O authored black pudding, elephant and ettin. Black Pudding Corrosive Form contact acid, weapon and armor corrosion, and Split stay description only; condition immunities follow the SRD line (deafened) over a6212be. Elephant Stomp is a prone-gated action (C-PG). Ettin battleaxe and morningstar are naturals at the printed 2d8. Chuul and ghost are new deferrals. CR 4 batch P authored wereboar, weretiger, lamia and couatl. Wereboar and weretiger are the humanoid forms (a6212be wereboar-human / weretiger-human); hybrid and animal forms, tusks, bite, claws, lycanthropy and Charge/Pounce stay description only. Wereboar Relentless is live (damage_at_most 14, per_rest short) and keeps the SRD recharge name (a6212be omits it from the trait text, as giant boar). Lamia Innate Spellcasting and Intoxicating Touch stay description only (claws + dagger is the authored multiattack). Couatl Magic Weapons is {kind: magic_weapons}. Bite poisoned 24 hours (14400 rounds) is a save_condition; unconscious-while-poisoned and the wake action stay description only (no zero_hp.while). Constrict grapple restrains and is exclusive; the Medium-or-smaller gate stays in the text. Change Shape does not set shapechanger. Succubus is parked. CR 5 batch Q authored triceratops, giant crocodile and giant shark. Triceratops Stomp is a prone-gated action (C-PG). Giant crocodile Tail's not-grappled gate stays in the text. Giant shark Blood Frenzy is `blood_frenzy` (§78, as hunter shark). Troll, bulette and otyugh are new deferrals. CR 5 batch R authored earth elemental, fire elemental, salamander and xorn. Earth Glide and Siege Monster stay description only. Fire Form contact fire, Ignite, Illumination and Water Susceptibility stay description only (not emits_light). Salamander Heated Body and the tail's automatic hit stay description only; the spear is srd51.item.spear with weapon_dice_multiplier 2 and a printed extra 1d6 fire, and the tail grapple restrains and is exclusive. Xorn Earth Glide, Treasure Sense and Stone Camouflage stay descriptive and the row stays green. Xorn Claw is the printed 1d6 + 3. Air elemental and water elemental are parked. CR 5 batch S authored werebear and wraith. Werebear is the humanoid form (a6212be werebear-human); hybrid and bear forms, bite, claw, the lycanthropy curse, and Keen Smell stay description only. Wraith Create Specter stays a description-only special (no spawn construct). Gorgon, shambling mound, roper and unicorn are new deferrals. CR 6 batch T authored young white dragon, young brass dragon, chimera and wyvern (no new parks). Young white dragon is green (Ice Walk descriptive). Young brass Sleep Breath and the shared recharge stay description only (CONTENT_CONVENTIONS 29). Chimera's breath in place of bite or horns stays description only on Multiattack. Wyvern's claws-while-flying substitution stays description only; claws is a standalone action. CR 6 batch U, merged onto Batch T (tip caab78fe, 186/16), authored mammoth and drider. Mammoth follows elephant / triceratops: Gore on_hit save_condition Str DC 18 with charged_straight 20, Stomp a prone-gated action (C-PG). Drider Multiattack is exactly four options (longsword x3, longsword x2 + bite, longbow x3, longbow x2 + bite; no mixed sword and bow). The two-handed longsword is the versatile action, not a fifth option. Innate Spellcasting (Wisdom DC 13), Sunlight Sensitivity, and the sleep clause stay description only. Perception +5 is proficiency; Stealth +9 is expertise. Invisible stalker and mage are new deferrals. CR 7 batch V, from tip 5ccd71cc (188/18), authored young black dragon and young copper dragon (Elf LOCK Option A, 190/18). Young black is green (Amphibious descriptive, black wyrmling; no partial flag). Young copper Slowing Breath and the shared recharge stay description only (young brass Sleep Breath; no mechanical Slow, no apply, no second recharge). Acid Breath is the mechanical save_effect line. No new parks. CR 7 batch W, merged onto Batch V (tip 1ed0dfa, 190/18), authored oni and parked shield guardian. Oni Multiattack is exactly two options (claw x2 or glaive x2; the SRD line is either/or, so the mixed glaive-and-claw option in a6212be action_options is not authored). Chain mail is srd51.item.chain_mail (AC 16). Glaive is srd51.item.glaive with weapon_dice_multiplier 2 (reach 10, +7 / 2d10+4). Claw is natural 1d8 Str (+7 / 1d8+4). Magic Weapons is {kind: magic_weapons}. Fly 30 is on speed. Arcana +5 and Perception +4 are proficiency; Deception +8 is expertise. Innate Spellcasting (Charisma DC 13), Change Shape, and Regeneration stay description only. Shield guardian is a new deferral (Bound and Spell Storing). Troll left the deferred list when regen content shipped (Phase B after the #383 loader): Keen Smell is keen_senses smell and Regeneration is regen amount 10 suppressed by acid and fire (test_troll_regen_content). Mimic, doppelganger, unicorn, and mage stay deferred. Shambling mound left Deferred when the stat block was authored (test_shambling_mound). Roper left Deferred when the stat block was authored (test_roper). Bulette left Deferred when the stat block was authored (test_bulette). Gorgon left Deferred in B4 (area save_effect escalates). Chuul left Deferred in B3b (tentacles free rider). Otyugh left Deferred when the stat block was authored (test_otyugh). Air elemental left Deferred when the stat block was authored (test_air_elemental): air_form, whirlwind, multiattack slam x2. The 1-inch gap stays description only. The built-in AI does not use Whirlwind. Water elemental stays deferred. Invisible stalker left Deferred when the stat block was authored (test_invisible_stalker): innate_invisibility, multiattack slam x2, slam natural 2d6 Str. Faultless Tracker stays description only (not innate_invisibility, and not a tracking mechanic). See Invisibility, Faerie Fire outlined, and Branding Smite reveal_invisible versus a permanent holder stay open. Built-in AI targeting is unchanged.  Whether Invisible needs a Combat::hash tag stays open. Sea hag left Deferred when the stat block was authored (test_sea_hag): horrific_appearance, Death Glare drop_to_zero, claws natural 2d6 Str. There is no Multiattack. Amphibious stays descriptive. Illusory Appearance stays description only (not a disguise mechanic, no Investigation DC, no sudden-revelation flag). Water elemental left Deferred when the stat block was authored (test_water_elemental): water_form, freeze, whelm, multiattack slam x2, slam natural 2d8 Str. The 1-inch gap stays description only. Unable to breathe unless it can breathe water stays unmodelled. An ally's DC 14 Strength check to pull a creature or object out stays unmodelled. The built-in AI does not use Whelm. Green hag left Deferred when the stat block was authored (test_green_hag): illusory_appearance dc 20, invisible_passage, claws natural 2d8 Str. There is no Multiattack. Amphibious stays descriptive. Innate Spellcasting stays description only (the three at-will spells are in the pack; a6212be prints no caster level, so there is no innate block and no fake slots). Mimicry stays description only (as raven; the DC 14 Wisdom (Insight) check is not a check). The equipment sentence and which magic tracks stay escalated. A start while a figure is up is refused and the action is not spent. Discernment persists. Body art stays the true form (Art HOLD; no art assets). The built-in AI does not use either action. No new hash tag. Succubus left Deferred when the stat block was authored (test_succubus): charm_command, drain_max_hp, claw natural 1d6 Dex. Shapechanger, Etherealness, and Telepathic Bond stay description only. Etherealness is not the ghost §51 action. No new hash tag. Ghost left Deferred when the stat block was authored (test_ghost): horrifying_visage, etherealness, withering touch printed +5 / 4d6+3. Possession is a live save_effect (CONTENT_CONVENTIONS §59, #441): Recharge 6, DC 13 Charisma, possess: true, 24-hour same_source immunity. Ethereal Sight and Incorporeal Movement stay description only. Greater restoration does not reverse aging. aged_years is not hashed. Deep Ethereal is not a plane. No new hash tag. Shield guardian left Deferred when the stat block was authored (test_shield_guardian): bound radius 60, Shield ally_attacked ac_bonus 2, regain amount 10, multiattack fist x2, fist natural 2d6 Str reach 5. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive. No amulet item. No new hash tag. Insect swarm variants are authored as separate ids (swarm of beetles, centipedes, spiders, wasps): beetles burrow 5, wasps walk 5 and fly 30 with no climb, spiders add description-only Spider Climb / Web Sense / Web Walker, and the centipede drop-to-0 sentence stays description only (no on_hit, no zero_hp). They are not parked. No new hash tag. The devil batch authored azer, lemure, barbed devil, and bearded devil as honest partials (test_devil_batch). Heated Body, Hellish Rejuvenation, Barbed Hide, Hurl Flame's flammable-object clause, Steadfast, the beard's can't-regain clause, and Infernal Wound stay description only on those rows. Devil's Sight is descriptive only (no engine flag). Night hag is an honest partial (test_night_hag). Change Shape is live (CONTENT_CONVENTIONS §58, trait: false; the type line has no (shapechanger) tag). Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. Etherealness is kind special, not the ghost §51 action. The heartstone gate is unbuilt. No new hash tag. Erinyes is authored as an honest partial (test_erinyes). Hellish Weapons is {kind: magic_weapons} and the printed extra 3d8 poison is on every weapon line. Magic Resistance is save_advantage magical true. The qualified resistance is resistances.nonmagical_not_silvered; SRD 5.1 says nonmagical attacks that aren't silvered, and a6212be says weapons. Multiattack is every count mix of longsword and longbow, with the two-handed longsword as its own grip (swords then bows). The longbow's Con DC 14 poisoned rider is until_cured (the SRD sentence is "removed by the lesser restoration spell or similar magic"; no timer and no repeat save). Parry is being_hit and ac_bonus 4 and stays uncompiled. There is no rope of entanglement. No new hash tag. Next free stays 0xEC. Mimic, doppelganger, unicorn, and mage stay deferred. L1 authors five adult chromatic dragons at monster@7. Wing Attack flight is not taken. Lair actions and regional effects are not authored. L2 authors five adult metallic dragons at monster@7 (adult brass, adult copper, adult bronze, adult silver, and adult gold). Sleep Breath, Slowing Breath, Repulsion Breath, Paralyzing Breath, and Weakening Breath stay description only. Change Shape on adult bronze, silver, and gold stays description only. Amphibious on adult bronze and adult gold stays description only. YD authors six young dragons at monster@5 (young blue, young green, young red, young bronze, young silver, and young gold). Repulsion Breath, Paralyzing Breath, and Weakening Breath stay description only. Young blue, young green, and young red are not partial. Change Shape is not printed on these young blocks. No new parks.
-DEFERRED: list[str] = ["doppelganger", "mage", "mimic", "unicorn"]   # docs/SRD_MONSTERS_DEFERRED.md: 280 / 4
+DEFERRED: list[str] = ["doppelganger", "mage", "mimic", "unicorn"]   # docs/SRD_MONSTERS_DEFERRED.md: 286 / 4
 # L1 adult chromatic dragons. monster@7. The other authored monsters stay monster@5.
 ADULT_CHROMATIC = {
     "adult-white-dragon",
@@ -142,9 +142,15 @@ DEVIATIONS = {
     "vrock": "The fixture row was absent. Appended at authoring (DM1) from 5e-database a6212be index vrock (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold, fire, and lightning: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical, as deva). a6212be says 'nonmagical weapons'; SRD 5.1 prints 'nonmagical attacks'. Beak and Talons derive +6 from Str 17 and PB 3 (no override). Spores: SRD 5.1 prints 'Spores (Recharge 6)'; a6212be names it 'Spores' with the recharge in usage. The authored special action keeps the printed name and has no usage key (description only; clay-golem Haste). Stunning Screech: SRD 5.1 prints 'Stunning Screech (1/Day)' and 'until the end of the vrock's next turn.'; a6212be names it 'Stunning Screech', stores per day 1, and prints 'next turn .' with a space before the period. The authored special action keeps the printed name and the PDF sentence (no space before the period) and has no usage key (description only; an ungated screech would stun other demons and ignore can-hear). Spores and Stunning Screech are not attacks. Verbatim grammar: none.",
     "marilith": "The fixture row was absent. Appended at authoring (DM2) from 5e-database a6212be index marilith (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold, fire and lightning: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical, as grick). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks.' Multiattack: a6212be writes 'The marilith can make seven attacks'; SRD 5.1 p.272 prints 'The marilith makes seven attacks'. Reactive: a6212be writes 'in combat'; SRD 5.1 prints 'in a combat'. The descriptions use the PDF wording.",
     "balor": "The fixture row was absent. Appended at authoring (DM2) from 5e-database a6212be index balor (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and lightning: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical, as grick). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks.' Whip is a natural attack (2d6 + 8): the whip item is 1d4, and weapon_dice_multiplier 3 would make 3d4.",
-    "pit-fiend": "The fixture row was absent. Appended at authoring (DM2) from 5e-database a6212be index pit-fiend (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as the DV devils). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 sentence is 'nonmagical attacks that aren't silvered.' Mace: a6212be's damage list has 2d6+8 bludgeoning only (its description text still says plus 21 (6d6) fire damage); SRD 5.1 p.279 prints 15 (2d6 + 8) bludgeoning damage plus 21 (6d6) fire damage. This records a DB-vs-PDF gap where the print wins, not SRD errata: authored as printed (keyed in ATTACK_DAMAGE_ERRATA), and the pinned mirror row stays verbatim.",
+    "pit-fiend": "The fixture row was absent. Appended at authoring (DM2) from 5e-database a6212be index pit-fiend (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as the DV devils). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 sentence is 'nonmagical attacks that aren't silvered.' Mace: a6212be's damage list has 2d6+8 bludgeoning only (its description text still says plus 21 (6d6) fire damage); SRD 5.1 p.279 prints 15 (2d6 + 8) bludgeoning damage plus 21 (6d6) fire damage. This records a DB-vs-PDF gap where the print wins, not SRD errata: authored as printed (keyed in ATTACK_DAMAGE_DB_PDF_GAP), and the pinned mirror row stays verbatim.",
     "nightmare": "The fixture row was absent. Appended at authoring (DM2) from 5e-database a6212be index nightmare (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object.",
     "magmin": "The fixture row was absent. Appended at authoring (DM2) from 5e-database a6212be index magmin (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances is empty: the only resistance is the qualified entry in the damage_mitigation trait effect (resistances.nonmagical, as grick). a6212be says 'nonmagical weapons'; the SRD 5.1 sentence is 'nonmagical attacks.' Death Burst and Ignited Illumination: a6212be writes '10 ft.'; SRD 5.1 p.329 prints '10 feet'. Touch: a6212be writes 'Until a target takes an action'; SRD 5.1 prints 'Until a creature takes an action'. The descriptions use the PDF wording.",
+    "bat": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index bat (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +0 / 1 piercing (one creature): a flat attack with the printed to-hit, as rat (no natural block). Echolocation is descriptive only. Keen Hearing is keen_senses (hearing). Verbatim grammar: none.",
+    "lizard": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index lizard (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +0 / 1 piercing: a flat attack, as rat. No traits. Verbatim grammar: none.",
+    "weasel": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index weasel (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +5 / 1 piercing: a flat attack with the printed to-hit. Keen Hearing and Smell is keen_senses (hearing, smell). Perception +3 and Stealth +5 are the printed skills (Dex +3, PB 2; Perception is proficient). a6212be's bite desc says 'one creature'; the SRD 5.1 print says 'one target' and the authored description follows the print. Verbatim grammar: none.",
+    "spider": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index spider (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. passive Perception: a6212be lists 12; SRD 5.1 prints 10 (Wis 10 and no Perception skill), a wrong value, corrected to the print (the reduced fixture row carries no senses). Bite prints +4 / 1 piercing plus a DC 9 Constitution save or 2 (1d4) poison (no half on a success): the damage is flat 1 with an on_hit save_condition (on_success none). Spider Climb, Web Sense, and Web Walker are descriptive only (as giant-spider). Verbatim grammar: none.",
+    "octopus": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index octopus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Tentacles prints +4 / 1 bludgeoning plus a grapple (escape DC 10, exclusive); a flat attack with the printed to-hit and an on_hit grapple (no restrain: the octopus block prints no restrained clause, unlike giant-octopus). Ink Cloud is a description-only special action with no usage key (as giant-octopus; a6212be's 'recharge after rest' usage is not encoded). Hold Breath, Underwater Camouflage, and Water Breathing are descriptive only. a6212be lists Ink Cloud with attack_bonus 0; it is not an attack and the reduced row omits it. Verbatim grammar: none.",
+    "giant-rat-diseased": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index giant-rat-diseased (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Variant of Giant Rat: the same statistics, traits (Keen Smell as keen_senses, Pack Tactics), CR 1/8 (25 XP), and the printed Bite +4 / 1d4+2 (Dex derives both, no override). a6212be prints the bite average as '3 (1d4 + 2)'; SRD 5.1 prints '4 (1d4 + 2)': a wrong number, corrected in the description (the dice and bonus are unchanged). The disease is description only: the print (Con DC 10, no hit point regain except by magical means, maximum -3 (1d6) every 24 hours, death at 0) is not the CONTENT_CONVENTIONS 36 schedule (poisoned, repeat saves, cure on success) and not mummy curse.no_regain_hp (which would also block magical healing). No on_hit, no curse, no save. Verbatim grammar: none.",
     "night-hag": "The fixture row was absent. Appended at authoring from 5e-database a6212be index night-hag (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and fire: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed devil). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 line is 'Damage Resistances cold, fire; bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.' Deception +7, Insight +6, Perception +6, and Stealth +6 are printed totals (each ability modifier + PB + 1). validate_packs.PRINTED_SKILL_TOTALS allowlists them (as priest Religion). Change Shape, Etherealness, and Nightmare Haunting are not attacks.",
     "erinyes": "The fixture row was absent (the index was not in the table). Appended at authoring from 5e-database a6212be index erinyes (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold: the qualified 'nonmagical weapons that aren't silvered' entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wight). SRD 5.1 prints 'nonmagical attacks that aren't silvered'; the authored sentence follows the SRD. Longsword and Longbow each carry the printed extra 3d8 poison. Parry is not an attack. There is no rope of entanglement on this block.",
     "adult-brass-dragon": "speed.burrow: a6212be lists burrow 40 ft. SRD 5.1 prints burrow 30 ft. Authored as burrow 30 (the SRD is authoritative, as crocodile). The pinned speed stays the mirror value.",
@@ -197,7 +203,7 @@ HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
 IMMUNITY_ERRATA = {"ice-devil": ["cold", "fire", "poison"]}
 
 # Mirror gaps in attack damage (a6212be DB vs SRD 5.1 PDF; the print wins, not SRD errata): (monster, table attack name) -> damage_options as printed in the SRD 5.1 block (DEVIATIONS).
-ATTACK_DAMAGE_ERRATA = {("pit-fiend", "Mace"): [[["2d6+8", "bludgeoning"], ["6d6", "fire"]]]}
+ATTACK_DAMAGE_DB_PDF_GAP = {("pit-fiend", "Mace"): [[["2d6+8", "bludgeoning"], ["6d6", "fire"]]]}
 
 QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes", "deva", "planetar", "bone-devil", "horned-devil", "ice-devil", "glabrezu", "hezrou", "nalfeshnee", "vrock", "marilith", "balor", "pit-fiend", "magmin")
 QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem", "tarrasque")
@@ -318,7 +324,7 @@ class MonsterTable(unittest.TestCase):
                                 for a in attacks),
                             f"no damageless action with to_hit {ta['attack_bonus']}")
                     continue
-                for opt in ATTACK_DAMAGE_ERRATA.get((idx, ta["name"]), ta["damage_options"]):
+                for opt in ATTACK_DAMAGE_DB_PDF_GAP.get((idx, ta["name"]), ta["damage_options"]):
                     with self.subTest(monster=idx, attack=ta["name"], damage=opt):
                         want = [dmg(x, y) for x, y in opt]
                         self.assertTrue(
@@ -328,7 +334,7 @@ class MonsterTable(unittest.TestCase):
             # A variant_of row copies to_hit and damage from the named attack (§62), so the table
             # match is that source, not a second line on the variant.
             known = [(ta["attack_bonus"], [dmg(x, y) for x, y in opt]) for ta in t["attacks"]
-                     for opt in ATTACK_DAMAGE_ERRATA.get((idx, ta["name"]), ta["damage_options"])]
+                     for opt in ATTACK_DAMAGE_DB_PDF_GAP.get((idx, ta["name"]), ta["damage_options"])]
             by_id = {a["id"]: a for a in attacks}
             for a in attacks:
                 if (idx, a["id"]) in EXTRA_ATTACKS:
@@ -724,7 +730,7 @@ class MonsterTable(unittest.TestCase):
         # giant bat (p.373), swarm of bats (p.389), darkmantle (p.270) and killer whale (p.383). Only a creature that prints
         # the trait carries the `echolocation` kind; blindsight from any other source (shrieker, hunter shark, grimlock,
         # shambling mound, dragons) has none, so it keeps working while deafened.
-        want = {"giant-bat": "bat", "swarm-of-bats": "swarm", "darkmantle": "darkmantle", "killer-whale": "whale"}
+        want = {"bat": "bat", "giant-bat": "bat", "swarm-of-bats": "swarm", "darkmantle": "darkmantle", "killer-whale": "whale"}
         for idx, subject in want.items():
             with self.subTest(monster=idx):
                 tr = {t["id"]: t for t in load(idx)["traits"]}["echolocation"]
@@ -5272,6 +5278,129 @@ class MonsterTable(unittest.TestCase):
         for idx in ("imp", "quasit"):
             self.assertFalse((PACK / "monsters" / f"{idx}.json").exists(), idx)
 
+    def test_sm1_small_beasts(self):
+        # SM1: bat, lizard, weasel, spider, octopus, and the diseased giant rat variant. monster@5, derive: true.
+        # Echolocation carries the §79 kind. Description-only (no engine state): Spider Climb, Web Sense, Web Walker, Hold Breath,
+        # Underwater Camouflage, Water Breathing, Ink Cloud, and the diseased rat's disease.
+
+        def trait(idx, tid):
+            return {t["id"]: t for t in load(idx)["traits"]}[tid]
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        def desc_only(idx, tid):
+            self.assertNotIn("effect", trait(idx, tid), (idx, tid))
+
+        for idx in ("bat", "lizard", "weasel", "spider", "octopus", "giant-rat-diseased"):
+            d = load(idx)
+            self.assertEqual(d["$schema"], "monster@5", idx)
+            self.assertTrue(d["derive"], idx)
+            self.assertEqual((d["type"], d["alignment"], d["hands"]), ("beast", "unaligned", 0), idx)
+            self.assertNotIn("visual", d, idx)
+            self.assertNotIn("natural_armor", d, idx)
+            self.assertEqual(d["proficiency_bonus"], 2, idx)
+            self.assertEqual(d["languages"], [], idx)
+
+        def flat_attack(idx, aid, to_hit, kind="piercing"):
+            a = act(idx, aid)
+            self.assertEqual((a["kind"], a["to_hit"], a["reach"], a["targets"], a["damage"]),
+                             ("melee_weapon_attack", to_hit, 5, 1, [{"flat": 1, "type": kind}]), (idx, aid))
+            for key in ("natural", "attack_bonus", "damage_override"):
+                self.assertNotIn(key, a, (idx, aid, key))
+            return a
+
+        bat = load("bat")
+        self.assertEqual((bat["size"], bat["armor_class"], bat["hit_points"], bat["speed"]),
+                         ("tiny", {"value": 12}, {"average": 1, "formula": "1d4-1"}, {"walk": 5, "fly": 30}))
+        self.assertEqual(bat["abilities"], {"str": 2, "dex": 15, "con": 8, "int": 2, "wis": 12, "cha": 4})
+        self.assertEqual(bat["senses"], {"blindsight": 60, "passive_perception": 11})
+        self.assertEqual(bat["challenge"], {"rating": "0", "xp": 10})
+        self.assertNotIn("skills", bat)
+        self.assertEqual(trait("bat", "echolocation")["effect"], {"kind": "echolocation"})   # §79
+        self.assertEqual(trait("bat", "keen_hearing")["effect"], {"kind": "keen_senses", "senses": ["hearing"]})
+        self.assertEqual({t["id"] for t in bat["traits"]}, {"echolocation", "keen_hearing"})
+        self.assertNotIn("on_hit", flat_attack("bat", "bite", 0))
+        self.assertIn("one creature", act("bat", "bite")["description"])
+
+        liz = load("lizard")
+        self.assertEqual((liz["size"], liz["armor_class"], liz["hit_points"], liz["speed"]),
+                         ("tiny", {"value": 10}, {"average": 2, "formula": "1d4"}, {"walk": 20, "climb": 20}))
+        self.assertEqual(liz["abilities"], {"str": 2, "dex": 11, "con": 10, "int": 1, "wis": 8, "cha": 3})
+        self.assertEqual(liz["senses"], {"darkvision": 30, "passive_perception": 9})
+        self.assertEqual(liz["traits"], [])
+        self.assertNotIn("on_hit", flat_attack("lizard", "bite", 0))
+
+        wea = load("weasel")
+        self.assertEqual((wea["size"], wea["armor_class"], wea["hit_points"], wea["speed"]),
+                         ("tiny", {"value": 13}, {"average": 1, "formula": "1d4-1"}, {"walk": 30}))
+        self.assertEqual(wea["abilities"], {"str": 3, "dex": 16, "con": 8, "int": 2, "wis": 12, "cha": 3})
+        self.assertEqual(wea["skills"], {"perception": 3, "stealth": 5})
+        self.assertEqual(wea["senses"], {"passive_perception": 13})
+        self.assertNotIn("passive_perception_reason", wea)
+        self.assertEqual(trait("weasel", "keen_hearing_and_smell")["effect"],
+                         {"kind": "keen_senses", "senses": ["hearing", "smell"]})
+        self.assertNotIn("on_hit", flat_attack("weasel", "bite", 5))
+
+        spi = load("spider")
+        self.assertEqual((spi["size"], spi["armor_class"], spi["hit_points"], spi["speed"]),
+                         ("tiny", {"value": 12}, {"average": 1, "formula": "1d4-1"}, {"walk": 20, "climb": 20}))
+        self.assertEqual(spi["abilities"], {"str": 2, "dex": 14, "con": 8, "int": 1, "wis": 10, "cha": 2})
+        self.assertEqual(spi["skills"], {"stealth": 4})
+        self.assertEqual(spi["senses"], {"darkvision": 30, "passive_perception": 10})   # a6212be lists 12; the print is 10
+        self.assertNotIn("passive_perception_reason", spi)
+        for tid in ("spider_climb", "web_sense", "web_walker"):
+            desc_only("spider", tid)
+        self.assertEqual({t["id"] for t in spi["traits"]}, {"spider_climb", "web_sense", "web_walker"})
+        self.assertEqual(flat_attack("spider", "bite", 4)["on_hit"], [{
+            "kind": "save_condition", "save": {"ability": "con", "dc": 9},
+            "damage": [{"dice": "1d4", "type": "poison"}], "on_success": "none"}])
+        self.assertIn("DC 9 Constitution saving throw or take 2 (1d4) poison damage", act("spider", "bite")["description"])
+
+        octo = load("octopus")
+        self.assertEqual((octo["size"], octo["armor_class"], octo["hit_points"], octo["speed"]),
+                         ("small", {"value": 12}, {"average": 3, "formula": "1d6"}, {"walk": 5, "swim": 30}))
+        self.assertEqual(octo["abilities"], {"str": 4, "dex": 15, "con": 11, "int": 3, "wis": 10, "cha": 4})
+        self.assertEqual(octo["skills"], {"perception": 2, "stealth": 4})
+        self.assertEqual(octo["senses"], {"darkvision": 30, "passive_perception": 12})
+        for tid in ("hold_breath", "underwater_camouflage", "water_breathing"):
+            desc_only("octopus", tid)
+        self.assertIn("30 minutes", trait("octopus", "hold_breath")["description"])
+        tent = flat_attack("octopus", "tentacles", 4, "bludgeoning")
+        self.assertEqual(tent["on_hit"], [{"kind": "grapple", "escape_dc": 10, "exclusive": True}])
+        ink = act("octopus", "ink_cloud")
+        self.assertEqual(ink["kind"], "special")
+        self.assertEqual(ink["name"], "Ink Cloud (Recharges after a Short or Long Rest)")
+        for key in ("usage", "effect", "save_effect", "area_effect"):
+            self.assertNotIn(key, ink, key)
+        self.assertIn("5-foot-radius", ink["description"])
+        self.assertIn("Descriptive only", ink["description"])
+
+        gr, rat = load("giant-rat-diseased"), load("giant-rat")
+        for key in ("size", "armor_class", "hit_points", "speed", "abilities", "senses", "challenge", "traits"):
+            self.assertEqual(gr[key], rat[key], key)
+        self.assertEqual(gr["challenge"], {"rating": "1/8", "xp": 25})
+        self.assertEqual(gr["id"], "srd51.monster.giant_rat_diseased")
+        self.assertEqual(gr["name"], "Giant Rat (Diseased)")
+        bite = act("giant-rat-diseased", "bite")
+        base = act("giant-rat", "bite")
+        for key in ("kind", "natural", "to_hit", "reach", "targets", "damage"):
+            self.assertEqual(bite[key], base[key], key)
+        self.assertEqual((bite["to_hit"], bite["damage"]), (4, [{"dice": "1d4+2", "type": "piercing"}]))
+        # The disease is description only: no save, no curse, no disease schedule, no poisoned rider.
+        for key in ("on_hit", "curse", "disease", "save_effect"):
+            self.assertNotIn(key, bite, key)
+        self.assertIn("Hit: 4 (1d4 + 2) piercing damage.", bite["description"])   # a6212be prints 3; the print is 4
+        self.assertIn("DC 10 Constitution saving throw or contract a disease", bite["description"])
+        self.assertIn("can't regain hit points except by magical means", bite["description"])
+        self.assertIn("decreases by 3 (1d6) every 24 hours", bite["description"])
+        self.assertIn("Descriptive only", bite["description"])
+        self.assertEqual(trait("giant-rat-diseased", "keen_smell")["effect"], {"kind": "keen_senses", "senses": ["smell"]})
+        self.assertEqual(trait("giant-rat-diseased", "pack_tactics")["effect"], {"kind": "pack_tactics"})
+
+        for idx in ("hawk", "frog", "sea_horse"):
+            self.assertFalse((PACK / "monsters" / f"{idx}.json").exists(), idx)   # pool-pin blocked (couatl pool stays 42)
+
     def test_l1_adult_chromatic_dragons(self):
         flight = (
             "The flight is not taken. Wing Attack resolves the save, damage and prone only; "
@@ -6756,7 +6885,8 @@ class MonsterTable(unittest.TestCase):
             self.assertNotIn("with_attack", tp)
         self.assertEqual(mar["reactions"], [{
             "id": "parry", "name": "Parry",
-            "description": "The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon.",
+            "description": ("The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon. "
+                         "(Data only: the loader lists the being_hit ac_bonus reaction effect as unsupported, so this reaction does not fire. See docs/SRD_COMBAT_COVERAGE.md.)"),
             "window": {"kind": "being_hit", "melee_only": True, "requires_sight": True},
             "effect": {"kind": "ac_bonus", "bonus": 5}}])
 
@@ -6846,7 +6976,7 @@ class MonsterTable(unittest.TestCase):
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))
-        self.assertEqual((len(AUTHORED), len(DEFERRED)), (280, 4))
+        self.assertEqual((len(AUTHORED), len(DEFERRED)), (286, 4))
         self.assertEqual(have, sorted([i.replace("-", "_") for i in AUTHORED] + ["goblin"]))
         for idx in DEFERRED:
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)

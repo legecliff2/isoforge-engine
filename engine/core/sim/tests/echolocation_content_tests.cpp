@@ -20,9 +20,9 @@ using rules5e::Condition;
 
 namespace {
 const std::string kRoot = ENGINE_SOURCE_ROOT;
-// Every authored SRD 5.1 monster that prints Echolocation, with its blindsight range. Bat (SM1) joins when it lands.
+// Every authored SRD 5.1 monster that prints Echolocation, with its blindsight range. 
 struct Echo { const char* id; uint16_t blindsight; };
-const Echo kEcho[] = {{"srd51.monster.giant_bat", 60}, {"srd51.monster.swarm_of_bats", 60},
+const Echo kEcho[] = {{"srd51.monster.bat", 60}, {"srd51.monster.giant_bat", 60}, {"srd51.monster.swarm_of_bats", 60},
                       {"srd51.monster.darkmantle", 60}, {"srd51.monster.killer_whale", 120}};
 // Blindsight without Echolocation: it keeps working while deafened.
 const Echo kControl[] = {{"srd51.monster.hunter_shark", 30}, {"srd51.monster.shrieker", 30}, {"srd51.monster.grimlock", 30},

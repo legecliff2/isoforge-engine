@@ -1732,6 +1732,8 @@ TEST_CASE("Change Shape test 20: D4(e) keeps every bite form out of the real cou
     // the bite rule exists. A pool that starts accepting them fails here. The couatl pool stays 42.
     // 42 includes giant toad and giant frog: Swallow is a bite variant, so they are pool_bite and
     // not pool_nonattack. The attack_effect Swallow had kept them out of this census.
+    // SM1 adds five bite forms (bat, lizard, weasel, spider, diseased giant rat): 47. The pool itself stays 42
+    // (test 18 and kPool42). The octopus has no bite and a special action, so it is not in this census.
     CouatlPool c;
     int bite_forms = 0;
     for (const auto& [id, o] : c.lib.all()) {
@@ -1741,7 +1743,7 @@ TEST_CASE("Change Shape test 20: D4(e) keeps every bite form out of the real cou
         ++bite_forms;
         CHECK(std::find(c.pool->forms.begin(), c.pool->forms.end(), id) == c.pool->forms.end());
     }
-    CHECK(bite_forms == 42);
+    CHECK(bite_forms == 47);
     for (const std::string& id : c.pool->forms) {
         const Archetype* form = c.lib.find(id);
         REQUIRE(form);

@@ -7,7 +7,7 @@ content_validate_* files; this PR does not register a ctest name):
   python3 tools/validate/run_unittest_file.py tests/validate/test_bestiary_ledger.py
 
 ledger.py and validate_bridge.py must not import Tk. Counts are pinned to the
-ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran), the five L3 ancient chromatic dragons, the GI batch (frost giant, fire giant, cloud giant, storm giant, and treant), the five WY2 metallic dragon wyrmlings (brass, copper, bronze, silver, and gold), the five L4 ancient metallic dragons (ancient brass, ancient copper, ancient bronze, ancient silver, and ancient gold), the GL batch (flesh golem, clay golem, stone golem, iron golem, and flying sword), the L5 tarrasque, and the YD batch (young blue, young green, young red, young bronze, young silver, and young gold), the CE batch (deva, planetar, djinni, and efreeti), the DV batch (bone devil, horned devil, and ice devil), the DM1 batch (dretch, vrock, hezrou, nalfeshnee, and glabrezu), and the DM2 batch (marilith, balor, pit fiend, nightmare, and magmin): 280 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, the half-red dragon veteran, the five ancient chromatic dragons, the base veteran, cloud giant, storm giant, and treant, the five WY2 metallic dragon wyrmlings, the five L4 ancient metallic dragons, the five GL monsters, the L5 tarrasque, young bronze, young silver, and young gold, the four CE monsters, the three DV devils (bone devil, horned devil, ice devil), and dretch, vrock, glabrezu, and nalfeshnee (DM1) are honest partials. Young blue, young green, and young red are not partial. Hezrou is not partial. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
+ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran), the five L3 ancient chromatic dragons, the GI batch (frost giant, fire giant, cloud giant, storm giant, and treant), the five WY2 metallic dragon wyrmlings (brass, copper, bronze, silver, and gold), the five L4 ancient metallic dragons (ancient brass, ancient copper, ancient bronze, ancient silver, and ancient gold), the GL batch (flesh golem, clay golem, stone golem, iron golem, and flying sword), the L5 tarrasque, and the YD batch (young blue, young green, young red, young bronze, young silver, and young gold), the CE batch (deva, planetar, djinni, and efreeti), the DV batch (bone devil, horned devil, and ice devil), the DM1 batch (dretch, vrock, hezrou, nalfeshnee, and glabrezu), and the DM2 batch (marilith, balor, pit fiend, nightmare, and magmin), and the SM1 batch (bat, lizard, weasel, spider, octopus, and giant rat (diseased)): 286 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, the half-red dragon veteran, the five ancient chromatic dragons, the base veteran, cloud giant, storm giant, and treant, the five WY2 metallic dragon wyrmlings, the five L4 ancient metallic dragons, the five GL monsters, the L5 tarrasque, young bronze, young silver, and young gold, the four CE monsters, the three DV devils (bone devil, horned devil, ice devil), and dretch, vrock, glabrezu, and nalfeshnee (DM1) are honest partials. Young blue, young green, and young red are not partial. Hezrou is not partial. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
 """
 from __future__ import annotations
 
@@ -88,13 +88,13 @@ class LedgerTests(unittest.TestCase):
         for name in ("ledger.py", "validate_bridge.py"):
             self.assertEqual(_imports_tk(EDITOR / name), [], name)
 
-    def test_counts_match_headings_280_and_4(self):
+    def test_counts_match_headings_286_and_4(self):
         book = self.book
-        self.assertEqual(book.authored_expected, 280)
-        self.assertEqual(len(book.authored), 280)
+        self.assertEqual(book.authored_expected, 286)
+        self.assertEqual(len(book.authored), 286)
         self.assertEqual(book.parked_expected, 4)
         self.assertEqual(len(book.parked), 4)
-        self.assertEqual(len(book.partial), 142)   # 142 after the DM1 batch, plus marilith, balor, pit fiend, nightmare, and magmin (DM2). Prior: 137 after the DV batch, plus dretch, vrock, glabrezu, and nalfeshnee (DM1). Hezrou is not partial. Prior: 130 after the CE batch, plus the three DV devils (bone devil, horned devil, and ice devil). Prior: 126 after the YD batch, plus the four CE monsters (deva, planetar, djinni, and efreeti). Prior: 123 after the L5 tarrasque, plus young bronze, young silver, and young gold (YD). Young blue, young green, and young red are not partial
+        self.assertEqual(len(book.partial), 144)   # 142 after the DM2 batch, plus octopus and giant rat (diseased) (SM1). Prior: 137 after the DM1 batch, plus marilith, balor, pit fiend, nightmare, and magmin (DM2). Prior: 133 after the DV batch, plus dretch, vrock, glabrezu, and nalfeshnee (DM1). Hezrou is not partial. Prior: 130 after the CE batch, plus the three DV devils (bone devil, horned devil, and ice devil). Prior: 126 after the YD batch, plus the four CE monsters (deva, planetar, djinni, and efreeti). Prior: 123 after the L5 tarrasque, plus young bronze, young silver, and young gold (YD). Young blue, young green, and young red are not partial
         self.assertEqual(book.count_errors(), ())
         partial_ids = {row.monster_id for row in book.partial}
         for mid in ("srd51.monster.panther", "srd51.monster.tiger", "srd51.monster.saber_toothed_tiger",
@@ -124,6 +124,8 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.nalfeshnee",
                     "srd51.monster.marilith", "srd51.monster.balor", "srd51.monster.pit_fiend",
                     "srd51.monster.nightmare", "srd51.monster.magmin"):
+            self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.octopus", "srd51.monster.giant_rat_diseased"):   # SM1: Ink Cloud and the disease are description only
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
