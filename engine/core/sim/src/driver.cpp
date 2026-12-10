@@ -773,7 +773,7 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
             if (std::find(me->form_blocked_features.begin(), me->form_blocked_features.end(), sa.spell_id) !=
                 me->form_blocked_features.end())
                 continue;
-            if (sa.teleport || sa.rider_only || sa.leap || sa.whirl || sa.whelm || sa.ethereal || sa.illusory || sa.passage || sa.healing_touch) continue;   // blink dog: destination not guessed. B3b: a free rider is not this action. B8: the AI does not jump or land. B10: the AI does not pick a random fling. B11: the AI does not use Whelm. B19: the AI does not use Etherealness. The visible-figure action is not this AI's choice. Invisible Passage is not this AI's choice. Healing Touch would heal the current foe.
+            if (sa.teleport || sa.rider_only || sa.leap || sa.whirl || sa.whelm || sa.ethereal || sa.illusory || sa.passage || sa.healing_touch || sa.recharge_follower) continue;   // blink dog: destination not guessed. B3b: a free rider is not this action. B8: the AI does not jump or land. B10: the AI does not pick a random fling. B11: the AI does not use Whelm. B19: the AI does not use Etherealness. The visible-figure action is not this AI's choice. Invisible Passage is not this AI's choice. Healing Touch would heal the current foe. A shared-recharge follower is not this AI's choice.
             // C-D D10: Frightful Presence when at least one hostile is in range, aware, not immune, and not
             // already frightened by this user. zone_excluded is every non-hostile in that derived set.
             // Casting it arms the lead_action attacks. Otherwise the plain multiattack is used below.
@@ -806,7 +806,8 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
                 return cast;
             }
             if (sa.usage_kind == 1) {
-                const auto* u = rules5e::find_action_use(s, self, sa.spell_id);
+                const uint32_t key = sa.usage_key != 0 ? sa.usage_key : sa.spell_id;
+                const auto* u = rules5e::find_action_use(s, self, key);
                 if (u && u->expended) continue;
             } else if (sa.usage_kind == 2 && rules5e::feature_uses_left(s, self, sa.spell_id) == 0) continue;
             else if (sa.usage_kind == 3) {

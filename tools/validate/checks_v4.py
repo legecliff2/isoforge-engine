@@ -4218,3 +4218,61 @@ def check_dragon_kit(doc: dict, tag: str) -> list[str]:
             else:
                 leads[name] = 1
     return errs
+
+
+def check_shares_recharge(doc: dict, tag: str) -> list[str]:
+    """monster@7 shares_recharge_with. Mirrors content.cpp link_shared_recharge.
+
+    The named action exists on this monster, both usage objects are recharge with the same min,
+    and the target is not itself a follower. The key is an actions[] key only.
+    """
+    errs: list[str] = []
+    did = str(doc.get("id", "?"))
+    actions = [a for a in (doc.get("actions") or []) if isinstance(a, dict)]
+    by_id: dict[str, dict] = {}
+    for act in actions:
+        aid = act.get("id")
+        if isinstance(aid, str) and aid not in by_id:
+            by_id[aid] = act
+    links: list[tuple[str, str]] = []
+    for i, act in enumerate(doc.get("actions") or []):
+        if not isinstance(act, dict) or "shares_recharge_with" not in act:
+            continue
+        where = f"/actions/{i}: {did}: action '{act.get('id', '')}'"
+        if tag != "monster@7":
+            errs.append(f"{where}: shares_recharge_with needs a monster@7 file")
+            continue
+        raw = act.get("shares_recharge_with")
+        if not isinstance(raw, str) or not raw:
+            errs.append(f"{where}: shares_recharge_with must name an action")
+            continue
+        links.append((str(act.get("id", "")), raw))
+    followers = {follower for follower, _leader in links}
+    def recharge_min(act: dict) -> int:
+        usage = act.get("usage")
+        if not isinstance(usage, dict) or usage.get("kind") != "recharge":
+            return -1
+        mn = usage.get("min")
+        return mn if isinstance(mn, int) and not isinstance(mn, bool) else -1
+    for follower, leader in links:
+        where = f"{did}: action '{follower}'"
+        if leader not in by_id:
+            errs.append(f"{where}: shares_recharge_with '{leader}' is not an action of this creature")
+            continue
+        if leader in followers:
+            errs.append(f"{where}: shares_recharge_with '{leader}' is itself a follower")
+            continue
+        self_act = by_id.get(follower)
+        if self_act is None:
+            continue
+        sm, lm = recharge_min(self_act), recharge_min(by_id[leader])
+        if sm < 2 or sm != lm:
+            errs.append(f"{where}: shares_recharge_with '{leader}' must have the same recharge")
+    for i, opt in enumerate(doc.get("legendary_actions") or []):
+        if isinstance(opt, dict) and isinstance(opt.get("effect"), dict) and "shares_recharge_with" in opt["effect"]:
+            errs.append(f"/legendary_actions/{i}: {did}: legendary action '{opt.get('id', '')}': shares_recharge_with is an action key")
+    for key in ("bonus_actions", "reactions"):
+        for i, act in enumerate(doc.get(key) or []):
+            if isinstance(act, dict) and "shares_recharge_with" in act:
+                errs.append(f"/{key}/{i}: {did}: shares_recharge_with is an actions[] key")
+    return errs

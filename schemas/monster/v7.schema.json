@@ -957,6 +957,10 @@
         "usage": {
           "$ref": "../common/v2.schema.json#/$defs/usage"
         },
+        "shares_recharge_with": {
+          "$ref": "../common/v1.schema.json#/$defs/local_id",
+          "description": "monster@7: this recharge action expends the named action's ActionUse row (the damage breath) and registers none of its own. Both actions keep usage recharge with the same min. The named action must be another action of this monster and must not itself set shares_recharge_with. Each action keeps its own id. The built-in AI does not choose the follower. Not hashed. No schema version bump."
+        },
         "magical": {
           "type": "boolean",
           "default": false
@@ -1922,7 +1926,8 @@
                 "damage",
                 "apply",
                 "usage",
-                "magical"
+                "magical",
+                "shares_recharge_with"
               ]
             }
           }
@@ -2472,6 +2477,39 @@
               ]
             }
           }
+        },
+        {
+          "description": "monster@7 shares_recharge_with (CONTENT_CONVENTIONS §29): a second recharge breath expends the named action's row. save_effect and area_effect only, and only with usage recharge. The named action is another action id on this monster. Exists, the same min, and not itself a follower are the loader and checks_v4.",
+          "if": {
+            "required": [
+              "shares_recharge_with"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "save_effect",
+                  "area_effect"
+                ]
+              },
+              "usage": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "min"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "recharge"
+                  }
+                }
+              }
+            },
+            "required": [
+              "usage"
+            ]
+          }
         }
       ]
     },
@@ -3010,6 +3048,27 @@
             "required": [
               "use"
             ]
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "description": "shares_recharge_with is an actions[] key. A legendary effect body does not take it.",
+          "if": {
+            "required": [
+              "effect"
+            ]
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "not": {
+                  "required": [
+                    "shares_recharge_with"
+                  ]
+                }
+              }
+            }
           }
         }
       ]
