@@ -589,6 +589,10 @@ struct ActiveSpellEffect {
 // (sim pushes it 5 ft back or to a side, out of the cube's space);
 // 4 escaped the corpse (C-T T8: rules-internal, not an event and not hashed). Sim spends the logged
 // destination as one Move of contain_exit_ft (Q-T3). Rules validate the budget and end the effect.
+// 5 engulf escape (contain == 1, container alive): the Strength check succeeded and the effect is still
+// in force. Sim ends it only after placing the creature on the nearest free tile within 1 tile (5 ft)
+// of the footprint (row scan y, then x). No such tile: the marker is ignored and the creature stays
+// engulfed. Not an event and not hashed (the vector is cleared at the next step and is not folded).
 // altitude PR4 (SRD 5.1 Falling): a creature that fell in rules during the last step (EncounterState::landed; cleared when each
 // step starts): a flyer knocked prone / to speed 0 / losing its fly speed, a revoke_fly, or a forced move with fell_ft. It is
 // at the ground now (alt_ft = 0); sim emits AltitudeChanged{a = 0, b = kAltFall} and records Combat::falls() for each.
@@ -1502,6 +1506,9 @@ void                       end_possession(EncounterState&, CombatantId ghost, in
 void                       note_possession_gear(Combatant&);
 // Ends a link whose body is at 0 HP or whose possessor is dead. Called from check_end.
 void                       sweep_possession(EncounterState&, std::vector<Event>&);
+// Ends one living contain == 1 effect of `container` on `creature` (the Strength escape sim has a tile for).
+// Empty when that effect is already gone. Emits the effect's existing end events. Not a new EventKind.
+bool                       end_engulf_escape(EncounterState&, CombatantId container, CombatantId creature, std::vector<Event>&);
 const Combatant*           find(const EncounterState&, CombatantId);
 
 } // namespace rules5e

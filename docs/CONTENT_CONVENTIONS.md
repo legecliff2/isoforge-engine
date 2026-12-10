@@ -777,7 +777,7 @@ SRD stat blocks such as rat, cat, owl, crab, and scorpion print a fixed amount: 
 
 - **Why a field, not a new category:** a key on the gear arm keeps every gear key (`hands`, `description`, ...) and needs no union arm. It follows the same pattern as `container` and `focus`, and needs no version bump.
 - **Content:** ids are the snake_case of the 5e-database index; names, costs, weights and descriptions are verbatim.
-- **SRD 5.1 has no** disguise, forgery, herbalism or poisoner's kit, so none is authored.
+- **Disguise, forgery, herbalism and poisoner's kits** are printed in the SRD 5.1 Tools table, but the 5e-database mirror files them under adventuring-gear kits and `tool_kind` mirrors the mirror's `tool_category`, so (Phase 0.6) they are plain gear with no `tool_kind`, like the healer's kit. `TOOLS` stays 31.
 - **Inert:** no tool-proficiency checks exist. No validator check, rules code or sim reads `tool_kind`, and characters' tool proficiencies stay descriptive.
 - **Healer's kit** is SRD adventuring gear (kits), not a tool, so it is plain gear with no `tool_kind`.
 - **Tests:** `tests/validate/test_srd51_equipment.py` (`TOOLS`, `test_tools`, `test_tool_kind_schema`).
@@ -1087,7 +1087,7 @@ Not hashed beyond 0xB4 and 0xDB. No new tag. B5 left **0xE3** free; B6 claims it
 
 ## 36. Bite disease, 24-hour hit point maximum (monster@5 `save_condition` `disease`)
 
-SRD 5.1 otyugh Bite (the death dog is the same schedule at DC 12): "it must succeed on a DC 15 Constitution saving throw against disease or become poisoned until the disease is cured. Every 24 hours that elapse, the target must repeat the saving throw, reducing its hit point maximum by 5 (1d10) on a failure. The disease is cured on a success. The target dies if the disease reduces its hit point maximum to 0. This reduction to the target's hit point maximum lasts until the disease is cured." The 5 is the average. The roll is 1d10.
+SRD 5.1 otyugh Bite (the death dog prints the same repeat-save schedule at DC 12, but no cure-on-success clause; see the death dog note below): "it must succeed on a DC 15 Constitution saving throw against disease or become poisoned until the disease is cured. Every 24 hours that elapse, the target must repeat the saving throw, reducing its hit point maximum by 5 (1d10) on a failure. The disease is cured on a success. The target dies if the disease reduces its hit point maximum to 0. This reduction to the target's hit point maximum lasts until the disease is cured." The 5 is the average. The roll is 1d10.
 
 Author it on the bite's `on_hit` `save_condition`, not as a second save:
 
@@ -1110,7 +1110,7 @@ The clock is the encounter round. 24 hours is 14400 rounds (`hours × 600`, the 
 
 `Combat::hash` tag **0xE3** folds the rows, then any `disease_hp_max_reduction`, only while one of them exists. Empty state hashes as before. Next free is **0xE4**.
 
-Not this key. Mummy rot lowers the maximum by 3d6 every 24 hours with no repeat save and no cure-on-success; `curse` is still only `no_regain_hp`. Lesser Restoration ends the poisoned condition and does not cure this disease. Lay on Hands' disease spend and Divine Health are not wired. Greater Restoration's hit point maximum option clears Life Drain only. Two `until_cured` poisons without a disease row share one condition bit; curing a disease clears that bit unless another disease row or a tracked effect still applies it. `srd51.monster.otyugh` authors the bite with this object (Con DC 15). Death dog stays on its poisoned-only rider until T&C adds `disease`. The SRD 5.1 diseased giant rat bite (`srd51.monster.giant_rat_diseased`, Con DC 10: no regaining hit points except by magical means, maximum down 3 (1d6) every 24 hours, 0 kills) is not this schedule: it prints no poisoned condition, no repeat save, and no cure on success, and `curse.no_regain_hp` would also block magical healing. It stays description only, with no `on_hit`.
+Not this key. Mummy rot lowers the maximum by 3d6 every 24 hours with no repeat save and no cure-on-success; `curse` is still only `no_regain_hp`. Lesser Restoration ends the poisoned condition and does not cure this disease. Lay on Hands' disease spend and Divine Health are not wired. Greater Restoration's hit point maximum option clears Life Drain only. Two `until_cured` poisons without a disease row share one condition bit; curing a disease clears that bit unless another disease row or a tracked effect still applies it. `srd51.monster.otyugh` authors the bite with this object (Con DC 15). Death dog stays on its poisoned-only rider: its SRD 5.1 bite (p.370) has no "cured on a success" clause, which this key applies, so the schedule stays description only. The SRD 5.1 diseased giant rat bite (`srd51.monster.giant_rat_diseased`, Con DC 10: no regaining hit points except by magical means, maximum down 3 (1d6) every 24 hours, 0 kills) is not this schedule: it prints no poisoned condition, no repeat save, and no cure on success, and `curse.no_regain_hp` would also block magical healing. It stays description only, with no `on_hit`.
 
 Healing Touch (§56) is the one action that cures every stored `Disease` row on its target, by the cure rule in this section, and then ends `Condition::Poisoned` and every tracked effect that applies it. It does not grant poison resistance or save advantage. Run 2 stays outside this key and outside §56: mummy rot (it is not a `Disease` row), lycanthropy, any poison that is not the one Poisoned bit, and a general cure on Lesser Restoration, Lay on Hands, or Greater Restoration. Those three still do not cure a bite disease. Lesser Restoration still only ends one listed condition. Lay on Hands still does not spend 5 points to cure a disease or neutralize a poison. Greater Restoration's hit point maximum option still clears Life Drain only.
 
@@ -1151,10 +1151,10 @@ Product calls, not a second contain model:
 * The printed "grappled (escape DC 14)" is the Strength escape check on the contain. A sourced Grappled condition is not added. Two escapes would be a second action the stat block does not print. Drag-by-grapple is not this sentence.
 * Turn-start damage is automatic, the gelatinous cube's contain damage. The printed "DC 14 Constitution saving throw or take 13 (2d8 + 4)" is not rolled. The dice are the printed `2d8+4`.
 * "Unable to breathe" is the existing suffocation gap (coverage row 11). Not modelled.
-* "If the mound moves, the engulfed target moves with it" is the existing contain carry. `container_of` is set. Sim movement of engulfed creatures stays pending. Swallow carry is §62.
+* "If the mound moves, the engulfed target moves with it" is the existing contain carry. `container_of` is set. Sim carries the engulfed creature with the mound (§62 T9). Swallow carry is the same section.
 * Lightning Absorption is §43. It is not this key.
 
-`srd51.monster.shambling_mound` authors this option on Multiattack (`slams`: slam ×2) and Lightning Absorption (§43). Slam is natural 2d8 Str (+7 / 2d8 + 4 bludgeoning, reach 5). The printed Constitution save is not rolled. There is no sourced Grappled condition. Unable to breathe, and the engulfed creature moving with the mound, stay the contain gaps. Counts are 204 authored and 6 deferred.
+`srd51.monster.shambling_mound` authors this option on Multiattack (`slams`: slam ×2) and Lightning Absorption (§43). Slam is natural 2d8 Str (+7 / 2d8 + 4 bludgeoning, reach 5). The printed Constitution save is not rolled. There is no sourced Grappled condition. Unable to breathe stays the contain gap. The engulfed creature moving with the mound is §62 T9. Counts are 204 authored and 6 deferred.
 
 ## 38. Deadly Leap (monster@5 action `deadly_leap`)
 
@@ -2263,9 +2263,13 @@ On its own turn a Move whose `move_ft` is not `exit_ft` is refused: `inside a co
 
 **Legendary shape (T11).** No new legendary key. `use.attack` names the attack id, including a `variant_of` row, and `cost` is the option's cost. C-D D7 applies the gate, `target_max_size` and `attack_locked` to that attack.
 
-**Carry (T9).** While `container_of` is a `contain == 2` effect, sim gives the creature no tile of its own: it does not occupy or block, and `distance_tiles`, reach, `within_ft` and area templates use the container's footprint and altitude. The stored anchor and `alt_ft` follow the container, including the corpse state. Engulf (`contain == 1`) is not carried.
+**Carry (T9).** While `container_of` is a `contain == 1` or `contain == 2` effect, sim gives the creature no tile of its own: it does not occupy or block, and `distance_tiles`, reach, `within_ft` and area templates use the container's footprint and altitude. The stored anchor and `alt_ft` follow the container. For swallow, that includes the corpse state, because the effect remains. Carry applies to engulf (`contain == 1`) the same way while the effect lasts. Swallow corpse retention and the corpse exit stay `contain == 2`.
 
-**Regurgitation placement (T7, Q-T4).** For each kind-2 exit, in order, sim puts the creature on the unoccupied walkable tile within 10 ft (2 tiles, 3D distance from the container's footprint) nearest that footprint. Ties take the first tile in row scan (y, then x). If none, the nearest walkable tile at any distance. Nothing is logged. Kind 1 is not placed: the creature keeps the anchor carry last stored. Kind 4 is the exit move's logged tile.
+**Engulf escape (T9).** SRD gelatinous cube Engulf: on a successful Strength check the creature "enters a space of its choice within 5 feet of the cube." The engine picks the tile. It uses the nearest free walkable tile within 5 ft (1 tile, 3D distance from the container's footprint). Ties take the first tile in row scan (y, then x). If no free tile is within 5 ft, the escape fails: the effect does not end, and the creature stays engulfed and carried. The shambling mound's Strength escape uses this same placement. Its print has no placement clause, so that choice is an engine convention for the mound.
+
+**Engulf death (T9).** When the container dies, each engulfed creature is a kind-2 exit in effect order. Kind-2 placement gives each its own tile: the corpse does not occupy, so the first creature gets the anchor and later ones take the next free tiles. No prone and no corpse exit.
+
+**Regurgitation placement (T7, Q-T4).** For each kind-2 exit, in order, sim puts the creature on the unoccupied walkable tile within 10 ft (2 tiles, 3D distance from the container's footprint) nearest that footprint. Ties take the first tile in row scan (y, then x). If none, the nearest walkable tile at any distance. Nothing is logged. Kind 1 is not placed: the creature keeps the anchor carry last stored. Kind 4 is the exit move's logged tile. Kind 5 is not this placement; engulf escape is T9 above.
 
 **Corpse exit (T8, Q-T3).** A Step whose `to` is an unoccupied walkable tile in the corpse's footprint or within 5 ft (1 tile, the same 3D distance) is one Move with `move_ft` = `exit_ft`, whatever the tile. The logged `to` is that tile. Any other Step is refused: `inside a corpse: exit with exit_ft of movement`. Rules then spend that budget, end the effect, add Prone unless immune, and push kind 4.
 
@@ -2287,7 +2291,7 @@ Sections 63 through 72 are not used. The jump from §62 to §73 is intentional.
 
 ## 73. Sunlight Sensitivity (monster@5 trait `sunlight_sensitivity`)
 
-SRD 5.1 Kobold and Wight Sunlight Sensitivity, the whole trait (SRD 5.1 print, kobold p.324 and wight p.354; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
+SRD 5.1 Sunlight Sensitivity, the whole trait (kobold, wight, drow, duergar, specter, wraith and drider print the same sentence; SRD 5.1 print, kobold p.324 and wight p.354; also verified against 5e-bits/5e-database commit a6212be, `src/2014/en/5e-SRD-Monsters.json`, index `kobold` and `wight`):
 
 "Sunlight Sensitivity. While in sunlight, the kobold has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
 
@@ -2316,11 +2320,11 @@ Limitations (not approximated):
 
 * **Surprise.** `surprised_by_stealth` has no per-pair light fact (§30), so a sunlit creature's passive Perception at the start of an encounter is not reduced. This is the same limit dim light has.
 * **Active Perception without a subject** is the one place a light fact is read with no target. A check that names sight but is not about a subject uses the creature's own sunlight only.
-* **Other rows.** Drow, drider, duergar, specter and wraith print the same sentence and still carry it as a description-only trait, as does the shadow's wider Sunlight Weakness (attack rolls, ability checks and saving throws; not this kind). They stay as they are until their own content change.
+* **Other rows.** The shadow's wider Sunlight Weakness (attack rolls, ability checks and saving throws) is not this kind and stays a description-only trait.
 * **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity.
 * **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
 
-`srd51.monster.kobold` and `srd51.monster.wight` author this trait. Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 296 authored and 4 deferred.
+`srd51.monster.kobold`, `wight`, `drow`, `duergar`, `specter`, `wraith` and `drider` author this trait (P0.3 added the last five). Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 296 authored and 4 deferred.
 
 ## 74. Charge, "straight toward" (`charged_straight`; `forced_move` `up_to` / `then_prone`; Sure-Footed)
 
