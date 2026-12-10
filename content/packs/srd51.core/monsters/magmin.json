@@ -1,0 +1,102 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.magmin",
+  "name": "Magmin",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "small",
+  "type": "elemental",
+  "alignment": "chaotic neutral",
+  "armor_class": {
+    "value": 14,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 12,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 9,
+    "formula": "2d6+2"
+  },
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 7,
+    "dex": 15,
+    "con": 12,
+    "int": 8,
+    "wis": 11,
+    "cha": 10
+  },
+  "damage_immunities": [
+    "fire"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "passive_perception": 10
+  },
+  "languages": [
+    "Ignan"
+  ],
+  "challenge": {
+    "rating": "1/2",
+    "xp": 100
+  },
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "id": "damage_resistances_nonmagical",
+      "name": "Damage Resistances",
+      "description": "Resistant to bludgeoning, piercing, and slashing from nonmagical attacks. (SRD 5.1 says nonmagical attacks. a6212be says weapons. The qualified resistance is resistances.nonmagical (as grick and the CE angels).)",
+      "effect": {
+        "kind": "damage_mitigation",
+        "resistances": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "death_burst",
+      "name": "Death Burst",
+      "description": "When the magmin dies, it explodes in a burst of fire and magma. Each creature within 10 feet of it must make a DC 11 Dexterity saving throw, taking 7 (2d6) fire damage on a failed save, or half as much damage on a successful one. Flammable objects that aren't being worn or carried in that area are ignited. (Descriptive only: T&C ruling for DM2. No on-death save, no damage, and no ignition. a6212be writes '10 ft.'; SRD 5.1 prints '10 feet'. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "ignited_illumination",
+      "name": "Ignited Illumination",
+      "description": "As a bonus action, the magmin can set itself ablaze or extinguish its flames. While ablaze, the magmin sheds bright light in a 10-foot radius and dim light for an additional 10 feet. (Descriptive only: no bonus action and no creature light source are authored for it (T&C ruling for DM2). a6212be writes '10 ft.'; SRD 5.1 prints '10 feet'. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ],
+  "actions": [
+    {
+      "id": "touch",
+      "name": "Touch",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d6",
+        "ability": "dex",
+        "damage_ability": "none"
+      },
+      "ability": "dex",
+      "to_hit": 4,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6",
+          "type": "fire"
+        }
+      ],
+      "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d6) fire damage. If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 3 (1d6) fire damage at the end of each of its turns. (Dex +2 + PB 2 to hit; the print adds no ability modifier to the damage, so damage_ability is none. The ignite and the 1d6 fire at the end of each of its turns until doused are descriptive only: no ongoing-damage rider and no douse action. a6212be writes 'Until a target takes an action'; SRD 5.1 prints 'Until a creature takes an action'. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}

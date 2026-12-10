@@ -98,7 +98,7 @@ struct WallMap {
 } // namespace
 
 SenseRanges senses_of(const rules5e::Combatant& c) noexcept {
-    return SenseRanges{c.darkvision_ft, c.blindsight_ft, c.tremorsense_ft, c.truesight_ft};
+    return SenseRanges{c.darkvision_ft, c.blindsight_in_use_ft(), c.tremorsense_ft, c.truesight_ft};   // Echolocation: none while Deafened (§79)
 }
 
 Light perceived_light(LightSample s, const SenseRanges& senses, int d) noexcept {

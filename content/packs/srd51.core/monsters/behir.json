@@ -1,0 +1,185 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.behir",
+  "name": "Behir",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "monstrosity",
+  "alignment": "neutral evil",
+  "armor_class": {
+    "value": 17,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 14,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 168,
+    "formula": "16d12+64"
+  },
+  "speed": {
+    "walk": 50,
+    "climb": 40
+  },
+  "abilities": {
+    "str": 23,
+    "dex": 16,
+    "con": 18,
+    "int": 7,
+    "wis": 14,
+    "cha": 12
+  },
+  "skills": {
+    "perception": 6,
+    "stealth": 7
+  },
+  "damage_immunities": [
+    "lightning"
+  ],
+  "senses": {
+    "darkvision": 90,
+    "passive_perception": 16
+  },
+  "languages": [
+    "Draconic"
+  ],
+  "challenge": {
+    "rating": "11",
+    "xp": 7200
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The behir makes two attacks: one with its bite and one to constrict.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "bite_constrict",
+            "attacks": [
+              "bite",
+              "constrict"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d10+6",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 22 (3d10 + 6) piercing damage."
+    },
+    {
+      "id": "constrict",
+      "name": "Constrict",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 5,
+      "targets": 1,
+      "target_max_size": "large",
+      "damage": [
+        {
+          "dice": "2d10+6",
+          "type": "bludgeoning"
+        },
+        {
+          "dice": "2d10+6",
+          "type": "slashing"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "grapple",
+          "escape_dc": 16,
+          "restrains": true,
+          "max_grapples": 1,
+          "max_size": "large"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one Large or smaller creature. Hit: 17 (2d10 + 6) bludgeoning damage plus 17 (2d10 + 6) slashing damage. The target is grappled (escape DC 16) if the behir isn't already constricting a creature, and the target is restrained until this grapple ends. (Grapple escape DC 16, restrains, max_grapples 1, max_size large: a hit past the one hold deals its damage and does not grapple. The attack line is one Large or smaller creature, so target_max_size large refuses a larger target before the roll. The print does not say the behir can't make the constrict attack, so exclusive is not set. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "lightning_breath",
+      "name": "Lightning Breath",
+      "kind": "save_effect",
+      "description": "The behir exhales a line of lightning that is 20 feet long and 5 feet wide. Each creature in that line must make a DC 16 Dexterity saving throw, taking 66 (12d10) lightning damage on a failed save, or half as much damage on a successful one.",
+      "save": {
+        "ability": "dex",
+        "dc": 16
+      },
+      "origin": "self",
+      "area": {
+        "shape": "line",
+        "size_ft": 20,
+        "width_ft": 5
+      },
+      "damage": [
+        {
+          "dice": "12d10",
+          "type": "lightning"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    },
+    {
+      "id": "swallow",
+      "name": "Swallow",
+      "kind": "melee_weapon_attack",
+      "description": "The behir makes one bite attack against a Medium or smaller target it is grappling. If the attack hits, the target is also swallowed, and the grapple ends. While swallowed, the target is blinded and restrained, it has total cover against attacks and other effects outside the behir, and it takes 21 (6d6) acid damage at the start of each of the behir's turns. A behir can have only one creature swallowed at a time. If the behir takes 30 damage or more on a single turn from the swallowed creature, the behir must succeed on a DC 14 Constitution saving throw at the end of that turn or regurgitate the creature, which falls prone in a space within 10 feet of the behir. If the behir dies, a swallowed creature is no longer restrained by it and can escape from the corpse by using 15 feet of movement, exiting prone. (Swallow, CONTENT_CONVENTIONS §62: variant_of bite, target_requires_any grappled_by_self, target_max_size medium, swallow rider acid 6d6, capacity one, regurgitate DC 14 at 30 damage, exit_ft 15. The print lists Swallow as its own action, not as a replacement inside Multiattack, so there is no instead. A target the bite kills is not swallowed: the swallow rider runs only on a live target. a6212be writes 10 ft. and 15 ft.; SRD 5.1 pp.265-266 prints feet. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "variant_of": "bite",
+      "target_requires_any": [
+        "grappled_by_self"
+      ],
+      "target_max_size": "medium",
+      "on_hit": [
+        {
+          "kind": "swallow",
+          "damage": {
+            "dice": "6d6",
+            "type": "acid"
+          },
+          "capacity": "one",
+          "regurgitate": {
+            "dc": 14,
+            "damage": 30
+          },
+          "exit_ft": 15
+        }
+      ]
+    }
+  ]
+}

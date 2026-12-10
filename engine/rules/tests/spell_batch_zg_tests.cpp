@@ -250,9 +250,12 @@ TEST_CASE("7.2zg damage_type_choices: Protection from Energy grants resistance t
 
 namespace {
 // The natural d20 of monster 2's first attack on wizard 1 (seed `seed`); blur: a Blur row on the wizard; senses on the attacker.
-int first_natural(uint64_t seed, bool blur, uint16_t blindsight, uint16_t tremorsense, uint8_t exempt) {
+int first_natural(uint64_t seed, bool blur, uint16_t blindsight, uint16_t tremorsense, uint8_t exempt, bool echolocation = false,
+                  bool deafened = false) {
     auto w = wizard(1); w.hp = w.hp_max = 400; never_react(w);
     auto m = monster(2); m.blindsight_ft = blindsight; m.tremorsense_ft = tremorsense; never_react(m);
+    m.echolocation = echolocation;   // CONTENT_CONVENTIONS §79
+    if (deafened) add_condition(m, Condition::Deafened);
     auto s = begin_encounter({w, m}, seed, nullptr, spell_hooks());
     if (blur) {
         ModifierSpec b; b.id = spell_id_of("test.zg.blur#modifier"); b.source = spell_id_of("test.zg.blur"); b.stat = ModStat::AttacksAgainst;
@@ -283,6 +286,21 @@ TEST_CASE("7.2zg exempt_senses: Blur imposes disadvantage unless the attacker ha
         CHECK(first_natural(seed, true, 0, 30, kSenseTremorsense) == plain);                    // listed: not fooled
     }
     CHECK(lower > 0);
+}
+
+TEST_CASE("Echolocation (§79): a deafened echolocator is fooled by Blur's illusion; other blindsight is not") {
+    const uint8_t ex = kSenseBlindsight | kSenseTruesight;
+    int fooled = 0;
+    for (uint64_t seed = 1; seed <= 40; ++seed) {
+        CAPTURE(seed);
+        const int plain = first_natural(seed, false, 0, 0, 0);
+        CHECK(first_natural(seed, true, 30, 0, ex, true, false) == plain);   // echolocator, hearing: blindsight in use, not fooled
+        CHECK(first_natural(seed, true, 30, 0, ex, false, true) == plain);   // deafened but no Echolocation: not fooled
+        CHECK(first_natural(seed, true, 30, 0, ex, true, true) <= plain);    // deafened echolocator: no blindsight, fooled
+        fooled += first_natural(seed, true, 30, 0, ex, true, true) < plain;
+        CHECK(first_natural(seed, true, 30, 0, ex, true, true) == first_natural(seed, true, 0, 0, ex));   // same as no blindsight
+    }
+    CHECK(fooled > 0);
 }
 
 TEST_CASE("7.2zg Acid Arrow at slot 3: both the initial damage and the delayed rider gain 1d4 (scaling.upcast.dice)") {

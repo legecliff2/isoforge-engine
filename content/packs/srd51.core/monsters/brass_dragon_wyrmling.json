@@ -1,0 +1,119 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.brass_dragon_wyrmling",
+  "name": "Brass Dragon Wyrmling",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "medium",
+  "type": "dragon",
+  "alignment": "chaotic good",
+  "armor_class": {
+    "value": 16,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 16,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 16,
+    "formula": "3d8+3"
+  },
+  "speed": {
+    "walk": 30,
+    "burrow": 15,
+    "fly": 60
+  },
+  "abilities": {
+    "str": 15,
+    "dex": 10,
+    "con": 13,
+    "int": 10,
+    "wis": 11,
+    "cha": 13
+  },
+  "saving_throws": {
+    "dex": 2,
+    "con": 3,
+    "wis": 2,
+    "cha": 3
+  },
+  "skills": {
+    "perception": 4,
+    "stealth": 2
+  },
+  "damage_immunities": [
+    "fire"
+  ],
+  "senses": {
+    "blindsight": 10,
+    "darkvision": 60,
+    "passive_perception": 14
+  },
+  "languages": [
+    "Draconic"
+  ],
+  "challenge": {
+    "rating": "1",
+    "xp": 200
+  },
+  "proficiency_bonus": 2,
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "1d10",
+        "ability": "str"
+      },
+      "to_hit": 4,
+      "ability": "str",
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d10+2",
+          "type": "piercing"
+        }
+      ]
+    },
+    {
+      "id": "fire_breath",
+      "name": "Fire Breath",
+      "kind": "save_effect",
+      "description": "The dragon exhales fire in an 20-foot line that is 5 feet wide. Each creature in that line must make a DC 11 Dexterity saving throw, taking 14 (4d6) fire damage on a failed save, or half as much damage on a successful one.",
+      "save": {
+        "ability": "dex",
+        "dc": 11
+      },
+      "origin": "self",
+      "area": {
+        "shape": "line",
+        "size_ft": 20,
+        "width_ft": 5
+      },
+      "damage": [
+        {
+          "dice": "4d6",
+          "type": "fire"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    },
+    {
+      "id": "sleep_breath",
+      "name": "Sleep Breath",
+      "kind": "special",
+      "description": "The dragon exhales sleep gas in a 15-foot cone. Each creature in that area must succeed on a DC 11 Constitution saving throw or fall unconscious for 1 minute. This effect ends for a creature if the creature takes damage or someone uses an action to wake it. (Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions (CONTENT_CONVENTIONS 29). Mechanical Sleep, timed unconscious, and an ends-on-damage break are not authored. Fire Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}

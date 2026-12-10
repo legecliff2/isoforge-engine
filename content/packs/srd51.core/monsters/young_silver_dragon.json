@@ -1,0 +1,161 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.young_silver_dragon",
+  "name": "Young Silver Dragon",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "dragon",
+  "alignment": "lawful good",
+  "armor_class": {
+    "value": 18,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 18,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 168,
+    "formula": "16d10+80"
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 80
+  },
+  "abilities": {
+    "str": 23,
+    "dex": 10,
+    "con": 21,
+    "int": 14,
+    "wis": 11,
+    "cha": 19
+  },
+  "saving_throws": {
+    "dex": 4,
+    "con": 9,
+    "wis": 4,
+    "cha": 8
+  },
+  "skills": {
+    "arcana": 6,
+    "history": 6,
+    "perception": 8,
+    "stealth": 4
+  },
+  "damage_immunities": [
+    "cold"
+  ],
+  "senses": {
+    "blindsight": 30,
+    "darkvision": 120,
+    "passive_perception": 18
+  },
+  "languages": [
+    "Common",
+    "Draconic"
+  ],
+  "challenge": {
+    "rating": "9",
+    "xp": 5000
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The dragon makes three attacks: one with its bite and two with its claws.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "bite_claws",
+            "attacks": [
+              "bite",
+              "claw",
+              "claw"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d10",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d10+6",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 17 (2d10 + 6) piercing damage."
+    },
+    {
+      "id": "claw",
+      "name": "Claw",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d6",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 10,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+6",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 13 (2d6 + 6) slashing damage."
+    },
+    {
+      "id": "cold_breath",
+      "name": "Cold Breath",
+      "kind": "save_effect",
+      "description": "The dragon exhales an icy blast in a 30-foot cone. Each creature in that area must make a DC 17 Constitution saving throw, taking 54 (12d8) cold damage on a failed save, or half as much damage on a successful one.",
+      "save": {
+        "ability": "con",
+        "dc": 17
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 30
+      },
+      "damage": [
+        {
+          "dice": "12d8",
+          "type": "cold"
+        }
+      ],
+      "on_success": "half",
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      }
+    },
+    {
+      "id": "paralyzing_breath",
+      "name": "Paralyzing Breath",
+      "kind": "special",
+      "description": "The dragon exhales paralyzing gas in a 30-foot cone. Each creature in that area must succeed on a DC 17 Constitution saving throw or be paralyzed for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. (Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions (CONTENT_CONVENTIONS 29). Mechanical paralysis, a paralyzed condition, and a repeat save are not authored. Cold Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ]
+}

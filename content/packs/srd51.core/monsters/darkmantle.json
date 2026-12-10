@@ -47,7 +47,10 @@
     {
       "id": "echolocation",
       "name": "Echolocation",
-      "description": "The darkmantle can't use its blindsight while deafened."
+      "description": "The darkmantle can't use its blindsight while deafened.",
+      "effect": {
+        "kind": "echolocation"
+      }
     },
     {
       "id": "false_appearance",

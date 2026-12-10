@@ -1,0 +1,127 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.fire_giant",
+  "name": "Fire Giant",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "giant",
+  "alignment": "lawful evil",
+  "armor_class": {
+    "value": 18,
+    "note": "plate"
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 162,
+    "formula": "13d12+78"
+  },
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 25,
+    "dex": 9,
+    "con": 23,
+    "int": 10,
+    "wis": 14,
+    "cha": 13
+  },
+  "saving_throws": {
+    "dex": 3,
+    "con": 10,
+    "cha": 5
+  },
+  "skills": {
+    "athletics": 11,
+    "perception": 6
+  },
+  "damage_immunities": [
+    "fire"
+  ],
+  "senses": {
+    "passive_perception": 16
+  },
+  "languages": [
+    "Giant"
+  ],
+  "challenge": {
+    "rating": "9",
+    "xp": 5000
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The giant makes two greatsword attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "greatsword_x2",
+            "attacks": [
+              "greatsword",
+              "greatsword"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "greatsword",
+      "name": "Greatsword",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.greatsword",
+      "use": "two_hands",
+      "to_hit": 11,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "6d6+7",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +11 to hit, reach 10 ft., one target. Hit: 28 (6d6 + 7) slashing damage."
+    },
+    {
+      "id": "rock",
+      "name": "Rock",
+      "kind": "ranged_weapon_attack",
+      "natural": {
+        "dice": "4d10",
+        "ability": "str"
+      },
+      "to_hit": 11,
+      "range": [
+        60,
+        240
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d10+7",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Ranged Weapon Attack: +11 to hit, range 60/240 ft., one target. Hit: 29 (4d10 + 7) bludgeoning damage."
+    }
+  ],
+  "equipment": [
+    {
+      "item": "srd51.item.plate_armor",
+      "equipped": true
+    },
+    {
+      "item": "srd51.item.greatsword",
+      "equipped": true
+    }
+  ],
+  "weapon_dice_multiplier": 3
+}

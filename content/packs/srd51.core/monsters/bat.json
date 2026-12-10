@@ -1,0 +1,81 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.bat",
+  "name": "Bat",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "tiny",
+  "type": "beast",
+  "alignment": "unaligned",
+  "armor_class": {
+    "value": 12
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 1,
+    "formula": "1d4-1"
+  },
+  "speed": {
+    "walk": 5,
+    "fly": 30
+  },
+  "abilities": {
+    "str": 2,
+    "dex": 15,
+    "con": 8,
+    "int": 2,
+    "wis": 12,
+    "cha": 4
+  },
+  "senses": {
+    "blindsight": 60,
+    "passive_perception": 11
+  },
+  "languages": [],
+  "challenge": {
+    "rating": "0",
+    "xp": 10
+  },
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "id": "echolocation",
+      "name": "Echolocation",
+      "description": "The bat can't use its blindsight while deafened.",
+      "effect": {
+        "kind": "echolocation"
+      }
+    },
+    {
+      "id": "keen_hearing",
+      "name": "Keen Hearing",
+      "description": "The bat has advantage on Wisdom (Perception) checks that rely on hearing.",
+      "effect": {
+        "kind": "keen_senses",
+        "senses": [
+          "hearing"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "to_hit": 0,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "flat": 1,
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +0 to hit, reach 5 ft., one creature. Hit: 1 piercing damage."
+    }
+  ]
+}

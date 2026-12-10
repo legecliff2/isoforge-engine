@@ -7,7 +7,7 @@ content_validate_* files; this PR does not register a ctest name):
   python3 tools/validate/run_unittest_file.py tests/validate/test_bestiary_ledger.py
 
 ledger.py and validate_bridge.py must not import Tk. Counts are pinned to the
-ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, and the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran): 231 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, and the half-red dragon veteran are honest partials. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
+ledger after the four insect swarms, azer, lemure, barbed devil, bearded devil, erinyes, night hag, the five L1 adult chromatic dragons, the five L2 adult metallic dragons, the five WY1 monsters (four dragon wyrmlings and the half-red dragon veteran), the five L3 ancient chromatic dragons, the GI batch (frost giant, fire giant, cloud giant, storm giant, and treant), the five WY2 metallic dragon wyrmlings (brass, copper, bronze, silver, and gold), the five L4 ancient metallic dragons (ancient brass, ancient copper, ancient bronze, ancient silver, and ancient gold), the GL batch (flesh golem, clay golem, stone golem, iron golem, and flying sword), the L5 tarrasque, and the YD batch (young blue, young green, young red, young bronze, young silver, and young gold), the CE batch (deva, planetar, djinni, and efreeti), the DV batch (bone devil, horned devil, and ice devil), the DM1 batch (dretch, vrock, hezrou, nalfeshnee, and glabrezu), and the DM2 batch (marilith, balor, pit fiend, nightmare, and magmin), and the SM1 batch (bat, lizard, weasel, spider, octopus, and giant rat (diseased)), the MN1 batch (behir, remorhaz, and tyrannosaurus rex), the MNG batch (roc, purple worm, and dragon turtle), and the MISC batch (warhorse skeleton, ogre zombie, homunculus, and assassin): 296 authored, 4 deferred. Swarms are not parked. The devils, erinyes, night hag, the half-red dragon veteran, the five ancient chromatic dragons, the base veteran, cloud giant, storm giant, and treant, the five WY2 metallic dragon wyrmlings, the five L4 ancient metallic dragons, the five GL monsters, the L5 tarrasque, young bronze, young silver, and young gold, the four CE monsters, the three DV devils (bone devil, horned devil, ice devil), and dretch, vrock, glabrezu, and nalfeshnee (DM1) are honest partials. Young blue, young green, and young red are not partial. Hezrou is not partial. Behir is partial for the killed-by-bite swallow limit. Remorhaz and tyrannosaurus rex are partial. Purple worm and dragon turtle are partial; the roc is not. Homunculus and assassin are partial; the warhorse skeleton and ogre zombie are not. Parry stays uncompiled and the longbow poison is until_cured. Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. The centipede drop-to-0 sentence and the spider traits stay description only.
 """
 from __future__ import annotations
 
@@ -88,13 +88,13 @@ class LedgerTests(unittest.TestCase):
         for name in ("ledger.py", "validate_bridge.py"):
             self.assertEqual(_imports_tk(EDITOR / name), [], name)
 
-    def test_counts_match_headings_231_and_4(self):
+    def test_counts_match_headings_296_and_4(self):
         book = self.book
-        self.assertEqual(book.authored_expected, 231)
-        self.assertEqual(len(book.authored), 231)
+        self.assertEqual(book.authored_expected, 296)
+        self.assertEqual(len(book.authored), 296)
         self.assertEqual(book.parked_expected, 4)
         self.assertEqual(len(book.parked), 4)
-        self.assertEqual(len(book.partial), 98)   # 97 after C-BF, plus grimlock (Blind Senses deafened-and-no-smell gate is not modelled)
+        self.assertEqual(len(book.partial), 151)   # 151 after the MNG batch, plus homunculus and assassin (MISC). The warhorse skeleton and ogre zombie are not partial. Prior: 149 after the MN1 batch, plus purple worm and dragon turtle (MNG). The roc is not partial. Prior: 147: 146 after remorhaz and tyrannosaurus rex, plus behir (the killed-by-bite swallow limit). Prior: 144 after the SM1 batch, plus remorhaz and tyrannosaurus rex (MN1). Prior: 142 after the DM2 batch, plus octopus and giant rat (diseased) (SM1). Prior: 137 after the DM1 batch, plus marilith, balor, pit fiend, nightmare, and magmin (DM2). Prior: 133 after the DV batch, plus dretch, vrock, glabrezu, and nalfeshnee (DM1). Hezrou is not partial. Prior: 130 after the CE batch, plus the three DV devils (bone devil, horned devil, and ice devil). Prior: 126 after the YD batch, plus the four CE monsters (deva, planetar, djinni, and efreeti). Prior: 123 after the L5 tarrasque, plus young bronze, young silver, and young gold (YD). Young blue, young green, and young red are not partial
         self.assertEqual(book.count_errors(), ())
         partial_ids = {row.monster_id for row in book.partial}
         for mid in ("srd51.monster.panther", "srd51.monster.tiger", "srd51.monster.saber_toothed_tiger",
@@ -102,8 +102,44 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.mammoth"):
             self.assertNotIn(mid, partial_ids)
         for mid in ("srd51.monster.lion", "srd51.monster.gorgon", "srd51.monster.elk", "srd51.monster.giant_elk",
-                    "srd51.monster.grimlock"):
+                    "srd51.monster.grimlock", "srd51.monster.veteran",
+                    "srd51.monster.ancient_white_dragon", "srd51.monster.ancient_black_dragon",
+                    "srd51.monster.ancient_green_dragon", "srd51.monster.ancient_blue_dragon",
+                    "srd51.monster.ancient_red_dragon",
+                    "srd51.monster.cloud_giant", "srd51.monster.storm_giant", "srd51.monster.treant",
+                    "srd51.monster.brass_dragon_wyrmling", "srd51.monster.copper_dragon_wyrmling",
+                    "srd51.monster.bronze_dragon_wyrmling", "srd51.monster.silver_dragon_wyrmling",
+                    "srd51.monster.gold_dragon_wyrmling",
+                    "srd51.monster.ancient_brass_dragon", "srd51.monster.ancient_copper_dragon",
+                    "srd51.monster.ancient_bronze_dragon", "srd51.monster.ancient_silver_dragon",
+                    "srd51.monster.ancient_gold_dragon",
+                    "srd51.monster.flesh_golem", "srd51.monster.clay_golem", "srd51.monster.stone_golem",
+                    "srd51.monster.iron_golem", "srd51.monster.flying_sword",
+                    "srd51.monster.tarrasque",
+                    "srd51.monster.young_bronze_dragon", "srd51.monster.young_silver_dragon",
+                    "srd51.monster.young_gold_dragon",
+                    "srd51.monster.deva", "srd51.monster.planetar", "srd51.monster.djinni", "srd51.monster.efreeti",
+                    "srd51.monster.bone_devil", "srd51.monster.horned_devil", "srd51.monster.ice_devil",
+                    "srd51.monster.dretch", "srd51.monster.vrock", "srd51.monster.glabrezu",
+                    "srd51.monster.nalfeshnee",
+                    "srd51.monster.marilith", "srd51.monster.balor", "srd51.monster.pit_fiend",
+                    "srd51.monster.nightmare", "srd51.monster.magmin"):
             self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.octopus", "srd51.monster.giant_rat_diseased"):   # SM1: Ink Cloud and the disease are description only
+            self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.behir", "srd51.monster.remorhaz", "srd51.monster.tyrannosaurus_rex"):   # MN1: killed-by-bite swallow, Heated Body, and the same-target ban.
+            self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.purple_worm", "srd51.monster.dragon_turtle"):   # MNG: the swallow and Tunneler, and Amphibious and the underwater sentence, are description only
+            self.assertIn(mid, partial_ids)
+        self.assertNotIn("srd51.monster.roc", partial_ids)   # MNG: the roc is fully authored
+        for mid in ("srd51.monster.homunculus", "srd51.monster.assassin"):   # MISC: the fail-by-5 clause and Telepathic Bond, and Assassinate, are description only
+            self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.warhorse_skeleton", "srd51.monster.ogre_zombie"):   # MISC: fully authored
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
+                    "srd51.monster.young_red_dragon",
+                    "srd51.monster.hezrou"):
+            self.assertNotIn(mid, partial_ids)
 
     def test_partial_is_subset_of_authored(self):
         authored_ids = [row.monster_id for row in self.book.authored]
@@ -153,6 +189,16 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(green.name, "Green Hag")
         self.assertEqual(green.path, ledger.DEFAULT_MONSTERS_DIR / "green_hag.json")
         self.assertEqual(kobold.path, ledger.DEFAULT_MONSTERS_DIR / "kobold.json")
+        weasel = by_id["srd51.monster.weasel"]
+        self.assertEqual(weasel.name, "Weasel")
+        self.assertFalse(weasel.partial)
+        self.assertIn("keen_senses", weasel.notes)
+        self.assertIn("one target", weasel.notes)
+        self.assertIn("one creature", weasel.notes)
+        self.assertEqual(weasel.path, ledger.DEFAULT_MONSTERS_DIR / "weasel.json")
+        bite = next(a for a in json.loads(weasel.path.read_text(encoding="utf-8"))["actions"] if a["id"] == "bite")
+        self.assertIn("one target", bite["description"])
+        self.assertNotIn("one creature", bite["description"])
         will = by_id["srd51.monster.will_o_wisp"]
         self.assertEqual(will.name, "Will-o'-Wisp")
         self.assertTrue(will.path.is_file())

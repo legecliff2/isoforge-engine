@@ -62,7 +62,10 @@
     {
       "id": "echolocation",
       "name": "Echolocation",
-      "description": "The swarm can't use its blindsight while deafened."
+      "description": "The swarm can't use its blindsight while deafened.",
+      "effect": {
+        "kind": "echolocation"
+      }
     },
     {
       "id": "keen_hearing",

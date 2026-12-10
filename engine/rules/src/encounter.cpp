@@ -2072,12 +2072,13 @@ bool imbued_attack(const EncounterState& s, const Combatant& a, const Attack& at
 // tremorsense: on the same surface). Without a sight hook: any exempt sense the attacker has counts as in range.
 bool fooled_by_illusion(const EncounterState& s, const Combatant& a, const Combatant& t, uint8_t exempt) {
     if (a.has(Condition::Blinded)) return false;
-    const bool bs = (exempt & kSenseBlindsight) && a.blindsight_ft > 0, ts = (exempt & kSenseTruesight) && a.truesight_ft > 0;
+    const uint16_t bs_ft = a.blindsight_in_use_ft();   // Echolocation: no blindsight while Deafened (§79)
+    const bool bs = (exempt & kSenseBlindsight) && bs_ft > 0, ts = (exempt & kSenseTruesight) && a.truesight_ft > 0;
     const bool rs = (exempt & kSenseTremorsense) && a.tremorsense_ft > 0;
     if (!s.hooks.sight_facts) return !bs && !ts && !rs;
     const SightFacts f = s.hooks.sight_facts(s, a, t);
     if (!derive_sight(a, f).can_see) return false;
-    if (bs && f.distance_ft <= a.blindsight_ft) return false;
+    if (bs && f.distance_ft <= bs_ft) return false;
     if (ts && f.distance_ft <= a.truesight_ft && f.line_of_sight) return false;
     if (rs && f.distance_ft <= a.tremorsense_ft && f.subject_grounded) return false;
     return true;
@@ -9187,6 +9188,7 @@ Sight derive_sight(const Combatant& v, const SightFacts& f) {
     out.subject_in_sunlight = f.subject.sunlight;
     out.viewer_in_sunlight = f.viewer.sunlight;
     const auto within = [&](uint16_t r) { return r != 0 && f.distance_ft <= r; };
+    const uint16_t blindsight_ft = v.blindsight_in_use_ft();   // Echolocation: no blindsight while Deafened (§79)
     Light l = f.subject.light;
     if (within(v.darkvision_ft) && !f.subject.magical_darkness && l != Light::Bright) l = Light(uint8_t(l) - 1);
     out.light_at_subject = l;
@@ -9195,10 +9197,10 @@ Sight derive_sight(const Combatant& v, const SightFacts& f) {
     const bool blind = v.has(Condition::Blinded);
     if (!blind && f.line_of_sight && out.obscured != Obscured::Heavy && !f.subject_invisible) out.sense = Sense::Sight;
     else if (!blind && f.line_of_sight && within(v.truesight_ft)) out.sense = Sense::Truesight;
-    else if (within(v.blindsight_ft)) out.sense = Sense::Blindsight;
+    else if (within(blindsight_ft)) out.sense = Sense::Blindsight;
     else if (within(v.tremorsense_ft) && f.subject_grounded) out.sense = Sense::Tremorsense;
     else out.sense = Sense::None;
-    if (out.sense == Sense::Sight && (within(v.truesight_ft) || within(v.blindsight_ft))) out.obscured = Obscured::None;
+    if (out.sense == Sense::Sight && (within(v.truesight_ft) || within(blindsight_ft))) out.obscured = Obscured::None;
     if (out.sense == Sense::Truesight || out.sense == Sense::Blindsight) out.obscured = Obscured::None;
     out.can_see = out.sense != Sense::None;
     out.perceives = out.can_see || (f.audible && !v.has(Condition::Deafened));

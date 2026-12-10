@@ -1,0 +1,127 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.frost_giant",
+  "name": "Frost Giant",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "huge",
+  "type": "giant",
+  "alignment": "neutral evil",
+  "armor_class": {
+    "value": 15,
+    "note": "patchwork armor"
+  },
+  "ac_adjust": {
+    "value": 6,
+    "reason": "SRD Frost Giant 'patchwork armor': 15 = 10 + Dex -1 + 6; no item@1 armor"
+  },
+  "hands": 2,
+  "hit_points": {
+    "average": 138,
+    "formula": "12d12+60"
+  },
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 23,
+    "dex": 9,
+    "con": 21,
+    "int": 9,
+    "wis": 10,
+    "cha": 12
+  },
+  "saving_throws": {
+    "con": 8,
+    "wis": 3,
+    "cha": 4
+  },
+  "skills": {
+    "athletics": 9,
+    "perception": 3
+  },
+  "damage_immunities": [
+    "cold"
+  ],
+  "senses": {
+    "passive_perception": 13
+  },
+  "languages": [
+    "Giant"
+  ],
+  "challenge": {
+    "rating": "8",
+    "xp": 3900
+  },
+  "proficiency_bonus": 3,
+  "traits": [
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The giant makes two greataxe attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "greataxe_x2",
+            "attacks": [
+              "greataxe",
+              "greataxe"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "greataxe",
+      "name": "Greataxe",
+      "kind": "melee_weapon_attack",
+      "weapon": "srd51.item.greataxe",
+      "use": "two_hands",
+      "to_hit": 9,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d12+6",
+          "type": "slashing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +9 to hit, reach 10 ft., one target. Hit: 25 (3d12 + 6) slashing damage."
+    },
+    {
+      "id": "rock",
+      "name": "Rock",
+      "kind": "ranged_weapon_attack",
+      "natural": {
+        "dice": "4d10",
+        "ability": "str"
+      },
+      "to_hit": 9,
+      "range": [
+        60,
+        240
+      ],
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "4d10+6",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Ranged Weapon Attack: +9 to hit, range 60/240 ft., one target. Hit: 28 (4d10 + 6) bludgeoning damage."
+    }
+  ],
+  "equipment": [
+    {
+      "item": "srd51.item.greataxe",
+      "equipped": true
+    }
+  ],
+  "weapon_dice_multiplier": 3
+}
