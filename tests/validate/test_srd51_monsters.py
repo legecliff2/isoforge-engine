@@ -567,8 +567,10 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(load("giant-fire-beetle")["emits_light"], {"bright_ft": 10, "dim_ft": 10})
         # partial, description only: Brave, Leadership, Shriek, Mimicry; Blood Frenzy is blood_frenzy (§78). Flyby is live (id-only trait; the no-effect asserts below still hold).
         self.assertEqual(goat["sure_footed"]["effect"], {"kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"]})   # C-CHG §7.3 (Q13)
-        for idx in ("knight", "gladiator"):
-            self.assertNotIn("effect", {t["id"]: t for t in load(idx)["traits"]}["brave"])
+        for idx in ("knight", "gladiator"):   # P0.3: Brave is the cultist Dark Devotion shape, frightened only
+            brave = {t["id"]: t for t in load(idx)["traits"]}["brave"]
+            self.assertEqual(brave["effect"], {"kind": "save_advantage", "save_vs_conditions": ["frightened"]})
+            self.assertEqual(brave["description"], f"The {idx} has advantage on saving throws against being frightened.")
         self.assertNotIn("effect", {t["id"]: t for t in load("owl")["traits"]}["flyby"])
         self.assertNotIn("effect", {t["id"]: t for t in load("flying-snake")["traits"]}["flyby"])
         self.assertNotIn("effect", {t["id"]: t for t in load("giant-owl")["traits"]}["flyby"])
@@ -684,6 +686,12 @@ class MonsterTable(unittest.TestCase):
                          ["blinded", "charmed", "deafened", "frightened", "stunned", "unconscious"]})
         self.assertEqual(act("death-dog", "bite")["on_hit"], [{"kind": "save_condition", "save": {"ability": "con", "dc": 12},
                          "apply": [{"condition": "poisoned", "duration": {"kind": "until_cured"}}]}])
+        # P0.3: the death dog print has no "cured on a success" clause (the otyugh print does), and CONTENT_CONVENTIONS 36 `disease`
+        # cures on a successful repeat save, so the schedule stays description only: no `disease` key, the limit named in the note.
+        bite_desc = act("death-dog", "bite")["description"]
+        self.assertIn("reducing its hit point maximum by 5 (1d10) on a failure", bite_desc)
+        self.assertIn("The print has no \"cured on a success\" clause", bite_desc)
+        self.assertEqual(act("otyugh", "bite")["on_hit"][0]["disease"], {"every_hours": 24, "hp_max": "1d10"})
         self.assertEqual(act("wight", "life_drain")["drain"], {"max_hp": True, "save": {"ability": "con", "dc": 13}})
         vb = act("vampire-spawn", "bite")
         self.assertEqual(vb["drain"], {"max_hp": True, "damage_type": "necrotic", "heal_self": True})
@@ -696,7 +704,8 @@ class MonsterTable(unittest.TestCase):
                          ("shadow", "shadow_stealth"), ("shadow", "sunlight_weakness")):
             self.assertNotIn("effect", trait(idx, tid))
         # Sunlight Sensitivity (CONTENT_CONVENTIONS 73): the printed SRD sentence, wired through the trait kind
-        for idx in ("kobold", "wight"):
+        # (kobold and wight; drow, duergar, specter, wraith and drider in P0.3). The shadow's Sunlight Weakness is not this kind.
+        for idx in ("kobold", "wight", "drow", "duergar", "specter", "wraith", "drider"):
             sun = trait(idx, "sunlight_sensitivity")
             self.assertEqual(sun["effect"], {"kind": "sunlight_sensitivity"})
             self.assertEqual(sun["description"], f"While in sunlight, the {idx} has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight.")
@@ -812,7 +821,7 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("spellcasting", drow)
         self.assertEqual(trait("drow", "fey_ancestry")["effect"],
                          {"kind": "save_advantage", "save_vs_conditions": ["charmed"]})
-        self.assertNotIn("effect", trait("drow", "sunlight_sensitivity"))
+        self.assertEqual(trait("drow", "sunlight_sensitivity")["effect"], {"kind": "sunlight_sensitivity"})   # P0.3
         self.assertNotIn("effect", trait("drow", "innate_spellcasting"))
         hx = act("drow", "hand_crossbow")
         self.assertEqual((hx["weapon"], hx["range"]), ("srd51.item.crossbow_hand", [30, 120]))
@@ -1160,7 +1169,7 @@ class MonsterTable(unittest.TestCase):
             for comp in a.get("damage") or []:
                 self.assertNotIn(comp.get("dice", ""), ("2d8+2", "2d6+2"))
         self.assertNotIn("effect", trait("duergar", "duergar_resilience"))
-        self.assertNotIn("effect", trait("duergar", "sunlight_sensitivity"))
+        self.assertEqual(trait("duergar", "sunlight_sensitivity")["effect"], {"kind": "sunlight_sensitivity"})   # P0.3
         plain_special(act("duergar", "enlarge"))
         plain_special(act("duergar", "invisibility"))
         self.assertNotIn("spellcasting", due)
@@ -1175,7 +1184,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(trait("specter", "damage_resistances_nonmagical")["effect"],
                          {"kind": "damage_mitigation", "resistances": {"nonmagical": ["bludgeoning", "piercing", "slashing"]}})
         self.assertNotIn("effect", trait("specter", "incorporeal_movement"))
-        self.assertNotIn("effect", trait("specter", "sunlight_sensitivity"))
+        self.assertEqual(trait("specter", "sunlight_sensitivity")["effect"], {"kind": "sunlight_sensitivity"})   # P0.3
         drain = act("specter", "life_drain")
         self.assertEqual(drain["kind"], "melee_weapon_attack")
         self.assertEqual(drain["natural"], {"dice": "3d6", "ability": "dex", "damage_ability": "none"})
@@ -2719,7 +2728,7 @@ class MonsterTable(unittest.TestCase):
             "resistances": {"nonmagical_not_silvered": ["bludgeoning", "piercing", "slashing"]},
         })
         self.assertNotIn("effect", trait("wraith", "incorporeal_movement"))
-        self.assertNotIn("effect", trait("wraith", "sunlight_sensitivity"))
+        self.assertEqual(trait("wraith", "sunlight_sensitivity")["effect"], {"kind": "sunlight_sensitivity"})   # P0.3
         self.assertFalse(any(t.get("effect", {}).get("kind") == "multiattack" for t in wraith["traits"]))
         drain = act("wraith", "life_drain")
         self.assertEqual(drain["kind"], "melee_weapon_attack")
@@ -2987,9 +2996,9 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("effect", trait("drider", "web_walker"))
         self.assertIn("upside down on ceilings", trait("drider", "spider_climb")["description"])
         self.assertIn("webbing", trait("drider", "web_walker")["description"])
-        self.assertNotIn("effect", trait("drider", "sunlight_sensitivity"))
+        self.assertEqual(trait("drider", "sunlight_sensitivity")["effect"], {"kind": "sunlight_sensitivity"})   # P0.3
         desc = trait("drider", "sunlight_sensitivity")["description"]
-        self.assertIn("not yet wired", desc)
+        self.assertNotIn("not yet wired", desc)
         self.assertNotIn("R-G13", desc)
         self.assertNotIn("no light/sunlight model", desc)
         self.assertEqual(opts("drider"), {

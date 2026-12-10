@@ -65,7 +65,13 @@
     {
       "id": "brave",
       "name": "Brave",
-      "description": "The knight has advantage on saving throws against being frightened."
+      "description": "The knight has advantage on saving throws against being frightened.",
+      "effect": {
+        "kind": "save_advantage",
+        "save_vs_conditions": [
+          "frightened"
+        ]
+      }
     },
     {
       "id": "multiattack",

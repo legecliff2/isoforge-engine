@@ -131,3 +131,22 @@ TEST_CASE("C-CHG SF2/SF5: Sure-Footed matches Str/Dex saves against prone only")
         CHECK_FALSE(rules5e::save_trait_modes(c, Ability::Dex, rules5e::SaveSource{true, 0, 0}).advantage);   // magical alone
     }
 }
+
+// P0.3: Brave on the knight and gladiator. SRD 5.1: "The <monster> has advantage on saving throws against being frightened."
+// The cultist Dark Devotion shape with the one condition: no ability, damage type or magical gate.
+TEST_CASE("save_advantage content: knight and gladiator Brave is advantage against frightened only") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    for (const char* id : {"srd51.monster.knight", "srd51.monster.gladiator"}) {
+        const auto* a = lib.find(id);
+        REQUIRE(a);
+        REQUIRE(a->base.roll_traits.size() == 1);
+        const auto& t = a->base.roll_traits[0];
+        CHECK(t.roll == rules5e::TraitRoll::Save);
+        CHECK(t.mode == rules5e::RollMode::Advantage);
+        CHECK(t.when == 0);
+        CHECK(t.save_vs_conditions == rules5e::bit(Condition::Frightened));
+        CHECK(t.save_abilities == 0);
+        CHECK(t.save_vs_damage_types == 0);
+    }
+}

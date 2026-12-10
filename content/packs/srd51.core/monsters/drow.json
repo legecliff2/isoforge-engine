@@ -83,7 +83,10 @@
     {
       "id": "sunlight_sensitivity",
       "name": "Sunlight Sensitivity",
-      "description": "While in sunlight, the drow has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight. (Descriptive only: the `sunlight_sensitivity` kind exists, CONTENT_CONVENTIONS §73, and is authored on kobold and wight; this row is not yet wired. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "While in sunlight, the drow has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight.",
+      "effect": {
+        "kind": "sunlight_sensitivity"
+      }
     }
   ],
   "actions": [
