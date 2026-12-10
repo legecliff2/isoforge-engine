@@ -84,7 +84,13 @@
     {
       "id": "brave",
       "name": "Brave",
-      "description": "The gladiator has advantage on saving throws against being frightened."
+      "description": "The gladiator has advantage on saving throws against being frightened.",
+      "effect": {
+        "kind": "save_advantage",
+        "save_vs_conditions": [
+          "frightened"
+        ]
+      }
     },
     {
       "id": "brute",

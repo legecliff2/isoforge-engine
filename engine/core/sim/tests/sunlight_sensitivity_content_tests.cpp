@@ -1,5 +1,5 @@
 // Sunlight Sensitivity content (CONTENT_CONVENTIONS §73): monster@5 trait `sunlight_sensitivity` sets
-// Combatant::sunlight_sensitive (kobold and wight). SRD 5.1: "While in sunlight, the <monster> has disadvantage on attack
+// Combatant::sunlight_sensitive (kobold and wight; drow, duergar, specter, wraith and drider in P0.3). SRD 5.1: "While in sunlight, the <monster> has disadvantage on attack
 // rolls, as well as on Wisdom (Perception) checks that rely on sight." The creature itself in sunlight, never its target.
 // No SIM_EVENTS tag. The flag is static content, copied at spawn, not hashed.
 #include <doctest/doctest.h>
@@ -143,7 +143,8 @@ Events perception_events(const ContentLibrary& lib, const char* who, bool sunlit
 TEST_CASE("sunlight sensitivity loader: the flag on kobold and wight, an identical second declaration, refusals") {
     ContentLibrary lib;
     REQUIRE(lib.load(sample_set()).empty());
-    for (const char* id : {"srd51.monster.kobold", "srd51.monster.wight"}) {
+    for (const char* id : {"srd51.monster.kobold", "srd51.monster.wight", "srd51.monster.drow", "srd51.monster.duergar",
+                           "srd51.monster.specter", "srd51.monster.wraith", "srd51.monster.drider"}) {
         const auto* a = lib.find(id);
         REQUIRE(a);
         CHECK(a->base.sunlight_sensitive);
@@ -151,7 +152,7 @@ TEST_CASE("sunlight sensitivity loader: the flag on kobold and wight, an identic
     const auto* gob = lib.find("srd51.monster.goblin");
     REQUIRE(gob);
     CHECK_FALSE(gob->base.sunlight_sensitive);
-    // Not yet wired by content: shadow's Sunlight Weakness is a wider trait, and the others stay descriptive until their own PR.
+    // Not this kind: shadow's Sunlight Weakness is a wider trait (attack rolls, ability checks and saving throws).
     CHECK_FALSE(lib.find("srd51.monster.shadow")->base.sunlight_sensitive);
 
     REQUIRE_FALSE(add(lib, creature("t.sun_twice", {kSun, kSun})));
