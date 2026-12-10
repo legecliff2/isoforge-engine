@@ -403,6 +403,35 @@ All 12 stayed deferred at that point; jackal, kobold, wolf and dire wolf were au
 | Aggressive, Reckless (#111) | **yes** (#129) | trait effects `{ "kind": "aggressive" }` / `{ "kind": "reckless_attack" }` (common@1 open kinds) | orc, berserker: authored |
 | surprise (#108) | yes (`target_surprised`, #158) | | bugbear Surprise Attack |
 
+## Unledgered SRD stat blocks (22)
+
+SRD 5.1 prints 317 stat blocks = 296 Authored rows - 5 variant rows (Giant Rat (Diseased) + 4 insect swarms) + 4 Deferred + 22 here (21 unauthored + goblin). This table lists every SRD 5.1 stat block that has no row in the Authored or Deferred tables above, so each of the 317 has a row. The goblin is authored (`monster@3`) and is here only because it has no Authored-table row. The rows carry no monster id in backticks, so none of them is parked: only the Deferred table above soft-blocks roster archetypes. `tools/bestiary_editor/ledger.py` does not read this section, and the counts stay 296 authored, 4 deferred and 151 partial. The status cell gives the category; the reason cell gives the mechanic or prerequisite. Nothing here is cleared or approximated.
+
+| monster | SRD 5.1 page | status | reason |
+|---|---|---|---|
+| Aboleth | 261 | held (Zach via Producer: aboleth contract; C-C not built) | Producer hold list ("unicorn, aboleth, kraken, solar contracts"). Rules contract C-C not built: Psychic Drain needs a "charmed by self" target gate plus drain-to-self, and the tentacle disease has no shape. Also Enslave, Mucous Cloud disease and 3 legendary actions |
+| Solar | 262 | held (Zach via Producer: solar contract; C-B not built) | Producer hold list (solar contract). Rules contract C-B not built: legendary Teleport, "of its choice" Searing Burst, Slaying Longbow, Flying Sword, wider Healing Touch. Innate list has L5+ spells |
+| Rug of Smothering | 264 | contract-blocked (chain devil P1 / CD4) | Smother deals 2d6 + 3 at the start of the grappled target's turn until the grapple ends, which is chain-devil CD4 (not live). Damage Transfer is not modelled. Antimagic Susceptibility is descriptive (animated armor precedent) |
+| Cloaker | 268 | contract-blocked (cloaker contract needed) | No Rules contract yet: bite attach and head-engulf (blinded, unable to breathe), Damage Transfer, Moan (frightened with 24-hour immunity), Phantasms (three illusory duplicates). Light Sensitivity has no kind |
+| Quasit | 273 | held (Zach: Shapechanger, Z4) | Zach Z4 (Dec 1): held, Shapechanger scope (bat, centipede or toad forms). Invisibility and Scare would be description-only `special` actions |
+| Chain Devil | 275 | contract-blocked (chain devil contract v1.0, engine not kicked) | Contract v1.0 approved (Zach, Nov 25); engine P1 (CD3 grapple gate, CD4 start-of-target-turn damage, Unnerving Mask reaction window) and P2 (Animate Chains) not kicked |
+| Imp | 277 | held (Zach: Shapechanger, Z4) | Zach Z4 (Dec 1): held, Shapechanger scope (rat, raven or spider forms). Invisibility would be a description-only `special`. Devil's Sight is descriptive only |
+| Hydra | 323 | contract-blocked (hydra contract needed) | No Rules contract yet: five heads, a head dies at 25+ damage in one turn, two heads regrow per head lost unless it took fire damage, Multiattack one bite per head, Reactive Heads. No head-count state exists |
+| Kraken | 324 | held (Zach via Producer: kraken contract; C-C not built) | Producer hold list (kraken contract). Rules contract C-C not built: Ink Cloud zone, Fling branch, ten tentacle grapples (multi-grapple). Also Bite swallow and 3 legendary actions |
+| Lich | 325 | held (Zach: Magic L4-9 + 9th-level spells) | Magic/L4-9 and 9th-level spell holds; 18th-level wizard list. Also Rejuvenation (out of encounter) and 3 legendary actions |
+| Mummy Lord | 334 | held (Zach: Magic L4-9) | Magic/L4-9 spellcasting hold; 10th-level cleric list. Also needs the aura (legendary Channel Negative Energy) and Whirlwind of Sand contracts (completion plan :154; legendary-30 plan L9 :121) |
+| Guardian Naga | 335 | held (Zach: Magic L4-9) | Magic/L4-9 spellcasting hold; 11th-level cleric list. Also Rejuvenation |
+| Spirit Naga | 335 | held (Zach: Magic L4-9) | Magic/L4-9 spellcasting hold; 10th-level wizard list. Also Rejuvenation |
+| Rakshasa | 341 | contract-blocked (rakshasa contract v1.0, Limited Magic Immunity engine not kicked) | Contract v1.0 approved; the Limited Magic Immunity engine PR (spells of 6th level or lower, "unless it wishes to be") is not kicked. Innate list description only. Claw curse has no curse model |
+| Androsphinx | 347 | held (Zach: Magic L4-9) | Magic/L4-9 spellcasting hold; 12th-level cleric list. Also needs the C-B legendary Teleport and Roar contracts (completion plan :154; legendary-30 plan L9 :121) |
+| Gynosphinx | 348 | held (Zach: Magic L4-9) | Magic/L4-9 spellcasting hold; 9th-level wizard list. Also needs the C-B legendary Teleport contract (completion plan :154; legendary-30 plan L9 :121) |
+| Vampire | 352-353 | held (Zach: vampire hold) | Vampire hold: Shapechanger bat and mist forms, Misty Escape, Children of the Night, Charm, Sunlight Hypersensitivity, Regeneration gated on sunlight and running water, 3 legendary actions |
+| Frog | 372 | not authored (pool pin: authoring adds it to the couatl Change Shape pool, 42 -> 45; Rules + Producer re-pin) | No mechanic gap: Amphibious is descriptive. Will be **partial** when authored: Standing Leap (long jump 10 ft., high jump 5 ft.) is description only, no jump-limit model, as on the giant frog. No attacks |
+| Hawk | 382 | not authored (pool pin: authoring adds it to the couatl Change Shape pool, 42 -> 45; Rules + Producer re-pin) | No mechanic gap: Keen Sight is `keen_senses`, Talons as eagle |
+| Sea Horse | 389 | not authored (pool pin: authoring adds it to the couatl Change Shape pool, 42 -> 45; Rules + Producer re-pin) | No mechanic gap: Water Breathing is descriptive. No actions |
+| Archmage | 395 | held (Zach: Magic L4-9) | Magic/L4-9 spellcasting hold; 18th-level wizard list |
+| Goblin | 315 | authored, complete (`monster@3`) | In the pack as `goblin.json`, kept at `monster@3` for fl1 compat; matches the SRD line for line (Nimble Escape as `bonus_action_grant` disengage / hide). No Authored-table row: listed in the Counts summary (DEFERRED:17), the `monster@3` note (DEFERRED:320) and the not-parked note (DEFERRED:375) |
+
 ## Other notes for Rules / Engine Core
 
 * `srd51.core` is now `api_level` 2 (needed by every `monster@4` document, VERSION_BUMP_BATCH 8.5; PR #72 makes the same one-line change). A C++ host whose maximum API level is 1 refuses the pack; Engine Core is adding level 2.
