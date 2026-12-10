@@ -777,7 +777,7 @@ SRD stat blocks such as rat, cat, owl, crab, and scorpion print a fixed amount: 
 
 - **Why a field, not a new category:** a key on the gear arm keeps every gear key (`hands`, `description`, ...) and needs no union arm. It follows the same pattern as `container` and `focus`, and needs no version bump.
 - **Content:** ids are the snake_case of the 5e-database index; names, costs, weights and descriptions are verbatim.
-- **SRD 5.1 has no** disguise, forgery, herbalism or poisoner's kit, so none is authored.
+- **Disguise, forgery, herbalism and poisoner's kits** are printed in the SRD 5.1 Tools table, but the 5e-database mirror files them under adventuring-gear kits and `tool_kind` mirrors the mirror's `tool_category`, so (Phase 0.6) they are plain gear with no `tool_kind`, like the healer's kit. `TOOLS` stays 31.
 - **Inert:** no tool-proficiency checks exist. No validator check, rules code or sim reads `tool_kind`, and characters' tool proficiencies stay descriptive.
 - **Healer's kit** is SRD adventuring gear (kits), not a tool, so it is plain gear with no `tool_kind`.
 - **Tests:** `tests/validate/test_srd51_equipment.py` (`TOOLS`, `test_tools`, `test_tool_kind_schema`).
