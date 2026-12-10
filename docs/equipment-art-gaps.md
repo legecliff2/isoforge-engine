@@ -1,6 +1,6 @@
 # Equipment art coverage and gaps
 
-Snapshot of the presentation art in this tree at `663ed618`. `equip_kit@1` is presentation art: the schema description says it is not a sim content document, is not registered in the engine schema registry, and is not folded into `Combat::hash`, `log_hash`, or chunk `content_hash` (`schemas/equip_kit/v1.schema.json`). The same description says per-body attach tables are not this file.
+Snapshot describing the presentation art in this tree as of `663ed618` (#466), updated through #497 (`78af2bd8`), the last change to `content/art` and to this doc. `equip_kit@1` is presentation art: the schema description says it is not a sim content document, is not registered in the engine schema registry, and is not folded into `Combat::hash`, `log_hash`, or chunk `content_hash` (`schemas/equip_kit/v1.schema.json`). The same description says per-body attach tables are not this file.
 
 ## Lookup
 

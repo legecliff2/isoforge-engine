@@ -9,6 +9,9 @@
   },
   "size": "medium",
   "type": "humanoid",
+  "tags": [
+    "any race"
+  ],
   "alignment": "any non-good alignment",
   "armor_class": {
     "value": 15,
