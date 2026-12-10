@@ -1,0 +1,12 @@
+{
+  "$schema": "item@2",
+  "id": "srd51.item.scholars_pack",
+  "name": "Scholar's Pack",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "category": "gear",
+  "cost_cp": 4000,
+  "description": "Includes a backpack, a book of lore, a bottle of ink, an ink pen, 10 sheets of parchment, a little bag of sand, and a small knife."
+}

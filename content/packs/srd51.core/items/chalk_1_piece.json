@@ -1,0 +1,11 @@
+{
+  "$schema": "item@2",
+  "id": "srd51.item.chalk_1_piece",
+  "name": "Chalk (1 piece)",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "category": "gear",
+  "cost_cp": 1
+}
