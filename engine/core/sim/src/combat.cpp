@@ -498,7 +498,7 @@ std::vector<CombatantId> Combat::area_targets(CombatantId caster, const rules5e:
     for (const auto& sl : slots_) {
         const auto* c = rules5e::find(state_, sl.id);
         if (sl.id == caster || !c || c->dead || c->possessing != 0) continue;
-        const Spot s = query_spot(sl.id);   // C-T T9: a swallowed creature fills its container's footprint
+        const Spot s = query_spot(sl.id);   // C-T T9 / E-C1: a carried creature fills its container's footprint
         bool hit = false;
         for (int y = 0; y < s.n && !hit; ++y)
             for (int x = 0; x < s.n && !hit; ++x)
@@ -591,7 +591,7 @@ CombatantId Combat::occupant_at(Vec2i t, CombatantId except, int mover_abs_ft) c
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == except || !c || c->dead || s.archetype->swarm) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: a swallowed creature occupies no tile
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: a carried creature occupies no tile
         const Spot sp = spot(s.id);
         if (t.x >= sp.p.x && t.x < sp.p.x + sp.n && t.y >= sp.p.y && t.y < sp.p.y + sp.n) {
             // altitude PR2: a creature whose vertical span does not overlap the mover's is not in its way.
@@ -616,7 +616,7 @@ bool Combat::forbids_stop(CombatantId id, Vec2i anchor, int n) const {
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == id || !c || c->dead || s.archetype->swarm) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: inside, so it does not forbid a stop
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: inside, so it does not forbid a stop
         const Spot sp = spot(s.id);
         if (rect_distance(anchor, n, sp.p, sp.n) != 0) continue;
         if (!spans_overlap(abs_ft, n, abs_height_ft(s.id), sp.n)) continue;
@@ -704,8 +704,9 @@ std::vector<Vec2i> Combat::footprint_tiles_at(CombatantId id, Vec2i anchor) cons
 
 rules5e::CombatantId Combat::swallow_container(rules5e::CombatantId id) const {
     if (id == 0) return 0;
+    // E-C1: the contain kind, not a monster id. Engulf (1) and swallow (2) are both carried.
     for (const auto& e : state_.effects)
-        if (e.contain == 2 && e.target == id) return e.caster;
+        if ((e.contain == 1 || e.contain == 2) && e.target == id) return e.caster;
     return 0;
 }
 Combat::Spot Combat::query_spot(CombatantId id) const {
@@ -717,10 +718,14 @@ int Combat::query_height(CombatantId id) const {
     return abs_height_ft(id);
 }
 void Combat::sync_swallowed() {
-    // The stored anchor follows the container, including a corpse. Engulf is not in this loop.
-    // A kind-2 or kind-4 exit has already ended the effect, so this does not pull a freed creature back.
+    // Stored anchor and alt_ft follow the container. A swallow effect remains on a corpse, so that
+    // anchor keeps following. An engulf effect ends when the container dies; one still listed on a
+    // dead container is not followed (no corpse retention, no corpse-exit). A kind-2 or kind-4 exit
+    // has already ended the effect, so this does not pull a freed creature back.
     for (const auto& e : state_.effects) {
-        if (e.contain != 2) continue;
+        if (e.contain != 1 && e.contain != 2) continue;
+        const auto* box = rules5e::find(state_, e.caster);
+        if (e.contain == 1 && (!box || box->dead)) continue;
         Slot* sl = nullptr;
         for (auto& s : slots_) if (s.id == e.target) sl = &s;
         if (!sl || sl->gone || !reg_->alive(sl->entity) || !slot(e.caster)) continue;
@@ -735,13 +740,68 @@ void Combat::sync_swallowed() {
             se.tile = anchor;
             events_.push_back(se);
         }
-        const auto* box = rules5e::find(state_, e.caster);
         set_altitude(e.target, box ? box->alt_ft : 0, kAltMove);
+    }
+}
+void Combat::place_engulf_escape() {
+    // Kind 5 only. The Strength check already succeeded and the contain == 1 effect is still in force.
+    // Nearest free walkable tile within 1 tile (5 ft, the same 3D distance as kind 2) of the container's
+    // footprint. Ties keep the first tile in row scan (y, then x). No tile: leave the effect, so the
+    // creature stays engulfed and carried. The chosen tile is this search; nothing else in the step
+    // moves occupants before it runs.
+    if (state_.contain_exits.empty()) return;
+    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+    grid_.world_bounds(x0, y0, x1, y1);
+    for (const auto& ex : state_.contain_exits) {
+        if (ex.kind != 5) continue;
+        Slot* sl = nullptr;
+        for (auto& s : slots_) if (s.id == ex.creature) sl = &s;
+        if (!sl || sl->gone || !reg_->alive(sl->entity) || !slot(ex.container)) continue;
+        const Spot anchor = spot(ex.container);
+        const int box_h = abs_height_ft(ex.container);
+        const int fp = std::max(1, footprint_size(ex.creature));
+        const auto* who = rules5e::find(state_, ex.creature);
+        const int alt = who ? int(who->alt_ft) : 0;
+        const auto occ = occupied_except(ex.creature);
+        auto free_at = [&](Vec2i p) {
+            if (!grid_.footprint_walkable(p, fp)) return false;
+            for (int dy = 0; dy < fp; ++dy)
+                for (int dx = 0; dx < fp; ++dx)
+                    if (std::find(occ.begin(), occ.end(), Vec2i{p.x + dx, p.y + dy}) != occ.end()) return false;
+            return true;
+        };
+        auto dist_at = [&](Vec2i p) {
+            const int h = grid_.footprint_ground_ft(p, fp) + alt;
+            return rect_distance(p, fp, h, anchor.p, anchor.n, box_h);
+        };
+        std::optional<Vec2i> best;
+        int best_d = 0;
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                const Vec2i p{x, y};
+                const int d = dist_at(p);
+                if (d > 1) continue;
+                if (!free_at(p)) continue;
+                if (!best || d < best_d) { best = p; best_d = d; }
+            }
+        if (!best) continue;
+        std::vector<rules5e::Event> ended;
+        if (!rules5e::end_engulf_escape(state_, ex.container, ex.creature, ended)) continue;
+        for (const auto& ev : ended) push_rules_event(ev, nullptr);
+        if (pos(ex.creature).x == best->x && pos(ex.creature).y == best->y) continue;
+        if (TilePos* tp = reg_->get<TilePos>(sl->entity)) { tp->x = best->x; tp->y = best->y; }
+        else reg_->emplace(sl->entity, TilePos{best->x, best->y});
+        SimEvent se;
+        se.kind = SimEvent::Kind::TileMoved;
+        se.actor = ex.creature;
+        se.tile = *best;
+        events_.push_back(se);
     }
 }
 void Combat::place_regurgitated() {
     // C-T T7 / Q-T4. Kind 2 only, in contain_exits order. Nothing is logged: the tile is a pure
     // function of the board. Kind 1 stays where carry left it. Kind 4 is the logged exit tile.
+    // Kind 5 is place_engulf_escape (5 ft, or the effect stays).
     if (state_.contain_exits.empty()) return;
     int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
     grid_.world_bounds(x0, y0, x1, y1);
@@ -796,7 +856,7 @@ void Combat::place_regurgitated() {
 }
 
 int Combat::distance_tiles(CombatantId a, CombatantId b) const {
-    // C-T T9: a swallowed creature is measured from its container's footprint and altitude.
+    // C-T T9 / E-C1: a carried creature is measured from its container's footprint and altitude.
     const Spot sa = query_spot(a), sb = query_spot(b);
     return rect_distance(sa.p, sa.n, query_height(a), sb.p, sb.n, query_height(b));   // altitude PR3: 3D
 }
@@ -822,7 +882,7 @@ rules5e::Cover Combat::cover_between(Vec2i origin, int origin_n, int origin_ft, 
         if (const auto* ac = rules5e::find(state_, sl.id); ac && ac->possessing != 0) continue;
         const auto* c = rules5e::find(state_, sl.id);
         if (!c || c->dead) continue;
-        if (swallow_container(sl.id)) continue;   // C-T T9: it does not stand in the way
+        if (swallow_container(sl.id)) continue;   // C-T T9 / E-C1: it does not stand in the way
         const Spot s = spot(sl.id);
         const int lo = abs_height_ft(sl.id), hi = lo + body_height_ft(s.n);
         for (int y = 0; y < s.n; ++y)
@@ -1048,7 +1108,7 @@ std::vector<Vec2i> Combat::occupied_except(CombatantId id) const {
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == id || !c || c->dead || c->possessing != 0) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: no tile of its own
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: no tile of its own
         // EC swarm (SRD Swarm): a swarm can occupy another creature's space and vice versa, so a swarm mover sees no other
         // creature's tiles and a swarm's tiles block no one. Without swarms this is the old list.
         if (s.archetype->swarm || mover_swarm) continue;
@@ -1095,7 +1155,7 @@ bool Combat::leaves_reach(CombatantId mover, Vec2i from, Vec2i to, int alt_delta
         const int reach = melee_reach_tiles(s.id);
         if (reach == 0) continue;
         // Nearest-tile distances between the footprints: the mover's before and after the step.
-        // C-T T9: a swallowed reactor's reach is its container's footprint and altitude.
+        // C-T T9 / E-C1: a carried reactor's reach is its container's footprint and altitude.
         const Spot rs = query_spot(s.id), f = spot_at(mover, from), t = spot_at(mover, to);
         const int zr = query_height(s.id);
         if (spot_distance(f, zf, rs, zr) <= reach && spot_distance(t, zt, rs, zr) > reach) return true;
@@ -1833,8 +1893,10 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     // A flyer a forced move kept aloft (absolute height preserved). After the fall events, and after the tile is the
     // destination, so the event's tile matches. fall_check already ran against the pre-move alt_ft.
     for (const auto& a : forced_alt_) set_altitude(a.id, a.alt_ft, kAltForced);
-    // C-T T9 then T7. Carry first, while the effect still exists. Kind 2 is placed after the effect has ended.
+    // C-T T9 then T7. Carry first, while a kind-5 engulf effect still exists. Kind 2 is placed after
+    // that effect has ended (cube death). Kind 5 ends the effect only when a tile within 5 ft exists.
     sync_swallowed();
+    place_engulf_escape();
     place_regurgitated();
     if (split < evs.size()) sync_ecs();
     for (auto& sl : slots_)   // gone summons: the entity goes at the end of the step (never mid-step)
@@ -2441,6 +2503,8 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
     if (state_.budget.appearance_pending) { r.error = "appearance pending: answer with AppearanceResponse first"; return r; }
     // C-T T8 / Q-T3. Inside a dead swallower the only move is an exit: one Move of exit_ft, logged `to`
     // an unoccupied tile in the corpse's footprint or within 5 ft (1 tile, 3D). Any other move is refused.
+    // E-C1: swallow_container also names a living engulf container. The exit below still requires
+    // contain==2, so an engulfed creature is not given a corpse exit. Engulf ends when the cube dies.
     if (const rules5e::CombatantId box = swallow_container(mover)) {
         const rules5e::ActiveSpellEffect* hold = nullptr;
         for (const auto& e : state_.effects) {
@@ -3462,7 +3526,7 @@ std::vector<Vec2i> Combat::occupied_except(CombatantId id, int abs_ft) const {
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == id || !c || c->dead || c->possessing != 0 || s.archetype->swarm || mover_swarm) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: no tile of its own
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: no tile of its own
         if (!spans_overlap(abs_ft, n, abs_height_ft(s.id), footprint_size(s.id))) continue;
         for (Vec2i t : footprint_tiles(s.id)) out.push_back(t);
     }

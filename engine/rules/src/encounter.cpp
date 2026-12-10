@@ -339,7 +339,10 @@ void release_contained(EncounterState& s, std::vector<Event>& ev) {
                 add_condition(*t, Condition::Prone);   // SRD: it escapes, exiting prone (sim spends 5 ft / 15 ft of its movement)
                 emit(ev, EventKind::ConditionAdded, who, 0, int32_t(Condition::Prone));
             }
-            s.contain_exits.push_back({box, who, 1});
+            // E-C: engulf (contain == 1) is kind 2, so place_regurgitated gives each freed creature its own
+            // tile. The corpse does not occupy, so the first free tile is the anchor and later ones take the
+            // next free tiles. Kind 2 adds no prone; the prone above stays contain == 2. Swallow death stays kind 1.
+            s.contain_exits.push_back({box, who, uint8_t(swallowed ? 1 : 2)});
         } else ++i;
     }
 }
@@ -6353,7 +6356,25 @@ StepResult special_action(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget 
             const uint32_t zone = s.effects[zi].zone_id;
             if (roll_ability_check(s, a, Ability::Str, zdc, out.events).success) {
                 if (zone != 0) end_zone_effects(s, zone, a.id, out.events);
-                else end_effect(s, zi, out.events);   // EC (flagged): a Web escape_check effect, only that one
+                else {
+                    const uint8_t contain_kind = s.effects[zi].contain;
+                    const CombatantId host_id = s.effects[zi].caster;
+                    const CombatantId prey_id = s.effects[zi].target;
+                    // E-C: a living contain == 1 container. The check succeeded, but the effect stays until
+                    // sim finds a free tile within 1 tile of the footprint (kind 5). No tile: the escape
+                    // fails and the creature stays engulfed. A dead container is release_contained.
+                    // Swallow and a Web (contain 0) still end here.
+                    if (contain_kind == 1) {
+                        const Combatant* host = find(s, host_id);
+                        if (host && !host->dead) {
+                            s.contain_exits.push_back({host_id, prey_id, 5});
+                        } else {
+                            end_effect(s, zi, out.events);
+                        }
+                    } else {
+                        end_effect(s, zi, out.events);   // EC (flagged): a Web escape_check effect, only that one
+                    }
+                }
             }
             check_end(s, out.events);
             return out;
@@ -7672,6 +7693,17 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
 }
 
 } // namespace
+
+bool end_engulf_escape(EncounterState& s, CombatantId container, CombatantId creature, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.effects.size(); ++i) {
+        const ActiveSpellEffect& e = s.effects[i];
+        if (e.contain == 1 && e.caster == container && e.target == creature) {
+            end_effect(s, i, ev);
+            return true;
+        }
+    }
+    return false;
+}
 
 namespace {
 // R-G11 PR 2: one zone cast per form the caster picks at the cast: a sided zone (Wall of Fire) once per side (+1, then -1),

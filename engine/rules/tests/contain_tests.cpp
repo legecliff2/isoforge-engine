@@ -104,18 +104,25 @@ TEST_CASE("Engulf: a failed Dex save: acid, restrained (escape DC 12), contained
 }
 
 TEST_CASE("Engulf: escape with an action, a Strength check vs 12 (special 4)") {
-    for (uint64_t seed = 1; seed < 30; ++seed) {
+    // Rules record a successful check as kind 5 and leave the effect. Sim ends it when a tile exists.
+    for (uint64_t seed = 1; seed < 40; ++seed) {
         auto s = start({user(), victim(2)}, seed);
         auto r = cast(1, kEngulf, 2, 0);
         REQUIRE(step(s, r).ok);
         REQUIRE(held(s, 2));
-        mut(s, 2).abilities.score[0] = 30;   // Str +10: 11+ on the d20 roll... any roll >= 2 escapes
+        mut(s, 2).abilities.score[0] = 30;   // Str +10: a natural 1 still misses DC 12
         end_turns_until(s, 2);
         ActionRequest esc{2, ActionKind::Attack}; esc.special = 4;
         REQUIRE(step(s, esc).ok);
-        if (held(s, 2) == nullptr) { CHECK(container_of(s, 2) == 0); CHECK_FALSE(find(s, 2)->has(Condition::Restrained)); return; }
+        if (s.contain_exits.size() == 1 && s.contain_exits[0].kind == 5) {
+            CHECK(s.contain_exits[0] == ContainExit{1, 2, 5});
+            CHECK(held(s, 2));
+            CHECK(container_of(s, 2) == 1);
+            CHECK(find(s, 2)->has(Condition::Restrained));
+            return;
+        }
     }
-    FAIL("never escaped");
+    FAIL("check never succeeded");
 }
 
 TEST_CASE("Swallow: blinded and restrained, total cover from outside, acid each toad turn, freed when the toad dies") {
