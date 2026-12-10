@@ -1,0 +1,13 @@
+{
+  "$schema": "item@2",
+  "id": "srd51.item.tent_two_person",
+  "name": "Tent, two-person",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "category": "gear",
+  "cost_cp": 200,
+  "weight_oz": 320,
+  "description": "A simple and portable canvas shelter, a tent sleeps two."
+}
