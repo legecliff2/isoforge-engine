@@ -1,0 +1,12 @@
+{
+  "$schema": "item@2",
+  "id": "srd51.item.diplomats_pack",
+  "name": "Diplomat's Pack",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "category": "gear",
+  "cost_cp": 3900,
+  "description": "Includes a chest, 2 cases for maps and scrolls, a set of fine clothes, a bottle of ink, an ink pen, a lamp, 2 flasks of oil, 5 sheets of paper, a vial of perfume, sealing wax, and soap."
+}

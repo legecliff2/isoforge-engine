@@ -233,6 +233,97 @@ TOOL_SENTENCE = {
     'other_tools': "your proficiency bonus to any ability check",
 }
 
+# Phase 0.6 mundane gear backfill (docs/SRD_EQUIPMENT_DEFERRED.md): SRD 5.1 Adventuring Gear table rows, Tools-table kits and Equipment Packs
+# that the earlier sections above do not cover, item@2 'gear' with passive data only. Values are the printed SRD 5.1 cost and weight
+# (not the 5e-database mirror: it prices Caltrops at 5 cp and lists one iron spike), converted below: gp x100 / sp x10 / cp x1 for cost_cp,
+# lb x16 for weight_oz; a printed weight of '—' (and every Equipment Pack) has no weight_oz key.
+# (local_id, printed name, printed cost, printed weight, first SRD description sentence the description must contain | None).
+GEAR_BACKFILL = [
+    ("abacus", "Abacus", "2 gp", "2 lb.", None),
+    ("acid_vial", "Acid (vial)", "25 gp", "1 lb.", "As an action, you can splash the contents of this vial onto a creature within 5 feet of you or throw the vial up to 20 feet, shattering it on impact."),
+    ("alchemists_fire_flask", "Alchemist's fire (flask)", "50 gp", "1 lb.", "This sticky, adhesive fluid ignites when exposed to air."),
+    ("antitoxin_vial", "Antitoxin (vial)", "50 gp", "—", "A creature that drinks this vial of liquid gains advantage on saving throws against poison for 1 hour."),
+    ("ball_bearings_bag_of_1000", "Ball bearings (bag of 1,000)", "1 gp", "2 lb.", "As an action, you can spill these tiny metal balls from their pouch to cover a level, square area that is 10 feet on a side."),
+    ("barrel", "Barrel", "2 gp", "70 lb.", None),
+    ("basket", "Basket", "4 sp", "2 lb.", None),
+    ("bell", "Bell", "1 gp", "—", None),
+    ("blanket", "Blanket", "5 sp", "3 lb.", None),
+    ("block_and_tackle", "Block and tackle", "1 gp", "5 lb.", "A set of pulleys with a cable threaded through them and a hook to attach to objects, a block and tackle allows you to hoist up to four times the weight you can normally lift."),
+    ("book", "Book", "25 gp", "5 lb.", "A book might contain poetry, historical accounts, information pertaining to a particular field of lore, diagrams and notes on gnomish contraptions, or just about anything else that can be represented using text or pictures."),
+    ("bottle_glass", "Bottle, glass", "2 gp", "2 lb.", None),
+    ("bucket", "Bucket", "5 cp", "2 lb.", None),
+    ("caltrops_bag_of_20", "Caltrops (bag of 20)", "1 gp", "2 lb.", "As an action, you can spread a bag of caltrops to cover a square area that is 5 feet on a side."),
+    ("case_map_or_scroll", "Case, map or scroll", "1 gp", "1 lb.", "This cylindrical leather case can hold up to ten rolled-up sheets of paper or five rolled-up sheets of parchment."),
+    ("chalk_1_piece", "Chalk (1 piece)", "1 cp", "—", None),
+    ("chest", "Chest", "5 gp", "25 lb.", None),
+    ("climbers_kit", "Climber's kit", "25 gp", "12 lb.", "A climber's kit includes special pitons, boot tips, gloves, and a harness."),
+    ("clothes_common", "Clothes, common", "5 sp", "3 lb.", None),
+    ("clothes_costume", "Clothes, costume", "5 gp", "4 lb.", None),
+    ("clothes_fine", "Clothes, fine", "15 gp", "6 lb.", None),
+    ("clothes_travelers", "Clothes, traveler's", "2 gp", "4 lb.", None),
+    ("fishing_tackle", "Fishing tackle", "1 gp", "4 lb.", "This kit includes a wooden rod, silken line, corkwood bobbers, steel hooks, lead sinkers, velvet lures, and narrow netting."),
+    ("flask_or_tankard", "Flask or tankard", "2 cp", "1 lb.", None),
+    ("hammer_sledge", "Hammer, sledge", "2 gp", "10 lb.", None),
+    ("holy_water_flask", "Holy water (flask)", "25 gp", "1 lb.", "As an action, you can splash the contents of this flask onto a creature within 5 feet of you or throw it up to 20 feet, shattering it on impact."),
+    ("hourglass", "Hourglass", "25 gp", "1 lb.", None),
+    ("hunting_trap", "Hunting trap", "5 gp", "25 lb.", "When you use your action to set it, this trap forms a saw-toothed steel ring that snaps shut when a creature steps on a pressure plate in the center."),
+    ("ink_1_ounce_bottle", "Ink (1 ounce bottle)", "10 gp", "—", None),
+    ("ink_pen", "Ink pen", "2 cp", "—", None),
+    ("jug_or_pitcher", "Jug or pitcher", "2 cp", "4 lb.", None),
+    ("ladder_10_foot", "Ladder (10-foot)", "1 sp", "25 lb.", None),
+    ("lock", "Lock", "10 gp", "1 lb.", "A key is provided with the lock."),
+    ("magnifying_glass", "Magnifying glass", "100 gp", "—", "This lens allows a closer look at small objects."),
+    ("mess_kit", "Mess kit", "2 sp", "1 lb.", "This tin box contains a cup and simple cutlery."),
+    ("paper_one_sheet", "Paper (one sheet)", "2 sp", "—", None),
+    ("parchment_one_sheet", "Parchment (one sheet)", "1 sp", "—", None),
+    ("perfume_vial", "Perfume (vial)", "5 gp", "—", None),
+    ("pick_miners", "Pick, miner's", "2 gp", "10 lb.", None),
+    ("poison_basic_vial", "Poison, basic (vial)", "100 gp", "—", "You can use the poison in this vial to coat one slashing or piercing weapon or up to three pieces of ammunition."),
+    ("pot_iron", "Pot, iron", "2 gp", "10 lb.", None),
+    ("ram_portable", "Ram, portable", "4 gp", "35 lb.", "You can use a portable ram to break down doors."),
+    ("robes", "Robes", "1 gp", "4 lb.", None),
+    ("sack", "Sack", "1 cp", "1/2 lb.", None),
+    ("scale_merchants", "Scale, merchant's", "5 gp", "3 lb.", "A scale includes a small balance, pans, and a suitable assortment of weights up to 2 pounds."),
+    ("sealing_wax", "Sealing wax", "5 sp", "—", None),
+    ("shovel", "Shovel", "2 gp", "5 lb.", None),
+    ("signal_whistle", "Signal whistle", "5 cp", "—", None),
+    ("signet_ring", "Signet ring", "5 gp", "—", None),
+    ("soap", "Soap", "2 cp", "—", None),
+    ("spikes_iron_10", "Spikes, iron (10)", "1 gp", "5 lb.", None),
+    ("spyglass", "Spyglass", "1,000 gp", "1 lb.", "Objects viewed through a spyglass are magnified to twice their size."),
+    ("tent_two_person", "Tent, two-person", "2 gp", "20 lb.", "A simple and portable canvas shelter, a tent sleeps two."),
+    ("vial", "Vial", "1 gp", "—", None),
+    ("whetstone", "Whetstone", "1 cp", "1 lb.", None),
+    ("disguise_kit", "Disguise kit", "25 gp", "3 lb.", "This pouch of cosmetics, hair dye, and small props lets you create disguises that change your physical appearance."),
+    ("forgery_kit", "Forgery kit", "15 gp", "5 lb.", "This small box contains a variety of papers and parchments, pens and inks, seals and sealing wax, gold and silver leaf, and other supplies necessary to create convincing forgeries of physical documents."),
+    ("herbalism_kit", "Herbalism kit", "5 gp", "3 lb.", "This kit contains a variety of instruments such as clippers, mortar and pestle, and pouches and vials used by herbalists to create remedies and potions."),
+    ("poisoners_kit", "Poisoner's kit", "50 gp", "2 lb.", "A poisoner's kit includes the vials, chemicals, and other equipment necessary for the creation of poisons."),
+    ("burglars_pack", "Burglar's Pack", "16 gp", "—", "Includes a backpack, a bag of 1,000 ball bearings, 10 feet of string, a bell, 5 candles, a crowbar, a hammer, 10 pitons, a hooded lantern, 2 flasks of oil, 5 days rations, a tinderbox, and a waterskin."),
+    ("diplomats_pack", "Diplomat's Pack", "39 gp", "—", "Includes a chest, 2 cases for maps and scrolls, a set of fine clothes, a bottle of ink, an ink pen, a lamp, 2 flasks of oil, 5 sheets of paper, a vial of perfume, sealing wax, and soap."),
+    ("dungeoneers_pack", "Dungeoneer's Pack", "12 gp", "—", "Includes a backpack, a crowbar, a hammer, 10 pitons, 10 torches, a tinderbox, 10 days of rations, and a waterskin."),
+    ("entertainers_pack", "Entertainer's Pack", "40 gp", "—", "Includes a backpack, a bedroll, 2 costumes, 5 candles, 5 days of rations, a waterskin, and a disguise kit."),
+    ("explorers_pack", "Explorer's Pack", "10 gp", "—", "Includes a backpack, a bedroll, a mess kit, a tinderbox, 10 torches, 10 days of rations, and a waterskin."),
+    ("priests_pack", "Priest's Pack", "19 gp", "—", "Includes a backpack, a blanket, 10 candles, a tinderbox, an alms box, 2 blocks of incense, a censer, vestments, 2 days of rations, and a waterskin."),
+    ("scholars_pack", "Scholar's Pack", "40 gp", "—", "Includes a backpack, a book of lore, a bottle of ink, an ink pen, 10 sheets of parchment, a little bag of sand, and a small knife."),
+]
+COST_CP = {'cp': 1, 'sp': 10, 'gp': 100}
+BACKFILL_KEYS = {"$schema", "id", "name", "source", "category", "cost_cp", "weight_oz", "description"}
+
+
+def printed_cost_cp(text):
+    amount, unit = text.split()
+    return int(amount.replace(",", "")) * COST_CP[unit]
+
+
+def printed_weight_oz(text):
+    if text == "—":
+        return None
+    whole, _, frac = text.replace(" lb.", "").replace("1/2", "0.5").partition(" ")
+    pounds = float(whole) + (float(frac) if frac else 0)
+    assert pounds * 16 == int(pounds * 16), text
+    return int(pounds * 16)
+
+
 
 def load(lid):
     return json.loads((ITEMS / f"{lid}.json").read_text(encoding="utf-8"))
@@ -260,10 +351,12 @@ class Srd51Equipment(unittest.TestCase):
         self.assertEqual(len(UTILITY_GEAR), 15)
         self.assertEqual(len(FOCI), 14)
         self.assertEqual(len(TOOLS), 31)
+        self.assertEqual(len(GEAR_BACKFILL), 66)
+        self.assertEqual(len({g[0] for g in GEAR_BACKFILL}), 66)
         self.assertEqual(files, sorted([w[0] for w in WEAPONS] + [a[0] for a in ARMOR] + [v[0] for v in VALUABLES]
                                        + [a[0] for a in AMMUNITION] + [g[0] for g in LIGHT_GEAR] + [c[0] for c in CONTAINERS]
                                        + [g[0] for g in UTILITY_GEAR] + [f[0] for f in FOCI]
-                                       + [t[0] for t in TOOLS]),
+                                       + [t[0] for t in TOOLS] + [g[0] for g in GEAR_BACKFILL]),
                          "no extra or missing item files")
 
     def test_manifest_lists_every_item(self):
@@ -455,6 +548,30 @@ class Srd51Equipment(unittest.TestCase):
         self.assertEqual(by["dagger"][2:4], (5, (20, 60)))
         self.assertEqual((by["dart"][7], by["dart"][8]), (5, 4))   # 5 cp, 1/4 lb = 4 oz
         self.assertEqual(by["sling"][8], 0)
+
+    def test_gear_backfill(self):
+        for lid, name, cost, weight, sentence in GEAR_BACKFILL:
+            with self.subTest(lid):
+                d = load(lid)
+                self.assertEqual((d["$schema"], d["id"], d["name"], d["category"]), ("item@2", f"srd51.item.{lid}", name, "gear"))
+                self.assertEqual(d["source"], {"ref": "SRD 5.1", "license": "CC-BY-4.0"})
+                self.assertEqual(d["cost_cp"], printed_cost_cp(cost))
+                self.assertEqual(d.get("weight_oz"), printed_weight_oz(weight))
+                if sentence is None:
+                    self.assertNotIn("description", d)
+                else:
+                    self.assertIn(sentence, d["description"])
+                self.assertLessEqual(set(d), BACKFILL_KEYS)   # data-only: no tool_kind, focus, light, container, art or other mechanic key
+
+    def test_gear_backfill_spot_values(self):
+        by = {g[0]: g for g in GEAR_BACKFILL}
+        self.assertEqual(printed_cost_cp(by["caltrops_bag_of_20"][2]), 100)   # print, not the mirror's 5 cp
+        self.assertEqual((printed_cost_cp(by["spikes_iron_10"][2]), printed_weight_oz(by["spikes_iron_10"][3])), (100, 80))
+        self.assertEqual(printed_weight_oz(by["sack"][3]), 8)   # 1/2 lb
+        self.assertEqual(printed_cost_cp(by["spyglass"][2]), 100000)
+        self.assertNotIn("potion_of_healing", by)   # a magic item: out of scope
+        self.assertTrue(all("weight_oz" not in load(g[0]) for g in GEAR_BACKFILL if g[3] == "—"))
+        self.assertTrue(all(g[3] == "—" for g in GEAR_BACKFILL if g[0].endswith("_pack")))
 
     def test_frozen_fl1_has_no_items(self):
         self.assertEqual(list((ROOT / "tests/compat").glob("fl*/**/items")), [])
