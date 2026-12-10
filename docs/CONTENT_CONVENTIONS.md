@@ -1151,10 +1151,10 @@ Product calls, not a second contain model:
 * The printed "grappled (escape DC 14)" is the Strength escape check on the contain. A sourced Grappled condition is not added. Two escapes would be a second action the stat block does not print. Drag-by-grapple is not this sentence.
 * Turn-start damage is automatic, the gelatinous cube's contain damage. The printed "DC 14 Constitution saving throw or take 13 (2d8 + 4)" is not rolled. The dice are the printed `2d8+4`.
 * "Unable to breathe" is the existing suffocation gap (coverage row 11). Not modelled.
-* "If the mound moves, the engulfed target moves with it" is the existing contain carry. `container_of` is set. Sim movement of engulfed creatures stays pending. Swallow carry is §62.
+* "If the mound moves, the engulfed target moves with it" is the existing contain carry. `container_of` is set. Sim carries the engulfed creature with the mound (§62 T9). Swallow carry is the same section.
 * Lightning Absorption is §43. It is not this key.
 
-`srd51.monster.shambling_mound` authors this option on Multiattack (`slams`: slam ×2) and Lightning Absorption (§43). Slam is natural 2d8 Str (+7 / 2d8 + 4 bludgeoning, reach 5). The printed Constitution save is not rolled. There is no sourced Grappled condition. Unable to breathe, and the engulfed creature moving with the mound, stay the contain gaps. Counts are 204 authored and 6 deferred.
+`srd51.monster.shambling_mound` authors this option on Multiattack (`slams`: slam ×2) and Lightning Absorption (§43). Slam is natural 2d8 Str (+7 / 2d8 + 4 bludgeoning, reach 5). The printed Constitution save is not rolled. There is no sourced Grappled condition. Unable to breathe stays the contain gap. The engulfed creature moving with the mound is §62 T9. Counts are 204 authored and 6 deferred.
 
 ## 38. Deadly Leap (monster@5 action `deadly_leap`)
 
@@ -2263,9 +2263,13 @@ On its own turn a Move whose `move_ft` is not `exit_ft` is refused: `inside a co
 
 **Legendary shape (T11).** No new legendary key. `use.attack` names the attack id, including a `variant_of` row, and `cost` is the option's cost. C-D D7 applies the gate, `target_max_size` and `attack_locked` to that attack.
 
-**Carry (T9).** While `container_of` is a `contain == 2` effect, sim gives the creature no tile of its own: it does not occupy or block, and `distance_tiles`, reach, `within_ft` and area templates use the container's footprint and altitude. The stored anchor and `alt_ft` follow the container, including the corpse state. Engulf (`contain == 1`) is not carried.
+**Carry (T9).** While `container_of` is a `contain == 1` or `contain == 2` effect, sim gives the creature no tile of its own: it does not occupy or block, and `distance_tiles`, reach, `within_ft` and area templates use the container's footprint and altitude. The stored anchor and `alt_ft` follow the container. For swallow, that includes the corpse state, because the effect remains. Carry applies to engulf (`contain == 1`) the same way while the effect lasts. Swallow corpse retention and the corpse exit stay `contain == 2`.
 
-**Regurgitation placement (T7, Q-T4).** For each kind-2 exit, in order, sim puts the creature on the unoccupied walkable tile within 10 ft (2 tiles, 3D distance from the container's footprint) nearest that footprint. Ties take the first tile in row scan (y, then x). If none, the nearest walkable tile at any distance. Nothing is logged. Kind 1 is not placed: the creature keeps the anchor carry last stored. Kind 4 is the exit move's logged tile.
+**Engulf escape (T9).** SRD gelatinous cube Engulf: on a successful Strength check the creature "enters a space of its choice within 5 feet of the cube." The engine picks the tile. It uses the nearest free walkable tile within 5 ft (1 tile, 3D distance from the container's footprint). Ties take the first tile in row scan (y, then x). If no free tile is within 5 ft, the escape fails: the effect does not end, and the creature stays engulfed and carried. The shambling mound's Strength escape uses this same placement. Its print has no placement clause, so that choice is an engine convention for the mound.
+
+**Engulf death (T9).** When the container dies, each engulfed creature is a kind-2 exit in effect order. Kind-2 placement gives each its own tile: the corpse does not occupy, so the first creature gets the anchor and later ones take the next free tiles. No prone and no corpse exit.
+
+**Regurgitation placement (T7, Q-T4).** For each kind-2 exit, in order, sim puts the creature on the unoccupied walkable tile within 10 ft (2 tiles, 3D distance from the container's footprint) nearest that footprint. Ties take the first tile in row scan (y, then x). If none, the nearest walkable tile at any distance. Nothing is logged. Kind 1 is not placed: the creature keeps the anchor carry last stored. Kind 4 is the exit move's logged tile. Kind 5 is not this placement; engulf escape is T9 above.
 
 **Corpse exit (T8, Q-T3).** A Step whose `to` is an unoccupied walkable tile in the corpse's footprint or within 5 ft (1 tile, the same 3D distance) is one Move with `move_ft` = `exit_ft`, whatever the tile. The logged `to` is that tile. Any other Step is refused: `inside a corpse: exit with exit_ft of movement`. Rules then spend that budget, end the effect, add Prone unless immune, and push kind 4.
 
