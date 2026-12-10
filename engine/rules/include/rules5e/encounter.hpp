@@ -240,6 +240,8 @@ struct ActionRequest {
     // altitude PR2: a vertical Move (sim Step to the mover's own tile): signed change of alt_ft in feet (multiple of 5;
     // up needs flight or climbable terrain, down below the ground needs water and stops at its depth). 0 = horizontal.
     // Sim log_hash folds it under 0xD7 only when non-zero. move_ft carries its cost (5 ft per 5 ft).
+    // A legendary use.move uses the same field: 0 keeps the walk; non-zero is that vertical change on the
+    // creature's current tile (same resolution, same rejections). Folded only when non-zero, so a walk is unchanged.
     int16_t alt_to = 0;
     // appended (control conditions, 7.2v; log_hash 0xC4 when non-zero): CastSpell of a Command spell (SpellDef::control
     // Command): the CommandWord, 1 Approach, 2 Drop, 3 Flee, 4 Grovel, 5 Halt. Required there; 0 otherwise.

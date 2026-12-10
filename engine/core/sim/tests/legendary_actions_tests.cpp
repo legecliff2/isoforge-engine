@@ -735,3 +735,270 @@ TEST_CASE("lair hook is unwired: pinned digests and log_hash stay put") {
     CHECK(plain_again->hash() == plain_fight->hash());
     CHECK(plain_again->log_hash() == plain_fight->log_hash());
 }
+
+// Phase 1.2a: a legendary move may change altitude. alt_to 0 stays the walk.
+namespace {
+
+Json flying_legend(const char* id, int walk, int fly, bool flyby) {
+    Json m = legendary_beast();
+    m["id"] = id;
+    m["speed"] = fly > 0 ? Json{{"walk", walk}, {"fly", fly}} : Json{{"walk", walk}};
+    m["legendary_actions"] = Json::array({
+        {{"id", "stride"}, {"name", "Stride"}, {"description", "Move up to its speed."},
+         {"use", {{"move", "speed"}}}},
+        {{"id", "half"}, {"name", "Half"}, {"description", "Move up to half its speed."},
+         {"use", {{"move", "half_speed"}}}},
+    });
+    if (flyby)
+        m["traits"].push_back(
+            {{"id", "flyby"}, {"name", "Flyby"}, {"description", "No opportunity attacks when it flies out of reach."}});
+    return m;
+}
+
+Json fly_foe() {
+    Json m = plain_goblin();
+    m["id"] = "test.legendary.flyfoe";
+    return m;
+}
+
+world::Chunk fly_arena(const char* who, Vec2i at, Vec2i foe_at, bool ground, uint8_t elev) {
+    world::Chunk c{};
+    c.coord = {5, 5, 0};
+    c.origin = world::Chunk::Origin::Handcrafted;
+    c.palette = {"", "floor"};
+    c.elevation_is_ground = ground;
+    for (auto& cell : c.layers[0]) cell.tile = 1;
+    c.layers[0][std::size_t(at.y * 32 + at.x)].elevation = elev;
+    c.spawns.push_back({who, at, world::spawn_stable_id(c.coord, 0), R"({"team":"a"})"});
+    c.spawns.push_back({"test.legendary.flyfoe", foe_at, world::spawn_stable_id(c.coord, 1), R"({"team":"b"})"});
+    c.content_hash = world::compute_content_hash(c);
+    return c;
+}
+
+struct FlyFight {
+    ContentLibrary l;
+    world::Chunk ch;
+    ecs::Registry reg;
+    std::optional<Combat> c;
+    CombatantId me = 0;
+    FlyFight(const char* id, int walk, int fly, Vec2i foe_at, bool ground = false, uint8_t elev = 0, bool flyby = false)
+        : ch(fly_arena(id, {4, 4}, foe_at, ground, elev)) {
+        REQUIRE_FALSE(l.add(flying_legend(id, walk, fly, flyby), "monster"));
+        REQUIRE_FALSE(l.add(fly_foe(), "monster"));
+        c = Combat::create(reg, ch, l, 1);
+        REQUIRE(c);
+        me = ch.spawns[0].stable_id;
+    }
+    int alt() const { return rules5e::find(c->state(), me)->alt_ft; }
+    void offer_me() { offer(*c, me); }
+    Command vert(int16_t d, uint32_t option = 1) const {
+        Command m;
+        m.request = {me, ActionKind::LegendaryAction};
+        m.request.feature_id = option;
+        m.request.alt_to = d;
+        m.to = c->pos(me);
+        return m;
+    }
+    void replay_ok() const {
+        ecs::Registry reg2;
+        std::string err;
+        auto again = replay(reg2, ch, l, 1, c->log(), &err);
+        REQUIRE_MESSAGE(again, err);
+        CHECK(again->hash() == c->hash());
+        CHECK(again->log_hash() == c->log_hash());
+        CHECK(event_stream_hash(again->events()) == event_stream_hash(c->events()));
+        CHECK(rules5e::find(again->state(), me)->alt_ft == alt());
+    }
+};
+
+int altitude_events(const Combat& c, CombatantId who) {
+    int n = 0;
+    for (const auto& e : c.events())
+        if (e.kind == SimEvent::Kind::AltitudeChanged && e.actor == who && e.rules.b == kAltMove) ++n;
+    return n;
+}
+
+SubmitResult finish_move(Combat& c, SubmitResult r) {
+    if (r.ok && r.status == StepStatus::NeedsDecision && r.needs) r = c.decide({r.needs->window_seq, false, 0});
+    return r;
+}
+
+}  // namespace
+
+TEST_CASE("legendary fly-up: altitude rises by the requested amount, within speed") {
+    FlyFight f("test.legendary.flyer", 40, 80, {28, 28}, true, 2);
+    CHECK(f.c->abs_height_ft(f.me) == 10);   // elevation 2 * 5, alt_ft 0
+    f.offer_me();
+    const int la = rules5e::find(f.c->state(), f.me)->la_cur;
+    auto up = finish_move(*f.c, f.c->submit(f.vert(20)));
+    REQUIRE_MESSAGE(up.ok, up.error);
+    CHECK(f.alt() == 20);
+    CHECK(f.c->abs_height_ft(f.me) == 30);   // ground 10 + alt 20
+    CHECK(f.c->pos(f.me) == Vec2i{4, 4});
+    CHECK(rules5e::find(f.c->state(), f.me)->la_cur == la - 1);
+    const auto& q = f.c->log().back().step.request;
+    CHECK(q.alt_to == 20);
+    CHECK(q.move_mode == 1);
+    CHECK(q.move_ft == 20);
+    CHECK(q.move_tiles == 0);
+    REQUIRE(f.c->log().back().to);
+    CHECK(*f.c->log().back().to == Vec2i{4, 4});
+    CHECK(altitude_events(*f.c, f.me) == 1);
+    CHECK(f.c->airborne(f.me));
+    f.replay_ok();
+}
+
+TEST_CASE("legendary fly-down: altitude falls, including to the ground") {
+    FlyFight f("test.legendary.flyer", 40, 80, {28, 28});
+    f.offer_me();
+    REQUIRE(finish_move(*f.c, f.c->submit(f.vert(20))).ok);
+    CHECK(f.alt() == 20);
+    REQUIRE(finish_move(*f.c, f.c->submit(f.vert(-10))).ok);
+    CHECK(f.alt() == 10);
+    CHECK(f.c->abs_height_ft(f.me) == 10);
+    REQUIRE(finish_move(*f.c, f.c->submit(f.vert(-10))).ok);
+    CHECK(f.alt() == 0);
+    CHECK(f.c->abs_height_ft(f.me) == 0);
+    CHECK_FALSE(f.c->airborne(f.me));
+    CHECK(altitude_events(*f.c, f.me) == 3);
+    CHECK(f.c->pos(f.me) == Vec2i{4, 4});
+    f.replay_ok();
+}
+
+TEST_CASE("legendary fly altitude limits match a Step fly") {
+    FlyFight hi("test.legendary.flyer", 40, 60, {28, 28});
+    for (int i = 0; i < 6 && rules5e::current_actor(hi.c->state()) != hi.me; ++i)
+        REQUIRE(hi.c->submit(end_turn(*hi.c)).ok);
+    REQUIRE(rules5e::current_actor(hi.c->state()) == hi.me);
+    Command step;
+    step.kind = CommandKind::Step;
+    step.to = hi.c->pos(hi.me);
+    step.request.alt_to = 90;   // more than fly 60: the Step rejection
+    auto stepped = hi.c->submit(step);
+    CHECK(stepped.error == "not enough movement");
+    CHECK(hi.alt() == 0);
+    hi.offer_me();
+    auto over = hi.c->submit(hi.vert(90));
+    CHECK(over.error == "not enough movement");   // same cap as the Step, against fly speed
+    CHECK(hi.alt() == 0);
+    CHECK(rules5e::find(hi.c->state(), hi.me)->la_cur == 3);
+    REQUIRE_FALSE(hi.c->log().empty());
+    CHECK(hi.c->log().back().step.request.kind != ActionKind::LegendaryAction);
+
+    auto half = hi.c->submit(hi.vert(25, 2));   // half of walk 40 is 20; 25 fits fly 60
+    CHECK(half.error == "legendary move exceeds speed");
+    CHECK(hi.alt() == 0);
+    REQUIRE(finish_move(*hi.c, hi.c->submit(hi.vert(20, 2))).ok);
+    CHECK(hi.alt() == 20);
+    CHECK(hi.c->log().back().step.request.move_ft == 20);
+
+    FlyFight slow("test.legendary.slowfly", 40, 15, {28, 28});
+    slow.offer_me();
+    auto over_fly = slow.c->submit(slow.vert(20));   // legendary allowance is 40; fly speed is 15
+    CHECK(over_fly.error == "not enough movement");
+    CHECK(slow.alt() == 0);
+    REQUIRE(finish_move(*slow.c, slow.c->submit(slow.vert(15))).ok);
+    CHECK(slow.alt() == 15);
+
+    FlyFight walker("test.legendary.walker", 30, 0, {28, 28});
+    walker.offer_me();
+    auto no_fly = walker.c->submit(walker.vert(5));
+    CHECK(no_fly.error == "alt_to: needs flight or climbable terrain");
+    CHECK(walker.alt() == 0);
+    CHECK(rules5e::find(walker.c->state(), walker.me)->la_cur == 3);
+    // The walk itself is still legal.
+    Command stride = walker.vert(0);
+    stride.request.alt_to = 0;
+    stride.to = {4, 5};
+    auto walked = walker.c->submit(stride);
+    REQUIRE_MESSAGE(walked.ok, walked.error);
+    CHECK(walker.c->pos(walker.me) == Vec2i{4, 5});
+    CHECK(walker.alt() == 0);
+    CHECK(walker.c->log().back().step.request.alt_to == 0);
+    CHECK(walker.c->log().back().step.request.move_mode == 0);
+    CHECK(altitude_events(*walker.c, walker.me) == 0);
+
+    FlyFight down("test.legendary.flyer", 40, 80, {28, 28});
+    down.offer_me();
+    auto below = down.c->submit(down.vert(-5));
+    CHECK(below.error == "alt_to: cannot go below the ground");
+    CHECK(down.alt() == 0);
+    auto bad_step = down.c->submit(down.vert(3));
+    CHECK(bad_step.error == "alt_to: multiple of 5 ft");
+    Command elsewhere = down.vert(5);
+    elsewhere.to = {5, 4};
+    CHECK(down.c->submit(elsewhere).error == "alt_to: a vertical move is a Step to the mover's own tile");
+    CHECK(down.alt() == 0);
+    CHECK(rules5e::find(down.c->state(), down.me)->la_cur == 3);
+
+    for (auto& k : CombatTestAccess::state(*down.c).combatants)
+        if (k.id == down.me) k.conditions |= rules5e::bit(rules5e::Condition::Prone);
+    CHECK(down.c->submit(down.vert(5)).error == "cannot fly while prone");
+    CHECK(down.alt() == 0);
+}
+
+TEST_CASE("legendary walk-only path emits no altitude change and keeps the walk hash shape") {
+    auto l = lib_with();
+    auto ch = arena({{"srd51.character.fighter_1", {7, 4}}, {"test.legendary.beast", {8, 4}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 11);
+    REQUIRE(c);
+    const auto beast = ch.spawns[1].stable_id;
+    const uint64_t hash_before = c->hash();
+    const uint64_t log_before = c->log_hash();
+    offer(*c, beast);
+    const auto stream_at_offer = event_stream_hash(c->events());
+    auto moved = c->submit(stride_to(beast, {8, 5}));
+    REQUIRE_MESSAGE(moved.ok, moved.error);
+    CHECK(c->pos(beast) == Vec2i{8, 5});
+    CHECK(rules5e::find(c->state(), beast)->alt_ft == 0);
+    CHECK(c->log().back().step.request.alt_to == 0);
+    CHECK(c->log().back().step.request.move_mode == 0);
+    CHECK(altitude_events(*c, beast) == 0);
+    CHECK(event_stream_version(c->events()) == 13);
+    for (const auto& e : c->events()) CHECK(e.kind != SimEvent::Kind::AltitudeChanged);
+    // The offer itself did not depend on altitude. The walk then changes the pool (0xE8), not 0xD6/0xD7.
+    CHECK(c->hash() != hash_before);
+    CHECK(c->log_hash() != log_before);
+    CHECK(event_stream_hash(c->events()) != stream_at_offer);
+    expect_replay(ch, l, 11, *c);
+
+    // A second run produces the same stream. A walk does not draw altitude RNG.
+    ecs::Registry reg2;
+    auto again = Combat::create(reg2, ch, l, 11);
+    REQUIRE(again);
+    offer(*again, beast);
+    REQUIRE(again->submit(stride_to(beast, {8, 5})).ok);
+    CHECK(again->hash() == c->hash());
+    CHECK(again->log_hash() == c->log_hash());
+    CHECK(event_stream_hash(again->events()) == event_stream_hash(c->events()));
+}
+
+TEST_CASE("legendary fly leave provokes; Flyby skips it, as a Step fly does") {
+    FlyFight plain("test.legendary.flyer", 40, 80, {5, 4});
+    plain.offer_me();
+    auto rise = plain.c->submit(plain.vert(10));
+    REQUIRE_MESSAGE(rise.ok, rise.error);
+    REQUIRE(rise.status == StepStatus::NeedsDecision);
+    REQUIRE(rise.needs);
+    CHECK(rise.needs->trigger == ReactionTrigger::LeavingReach);
+    CHECK(plain.alt() == 0);   // paused before the altitude is applied
+    auto took = plain.c->decide({rise.needs->window_seq, false, 0});
+    REQUIRE_MESSAGE(took.ok, took.error);
+    CHECK(plain.alt() == 10);
+    CHECK(plain.c->log().back().step.request.leaves_reach);
+    CHECK(plain.c->log().back().step.request.move_mode == 1);
+    plain.replay_ok();
+
+    FlyFight owl("test.legendary.owlish", 40, 80, {5, 4}, false, 0, true);
+    CHECK(rules5e::find(owl.c->state(), owl.me)->flyby);
+    owl.offer_me();
+    auto skipped = owl.c->submit(owl.vert(10));
+    REQUIRE_MESSAGE(skipped.ok, skipped.error);
+    CHECK(skipped.status == StepStatus::Done);
+    CHECK_FALSE(skipped.needs);
+    CHECK(owl.alt() == 10);
+    CHECK(owl.c->log().back().step.request.leaves_reach);
+    CHECK(rules5e::find(owl.c->state(), owl.ch.spawns[1].stable_id)->reaction_used == false);
+    owl.replay_ok();
+}
