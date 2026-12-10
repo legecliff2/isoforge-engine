@@ -156,6 +156,10 @@ ContentLibrary lib_with_prey(bool shover = false) {
     if (shover) REQUIRE_FALSE(lib.add(shover_doc(), "monster"));
     return lib;
 }
+bool on_footprint(const Combat& c, CombatantId box, Vec2i p) {
+    for (Vec2i t : c.footprint_tiles(box)) if (t.x == p.x && t.y == p.y) return true;
+    return false;
+}
 }  // namespace
 
 TEST_CASE("E-C1: a moved gelatinous cube carries the engulfed creature, which has no tile") {
@@ -346,7 +350,7 @@ TEST_CASE("E-C4: the cube's death frees the engulfed creature in place, with no 
         CHECK(c->pos(prey) == held_at);
         CHECK(c->occupant_at(held_at, 0) == prey);
         REQUIRE(c->state().contain_exits.size() == 1);
-        CHECK(c->state().contain_exits[0] == rules5e::ContainExit{cube, prey, 1});
+        CHECK(c->state().contain_exits[0] == rules5e::ContainExit{cube, prey, 2});
         to_actor(*c, prey);
         Command step;
         step.kind = CommandKind::Step;
@@ -358,6 +362,87 @@ TEST_CASE("E-C4: the cube's death frees the engulfed creature in place, with no 
         CHECK(rules5e::container_of(c->state(), prey) == 0);
         for (const auto& ex : c->state().contain_exits) CHECK(ex.kind != 4);
         CHECK(c->log().back().step.request.move_ft != 0);
+        freed = true;
+    }
+    if (err.empty()) err = "never engulfed";
+    REQUIRE_MESSAGE(freed, err);
+}
+
+TEST_CASE("E-C5: a successful Strength escape places the creature outside the cube, within 5 feet") {
+    auto lib = lib_with_prey();
+    bool escaped = false;
+    std::string err;
+    for (uint64_t seed = 1; seed < 24 && !escaped; ++seed) {
+        auto ch = flat_chunk({{kCube, {8, 8}}, {kPrey, {10, 8}}, {"srd51.monster.goblin", {12, 9}}});
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, lib, seed);
+        REQUIRE(c);
+        wake(*c);
+        const CombatantId cube = ch.spawns[0].stable_id, prey = ch.spawns[1].stable_id;
+        if (!engulf_soon(*c, cube, prey, err)) continue;
+        CHECK(c->pos(prey) == c->pos(cube));
+        for (auto& k : CombatTestAccess::state(*c).combatants)
+            if (k.id == prey) k.abilities.score[0] = 30;   // Str. A natural 1 can still miss DC 12.
+        bool free = false;
+        for (int round = 0; round < 6 && !free; ++round) {
+            to_actor(*c, prey);
+            Command esc;
+            esc.request = {prey, ActionKind::Attack};
+            esc.request.special = 4;
+            auto res = settled(*c, c->submit(esc));
+            if (!res.ok) { err = res.error; break; }
+            free = !engulfed_by(*c, prey, cube);
+            if (!free) end_turn(*c);
+        }
+        if (!free) continue;
+        escaped = true;
+        const Vec2i at = c->pos(prey);
+        CHECK_FALSE(on_footprint(*c, cube, at));
+        CHECK(c->distance_tiles(cube, prey) == 1);
+        CHECK(c->occupant_at(at, 0) == prey);
+        CHECK_FALSE(rules5e::find(c->state(), prey)->has(Condition::Restrained));
+        CHECK_FALSE(rules5e::find(c->state(), prey)->has(Condition::Prone));
+        CHECK_FALSE(rules5e::find(c->state(), prey)->has(Condition::Blinded));
+        REQUIRE(c->state().contain_exits.size() == 1);
+        CHECK(c->state().contain_exits[0] == rules5e::ContainExit{cube, prey, 2});
+    }
+    if (err.empty()) err = "never escaped";
+    REQUIRE_MESSAGE(escaped, err);
+}
+
+TEST_CASE("E-C4: two engulfed creatures freed by the cube's death take distinct tiles") {
+    auto lib = lib_with_prey();
+    bool freed = false;
+    std::string err;
+    for (uint64_t seed = 1; seed < 40 && !freed; ++seed) {
+        // The extra hostile keeps the fight going after the cube dies.
+        auto ch = flat_chunk({{kCube, {8, 8}}, {"srd51.monster.goblin", {2, 2}}, {kPrey, {10, 8}}, {kPrey, {8, 10}}}, 2);
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, lib, seed);
+        REQUIRE(c);
+        wake(*c);
+        const CombatantId cube = ch.spawns[0].stable_id, a = ch.spawns[2].stable_id, b = ch.spawns[3].stable_id;
+        if (!engulf_soon(*c, cube, a, err)) continue;
+        end_turn(*c);
+        if (!engulf_soon(*c, cube, b, err)) continue;
+        const Vec2i held_at = c->pos(cube);
+        CHECK(c->pos(a) == held_at);
+        CHECK(c->pos(b) == held_at);
+        for (auto& k : CombatTestAccess::state(*c).combatants)
+            if (k.id == cube) { k.hp = 0; k.dead = true; }
+        end_turn(*c);
+        REQUIRE(rules5e::find(c->state(), cube)->dead);
+        CHECK_FALSE(engulfed_by(*c, a, cube));
+        CHECK_FALSE(engulfed_by(*c, b, cube));
+        CHECK(c->pos(a) != c->pos(b));
+        CHECK(c->occupant_at(c->pos(a), 0) == a);
+        CHECK(c->occupant_at(c->pos(b), 0) == b);
+        CHECK_FALSE(rules5e::find(c->state(), a)->has(Condition::Prone));
+        CHECK_FALSE(rules5e::find(c->state(), b)->has(Condition::Prone));
+        REQUIRE(c->state().contain_exits.size() == 2);
+        CHECK(c->state().contain_exits[0] == rules5e::ContainExit{cube, a, 2});
+        CHECK(c->state().contain_exits[1] == rules5e::ContainExit{cube, b, 2});
+        for (const auto& ex : c->state().contain_exits) CHECK(ex.kind != 4);
         freed = true;
     }
     if (err.empty()) err = "never engulfed";

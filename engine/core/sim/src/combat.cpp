@@ -616,7 +616,7 @@ bool Combat::forbids_stop(CombatantId id, Vec2i anchor, int n) const {
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == id || !c || c->dead || s.archetype->swarm) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: inside, so it does not forbid a stop
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: inside, so it does not forbid a stop
         const Spot sp = spot(s.id);
         if (rect_distance(anchor, n, sp.p, sp.n) != 0) continue;
         if (!spans_overlap(abs_ft, n, abs_height_ft(s.id), sp.n)) continue;
@@ -826,7 +826,7 @@ rules5e::Cover Combat::cover_between(Vec2i origin, int origin_n, int origin_ft, 
         if (const auto* ac = rules5e::find(state_, sl.id); ac && ac->possessing != 0) continue;
         const auto* c = rules5e::find(state_, sl.id);
         if (!c || c->dead) continue;
-        if (swallow_container(sl.id)) continue;   // C-T T9: it does not stand in the way
+        if (swallow_container(sl.id)) continue;   // C-T T9 / E-C1: it does not stand in the way
         const Spot s = spot(sl.id);
         const int lo = abs_height_ft(sl.id), hi = lo + body_height_ft(s.n);
         for (int y = 0; y < s.n; ++y)
@@ -1052,7 +1052,7 @@ std::vector<Vec2i> Combat::occupied_except(CombatantId id) const {
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == id || !c || c->dead || c->possessing != 0) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: no tile of its own
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: no tile of its own
         // EC swarm (SRD Swarm): a swarm can occupy another creature's space and vice versa, so a swarm mover sees no other
         // creature's tiles and a swarm's tiles block no one. Without swarms this is the old list.
         if (s.archetype->swarm || mover_swarm) continue;
@@ -3468,7 +3468,7 @@ std::vector<Vec2i> Combat::occupied_except(CombatantId id, int abs_ft) const {
     for (const auto& s : slots_) {
         const auto* c = rules5e::find(state_, s.id);
         if (s.id == id || !c || c->dead || c->possessing != 0 || s.archetype->swarm || mover_swarm) continue;
-        if (swallow_container(s.id)) continue;   // C-T T9: no tile of its own
+        if (swallow_container(s.id)) continue;   // C-T T9 / E-C1: no tile of its own
         if (!spans_overlap(abs_ft, n, abs_height_ft(s.id), footprint_size(s.id))) continue;
         for (Vec2i t : footprint_tiles(s.id)) out.push_back(t);
     }
