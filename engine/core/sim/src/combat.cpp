@@ -743,9 +743,65 @@ void Combat::sync_swallowed() {
         set_altitude(e.target, box ? box->alt_ft : 0, kAltMove);
     }
 }
+void Combat::place_engulf_escape() {
+    // Kind 5 only. The Strength check already succeeded and the contain == 1 effect is still in force.
+    // Nearest free walkable tile within 1 tile (5 ft, the same 3D distance as kind 2) of the container's
+    // footprint. Ties keep the first tile in row scan (y, then x). No tile: leave the effect, so the
+    // creature stays engulfed and carried. The chosen tile is this search; nothing else in the step
+    // moves occupants before it runs.
+    if (state_.contain_exits.empty()) return;
+    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+    grid_.world_bounds(x0, y0, x1, y1);
+    for (const auto& ex : state_.contain_exits) {
+        if (ex.kind != 5) continue;
+        Slot* sl = nullptr;
+        for (auto& s : slots_) if (s.id == ex.creature) sl = &s;
+        if (!sl || sl->gone || !reg_->alive(sl->entity) || !slot(ex.container)) continue;
+        const Spot anchor = spot(ex.container);
+        const int box_h = abs_height_ft(ex.container);
+        const int fp = std::max(1, footprint_size(ex.creature));
+        const auto* who = rules5e::find(state_, ex.creature);
+        const int alt = who ? int(who->alt_ft) : 0;
+        const auto occ = occupied_except(ex.creature);
+        auto free_at = [&](Vec2i p) {
+            if (!grid_.footprint_walkable(p, fp)) return false;
+            for (int dy = 0; dy < fp; ++dy)
+                for (int dx = 0; dx < fp; ++dx)
+                    if (std::find(occ.begin(), occ.end(), Vec2i{p.x + dx, p.y + dy}) != occ.end()) return false;
+            return true;
+        };
+        auto dist_at = [&](Vec2i p) {
+            const int h = grid_.footprint_ground_ft(p, fp) + alt;
+            return rect_distance(p, fp, h, anchor.p, anchor.n, box_h);
+        };
+        std::optional<Vec2i> best;
+        int best_d = 0;
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                const Vec2i p{x, y};
+                const int d = dist_at(p);
+                if (d > 1) continue;
+                if (!free_at(p)) continue;
+                if (!best || d < best_d) { best = p; best_d = d; }
+            }
+        if (!best) continue;
+        std::vector<rules5e::Event> ended;
+        if (!rules5e::end_engulf_escape(state_, ex.container, ex.creature, ended)) continue;
+        for (const auto& ev : ended) push_rules_event(ev, nullptr);
+        if (pos(ex.creature).x == best->x && pos(ex.creature).y == best->y) continue;
+        if (TilePos* tp = reg_->get<TilePos>(sl->entity)) { tp->x = best->x; tp->y = best->y; }
+        else reg_->emplace(sl->entity, TilePos{best->x, best->y});
+        SimEvent se;
+        se.kind = SimEvent::Kind::TileMoved;
+        se.actor = ex.creature;
+        se.tile = *best;
+        events_.push_back(se);
+    }
+}
 void Combat::place_regurgitated() {
     // C-T T7 / Q-T4. Kind 2 only, in contain_exits order. Nothing is logged: the tile is a pure
     // function of the board. Kind 1 stays where carry left it. Kind 4 is the logged exit tile.
+    // Kind 5 is place_engulf_escape (5 ft, or the effect stays).
     if (state_.contain_exits.empty()) return;
     int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
     grid_.world_bounds(x0, y0, x1, y1);
@@ -1837,8 +1893,10 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     // A flyer a forced move kept aloft (absolute height preserved). After the fall events, and after the tile is the
     // destination, so the event's tile matches. fall_check already ran against the pre-move alt_ft.
     for (const auto& a : forced_alt_) set_altitude(a.id, a.alt_ft, kAltForced);
-    // C-T T9 then T7. Carry first, while the effect still exists. Kind 2 is placed after the effect has ended.
+    // C-T T9 then T7. Carry first, while a kind-5 engulf effect still exists. Kind 2 is placed after
+    // that effect has ended (cube death). Kind 5 ends the effect only when a tile within 5 ft exists.
     sync_swallowed();
+    place_engulf_escape();
     place_regurgitated();
     if (split < evs.size()) sync_ecs();
     for (auto& sl : slots_)   // gone summons: the entity goes at the end of the step (never mid-step)

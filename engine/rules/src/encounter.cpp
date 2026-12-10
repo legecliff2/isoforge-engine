@@ -6360,13 +6360,19 @@ StepResult special_action(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget 
                     const uint8_t contain_kind = s.effects[zi].contain;
                     const CombatantId host_id = s.effects[zi].caster;
                     const CombatantId prey_id = s.effects[zi].target;
-                    end_effect(s, zi, out.events);   // EC (flagged): a Web escape_check effect, only that one
-                    // E-C: a contain == 1 effect ending while its container is alive. Kind 2 places the
-                    // escapee on the nearest free tile outside the footprint (SRD: within 5 feet). Swallow
-                    // is not this path, and a dead container is release_contained.
+                    // E-C: a living contain == 1 container. The check succeeded, but the effect stays until
+                    // sim finds a free tile within 1 tile of the footprint (kind 5). No tile: the escape
+                    // fails and the creature stays engulfed. A dead container is release_contained.
+                    // Swallow and a Web (contain 0) still end here.
                     if (contain_kind == 1) {
                         const Combatant* host = find(s, host_id);
-                        if (host && !host->dead) s.contain_exits.push_back({host_id, prey_id, 2});
+                        if (host && !host->dead) {
+                            s.contain_exits.push_back({host_id, prey_id, 5});
+                        } else {
+                            end_effect(s, zi, out.events);
+                        }
+                    } else {
+                        end_effect(s, zi, out.events);   // EC (flagged): a Web escape_check effect, only that one
                     }
                 }
             }
@@ -7687,6 +7693,17 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
 }
 
 } // namespace
+
+bool end_engulf_escape(EncounterState& s, CombatantId container, CombatantId creature, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.effects.size(); ++i) {
+        const ActiveSpellEffect& e = s.effects[i];
+        if (e.contain == 1 && e.caster == container && e.target == creature) {
+            end_effect(s, i, ev);
+            return true;
+        }
+    }
+    return false;
+}
 
 namespace {
 // R-G11 PR 2: one zone cast per form the caster picks at the cast: a sided zone (Wall of Fire) once per side (+1, then -1),

@@ -539,6 +539,8 @@ private:
     void sync_swallowed();
     // C-T T7: kind-2 exits, in order. Kind 1 and kind 4 are not placed here.
     void place_regurgitated();
+    // Kind 5: engulf escape. Within 1 tile of the footprint, or the effect stays.
+    void place_engulf_escape();
     // altitude PR2: the altitude consequences of a committed Move step (Moved handler; replay runs the same code).
     void step_altitude(const rules5e::ActionRequest& q, int from_ground_ft, int from_abs_ft, bool was_airborne);
     std::vector<Fall> falls_;

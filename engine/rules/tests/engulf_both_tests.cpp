@@ -199,10 +199,12 @@ TEST_CASE("Engulf: a Strength check vs 14 escapes; the mound dying frees without
         end_turns_until(s, 2);
         ActionRequest esc{2, ActionKind::Attack}; esc.special = 4;
         REQUIRE(step(s, esc).ok);
-        if (held(s, 2)) continue;
-        CHECK(container_of(s, 2) == 0);
-        CHECK_FALSE(find(s, 2)->has(Condition::Restrained));
-        CHECK_FALSE(find(s, 2)->has(Condition::Blinded));
+        if (s.contain_exits.size() != 1 || s.contain_exits[0].kind != 5) continue;
+        // The check succeeded. Rules leave the effect; sim ends it when a tile within 5 ft exists.
+        CHECK(held(s, 2));
+        CHECK(container_of(s, 2) == 1);
+        CHECK(find(s, 2)->has(Condition::Restrained));
+        CHECK(find(s, 2)->has(Condition::Blinded));
         escaped = true;
     }
     REQUIRE(escaped);
