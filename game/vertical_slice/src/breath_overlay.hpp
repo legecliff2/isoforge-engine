@@ -12,6 +12,7 @@
 // resolve_breath_look. Tiles come from the burst; an empty list draws nothing.
 //
 // Depth: layer 0, fill z = 5, marks and rim z = 6.
+// A lifted creature's breath burst, like the AoE preview, is drawn on the floor tiles the sim resolves: the area is a 2D tile set, and zones cover every altitude.
 #include <cstdint>
 
 #include "aoe_overlay.hpp"

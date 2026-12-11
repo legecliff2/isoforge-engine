@@ -249,6 +249,30 @@ TEST_CASE("altitude focus includes the lifted body") {
     CHECK(garg - garg_up == doctest::Approx(float(iso2d::kAltLiftMaxPx) * 0.5f));
 }
 
+// Two same-size tokens. A at (4, 6) is higher on screen than B at (4, 10).
+// Both grounded, the focus y is 194. Each flyer's lift applies only to that body top.
+TEST_CASE("altitude focus lifts each actor on its own") {
+    render::NullDevice dev;
+    SliceView view(dev, SLICE_EMPTY_EQUIP_KIT);
+    auto pair = [](int alt_a, int alt_b) {
+        ViewModel vm = scene(alt_a, 1, 0, true);
+        ActorView b = vm.actors[0];
+        b.id = 8;
+        b.name = "WYRM";
+        b.tile = {4, 10};
+        b.current = false;
+        b.alt_ft = alt_b;
+        vm.actors.push_back(b);
+        return vm;
+    };
+    const float both_down = view.actors_focus_px(pair(0, 0)).y;
+    CHECK(both_down == doctest::Approx(194.f));
+    const float both_up = view.actors_focus_px(pair(40, 40)).y;
+    CHECK(both_down - both_up == doctest::Approx(32.f));
+    const float only_b = view.actors_focus_px(pair(0, 40)).y;
+    CHECK(both_down - only_b == doctest::Approx(0.f));
+}
+
 TEST_CASE("legendary vertical move: the lift and shadow appear and the sim digest is unchanged") {
     const std::filesystem::path roots[] = {std::filesystem::path(SLICE_PACK_ROOT)};
     const std::string req[] = {"sample.vertical_slice"};

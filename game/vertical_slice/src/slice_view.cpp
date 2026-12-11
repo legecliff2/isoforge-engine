@@ -565,7 +565,10 @@ Vec2f SliceView::actors_focus_px(const ViewModel& vm) const {
         const Vec2f c = tile_center_px(fp.centre_iso.x, fp.centre_iso.y);
         const LabelBodyAnchor la = standins_->label_anchor(a, float(kPawnH), fp.pawn_scale);
         include_actor_bounds(x0, y0, x1, y1, c, fp, la.body_h, la.scale);
-        y0 -= float(iso2d::altitude_lift_px(a.alt_ft));   // the risen body; the ring's bottom stays
+        // This actor's body top only. Subtracting from the running min would stack one lift
+        // per flyer and also pull a grounded neighbour's top up with them. x and y1 stay.
+        const float own_top = c.y - la.body_h * la.scale;
+        y0 = std::min(y0, own_top - float(iso2d::altitude_lift_px(a.alt_ft)));
     }
     return {(x0 + x1) * 0.5f, (y0 + y1) * 0.5f};
 }
