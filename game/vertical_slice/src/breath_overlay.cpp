@@ -165,6 +165,8 @@ void paint_breath_burst(const BreathOverlayGfx& g, const ViewModel& vm, const Br
     int near = 0, far = 0;
     bool any = false;
     for (eng::Vec2i t : burst.tiles) {
+        // Rendering only. A tile with no floor, or a wall, is not drawn. The sim's affected
+        // set stays authoritative; this filter does not change it.
         if (!map.contains(t) || !floor_tile(vm, t)) continue;
         if (std::find(tiles.begin(), tiles.end(), t) != tiles.end()) continue;
         tiles.push_back(t);
