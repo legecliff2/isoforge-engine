@@ -541,3 +541,116 @@ TEST_CASE("polymorph suspends legendary actions and Legendary Resistance") {
     CHECK_FALSE(find(s, 2)->la_suspended);
     CHECK(find_pool(s, 2, kLr)->cur == 3);
 }
+
+TEST_CASE("legendary fly: mode speed, flyby, and a walk still provokes") {
+    EncounterHooks h = spell_hooks();
+    h.in_range = [](const EncounterState&, const ReactionWindow&, const Combatant&) { return true; };
+    h.decide_reaction = [](const EncounterState&, const ReactionWindow&, const Combatant&,
+                           std::span<const ReactionOption>) { return ReactionDecision{0, true, 0}; };
+    auto opened = [](const std::vector<Event>& ev) {
+        return std::any_of(ev.begin(), ev.end(), [](const Event& e) {
+            return e.kind == EventKind::ReactionWindowOpened && e.a == int(ReactionTrigger::LeavingReach);
+        });
+    };
+
+    Combatant x = pc(1, 40), a = monster(2);
+    a.hp = a.hp_max = 40;
+    a.speed_ft = 40;
+    a.fly_ft = 80;
+    a.flyby = true;
+    pool(a, {move_opt(false, false), move_opt(true, false)});
+    auto s = begin_encounter({x, a}, 3, nullptr, h);
+    order_as(s, {1, 2});
+    set_policy(mut(s, 1), ReactionTrigger::LeavingReach, ReactionPolicy::Auto);
+    REQUIRE(step(s, {1, ActionKind::EndTurn}).ok);
+    ActionRequest up = la(2, 1);
+    up.move_ft = 10;
+    up.move_mode = 1;
+    up.alt_to = 10;
+    up.leaves_reach = true;
+    auto flew = step(s, up);
+    REQUIRE(flew.ok);
+    CHECK_FALSE(opened(flew.events));   // Flyby: a fly leave opens no window
+    CHECK(find(s, 2)->alt_ft == 0);     // rules does not write altitude; sim's AltitudeChanged does
+    CHECK(find(s, 2)->la_cur == 2);
+    CHECK(std::any_of(flew.events.begin(), flew.events.end(), [](const Event& e) {
+        return e.kind == EventKind::Moved && e.actor == 2 && e.a == 10;
+    }));
+
+    // The same leave without Flyby still provokes. A walk leave provokes even with Flyby.
+    a.flyby = false;
+    auto provoke = begin_encounter({x, a}, 3, nullptr, h);
+    order_as(provoke, {1, 2});
+    set_policy(mut(provoke, 1), ReactionTrigger::LeavingReach, ReactionPolicy::Auto);
+    REQUIRE(step(provoke, {1, ActionKind::EndTurn}).ok);
+    auto rose = step(provoke, up);
+    REQUIRE(rose.ok);
+    CHECK(opened(rose.events));
+
+    a.flyby = true;
+    auto walking = begin_encounter({x, a}, 3, nullptr, h);
+    order_as(walking, {1, 2});
+    set_policy(mut(walking, 1), ReactionTrigger::LeavingReach, ReactionPolicy::Auto);
+    REQUIRE(step(walking, {1, ActionKind::EndTurn}).ok);
+    ActionRequest walk = la(2, 1);
+    walk.move_ft = 10;
+    walk.leaves_reach = true;   // move_mode 0 and alt_to 0: Flyby does not apply
+    auto walked = step(walking, walk);
+    REQUIRE(walked.ok);
+    CHECK(opened(walked.events));
+
+    a.fly_ft = 0;
+    auto none = begin_encounter({x, a}, 3, nullptr, h);
+    order_as(none, {1, 2});
+    REQUIRE(step(none, {1, ActionKind::EndTurn}).ok);
+    ActionRequest bad = la(2, 1);
+    bad.move_ft = 5;
+    bad.move_mode = 1;
+    bad.alt_to = 5;
+    auto no_speed = step(none, bad);
+    CHECK_FALSE(no_speed.ok);
+    CHECK(std::string(no_speed.error) == "no such speed");
+    CHECK(find(none, 2)->la_cur == 3);
+
+    a.fly_ft = 15;
+    a.speed_ft = 40;
+    auto cap = begin_encounter({x, a}, 3, nullptr, h);
+    order_as(cap, {1, 2});
+    REQUIRE(step(cap, {1, ActionKind::EndTurn}).ok);
+    ActionRequest too_high = la(2, 1);
+    too_high.move_ft = 20;   // within walk 40, past fly 15
+    too_high.move_mode = 1;
+    too_high.alt_to = 20;
+    auto over = step(cap, too_high);
+    CHECK_FALSE(over.ok);
+    CHECK(std::string(over.error) == "not enough movement");
+    CHECK(find(cap, 2)->la_cur == 3);
+
+    a.fly_ft = 80;
+    a.speed_ft = 40;
+    auto half = begin_encounter({x, a}, 3, nullptr, h);
+    order_as(half, {1, 2});
+    REQUIRE(step(half, {1, ActionKind::EndTurn}).ok);
+    ActionRequest past = la(2, 2);   // half of walk 40 is 20
+    past.move_ft = 25;
+    past.move_mode = 1;
+    past.alt_to = 25;
+    auto exceeds = step(half, past);
+    CHECK_FALSE(exceeds.ok);
+    CHECK(std::string(exceeds.error) == "legendary move exceeds speed");
+    CHECK(find(half, 2)->la_cur == 3);
+
+    a.fly_ft = 60;
+    auto prone = begin_encounter({x, a}, 3, nullptr, h);
+    order_as(prone, {1, 2});
+    mut(prone, 2).conditions |= rules5e::bit(rules5e::Condition::Prone);
+    REQUIRE(step(prone, {1, ActionKind::EndTurn}).ok);
+    ActionRequest air = la(2, 1);
+    air.move_ft = 5;
+    air.move_mode = 1;
+    air.alt_to = 5;
+    auto no_prone = step(prone, air);
+    CHECK_FALSE(no_prone.ok);
+    CHECK(std::string(no_prone.error) == "cannot fly while prone");
+    CHECK(find(prone, 2)->la_cur == 3);
+}

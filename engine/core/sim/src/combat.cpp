@@ -1482,6 +1482,7 @@ void Combat::clear_legendary_move() {
     legendary_step_to_.reset();
     legendary_pos_.reset();
     legendary_path_.clear();
+    legendary_alt_ = 0;
     state_.hooks.legendary_step = nullptr;
     state_.hooks.legendary_step_kept = nullptr;
 }
@@ -2118,9 +2119,10 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
     clear_legendary_move();
     CombatantId actor = rules5e::current_actor(state_);
     // Legendary window: the offered creature, not the creature whose turn just ended. The destination
-    // tile is logged for every LegendaryAction (MUST-1). A move is one request. The path is path_for
-    // to `to`, and each tile is checked for opportunity attacks and zones. An interrupt stops on the
-    // last tile kept; replay re-derives the path from the logged destination.
+    // tile is logged for every LegendaryAction (MUST-1). A move is one request. With alt_to 0 the path
+    // is path_for to `to`, and each tile is checked for opportunity attacks and zones. An interrupt
+    // stops on the last tile kept; replay re-derives the path from the logged destination. With alt_to
+    // set, the destination is the creature's own tile and the change is the Step vertical resolution.
     if (req.kind == ActionKind::LegendaryAction) {
         const auto& w = state_.legendary_window;
         if (w.x == 0) { r.error = "no legendary window"; return r; }
@@ -2131,6 +2133,10 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
         if (req.feature_id != 0) {
             if (req.feature_id > me->legendary.size()) { r.error = "bad legendary option"; return r; }
             const auto& opt = me->legendary[std::size_t(req.feature_id - 1)];
+            if (req.alt_to != 0 && opt.use != rules5e::LegendaryUse::Move) {
+                r.error = "alt_to: legendary move only";
+                return r;
+            }
             if (opt.use == rules5e::LegendaryUse::Attack) {
                 req.attack_index = opt.attack_index;
                 if (req.attack_index >= me->attacks.size() || !rules5e::find(state_, req.target)) {
@@ -2150,6 +2156,37 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
                 req.ally_near_target = ally_near(req.actor, spot(req.target));
             } else if (opt.use == rules5e::LegendaryUse::Move) {
                 const Vec2i from = pos(req.actor);
+                if (req.alt_to != 0) {
+                    // Vertical fly (or the same climb / burrow / water branch a Step alt_to would take).
+                    // Not the current turn's movement budget: mode_speed is the mode's full modified
+                    // speed, which is what move_allowance equals at the start of this creature's turn.
+                    if (to != from) { r.error = "alt_to: a vertical move is a Step to the mover's own tile"; return r; }
+                    VerticalAlt v;
+                    if (auto err = resolve_vertical(req.actor, from, req.alt_to, v); !err.empty()) {
+                        r.error = std::move(err);
+                        return r;
+                    }
+                    // Cap is the lesser of the two. The errors stay distinct so a mode-speed miss
+                    // and an allowance miss are not the same string.
+                    const int mode_cap = rules5e::mode_speed(state_, *me, v.mode);
+                    if (mode_cap < 0 || v.cost > mode_cap) { r.error = "not enough movement"; return r; }
+                    int allow = rules5e::modified_speed(state_, *me);
+                    if (opt.half_speed) allow /= 2;
+                    if (v.cost <= 0 || v.cost > allow) { r.error = "legendary move exceeds speed"; return r; }
+                    req.move_ft = int16_t(v.cost);
+                    req.move_tiles = 0;
+                    req.move_mode = v.mode;
+                    req.alt_to = v.alt_to;
+                    req.leaves_reach = leaves_reach(req.actor, from, from, v.alt_to);
+                    legendary_mover_ = req.actor;
+                    legendary_to_ = from;
+                    legendary_log_to_ = from;
+                    legendary_origin_ = from;
+                    legendary_alt_ = v.alt_to;
+                    set_step_context(req);
+                    clear_forced();
+                    return finish(rules5e::step(state_, req));
+                }
                 const int fp = footprint_size(req.actor);
                 if (to == from || !grid_.footprint_walkable(to, fp)) { r.error = "bad legendary move destination"; return r; }
                 if (const rules5e::CombatantId src = rules5e::condition_source(state_, req.actor, rules5e::Condition::Frightened)) {
@@ -2493,6 +2530,40 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
     return finish(rules5e::step(state_, req));
 }
 
+std::string Combat::resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out) const {
+    if (requested % kFeetPerTile != 0) return "alt_to: multiple of 5 ft";
+    const auto* me = rules5e::find(state_, id);
+    if (!me) return "no mover";
+    const MoveCaps caps = caps_of(id);
+    const bool prone = me->has(rules5e::Condition::Prone);
+    const int cur = me->alt_ft;
+    int target = cur + int(requested);
+    uint8_t mode = 0;
+    int mult = 1;
+    // A climb down stops at the ground, the way a swim descent stops at the water's bottom. Flyers are not clamped.
+    const int fp = footprint_size(id);
+    if (cur > 0 && target < 0 && on_climb_wall(at, fp) && !(caps.fly && !prone)) target = 0;
+    if (target > 0 || (target >= 0 && cur > 0)) {   // in the air (or on a wall): flight, else a climbable wall
+        if (caps.fly && !prone) mode = 1;
+        else if (on_climb_wall(at, fp)) { mode = caps.climb ? 3 : 0; mult = caps.climb ? 1 : 2; }
+        else return prone && caps.fly ? "cannot fly while prone" : "alt_to: needs flight or climbable terrain";
+    } else if (caps.burrow && !grid_.water(at)) {   // feat/rules-burrow-speed: down into (or up out of) the ground
+        if (!grid_.walkable(at)) return "alt_to: cannot burrow here";
+        mode = 4;
+    } else {   // below the surface: water only, down to its depth
+        const int depth = grid_.water_depth_ft(at);
+        if (!grid_.water(at) || depth == 0) return "alt_to: cannot go below the ground";
+        target = std::max(target, -depth);
+        mode = caps.swim ? 2 : 0;
+        mult = caps.swim ? 1 : 2;
+    }
+    if (target == cur) return "alt_to: no altitude change";
+    out.mode = mode;
+    out.alt_to = int16_t(target - cur);
+    out.cost = (target > cur ? target - cur : cur - target) * mult;
+    return {};
+}
+
 SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint16_t jump_ft) {
     SubmitResult r;
     const CombatantId mover = rules5e::turn_body(state_);
@@ -2553,42 +2624,18 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
     const Vec2i from = pos(mover);
     if (alt_to != 0) {   // altitude PR2: vertical movement in place (5 ft per 5 ft from the shared budget)
         if (to != from) { r.error = "alt_to: a vertical move is a Step to the mover's own tile"; return r; }
-        if (alt_to % kFeetPerTile != 0) { r.error = "alt_to: multiple of 5 ft"; return r; }
+        VerticalAlt v;
+        if (auto err = resolve_vertical(mover, from, alt_to, v); !err.empty()) { r.error = std::move(err); return r; }
         const auto* me = rules5e::find(state_, mover);
         if (!me) { r.error = "no mover"; return r; }
-        const MoveCaps caps = caps_of(mover);
-        const bool prone = me->has(rules5e::Condition::Prone);
-        const int cur = me->alt_ft;
-        int target = cur + alt_to;
-        uint8_t mode = 0;
-        int mult = 1;
-        // A climb down stops at the ground, the way a swim descent stops at the water's bottom. Flyers are not clamped.
-        const int fp = footprint_size(mover);
-        if (cur > 0 && target < 0 && on_climb_wall(from, fp) && !(caps.fly && !prone)) target = 0;
-        if (target > 0 || (target >= 0 && cur > 0)) {   // in the air (or on a wall): flight, else a climbable wall
-            if (caps.fly && !prone) mode = 1;
-            else if (on_climb_wall(from, fp)) { mode = caps.climb ? 3 : 0; mult = caps.climb ? 1 : 2; }
-            else { r.error = prone && caps.fly ? "cannot fly while prone" : "alt_to: needs flight or climbable terrain"; return r; }
-        } else if (caps.burrow && !grid_.water(from)) {   // feat/rules-burrow-speed: down into (or up out of) the ground
-            if (!grid_.walkable(from)) { r.error = "alt_to: cannot burrow here"; return r; }
-            mode = 4;   // altitude PR2: the burrow speed's allowance (move_allowance refuses a mover without one)
-        } else {   // below the surface: water only, down to its depth
-            const int depth = grid_.water_depth_ft(from);
-            if (!grid_.water(from) || depth == 0) { r.error = "alt_to: cannot go below the ground"; return r; }
-            target = std::max(target, -depth);
-            mode = caps.swim ? 2 : 0;
-            mult = caps.swim ? 1 : 2;
-        }
-        if (target == cur) { r.error = "alt_to: no altitude change"; return r; }
-        const int cost = (target > cur ? target - cur : cur - target) * mult;
-        const int allow = rules5e::move_allowance(state_, *me, mode);
-        if (allow < 0 || cost > allow) { r.error = "not enough movement"; return r; }
+        const int allow = rules5e::move_allowance(state_, *me, v.mode);
+        if (allow < 0 || v.cost > allow) { r.error = "not enough movement"; return r; }
         ActionRequest mv{mover, ActionKind::Move};
-        mv.move_ft = int16_t(cost);
+        mv.move_ft = int16_t(v.cost);
         mv.move_tiles = 0;
-        mv.move_mode = mode;
-        mv.alt_to = int16_t(target - cur);
-        mv.leaves_reach = leaves_reach(mover, from, from, target - cur);   // altitude PR3: rising / sinking out of reach
+        mv.move_mode = v.mode;
+        mv.alt_to = v.alt_to;
+        mv.leaves_reach = leaves_reach(mover, from, from, v.alt_to);   // altitude PR3: rising / sinking out of reach
         step_to_ = from;
         set_step_context(mv);
         clear_forced();
@@ -3500,7 +3547,10 @@ int Combat::abs_height_at(CombatantId id, Vec2i anchor, int alt_delta_ft) const 
 }
 int Combat::moving_abs_height(CombatantId id, Vec2i anchor) const {
     const bool resolving = step_to_ && id == rules5e::turn_body(state_);
-    return abs_height_at(id, anchor, resolving ? int(step_alt_) : 0);
+    int delta = resolving ? int(step_alt_) : 0;
+    // A legendary walk leaves legendary_alt_ at 0, so this adds nothing and the height is the old one.
+    if (delta == 0 && legendary_alt_ != 0 && id == legendary_mover_) delta = int(legendary_alt_);
+    return abs_height_at(id, anchor, delta);
 }
 bool Combat::airborne(CombatantId id) const {
     const auto* c = rules5e::find(state_, id);
@@ -3930,14 +3980,21 @@ std::optional<Combat> replay(ecs::Registry& reg, std::span<const world::Chunk* c
             if (mv && e.step.request.feature_id > 0 && e.step.request.feature_id <= mv->legendary.size() &&
                 mv->legendary[std::size_t(e.step.request.feature_id - 1)].use == rules5e::LegendaryUse::Move) {
                 const Vec2i from = c->pos(e.step.request.actor);
-                const int fp = c->footprint_size(e.step.request.actor);
-                const auto path = c->path_for(e.step.request.actor, from, {*e.to}, fp);
-                c->legendary_path_ = path;
-                c->legendary_origin_ = from;
-                c->legendary_stop_ = from;
-                c->legendary_mover_ = e.step.request.actor;
-                c->legendary_to_ = e.to;
-                c->bind_legendary_walk();
+                if (e.step.request.alt_to != 0 && *e.to == from) {
+                    c->legendary_mover_ = e.step.request.actor;
+                    c->legendary_to_ = from;
+                    c->legendary_origin_ = from;
+                    c->legendary_alt_ = e.step.request.alt_to;
+                } else {
+                    const int fp = c->footprint_size(e.step.request.actor);
+                    const auto path = c->path_for(e.step.request.actor, from, {*e.to}, fp);
+                    c->legendary_path_ = path;
+                    c->legendary_origin_ = from;
+                    c->legendary_stop_ = from;
+                    c->legendary_mover_ = e.step.request.actor;
+                    c->legendary_to_ = e.to;
+                    c->bind_legendary_walk();
+                }
             }
         }
         c->derived_area_ = e.step.request.kind == ActionKind::CastSpell && e.to;   // logged targets came from an aim tile
