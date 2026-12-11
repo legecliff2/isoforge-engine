@@ -1941,7 +1941,8 @@ std::optional<std::string> compile_save_action(const std::string& arch_id, const
 // Monster area action (docs/proposals/AOE_MONSTER_ABILITIES.md, PR 2). monster@5 `area_effect` compiles to the same
 // synthetic Save SpellDef a save_effect with an area already does, so targets come from Combat::area_targets, half
 // damage is OnSave::Half, and recharge / per-day uses are the existing ActionUse / FeatureUses rows. One action is
-// one SpellDef and one use. Two shapes that share a recharge (brass / copper Breath Weapons) are not two of these.
+// one SpellDef and one use. Two shapes that share a recharge are not a second meaning of this kind:
+// monster@7 shares_recharge_with points the follower at the leader's ActionUse row.
 std::optional<std::string> compile_area_action(const std::string& arch_id, const Json& act, rules5e::SpellDef& d,
                                                Archetype::SaveAction& sa, const Json& doc, bool& unsupported,
                                                const std::string& schema_type, uint32_t declared) {
@@ -1953,7 +1954,7 @@ std::optional<std::string> compile_area_action(const std::string& arch_id, const
         const std::string k = it.key();
         if (k != "id" && k != "name" && k != "kind" && k != "description" && k != "save" && k != "area" &&
             k != "origin" && k != "range_ft" && k != "on_success" && k != "damage" && k != "apply" &&
-            k != "usage" && k != "magical")
+            k != "usage" && k != "magical" && k != "shares_recharge_with")
             return where + ": unknown key '" + k + "'";
     }
     const auto ar = act.find("area");
@@ -2946,6 +2947,73 @@ void ContentLibrary::commit_change_shape_pools() {
     }
 }
 
+// monster@7 shares_recharge_with: the follower's usage_key is the leader SpellDef id. The follower
+// registers no ActionUse row. The leader must be another action of this creature, with the same
+// recharge min, and must not itself be a follower. 0 usage_key stays "own id".
+std::optional<std::string> link_shared_recharge(const std::string& arch, const Json& doc, const std::string& schema_type,
+                                                uint32_t declared, Archetype& a, std::vector<rules5e::SpellDef>& synth) {
+    if (!doc.contains("actions") || !doc["actions"].is_array()) return std::nullopt;
+    const bool at7 = schema_type == "monster" && (declared == 0 || declared >= 7);
+    struct Link { std::string follower; std::string leader; };
+    std::vector<Link> links;
+    std::map<std::string, int> index;
+    const Json& actions = doc["actions"];
+    for (std::size_t i = 0; i < actions.size(); ++i) {
+        const Json& act = actions[i];
+        if (!act.is_object()) continue;
+        const std::string id = act.value("id", "");
+        if (!id.empty() && !index.count(id)) index.emplace(id, int(i));
+        if (!act.contains("shares_recharge_with")) continue;
+        if (!at7) return arch + ": action '" + id + "': shares_recharge_with needs a monster@7 file";
+        const Json& raw = act["shares_recharge_with"];
+        if (!raw.is_string() || raw.get<std::string>().empty())
+            return arch + ": action '" + id + "': shares_recharge_with must name an action";
+        links.push_back({id, raw.get<std::string>()});
+    }
+    if (links.empty()) return std::nullopt;
+    std::set<std::string> followers;
+    for (const auto& ln : links) followers.insert(ln.follower);
+    auto recharge_min = [](const Json& act) -> int {
+        const auto u = act.find("usage");
+        if (u == act.end() || !u->is_object() || u->value("kind", "") != "recharge") return -1;
+        if (!u->contains("min") || !(*u)["min"].is_number_integer()) return -1;
+        return (*u)["min"].get<int>();
+    };
+    for (const auto& ln : links) {
+        const auto lit = index.find(ln.leader);
+        if (lit == index.end())
+            return arch + ": action '" + ln.follower + "': shares_recharge_with '" + ln.leader + "' is not an action of this creature";
+        if (followers.count(ln.leader))
+            return arch + ": action '" + ln.follower + "': shares_recharge_with '" + ln.leader + "' is itself a follower";
+        const auto fit = index.find(ln.follower);
+        if (fit == index.end()) continue;
+        const int sm = recharge_min(actions[std::size_t(fit->second)]);
+        const int lm = recharge_min(actions[std::size_t(lit->second)]);
+        if (sm < 2 || sm != lm)
+            return arch + ": action '" + ln.follower + "': shares_recharge_with '" + ln.leader + "' must have the same recharge";
+        Archetype::SaveAction* sa = nullptr;
+        const Archetype::SaveAction* leader = nullptr;
+        for (auto& sact : a.save_actions) {
+            if (sact.id == ln.follower) sa = &sact;
+            if (sact.id == ln.leader) leader = &sact;
+        }
+        if (!sa || !leader || sa->usage_kind != 1 || leader->usage_kind != 1)
+            return arch + ": action '" + ln.follower + "': shares_recharge_with '" + ln.leader + "' must have the same recharge";
+        rules5e::SpellDef* fd = nullptr;
+        const rules5e::SpellDef* ld = nullptr;
+        for (auto& d : synth) {
+            if (d.id == sa->spell_id) fd = &d;
+            if (d.id == leader->spell_id) ld = &d;
+        }
+        if (!fd || !ld || fd->usage_kind != 1 || ld->usage_kind != 1 || fd->recharge_min != ld->recharge_min)
+            return arch + ": action '" + ln.follower + "': shares_recharge_with '" + ln.leader + "' must have the same recharge";
+        sa->usage_key = leader->spell_id;
+        sa->recharge_follower = true;
+        fd->usage_key = leader->spell_id;
+    }
+    return std::nullopt;
+}
+
 std::optional<std::string> ContentLibrary::add(const Json& doc, const std::string& schema_type, const std::string& pack_id,
                                                  uint32_t declared_version, std::string_view pack_dir) {
     Archetype a;
@@ -3888,6 +3956,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             a.save_actions.push_back(sa);
             synth.push_back(std::move(d));
         }
+    if (auto e = link_shared_recharge(a.id, doc, schema_type, declared, a, synth)) return e;
     // A character save action whose content id is a blocked class, background, or proficiency-race
     // feature is that feature (Turn Undead, Turn the Unholy). CastSpell names the synthetic spell id,
     // not the UseFeature index, so the spell id is recorded on the same list. An id that matches no
@@ -4052,6 +4121,8 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                     Json body = opt["effect"];
                     if (!body.contains("id")) body["id"] = oid;
                     if (!body.contains("name")) body["name"] = opt.value("name", oid);
+                    if (body.contains("shares_recharge_with"))
+                        return a.id + ": legendary action '" + oid + "': shares_recharge_with is an action key";
                     const std::string ak = body.value("kind", "");
                     rules5e::SpellDef d;
                     Archetype::SaveAction sa;
