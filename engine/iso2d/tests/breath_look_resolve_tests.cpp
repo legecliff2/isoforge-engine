@@ -67,8 +67,7 @@ TEST_CASE("breath look: damage type beats the neutral default, and an unknown id
     CHECK(poison.key == "default");
 }
 
-TEST_CASE("breath look: the shipped table is empty and every id uses the neutral default") {
-    CHECK(breath_look_rows().empty());
+TEST_CASE("breath look: the neutral default stays grey, and an unknown id with no damage uses it") {
     const BreathLook& def = breath_default_look();
     CHECK(def.slot == BreathSlot::Default);
     CHECK(def.key == "default");
@@ -81,12 +80,14 @@ TEST_CASE("breath look: the shipped table is empty and every id uses the neutral
     CHECK(def.alpha_min < def.alpha_max);
     CHECK(def.burst_ms > 0);
     CHECK(def.fade_ms > 0);
-    const char* ids[] = {"srd51.monster.adult_red_dragon#fire_breath", "srd51.monster.young_brass_dragon#sleep_breath",
-                         "srd51.monster.black_dragon_wyrmling#acid_breath", "nope", ""};
-    for (const char* id : ids) {
-        const BreathLook& got = resolve_breath_look(id, BreathDamage::Fire);
-        CHECK(&got == &def);
-    }
+    // The palette owns the authored rows. An id with no suffix and no damage is still this grey.
+    CHECK_FALSE(breath_look_rows().empty());
+    const BreathLook& unknown = resolve_breath_look("srd51.monster.no_such#no_such", std::nullopt);
+    CHECK(&unknown == &def);
+    const BreathLook& empty = resolve_breath_look("", std::nullopt);
+    CHECK(&empty == &def);
+    const BreathLook& fire = resolve_breath_look("srd51.monster.adult_red_dragon#fire_breath", BreathDamage::Fire);
+    CHECK(&fire != &def);
 }
 
 TEST_CASE("breath look: gas billows slower and fades longer than the energy sweep") {

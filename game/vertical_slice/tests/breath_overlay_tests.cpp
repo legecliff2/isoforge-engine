@@ -143,13 +143,13 @@ TEST_CASE("breath overlay determinism: cone and line, both line rows, patterns o
     line.frame_ms = 0;
     const Frame at_mouth = draw(line);
     CHECK(at_mouth.hash == draw(line).hash);
-    CHECK(at_mouth.hash == 0x86352056128a2b4full);
+    CHECK(at_mouth.hash == 0x6bb3e1a9d1c96f73ull);
     CHECK(at_mouth.sprites > bare_frame.sprites);
 
     line.frame_ms = iso2d::breath_default_look().burst_ms;
     const Frame full = draw(line);
     CHECK(full.hash == draw(line).hash);
-    CHECK(full.hash == 0xde167348b3899a95ull);
+    CHECK(full.hash == 0xd9217f8b998f7505ull);
     CHECK(full.hash != at_mouth.hash);
     CHECK(full.sprites > at_mouth.sprites);
 
@@ -165,7 +165,7 @@ TEST_CASE("breath overlay determinism: cone and line, both line rows, patterns o
     cone.breaths[0].tiles = {{5, 4}, {6, 4}, {6, 5}, {7, 3}, {7, 4}, {7, 5}};
     const Frame cone_frame = draw(cone);
     CHECK(cone_frame.hash == draw(cone).hash);
-    CHECK(cone_frame.hash == 0x96def6fec0056d4dull);
+    CHECK(cone_frame.hash == 0xe014756ef0813639ull);
     CHECK(cone_frame.hash != full.hash);
 
     ViewModel none = line;
