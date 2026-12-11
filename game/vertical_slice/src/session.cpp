@@ -1,6 +1,7 @@
 #include "session.hpp"
 
 #include "aoe_preview.hpp"
+#include "breath_feed.hpp"
 #include "debug_cover.hpp"
 #include "event_feed.hpp"
 
@@ -212,6 +213,7 @@ struct Session::Impl {
     size_t events_seen = 0;
     size_t log_seen = 0;
     FeedState feed;
+    BreathFeedState breaths;
     std::string error;
     std::vector<TileView> tiles;
     // R-G13 phase 2: the sim publishes the frames (attach + every committed step); the game only supplies PC torches.
@@ -306,14 +308,16 @@ struct Session::Impl {
     // Feeds only newly *committed* events (Combat::events() never holds provisional ones).
     void drain_events() {
         const auto& evs = combat->events();
+        std::span<const sim::SimEvent> fresh_events;
         if (events_seen < evs.size()) {
-            apply_events(std::span<const sim::SimEvent>(evs).subspan(events_seen), feed,
-                         [this](uint32_t id) { return name_of(id); });
+            fresh_events = std::span<const sim::SimEvent>(evs).subspan(events_seen);
+            apply_events(fresh_events, feed, [this](uint32_t id) { return name_of(id); });
             events_seen = evs.size();
         }
         // Aim / attack facing from new log entries, after TileMoved so a move in the same step keeps
         // its step and a knockback on someone else is not overwritten by this actor's look.
         const auto& log = combat->log();
+        const size_t log_from = log_seen;
         for (size_t i = log_seen; i < log.size(); ++i) {
             const rules5e::ActionRequest& q = log[i].step.request;
             if (q.kind == rules5e::ActionKind::Move) continue;
@@ -334,6 +338,8 @@ struct Session::Impl {
             if (aimed) note_aim_facing(feed, q.actor, self->second, aim);
         }
         log_seen = log.size();
+        // Same committed suffix. area_preview is read-only; this does not touch the sim hash.
+        breath_note_committed(breaths, *combat, fresh_events, std::span<const sim::LogEntry>(log).subspan(log_from));
     }
 };
 
@@ -628,6 +634,8 @@ AreaPreviewView Session::query_area(uint32_t caster, uint32_t spell_id, Vec2i ai
     return area_probe(*impl_->combat, caster, spell_id, aim, frame_ms);
 }
 
+void Session::set_frame_ms(uint32_t frame_ms) { breath_set_clock(impl_->breaths, frame_ms); }
+
 bool Session::paused() const { return impl_->combat && impl_->combat->pending().has_value(); }
 
 bool Session::ended() const { return impl_->combat && impl_->combat->ended(); }
@@ -819,6 +827,7 @@ ViewModel Session::view() const {
     if (m.light) copy_light(*m.light, m.opt.fog, m.fog_team, v.light);
     v.light.visuals = m.visuals;
     if (!m.error.empty()) v.status = "SIM ERROR: " + m.error;
+    breath_copy(m.breaths, v);
     return v;
 }
 
