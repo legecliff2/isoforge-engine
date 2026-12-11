@@ -698,11 +698,11 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
                 for (int x = 0; x < n; ++x) {
                     const Vec2i t{a.tile.x + x, a.tile.y + y};
                     const float floor_lift = float(floor_elev(t) * kElevPx);
-                    const iso2d::AltitudeShadowSprite sh =
+                    const iso2d::AltitudeShadowSprite shadow =
                         iso2d::altitude_shadow_sprite(shown_ft[ai], float(kTileW), float(kTileH), floor_lift);
-                    if (!sh.draw) continue;
-                    iso2d::Sprite s{tex_->floor, sh.w, sh.h, sh.anchor_x, sh.anchor_y};
-                    s.tint = {0.04f, 0.05f, 0.07f, sh.alpha};
+                    if (!shadow.draw) continue;
+                    iso2d::Sprite s{tex_->floor, shadow.w, shadow.h, shadow.anchor_x, shadow.anchor_y};
+                    s.tint = {0.04f, 0.05f, 0.07f, shadow.alpha};
                     const Vec2f iso{float(t.x), float(t.y)};
                     world_.draw(s, iso, iso2d::kZoneOverlayLayer, iso2d::zone_overlay_key(t.x, t.y), iso2d::kZoneOverlayZ);
                 }
