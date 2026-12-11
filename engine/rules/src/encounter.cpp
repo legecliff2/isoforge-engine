@@ -6703,6 +6703,7 @@ StepResult legendary_action(EncounterState& s, Ctx& ctx, const ActionRequest& re
     const LegendaryOption opt = a->legendary[std::size_t(req.feature_id - 1)];
     if (opt.cost == 0 || opt.cost > a->la_cur) return fail("not enough legendary actions");
     if (!legendary_ready(s, *a)) return fail("cannot take a legendary action");
+    if (req.alt_to != 0 && opt.use != LegendaryUse::Move) return fail("alt_to: legendary move only");
     StepResult out{true, {}, {}};
     if (opt.use == LegendaryUse::Attack) {
         if (opt.attack_index >= a->attacks.size()) return fail("bad legendary attack");
@@ -6739,6 +6740,17 @@ StepResult legendary_action(EncounterState& s, Ctx& ctx, const ActionRequest& re
         const int allow = opt.half_speed ? modified_speed(s, *a) / 2 : modified_speed(s, *a);
         if (req.move_ft <= 0) return fail("move_ft must be positive");
         if (req.move_ft > allow) return fail("legendary move exceeds speed");
+        // A walk leaves alt_to and move_mode at 0 and does not reach this check. A vertical fly
+        // (or any non-walk mode sim selected the way a Step alt_to does) must also fit that mode's
+        // speed. mode_speed is what move_allowance equals at the start of this creature's own turn;
+        // a legendary action is not the current turn, so it does not read that turn's movement budget.
+        if (req.alt_to != 0 || req.move_mode != 0) {
+            if (req.move_mode > 4) return fail("bad move_mode");
+            if (req.move_mode == 1 && a->has(Condition::Prone)) return fail("cannot fly while prone");
+            const int cap = mode_speed(s, *a, req.move_mode);
+            if (cap < 0) return fail("no such speed");
+            if (req.move_ft > cap) return fail("not enough movement");
+        }
         if (s.hooks.legendary_step) {
             // One request, walked tile by tile. Each step that leaves a hostile's reach opens its own
             // window against that step's two tiles. An interrupt stops on the last tile kept. Zones

@@ -66,6 +66,11 @@ struct Command {
     CommandKind kind = CommandKind::Rules;
     rules5e::ActionRequest request{};
     Vec2i to{};
+    // LegendaryAction use.move is either a walk (`request.alt_to` 0) or a vertical change
+    // on the creature's current tile, never both. `to` must be that tile. Same resolution as
+    // a Step alt_to. No altitude ceiling. The per-move cap is the lesser of the mode speed and
+    // the walk-derived legendary allowance. Result: Combatant::alt_ft, abs_height_ft
+    // (elevation × 5 + alt_ft), and AltitudeChanged cause kAltMove.
     // CastSpell of an area spell: `to` is the aim tile and sim derives the targets (the creatures inside the template)
     // when `request.targets` is empty. Opt-in: without it an area spell keeps the caller-supplied target list.
     bool aim = false;
@@ -238,7 +243,8 @@ public:
     std::vector<Vec2i> occupied_except(CombatantId id, int abs_ft) const;
     // altitude PR2 (docs/SIM_EVENTS.md "Altitude"): absolute height of a creature's feet = ground under it + alt_ft. The
     // ground is the MAX chunk@3 ground over its footprint (a creature stands on the highest tile it covers; 0 on chunk@1 /
-    // chunk@2 maps, so abs == alt_ft there).
+    // chunk@2 maps, so abs == alt_ft there). A legendary vertical fly writes alt_ft through the same
+    // AltitudeChanged (kAltMove) a Step fly does; this is the absolute height after that write.
     int abs_height_ft(CombatantId id) const;
     // Airborne flyer: alt_ft > 0, a fly speed, not prone. It flies over terrain: difficult tiles and other creatures'
     // space cost nothing extra, obstacles lower than it and creatures it does not overlap vertically do not block.
@@ -528,6 +534,13 @@ private:
     void note_ledge(CombatantId id, Vec2i from, Vec2i to, rules5e::ForcedMoveResult& res);
     SubmitResult finish(rules5e::StepResult sr);
     SubmitResult do_rules(rules5e::ActionRequest req, Vec2i to, bool aim = false);
+    // Step alt_to geometry, shared with a legendary vertical fly. Empty string on success.
+    // Does not consult a movement budget. Step checks move_allowance. A legendary move accepts
+    // the change only when the cost is at most the lesser of mode_speed and the walk-derived
+    // allowance (a miss of the mode speed is "not enough movement"; a miss of the allowance is
+    // "legendary move exceeds speed").
+    struct VerticalAlt { int16_t alt_to = 0; uint8_t mode = 0; int cost = 0; };
+    std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out) const;
     SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0);
     // C-T T9 / E-C1: the container of a contain==1 or contain==2 effect, or 0.
     // Swallow still counts while the effect remains on a corpse. Engulf ends when the container dies.
@@ -602,7 +615,9 @@ private:
     // LegendaryAction: the destination tile finish logs (MUST-1). A move walks legendary_path_ one
     // tile at a time; legendary_step_from_/to_ are the tile the LeavingReach check is on, and
     // legendary_stop_ is the last tile kept (an interrupt does not place the creature on the
-    // logged destination). Replay re-derives the path from that destination.
+    // logged destination). Replay re-derives the path from that destination. A vertical fly
+    // (alt_to != 0, destination the current tile) does not walk a path: legendary_alt_ is the
+    // pending delta, and in_range sees it the way a Step's step_alt_ does.
     std::optional<Vec2i> legendary_log_to_;
     rules5e::CombatantId legendary_mover_ = 0;
     std::optional<Vec2i> legendary_to_;
@@ -615,6 +630,7 @@ private:
     // put until complete(), so a paused request still reports the real origin.
     std::optional<Vec2i> legendary_pos_;
     std::vector<Vec2i> legendary_path_;
+    int16_t legendary_alt_ = 0;   // 0 on a walk, so moving_abs_height is unchanged
     void clear_legendary_move();
     void bind_legendary_walk();
     // Aggressive Dash of the current turn (sim-only, derived from the log, not hashed): the turn stamp (round << 16 |
