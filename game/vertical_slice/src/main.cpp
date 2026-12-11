@@ -112,6 +112,7 @@ int main(int argc, char** argv) {
         }
         const auto& in = events.input();
         if (in.is_down(platform::Key::Escape)) break;
+        session->set_frame_ms(uint32_t(clock.total_ns() / 1000000ull));
         if (in.was_pressed(platform::Key::Space)) session->step();
         if (in.was_pressed(platform::Key::A)) autoplay = !autoplay;
         using EqCmd = slice::DebugEquipView::Cmd;
@@ -136,6 +137,7 @@ int main(int argc, char** argv) {
         }
 
         const uint64_t frame_ns = clock.tick();
+        session->set_frame_ms(uint32_t(clock.total_ns() / 1000000ull));
         for (uint32_t s = tick.advance(frame_ns); s > 0; --s) {
             const float v = 8.f / zoom;
             const bool arrows = !equip_view.open();   // the debug equip view owns the arrows while open

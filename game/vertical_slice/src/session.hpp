@@ -125,6 +125,9 @@ public:
     // Non-fatal load warnings (e.g. two items styling one light preset differently).
     const std::vector<std::string>& warnings() const;
 
+    // Presentation clock for breath bursts. Does not read or write sim time.
+    void set_frame_ms(uint32_t frame_ms);
+
     ViewModel view() const;
 
 private:
