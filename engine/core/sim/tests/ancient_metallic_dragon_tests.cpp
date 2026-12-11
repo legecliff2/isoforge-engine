@@ -1,6 +1,6 @@
 // L4: the five SRD 5.1 ancient metallic dragons (monster@7, Gargantuan).
 // Mirrors ancient_chromatic_dragon_tests.cpp (L3) and adult_metallic_dragon_tests.cpp (L2). The second breath
-// weapon and Change Shape are description only (kind special), so each dragon compiles one area breath.
+// Change Shape is description only (kind special). Silver and brass also compile a second cone breath.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -157,18 +157,23 @@ TEST_CASE("L4 ancient metallic dragons load Frightful Presence, Wing Attack, Tai
         CHECK(wing->damage_type == rules5e::DamageType::Bludgeoning);
         CHECK(wing->condition == Condition::Prone);
         CHECK(wing->condition_untracked);
-        int breath = 0;   // the second breath weapon is kind special: not a save action
+        int breath = 0;
+        int alt = 0;   // silver paralyzing / brass sleep: a second cone, not the damage breath
         for (const auto& sa : arch->save_actions) {
             const auto* def = lib.spells()->find(sa.spell_id);
             REQUIRE(def);
             if (def->id == fp->id || def->id == wing->id) continue;
             if (def->area == rules5e::AreaShape::None) continue;
+            if (def->dice.count == 0 && def->dice.bonus == 0) { ++alt; continue; }
             ++breath;
             CHECK(def->on_save == rules5e::OnSave::Half);
             CHECK(def->save_ability == row.breath_ability);
             CHECK(def->usage_kind == 1);   // recharge
         }
         CHECK(breath == 1);
+        const std::string id = row.id;
+        const bool two = id.find("brass") != std::string::npos || id.find("silver") != std::string::npos;
+        CHECK(alt == (two ? 1 : 0));
     }
 }
 
@@ -469,7 +474,7 @@ std::vector<rules5e::CombatantId> breath_hits(const ContentLibrary& lib, const c
     for (const auto& sa : arch->save_actions) {
         const auto* def = lib.spells()->find(sa.spell_id);
         REQUIRE(def);
-        if (def->area != rules5e::AreaShape::None) breath = def;
+        if (def->area != rules5e::AreaShape::None && (def->dice.count > 0 || def->dice.bonus > 0)) breath = def;
     }
     REQUIRE(breath);
     std::string err;

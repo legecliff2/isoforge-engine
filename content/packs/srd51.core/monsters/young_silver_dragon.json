@@ -1,5 +1,5 @@
 {
-  "$schema": "monster@5",
+  "$schema": "monster@7",
   "derive": true,
   "id": "srd51.monster.young_silver_dragon",
   "name": "Young Silver Dragon",
@@ -154,8 +154,32 @@
     {
       "id": "paralyzing_breath",
       "name": "Paralyzing Breath",
-      "kind": "special",
-      "description": "The dragon exhales paralyzing gas in a 30-foot cone. Each creature in that area must succeed on a DC 17 Constitution saving throw or be paralyzed for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. (Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions (CONTENT_CONVENTIONS 29). Mechanical paralysis, a paralyzed condition, and a repeat save are not authored. Cold Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "kind": "save_effect",
+      "description": "The dragon exhales paralyzing gas in a 30-foot cone. Each creature in that area must succeed on a DC 17 Constitution saving throw or be paralyzed for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+      "save": {
+        "ability": "con",
+        "dc": 17
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 30
+      },
+      "apply": [
+        {
+          "condition": "paralyzed",
+          "duration": {
+            "kind": "rounds",
+            "n": 10
+          },
+          "repeat_save": "end_of_turn"
+        }
+      ],
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      },
+      "shares_recharge_with": "cold_breath"
     }
   ]
 }
