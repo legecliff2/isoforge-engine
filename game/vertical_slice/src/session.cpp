@@ -761,6 +761,7 @@ ViewModel Session::view() const {
             // Live side, including a squeeze or a form change. Not SimEvent::Kind::Footprint:
             // the view keeps no event-driven size. The anchor above is the min tile.
             a.footprint = c.footprint_size(cb.id);
+            a.alt_ft = int(cb.alt_ft);   // feet above the floor; the renderer never writes this back
             a.hp = cb.hp; a.hp_max = cb.hp_max; a.team = cb.team;
             a.current = cb.id == cur;
             a.dead = cb.dead;

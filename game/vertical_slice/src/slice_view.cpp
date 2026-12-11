@@ -3,6 +3,7 @@
 #include "aoe_overlay.hpp"
 #include "equip_visuals.hpp"
 #include "footprint_visuals.hpp"
+#include "iso2d/altitude.hpp"
 #include "iso2d/zone_look.hpp"
 #include "assets/clip_registry.hpp"
 #include "presentation/equip_art.hpp"
@@ -28,6 +29,7 @@ namespace {
 #include "font_data.inl"
 
 constexpr int kTileW = 64, kTileH = 32, kWallH = 40, kElevPx = 8;
+static_assert(iso2d::kAltPxPer5Ft == kElevPx);   // one 5 ft step, on the floor and in the air
 constexpr int kPawnW = 28, kPawnH = 44;
 constexpr int kCellW = 6, kCellH = 8, kAtlasCols = 16;
 
@@ -528,6 +530,25 @@ Vec2f SliceView::tile_center_px(float x, float y) const {
     return {p.x, p.y + kTileH / 2.f};
 }
 
+int SliceView::advance_altitude(const ActorView& actor, uint32_t frame_ms) {
+    AltTween* tween = nullptr;
+    for (AltTween& t : alt_tween_)
+        if (t.id == actor.id) { tween = &t; break; }
+    if (!tween) {
+        alt_tween_.push_back({actor.id, actor.alt_ft, actor.alt_ft, frame_ms});
+        return actor.alt_ft;   // first sight snaps; a creature already aloft does not rise from 0
+    }
+    auto elapsed = [&](uint32_t start) {
+        return frame_ms >= start ? frame_ms - start : iso2d::kAltTweenMs;
+    };
+    if (tween->to_ft != actor.alt_ft) {
+        tween->from_ft = iso2d::altitude_displayed_ft(tween->from_ft, tween->to_ft, elapsed(tween->start_ms));
+        tween->to_ft = actor.alt_ft;
+        tween->start_ms = frame_ms;
+    }
+    return iso2d::altitude_displayed_ft(tween->from_ft, tween->to_ft, elapsed(tween->start_ms));
+}
+
 Vec2i SliceView::tile_at_screen(Vec2f screen_px, const iso2d::Camera& cam) const {
     // tile_center_px(tx, ty) is to_screen(tx + 0.5, ty + 0.5). Floor of that iso point is the tile.
     const Vec2f world = cam.screen_to_world(screen_px);
@@ -543,6 +564,7 @@ Vec2f SliceView::actors_focus_px(const ViewModel& vm) const {
         const Vec2f c = tile_center_px(fp.centre_iso.x, fp.centre_iso.y);
         const LabelBodyAnchor la = standins_->label_anchor(a, float(kPawnH), fp.pawn_scale);
         include_actor_bounds(x0, y0, x1, y1, c, fp, la.body_h, la.scale);
+        y0 -= float(iso2d::altitude_lift_px(a.alt_ft));   // the risen body; the ring's bottom stays
     }
     return {(x0 + x1) * 0.5f, (y0 + y1) * 0.5f};
 }
@@ -649,6 +671,42 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             }
         }
     }
+    // Feet shown this frame. The tween starts when alt_ft changes (the snapshot after
+    // AltitudeChanged). First sight snaps, so a creature already aloft does not rise from 0.
+    std::vector<int> shown_ft;
+    shown_ft.reserve(vm.actors.size());
+    for (const ActorView& a : vm.actors) shown_ft.push_back(advance_altitude(a, vm.frame_ms));
+    // Ground shadow: one floor diamond per footprint tile, above the floor and the zone overlay
+    // (same depth slot, submitted after them) and under layer-1 tokens. None at altitude 0.
+    // It uses the tile's elevation lift. The token's own draw does not, so on a raised tile the
+    // shadow sits on the floor while the sprite's extra lift is only the altitude above that draw.
+    {
+        auto floor_elev = [&](Vec2i t) {
+            const TileView* found = nullptr;
+            for (const TileView& tv : vm.tiles) {
+                if (tv.tile != t || tv.kind == TileKind::Wall || tv.layer >= 2) continue;
+                if (!found || tv.layer < found->layer) found = &tv;
+            }
+            return found ? int(found->elevation) : 0;
+        };
+        for (size_t ai = 0; ai < vm.actors.size(); ++ai) {
+            const ActorView& a = vm.actors[ai];
+            if (shown_ft[ai] <= 0 || !visible(a)) continue;
+            const int n = footprint_side(a.footprint);
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x) {
+                    const Vec2i t{a.tile.x + x, a.tile.y + y};
+                    const float floor_lift = float(floor_elev(t) * kElevPx);
+                    const iso2d::AltitudeShadowSprite sh =
+                        iso2d::altitude_shadow_sprite(shown_ft[ai], float(kTileW), float(kTileH), floor_lift);
+                    if (!sh.draw) continue;
+                    iso2d::Sprite s{tex_->floor, sh.w, sh.h, sh.anchor_x, sh.anchor_y};
+                    s.tint = {0.04f, 0.05f, 0.07f, sh.alpha};
+                    const Vec2f iso{float(t.x), float(t.y)};
+                    world_.draw(s, iso, iso2d::kZoneOverlayLayer, iso2d::zone_overlay_key(t.x, t.y), iso2d::kZoneOverlayZ);
+                }
+        }
+    }
     // ---- world: actors (placeholder pawns), current-turn ring ----
     if (L.present) {   // glows under lit sources (presentation; entity-anchored ones follow the drawn token)
         for (const auto& [id, st] : L.visuals) {   // content visual wins; defaults stay the fallback
@@ -690,11 +748,17 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             world_.draw(g, glow_iso, 0, gs.key, 8);
         }
     }
-    for (const ActorView& a : vm.actors) {
+    for (size_t ai = 0; ai < vm.actors.size(); ++ai) {
+        const ActorView& a = vm.actors[ai];
         if (!visible(a)) continue;
         // Drawn on the front tile; centre_anchor_y slides art up onto the footprint centre.
         // Ground rings sort there too. The volume sorts at centre_iso (the 1x1 reference).
         // Side 1: the two points are the tile and the slide is 0, so the draw matches before.
+        // Altitude subtracts height_tiles inside make_sort_key and adds lift to the body anchor.
+        // The selection ring, the base ring, and the unseen-target mark stay on the ground.
+        const int shown = shown_ft[ai];
+        const float lift = float(iso2d::altitude_lift_px(shown));
+        const float height_tiles = iso2d::altitude_sort_tiles(shown);
         const FootprintGeom fp = footprint_geom(a.tile, a.footprint, float(kTileW), float(kTileH));
         const Vec2f iso = fp.sort_iso;
         const Vec2f actor_sort = actor_sort_iso(fp);
@@ -743,9 +807,10 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         if (a.unseen_attacker) {
             float w = 5.f, h = 9.f, ax = -8.f, ay = unseen_attacker_pip_ay(body_pay);
             place_on_footprint(w, h, ax, ay, fp, grow_body);
+            ay += lift;
             iso2d::Sprite pip{tex_->white, w, h, ax, ay};
             pip.tint = Color::rgba8(232, 84, 58, 235);
-            world_.draw(pip, iso, actor_sort, 1, a.id, kZOutline + 1);
+            world_.draw(pip, iso, actor_sort, 1, a.id, kZOutline + 1, height_tiles);
         }
         // Pawn feet at the footprint centre; drawn on the wall layer so walls in front occlude it.
         // A stand-in uses its feet pivot instead, and keeps the construction palette (light tint only).
@@ -756,6 +821,7 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         if (a.invisible && !a.dead) lit_by.a *= 0.38f;   // ghost equipment with the body
         float pay = body_pay;
         place_on_footprint(pw, ph, pax, pay, fp, grow_body);
+        pay += lift;
         iso2d::Sprite p{body_tex, pw, ph, pax, pay};
         if (standin) {
             p.tint = lit_by;   // authored west frames, uv 0..1 (flip+1px is in the pixels, not a uv swap)
@@ -765,11 +831,11 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             if (L.present) p.tint = mul(p.tint, {1.6f, 1.6f, 1.6f, 1.f});
         }
         if (a.equipment.empty()) {
-            world_.draw(p, iso, actor_sort, 1, a.id, kZBody);
+            world_.draw(p, iso, actor_sort, 1, a.id, kZBody, height_tiles);
         } else {
             // Equipment layers (equip_visuals.hpp): fixed z around the body inside the actor's sort key.
             for (const EquipLayer& l : equip_layers(a, equip_art_->body_attach(a), &equip_art_->table)) {
-                if (l.part == EquipPart::Body) { world_.draw(p, iso, actor_sort, 1, a.id, kZBody); continue; }
+                if (l.part == EquipPart::Body) { world_.draw(p, iso, actor_sort, 1, a.id, kZBody, height_tiles); continue; }
                 const EquipArtChoice art = equip_art_choice(&equip_art_->table, *l.item, l.part, a.facing, equip_size_bin(a));
                 if (art.sprite && art.sprite->key < equip_art_->authored.size()) {
                     const TextureId tex = art.mirror_x ? equip_art_->mirrored[art.sprite->key] : equip_art_->authored[art.sprite->key];
@@ -777,9 +843,10 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
                         const eng::Vec2f anchor = equip_sprite_anchor(art.sprite->pivot_x, art.sprite->pivot_y, l.at);
                         float w = float(art.sprite->image.w), h = float(art.sprite->image.h), ax = anchor.x, ay = anchor.y;
                         place_on_footprint(w, h, ax, ay, fp, grow_body);
+                        ay += lift;
                         iso2d::Sprite s{tex, w, h, ax, ay};
                         s.tint = lit_by;
-                        world_.draw(s, iso, actor_sort, 1, a.id, l.z);
+                        world_.draw(s, iso, actor_sort, 1, a.id, l.z, height_tiles);
                         continue;
                     }
                 }
@@ -787,10 +854,11 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
                     float w = q.size.x, h = q.size.y, ax = q.size.x / 2.f - q.at.x, ay = q.size.y - q.at.y;
                     // Same scale as the body. Bottom-centre sits on the token anchor + q.at.
                     place_on_footprint(w, h, ax, ay, fp, grow_body);
+                    ay += lift;
                     iso2d::Sprite s{tex_->white, w, h, ax, ay};
                     s.tint = q.emissive ? q.color : mul(q.color, lit_by);
                     if (a.invisible && !a.dead && q.emissive) s.tint.a *= 0.38f;
-                    world_.draw(s, iso, actor_sort, 1, a.id, l.z);
+                    world_.draw(s, iso, actor_sort, 1, a.id, l.z, height_tiles);
                 }
             }
         }
@@ -806,12 +874,14 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
     // ---- overlay (screen px) ----
     const Color white{1, 1, 1, 1}, dim = Color::rgba8(170, 175, 190), gold = Color::rgba8(255, 220, 60);
     // HP bars + names above each actor.
-    for (const ActorView& a : vm.actors) {
+    for (size_t ai = 0; ai < vm.actors.size(); ++ai) {
+        const ActorView& a = vm.actors[ai];
         if (!visible(a)) continue;
         const FootprintGeom fp = footprint_geom(a.tile, a.footprint, float(kTileW), float(kTileH));
         const LabelBodyAnchor la = standins_->label_anchor(a, float(kPawnH), fp.pawn_scale);
-        const Vec2f head = cam.world_to_screen(
-            footprint_head_px(tile_center_px(fp.centre_iso.x, fp.centre_iso.y), la.body_h, la.scale));
+        Vec2f head_w = footprint_head_px(tile_center_px(fp.centre_iso.x, fp.centre_iso.y), la.body_h, la.scale);
+        head_w.y -= float(iso2d::altitude_lift_px(shown_ft[ai]));   // name and bar follow the sprite
+        const Vec2f head = cam.world_to_screen(head_w);
         const float bw = 40.f * fp.pawn_scale, bh = 5.f;   // bar stays footprint-wide
         const Vec2f bp{head.x - bw / 2.f, head.y - 12.f};
         rect({bp.x - 1, bp.y - 1}, {bw + 2, bh + 2}, Color::rgba8(0, 0, 0, 200), 10);

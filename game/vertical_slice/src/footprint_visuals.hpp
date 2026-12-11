@@ -19,8 +19,9 @@
 //
 // One sprite still has one depth. Someone in front of the centre covers the whole quad, and
 // someone behind it is covered by the whole quad, even where the quad sticks the other way.
-// Slicing the body per tile is not done here. Altitude is not applied; a later flying term
-// subtracts height in tiles from the sort depth inside make_sort_key, without moving the anchor.
+// Slicing the body per tile is not done here. Altitude does not move this anchor: the body
+// draw passes iso2d::altitude_sort_tiles into make_sort_key, and the pixel lift is added to
+// the sprite anchor by SliceView. Ground rings stay on sort_iso with no height term.
 
 #include <algorithm>
 

@@ -149,6 +149,7 @@ int main(int argc, char** argv) {
         }
 
         slice::ViewModel vm = session->view();
+        vm.frame_ms = uint32_t(clock.total_ns() / 1000000ull);   // altitude tween; not a sim clock
         equip_view.decorate(*session, vm);
         cover_view.decorate(*session, vm);
         const Vec2f target = view->actors_focus_px(vm);

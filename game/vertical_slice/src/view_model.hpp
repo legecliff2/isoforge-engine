@@ -111,6 +111,9 @@ struct ActorView {
     bool seen_by_viewer = true;
     bool sees_viewer = true;
     bool unseen_attacker = false;
+    // Feet above this creature's floor (Combatant::alt_ft). 0 is the ground. Negative is below
+    // the floor (swim or burrow) and draws no lift. The renderer reads it and never writes it back.
+    int alt_ft = 0;
 };
 
 // Debug cover readout. Numeric values match rules5e::Cover so the session can copy
@@ -242,6 +245,9 @@ struct ViewModel {
     CoverDebugView cover;
     // Player area-spell preview (F5). Empty (present=false, note empty) draws nothing.
     AreaPreviewView area;
+    // Frame clock in milliseconds. The altitude tween reads it. Not a sim step. The area
+    // preview keeps its own pulse_ms and does not read this.
+    uint32_t frame_ms = 0;
 };
 
 } // namespace slice
