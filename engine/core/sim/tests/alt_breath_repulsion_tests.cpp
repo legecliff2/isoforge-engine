@@ -543,7 +543,7 @@ TEST_CASE("forced_move: loader rejects monster@4/5/6, an unknown key, and a non-
     {
         Json m = base("monster@7");
         Json act = push;
-        act["forced_move"]["feet"] = 30.5;
+        act["forced_move"]["feet"] = Json::parse("30.5");
         m["actions"].push_back(act);
         auto err = add(std::move(m));
         REQUIRE(err);
