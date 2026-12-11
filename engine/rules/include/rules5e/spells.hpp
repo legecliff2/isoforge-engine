@@ -698,6 +698,10 @@ struct SpellDef {
     // stores the leader SpellDef id: lookups and expends use that row, and the follower registers none.
     // The turn-start d6 and RechargeRolled stay keyed to the leader id. ActionUsed still carries this def's id.
     uint32_t usage_key = 0;
+    // Shared-recharge followers only (link_shared_recharge). The save path copies magical onto
+    // ActiveSpellEffect::repeat_save_magical. Default false leaves every other effect at the historical
+    // default (repeat saves stay magical). Static content. Not hashed.
+    bool repeat_save_follows_magical = false;
 };
 
 // B10 Whirlwind and B11 Whelm name creatures already in the user's space. Rules does not see tiles.

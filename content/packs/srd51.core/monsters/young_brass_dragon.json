@@ -1,5 +1,5 @@
 {
-  "$schema": "monster@5",
+  "$schema": "monster@7",
   "derive": true,
   "id": "srd51.monster.young_brass_dragon",
   "name": "Young Brass Dragon",
@@ -155,8 +155,32 @@
     {
       "id": "sleep_breath",
       "name": "Sleep Breath",
-      "kind": "special",
-      "description": "The dragon exhales sleep gas in a 30-foot cone. Each creature in that area must succeed on a DC 14 Constitution saving throw or fall unconscious for 5 minutes. This effect ends for a creature if the creature takes damage or someone uses an action to wake it. (Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions (CONTENT_CONVENTIONS 29). Mechanical Sleep, timed unconscious, and an ends-on-damage break are not authored. Fire Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "kind": "save_effect",
+      "description": "The dragon exhales sleep gas in a 30-foot cone. Each creature in that area must succeed on a DC 14 Constitution saving throw or fall unconscious for 5 minutes. This effect ends for a creature if the creature takes damage or someone uses an action to wake it.",
+      "save": {
+        "ability": "con",
+        "dc": 14
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 30
+      },
+      "apply": [
+        {
+          "condition": "unconscious",
+          "duration": {
+            "kind": "rounds",
+            "n": 50
+          }
+        }
+      ],
+      "ends_on_damage": true,
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      },
+      "shares_recharge_with": "fire_breath"
     }
   ]
 }

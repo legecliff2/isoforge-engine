@@ -104,6 +104,26 @@ class SharedRechargeSchema(unittest.TestCase):
         errs, _warns = h.validate_in_memory(old)
         self.assertTrue(any("shares_recharge_with" in e for e in errs), errs)
 
+    def test_self_reference_per_day_leader_and_follower_listed_first(self):
+        self_ref = goblin()
+        self_ref["actions"].append(breath("fire_breath", "fire", shares_recharge_with="fire_breath"))
+        errs, _warns = h.validate_in_memory(self_ref)
+        self.assertTrue(any("is itself a follower" in e for e in errs), errs)
+
+        day = goblin()
+        leader = breath("fire_breath", "fire")
+        leader["usage"] = {"kind": "per_day", "uses": 1}
+        day["actions"].append(leader)
+        day["actions"].append(breath("sleep_breath", "poison", shares_recharge_with="fire_breath"))
+        errs, _warns = h.validate_in_memory(day)
+        self.assertTrue(any("must have the same recharge" in e for e in errs), errs)
+
+        first = goblin()
+        first["actions"].append(breath("sleep_breath", "poison", shares_recharge_with="fire_breath"))
+        first["actions"].append(breath("fire_breath", "fire"))
+        errs, _warns = h.validate_in_memory(first)
+        self.assertEqual(errs, [], errs)
+
 
 if __name__ == "__main__":
     unittest.main()

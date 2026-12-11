@@ -1930,6 +1930,14 @@ std::optional<std::string> compile_save_action(const std::string& arch_id, const
             d.repeat_los_disadvantage = true;
         }
     }
+    // Sleep Breath: the effect ends when the target takes damage (kEndsOnDamage). Wake is the existing
+    // special-5 action, which already ends ends_on_damage effects. Absent leaves every other save unchanged.
+    if (auto ed = act.find("ends_on_damage"); ed != act.end()) {
+        if (!ed->is_boolean() || !ed->get<bool>()) return where + ": ends_on_damage must be true";
+        if (!d.applies_condition || d.condition_untracked)
+            return where + ": ends_on_damage needs a tracked primary condition in apply[]";
+        d.ends_on = uint8_t(d.ends_on | rules5e::kEndsOnDamage);
+    }
     if (d.dice.count == 0 && d.dice.bonus == 0 && !d.applies_condition && d.control == rules5e::ControlKind::None &&
         !d.drop_to_zero && !d.possess)
         return where + ": needs damage[], apply[] or control";
@@ -3010,6 +3018,7 @@ std::optional<std::string> link_shared_recharge(const std::string& arch, const J
         sa->usage_key = leader->spell_id;
         sa->recharge_follower = true;
         fd->usage_key = leader->spell_id;
+        fd->repeat_save_follows_magical = true;   // the effect path copies magical; other spells stay default
     }
     return std::nullopt;
 }
