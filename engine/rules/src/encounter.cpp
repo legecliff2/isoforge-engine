@@ -5136,7 +5136,8 @@ std::string_view spell_cast_resource_refusal(const EncounterState& s, const Comb
     if (!inn && !has_slot(a, level)) return "no spell slot of that level";
     if (def.usage_kind == 1) {
         const ActionUse* au = nullptr;
-        for (const auto& u : s.action_uses) if (u.actor == a.id && u.spell_id == def.id) au = &u;
+        const uint32_t key = usage_key_of(def);
+        for (const auto& u : s.action_uses) if (u.actor == a.id && u.spell_id == key) au = &u;
         if (au && au->expended) return "action has not recharged";
     } else if (def.usage_kind == 2) {
         const FeatureUses* fu = nullptr;
@@ -5398,7 +5399,8 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
     ActionUse* au = nullptr; FeatureUses* fu = nullptr;
     const uint16_t pcost = def.pool_cost ? def.pool_cost : 1;
     if (def.usage_kind == 1) {
-        for (auto& u : s.action_uses) if (u.actor == a.id && u.spell_id == def.id) au = &u;
+        const uint32_t key = usage_key_of(def);
+        for (auto& u : s.action_uses) if (u.actor == a.id && u.spell_id == key) au = &u;
     } else if (def.usage_kind == 2) {
         for (auto& f : s.features) if (f.actor == a.id && f.feature_id == def.id) fu = &f;
     }
@@ -5700,7 +5702,8 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
             s.budget = b;
             StepResult wout{true, {}, {}};
             emit(wout.events, EventKind::ActionUsed, a.id, t->id, int32_t(def.id), 0, def.usage_kind);
-            for (auto& u : s.action_uses) if (u.actor == a.id && u.spell_id == def.id) u.expended = true;
+            const uint32_t key = usage_key_of(def);
+            for (auto& u : s.action_uses) if (u.actor == a.id && u.spell_id == key) u.expended = true;
             return wout;
         }
     }

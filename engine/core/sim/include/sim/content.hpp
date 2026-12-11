@@ -61,6 +61,9 @@ struct Archetype {
         std::string id;                 // content action id
         uint32_t spell_id = 0;
         uint8_t usage_kind = 0;         // SpellDef::usage_kind: 0 at-will, 1 recharge, 2 per-day / per-rest, 3 pool
+        // monster@7 shares_recharge_with. 0 = own spell_id. A follower stores the leader SpellDef id. Not hashed.
+        uint32_t usage_key = 0;
+        bool recharge_follower = false; // built-in AI never picks a follower. Scripted and player requests still can.
         uint32_t pool_id = 0;           // usage_kind 3: spell_id_of(resources[].id)
         uint16_t pool_max = 0, pool_start = 0;
         uint8_t pool_cost = 0;
