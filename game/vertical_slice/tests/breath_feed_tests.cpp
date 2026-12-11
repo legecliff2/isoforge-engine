@@ -288,17 +288,51 @@ TEST_CASE("breath feed: cone tiles, aim fallback, a spell with no area, and the 
     CHECK(fallback.live[0].tiles == combat.area_preview(dragon, *def, fallback.live[0].aim));
     CHECK(combat.hash() == hashed);
 
-    sim::SimEvent missing;
-    missing.kind = sim::SimEvent::Kind::Rules;
-    missing.rules.kind = rules5e::EventKind::ActionUsed;
-    missing.rules.actor = dragon;
-    missing.rules.a = int32_t(rules5e::spell_id_of("srd51.monster.young_brass_dragon#sleep_breath"));
-    missing.rules.b = 0;
+    // Sleep Breath is kind "special": no area, and the loader does not compile it into a SpellDef.
+    // Spawn the dragon on the same pack path as the wyrmling, then record that no-area def on the
+    // fight's book so the feed reaches the shape check instead of the missing-def skip.
+    const std::string brass_arch = "srd51.monster.young_brass_dragon";
+    const std::string sleep_key = brass_arch + "#sleep_breath";
+    ecs::Registry brass_reg;
+    world::Chunk brass_chunk;
+    std::string brass_err;
+    auto brass_made = make_fight(brass_reg, brass_chunk, lib, 5,
+                                 {{fighter_arch, {2, 2}, "party"}, {brass_arch, {12, 2}, "monsters"}}, brass_err);
+    REQUIRE_MESSAGE(brass_made, brass_err);
+    sim::Combat& brass = *brass_made;
+    const uint32_t brass_id = id_of(brass, brass_arch);
+    REQUIRE(brass_id != 0);
+    REQUIRE(lib.spells());
+    const uint32_t sleep_spell = rules5e::spell_id_of(sleep_key);
+    if (!brass.spell_def(sleep_spell)) {
+        rules5e::SpellDef recorded;
+        recorded.content_id = sleep_key;
+        recorded.id = sleep_spell;
+        recorded.is_spell = false;
+        recorded.area = rules5e::AreaShape::None;
+        REQUIRE(lib.spells()->add(std::move(recorded)));
+    }
+    const rules5e::SpellDef* sleep = brass.spell_def(sleep_spell);
+    REQUIRE(sleep);
+    CHECK(sleep->content_id == sleep_key);
+    CHECK(sleep->area == rules5e::AreaShape::None);
+    CHECK_FALSE(breath_burst_shape(*sleep));
+
+    const uint64_t brass_hash = brass.hash();
+    sim::SimEvent noted[2];
+    noted[0].kind = sim::SimEvent::Kind::Rules;
+    noted[0].rules.kind = rules5e::EventKind::ActionUsed;
+    noted[0].rules.actor = brass_id;
+    noted[0].rules.a = int32_t(sleep_spell);
+    noted[0].rules.b = 0;
+    noted[1].kind = sim::SimEvent::Kind::SpellTarget;
+    noted[1].actor = brass_id;
+    noted[1].rules.a = int32_t(sleep_spell);
+    noted[1].tile = brass.pos(id_of(brass, fighter_arch));
     BreathFeedState none;
-    const size_t before = none.live.size();
-    breath_note_committed(none, combat, std::span<const sim::SimEvent>(&missing, 1), {});
-    CHECK(none.live.size() == before);
-    CHECK(combat.hash() == hashed);
+    breath_note_committed(none, brass, std::span<const sim::SimEvent>(noted, 2), {});
+    CHECK(none.live.empty());
+    CHECK(brass.hash() == brass_hash);
 
     std::string session_err;
     auto session = Session::open({{SLICE_PACK_ROOT}, {SLICE_PACK}, 1, true}, &session_err);
