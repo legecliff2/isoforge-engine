@@ -107,8 +107,8 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.ancient_green_dragon", "srd51.monster.ancient_blue_dragon",
                     "srd51.monster.ancient_red_dragon",
                     "srd51.monster.cloud_giant", "srd51.monster.storm_giant", "srd51.monster.treant",
-                    "srd51.monster.brass_dragon_wyrmling", "srd51.monster.copper_dragon_wyrmling",
-                    "srd51.monster.bronze_dragon_wyrmling", "srd51.monster.silver_dragon_wyrmling",
+                    "srd51.monster.copper_dragon_wyrmling",
+                    "srd51.monster.bronze_dragon_wyrmling",
                     "srd51.monster.gold_dragon_wyrmling",
                     "srd51.monster.ancient_brass_dragon", "srd51.monster.ancient_copper_dragon",
                     "srd51.monster.ancient_bronze_dragon", "srd51.monster.ancient_silver_dragon",
@@ -116,7 +116,7 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.flesh_golem", "srd51.monster.clay_golem", "srd51.monster.stone_golem",
                     "srd51.monster.iron_golem", "srd51.monster.flying_sword",
                     "srd51.monster.tarrasque",
-                    "srd51.monster.young_bronze_dragon", "srd51.monster.young_silver_dragon",
+                    "srd51.monster.young_bronze_dragon",
                     "srd51.monster.young_gold_dragon",
                     "srd51.monster.deva", "srd51.monster.planetar", "srd51.monster.djinni", "srd51.monster.efreeti",
                     "srd51.monster.bone_devil", "srd51.monster.horned_devil", "srd51.monster.ice_devil",
@@ -136,6 +136,12 @@ class LedgerTests(unittest.TestCase):
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.warhorse_skeleton", "srd51.monster.ogre_zombie"):   # MISC: fully authored
             self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.silver_dragon_wyrmling", "srd51.monster.young_silver_dragon"):   # Phase 1.3: Paralyzing Breath is mechanical; nothing remains
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.brass_dragon_wyrmling", "srd51.monster.young_brass_dragon"):   # Phase 1.3, Rules ruling (b): complete, with the Sleep prone/drop engine-wide limit label kept
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.adult_brass_dragon", "srd51.monster.adult_silver_dragon"):   # Phase 1.3: stay partial
+            self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
                     "srd51.monster.hezrou"):
