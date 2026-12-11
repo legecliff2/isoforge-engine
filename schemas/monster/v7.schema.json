@@ -959,7 +959,11 @@
         },
         "shares_recharge_with": {
           "$ref": "../common/v1.schema.json#/$defs/local_id",
-          "description": "monster@7: this recharge action expends the named action's ActionUse row (the damage breath) and registers none of its own. Both actions keep usage recharge with the same min. The named action must be another action of this monster and must not itself set shares_recharge_with. Each action keeps its own id. The built-in AI does not choose the follower. Not hashed. No schema version bump."
+          "description": "monster@7: this recharge action expends the named action's ActionUse row (the damage breath) and registers none of its own. Both actions keep usage recharge with the same min. The named action must be another action of this monster and must not itself set shares_recharge_with. Several followers may share one leader. Each action keeps its own id. The built-in AI does not choose the follower. Not hashed. No schema version bump."
+        },
+        "ends_on_damage": {
+          "const": true,
+          "description": "save_effect only. Sets SpellDef::ends_on bit kEndsOnDamage. The effect ends when the target takes damage. Wake is the existing special-5 action (the 5 ft check). Absent means the effect does not end on damage. Not hashed. No schema version bump."
         },
         "magical": {
           "type": "boolean",
@@ -1636,6 +1640,21 @@
               "required": [
                 "damage"
               ]
+            }
+          }
+        },
+        {
+          "description": "ends_on_damage is a save_effect key (Sleep Breath). It sets kEndsOnDamage. Other kinds cannot carry it.",
+          "if": {
+            "required": [
+              "ends_on_damage"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "save_effect"
+              }
             }
           }
         },
