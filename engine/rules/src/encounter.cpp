@@ -4492,6 +4492,10 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
                     s.effects.back().action_immunity_on_end_scope = def.success_immunity_scope;
                     s.effects.back().repeat_save_magical = def.magical;
                 }
+                // Shared-recharge followers (breaths are not magical). Other spells and actions leave the
+                // flag false, so their repeat saves stay the default magical and the bytes do not move.
+                if (def.repeat_save_follows_magical)
+                    s.effects.back().repeat_save_magical = def.magical;
                 s.effects.back().repeat_los_disadvantage = def.repeat_los_disadvantage;   // C-D D4: derived, not hashed
                 // 7.2v: prone and incapacitated. Incapacitated is this effect's own only if it added it, so ending the
                 // laughter never strips an Incapacitated from another source.
