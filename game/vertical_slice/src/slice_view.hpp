@@ -44,6 +44,9 @@ public:
 
     uint32_t world_sprites() const { return world_.sprite_count(); }
     uint32_t ui_sprites() const { return ui_.sprite_count(); }
+    // Submission order after prepare(). Tests read the altitude lift and the ground shadow.
+    std::vector<eng::iso2d::PlacedSprite> world_placed() const { return world_.placed(); }
+    std::vector<eng::iso2d::PlacedSprite> ui_placed() const { return ui_.placed(); }
     const eng::iso2d::LightMaps& light_maps() const { return lights_; }
     const eng::iso2d::FogMaps& fog_maps() const { return fogs_; }
     // Tint + fog state of a world tile from the retained light / fog maps (held for blocked chunks).
@@ -57,6 +60,17 @@ private:
     void draw_cover(const ViewModel&, const eng::iso2d::Camera&);
 
     void sync_lights(const LightView&);
+    // Feet shown this frame. The first time an actor is seen, the altitude snaps. A later
+    // change tweens on ViewModel::frame_ms. Presentation only.
+    int advance_altitude(const ActorView& actor, uint32_t frame_ms);
+
+    struct AltTween {
+        uint32_t id = 0;
+        int from_ft = 0;
+        int to_ft = 0;
+        uint32_t start_ms = 0;
+    };
+    std::vector<AltTween> alt_tween_;
 
     eng::iso2d::SpriteBatch world_, ui_;
     eng::iso2d::LightMaps lights_;

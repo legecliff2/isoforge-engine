@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include "iso2d/altitude.hpp"
 #include "iso2d/sprite_batch.hpp"
 #include "render_null/null_device.hpp"
 
@@ -73,6 +74,29 @@ Vec2f footprint_front(Vec2i anchor, int n) {
     return {float(anchor.x) + back, float(anchor.y) + back};
 }
 } // namespace
+
+TEST_CASE("height_tiles sorts the flyer back and does not move the quad") {
+    NullDevice dev;
+    Sprite s{TextureId{}, 8, 8};
+    s.anchor_x = 4.f;
+    s.anchor_y = 10.f;
+    SpriteBatch batch(dev, 8);
+    batch.begin();
+    // Same projected point. 15 ft is 3 tiles, so the flyer sorts behind the neighbour at depth 8.
+    batch.draw(s, {5.f, 5.f}, {5.f, 5.f}, 1, 1, 4, 0.f);                   // 0 ground, depth 10
+    batch.draw(s, {5.f, 5.f}, {5.f, 5.f}, 1, 2, 4, altitude_sort_tiles(15)); // 1 airborne, depth 7
+    batch.draw(s, {0.f, 0.f}, {4.f, 4.f}, 1, 3, 4, 0.f);                   // 2 behind, depth 8
+    batch.prepare({});
+    CHECK(batch.order() == std::vector<uint32_t>{1, 2, 0});
+    const auto placed = batch.placed();
+    REQUIRE(placed.size() == 3);
+    CHECK(placed[0].top_left.x == doctest::Approx(placed[1].top_left.x));
+    CHECK(placed[0].top_left.y == doctest::Approx(placed[1].top_left.y));
+    CHECK(placed[0].key.depth == doctest::Approx(10.f));
+    CHECK(placed[1].key.depth == doctest::Approx(7.f));
+    const Vec2f p = batch.projection().to_screen(5.f, 5.f);
+    CHECK(placed[0].top_left.y == doctest::Approx(p.y - 10.f));
+}
 
 TEST_CASE("sort position, not the projected anchor, decides order") {
     NullDevice dev;

@@ -11,6 +11,7 @@
 // map_width is the view's tile span (max x - min x + 1), not a fixed 32. A stride of 32 aliases
 // once the map is wider than one chunk, and a negative cursor wraps through uint32_t.
 // Pulse reads AreaPreviewView::pulse_ms (the frame clock). It does not read ViewModel::anim_phase.
+// Phase 1.2c altitude is out of scope: this overlay and the area preview stay on the floor.
 // A tile is drawn only when it is inside that span and the view has a non-wall floor for it.
 // The aim cursor is drawn when the aim tile is inside the span, including while tiles_pending is
 // set and the tile list is empty. An aim outside the span is not drawn.
