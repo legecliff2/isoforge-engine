@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include "iso2d/breath_look.hpp"
 #include "iso2d/light_glow.hpp"
 // Plain-data snapshot of what the vertical slice shows. The renderer (SliceView) only ever
 // sees this: no sim/world/rules types, no game state lives on the render side.
@@ -212,6 +213,22 @@ struct LightView {
     }
 };
 
+// One committed area breath. Tiles are Combat::area_preview at the aim; empty means draw nothing.
+// look_key is the spell content id. The overlay resolves colours through iso2d::resolve_breath_look.
+// start_ms and ViewModel::frame_ms are the frame clock, never a sim step.
+enum class BreathShape : uint8_t { Cone, Line };
+
+struct BreathBurstView {
+    std::string look_key;
+    BreathShape shape = BreathShape::Cone;
+    std::optional<eng::iso2d::BreathDamage> damage;
+    eng::Vec2i origin{};
+    int footprint = 1;
+    eng::Vec2i aim{};
+    std::vector<eng::Vec2i> tiles;
+    uint32_t start_ms = 0;
+};
+
 // One live spell zone, as the renderer should draw it. `content_id` selects the iso2d look
 // ("srd51.spell.fog_cloud"); `spell_id` is the rules id that rode with it (spell_id_of). Tiles are
 // the world tiles Combat::zone_tiles reported. Unknown content ids draw nothing.
@@ -242,6 +259,9 @@ struct ViewModel {
     CoverDebugView cover;
     // Player area-spell preview (F5). Empty (present=false, note empty) draws nothing.
     AreaPreviewView area;
+    // Frame clock in milliseconds. Breath bursts age against it. Never a sim step.
+    uint32_t frame_ms = 0;
+    std::vector<BreathBurstView> breaths;
 };
 
 } // namespace slice

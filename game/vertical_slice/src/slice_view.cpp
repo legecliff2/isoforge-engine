@@ -1,6 +1,7 @@
 #include "slice_view.hpp"
 
 #include "aoe_overlay.hpp"
+#include "breath_overlay.hpp"
 #include "equip_visuals.hpp"
 #include "footprint_visuals.hpp"
 #include "iso2d/zone_look.hpp"
@@ -801,6 +802,8 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
     }
     // Area-spell preview. Own z slots (aoe_overlay.hpp); not the zone loop and not draw_cover.
     paint_area_overlay(AreaOverlayGfx{world_, tex_->floor, tex_->ring, kTileW, kTileH, kElevPx}, vm);
+    // Breath bursts. Own z (5 fill, 6 rim). Alpha blend only; the batch pipeline is not changed.
+    paint_breath_overlay(BreathOverlayGfx{world_, tex_->floor, tex_->ring, tex_->white, kTileW, kTileH, kElevPx}, vm);
     world_.prepare(cam);
 
     // ---- overlay (screen px) ----
