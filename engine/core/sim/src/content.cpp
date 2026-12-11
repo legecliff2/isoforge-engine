@@ -1949,7 +1949,13 @@ std::optional<std::string> compile_save_action(const std::string& arch_id, const
     // Repulsion Breath: a failed save pushes, and a success does nothing. No damage and no condition.
     // SpellEffectKind::ForcedMove, affected_only, mode push, not up_to. Feet use the on-hit rider cap
     // (5..60, a multiple of 5). The walk is the existing forced-movement convention (docs/proposals/FORCED_MOVEMENT.md).
+    // monster@7 only, the same gate as ends_on_damage. `declared` is the file's own version.
     if (auto fm = act.find("forced_move"); fm != act.end()) {
+        const auto ref = assets::parse_schema_ref(doc.value("$schema", ""));
+        const uint32_t ver = declared != 0 ? declared : (ref ? ref->version : 0);
+        const bool is_monster = !ref || ref->type == "monster";
+        if (!(is_monster && (ver == 0 || ver >= 7)))
+            return where + ": forced_move needs a monster@7 file";
         if (!fm->is_object()) return where + ": forced_move must be an object";
         for (auto it = fm->begin(); it != fm->end(); ++it)
             if (it.key() != "feet") return where + ": forced_move: unknown key '" + it.key() + "'";
@@ -3872,9 +3878,9 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         }
     }
     a.ai = assets::behavior_ai_script(doc);   // monster@2 / character@2
-    // monster@7 ends_on_damage, matching shares_recharge_with: monster@4/5/6 are rejected. A non-save_effect
-    // kind cannot carry the key (the save_effect compile loop below never sees it). forced_move is the same
-    // kind gate. declared 0 (no schema tag) is allowed, as for shares_recharge_with.
+    // monster@7 ends_on_damage and forced_move, matching shares_recharge_with: monster@4/5/6 are rejected.
+    // A non-save_effect kind cannot carry either key (the save_effect compile loop below never sees it).
+    // declared 0 (no schema tag) is allowed, as for shares_recharge_with.
     if (doc.contains("actions") && doc["actions"].is_array()) {
         const bool at7 = schema_type == "monster" && (declared == 0 || declared >= 7);
         for (const Json& act : doc["actions"]) {
@@ -3886,8 +3892,11 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 if (ak != "save_effect")
                     return a.id + ": action '" + id + "': ends_on_damage is a save_effect key";
             }
-            if (act.contains("forced_move") && ak != "save_effect")
-                return a.id + ": action '" + id + "': forced_move is a save_effect key";
+            if (act.contains("forced_move")) {
+                if (!at7) return a.id + ": action '" + id + "': forced_move needs a monster@7 file";
+                if (ak != "save_effect")
+                    return a.id + ": action '" + id + "': forced_move is a save_effect key";
+            }
         }
     }
     const std::size_t n_trigger_spells = synth.size();   // the area_save riders' defs come first

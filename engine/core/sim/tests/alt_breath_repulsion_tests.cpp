@@ -507,3 +507,55 @@ TEST_CASE("ends_on_damage: loader rejects a non-save, a false, a conditionless s
         CHECK(err->find("forced_move is a save_effect key") != std::string::npos);
     }
 }
+
+TEST_CASE("forced_move: loader rejects monster@4/5/6, an unknown key, and a non-integer feet") {
+    auto base = [](const char* schema) {
+        Json m = load_json("content/packs/srd51.core/monsters/goblin.json");
+        m["$schema"] = schema;
+        m["id"] = "t.push";
+        m["hit_points"]["average"] = 40;
+        return m;
+    };
+    Json push = {{"kind", "save_effect"}, {"id", "repulsion_breath"}, {"name", "Repulsion Breath"},
+                 {"save", {{"ability", "str"}, {"dc", 12}}}, {"range_ft", 15},
+                 {"forced_move", {{"feet", 30}}}};
+    auto add = [&](Json m) {
+        ContentLibrary lib;
+        return lib.add(std::move(m), "monster");
+    };
+    for (const char* schema : {"monster@4", "monster@5", "monster@6"}) {
+        INFO(schema);
+        Json m = base(schema);
+        m["actions"].push_back(push);
+        auto err = add(std::move(m));
+        REQUIRE(err);
+        CHECK(err->find("forced_move needs a monster@7 file") != std::string::npos);
+    }
+    {
+        Json m = base("monster@7");
+        Json act = push;
+        act["forced_move"]["mode"] = "push";
+        m["actions"].push_back(act);
+        auto err = add(std::move(m));
+        REQUIRE(err);
+        CHECK(err->find("forced_move: unknown key 'mode'") != std::string::npos);
+    }
+    {
+        Json m = base("monster@7");
+        Json act = push;
+        act["forced_move"]["feet"] = 30.5;
+        m["actions"].push_back(act);
+        auto err = add(std::move(m));
+        REQUIRE(err);
+        CHECK(err->find("feet must be 5..60") != std::string::npos);
+    }
+    {
+        Json m = base("monster@7");
+        Json act = push;
+        act["forced_move"]["feet"] = "30";
+        m["actions"].push_back(act);
+        auto err = add(std::move(m));
+        REQUIRE(err);
+        CHECK(err->find("feet must be 5..60") != std::string::npos);
+    }
+}
