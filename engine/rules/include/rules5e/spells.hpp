@@ -693,10 +693,18 @@ struct SpellDef {
     bool chooses_targets = false;
     bool aware_only = false;
     bool repeat_los_disadvantage = false;
+    // monster@7 shares_recharge_with (CONTENT_CONVENTIONS §29). Static, derived at load. Not hashed.
+    // 0 = this action's own id, so every existing recharge action keeps its own ActionUse row. A follower
+    // stores the leader SpellDef id: lookups and expends use that row, and the follower registers none.
+    // The turn-start d6 and RechargeRolled stay keyed to the leader id. ActionUsed still carries this def's id.
+    uint32_t usage_key = 0;
 };
 
 // B10 Whirlwind and B11 Whelm name creatures already in the user's space. Rules does not see tiles.
 inline bool is_space_save(const SpellDef& d) { return d.whirl_ft > 0 || d.whelm; }
+
+// The ActionUse row this definition reads and expends. 0 usage_key means the definition's own id.
+inline uint32_t usage_key_of(const SpellDef& d) { return d.usage_key != 0 ? d.usage_key : d.id; }
 
 // R-G14 Metamagic options (Combatant::metamagic_known, ActionRequest::metamagic). One option per spell, except that Empowered
 // may be combined with another (SRD 5.1). Costs in sorcery points: metamagic_cost.

@@ -280,7 +280,8 @@ std::optional<Combat> Combat::create(ecs::Registry& reg, std::span<const world::
                                        sa.pool_recharge == Recharge::ShortRest  ? rules5e::FeatureRecharge::ShortRest
                                        : sa.pool_recharge == Recharge::LongRest ? rules5e::FeatureRecharge::LongRest
                                                                                 : rules5e::FeatureRecharge::None);
-            else if (sa.usage_kind == 1) rules5e::register_action_use(c.state_, sl.id, sa.spell_id, false);
+            else if (sa.usage_kind == 1 && !sa.recharge_follower)
+                rules5e::register_action_use(c.state_, sl.id, sa.usage_key != 0 ? sa.usage_key : sa.spell_id, false);
             else if (sa.usage_kind == 2)
                 rules5e::register_feature(c.state_, sl.id, sa.spell_id, sa.uses,
                                           sa.recharge == Recharge::ShortRest ? rules5e::FeatureRecharge::ShortRest
@@ -1950,7 +1951,8 @@ void Combat::register_rows(const Slot& sl) {   // the create-time registration l
                                    sa.pool_recharge == Recharge::ShortRest  ? rules5e::FeatureRecharge::ShortRest
                                    : sa.pool_recharge == Recharge::LongRest ? rules5e::FeatureRecharge::LongRest
                                                                             : rules5e::FeatureRecharge::None);
-        else if (sa.usage_kind == 1) rules5e::register_action_use(state_, sl.id, sa.spell_id, false);
+        else if (sa.usage_kind == 1 && !sa.recharge_follower)
+            rules5e::register_action_use(state_, sl.id, sa.usage_key != 0 ? sa.usage_key : sa.spell_id, false);
         else if (sa.usage_kind == 2)
             rules5e::register_feature(state_, sl.id, sa.spell_id, sa.uses,
                                       sa.recharge == Recharge::ShortRest ? rules5e::FeatureRecharge::ShortRest

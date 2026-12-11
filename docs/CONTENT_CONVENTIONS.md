@@ -936,6 +936,9 @@ A monster area ability is an action of kind `area_effect`. The loader (`compile_
 - **Origin.** `self` (the default) starts at the caster. `range_ft` is forbidden then. `point` needs `range_ft` and centres a cube or a sphere on the aim tile.
 - **Save and damage.** `save` `{ability, dc}` is required. `damage[]` needs `on_success` `half` (`OnSave::Half`, integer division) or `none` (`OnSave::None`). A breath that deals no damage (blinding, sleep, slow) uses `apply[]` and no `on_success`.
 - **Uses.** `usage` is the existing object: `recharge` with `min` 2..6 (`ActionUse`, the turn-start d6), or `per_day` / `per_rest` (`FeatureUses`). One action is one use. Two shapes that share a recharge (young brass, young copper) are not two `area_effect` actions; that choice is not this key.
+
+On monster@7, `shares_recharge_with` names another action on the same monster (the damage breath). Both actions keep `usage` recharge with the same `min`. The follower does not register its own ActionUse row: using either action reads and expends the leader's row, and the turn-start d6 (`RechargeRolled`) stays keyed to the leader id. The named action must exist, carry that same recharge, and must not itself set `shares_recharge_with`. Each action keeps its own id. The built-in AI does not choose the follower; a scripted or player request still can.
+
 - **Not this kind.** `save_effect` is unchanged, including breaths already authored that way. Whirlwind is its own action (§40), not an area template. Whelm and ghast Stench stay on the zones work. Cover on area saves, the square sphere, and cylinder height are not changed here.
 
 monster@4 and character files cannot carry `area_effect`. No schema version bump: the kind is a new monster@5 enum value. The first shipped file to use it is `content/packs/srd51.core/monsters/storm_giant.json` (Lightning Strike).
