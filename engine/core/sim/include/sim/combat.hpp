@@ -66,9 +66,10 @@ struct Command {
     CommandKind kind = CommandKind::Rules;
     rules5e::ActionRequest request{};
     Vec2i to{};
-    // LegendaryAction use.move: `to` is the destination. `request.alt_to` 0 is the walk.
-    // Non-zero is a vertical fly on the creature's current tile (`to` must be that tile), the
-    // same resolution as a Step alt_to. Result: Combatant::alt_ft, abs_height_ft
+    // LegendaryAction use.move is either a walk (`request.alt_to` 0) or a vertical change
+    // on the creature's current tile, never both. `to` must be that tile. Same resolution as
+    // a Step alt_to. No altitude ceiling. The per-move cap is the lesser of the mode speed and
+    // the walk-derived legendary allowance. Result: Combatant::alt_ft, abs_height_ft
     // (elevation × 5 + alt_ft), and AltitudeChanged cause kAltMove.
     // CastSpell of an area spell: `to` is the aim tile and sim derives the targets (the creatures inside the template)
     // when `request.targets` is empty. Opt-in: without it an area spell keeps the caller-supplied target list.
@@ -534,8 +535,10 @@ private:
     SubmitResult finish(rules5e::StepResult sr);
     SubmitResult do_rules(rules5e::ActionRequest req, Vec2i to, bool aim = false);
     // Step alt_to geometry, shared with a legendary vertical fly. Empty string on success.
-    // Does not consult a movement budget. Step checks move_allowance; a legendary move checks
-    // mode_speed (the mode's full modified speed) and the legendary allowance.
+    // Does not consult a movement budget. Step checks move_allowance. A legendary move accepts
+    // the change only when the cost is at most the lesser of mode_speed and the walk-derived
+    // allowance (a miss of the mode speed is "not enough movement"; a miss of the allowance is
+    // "legendary move exceeds speed").
     struct VerticalAlt { int16_t alt_to = 0; uint8_t mode = 0; int cost = 0; };
     std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out) const;
     SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0);

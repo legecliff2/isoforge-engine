@@ -1002,3 +1002,131 @@ TEST_CASE("legendary fly leave provokes; Flyby skips it, as a Step fly does") {
     CHECK(rules5e::find(owl.c->state(), owl.ch.spawns[1].stable_id)->reaction_used == false);
     owl.replay_ok();
 }
+
+TEST_CASE("legendary vertical cap is the lesser of mode speed and the walk allowance") {
+    // Walk 40, fly 80: the allowance is the lesser limit. speed rises 40, half_speed rises 20.
+    FlyFight full("test.legendary.flyer", 40, 80, {28, 28});
+    full.offer_me();
+    auto over_allow = full.c->submit(full.vert(45));
+    CHECK(over_allow.error == "legendary move exceeds speed");
+    CHECK(full.alt() == 0);
+    CHECK(rules5e::find(full.c->state(), full.me)->la_cur == 3);
+    REQUIRE(finish_move(*full.c, full.c->submit(full.vert(40))).ok);
+    CHECK(full.alt() == 40);
+    CHECK(full.c->log().back().step.request.move_ft == 40);
+    CHECK(full.c->log().back().step.request.move_mode == 1);
+
+    FlyFight half("test.legendary.half", 40, 80, {28, 28});
+    half.offer_me();
+    auto over_half = half.c->submit(half.vert(25, 2));
+    CHECK(over_half.error == "legendary move exceeds speed");
+    CHECK(half.alt() == 0);
+    REQUIRE(finish_move(*half.c, half.c->submit(half.vert(20, 2))).ok);
+    CHECK(half.alt() == 20);
+    CHECK(half.c->log().back().step.request.move_ft == 20);
+}
+
+TEST_CASE("legendary vertical move with no_opportunity_attacks opens no window") {
+    Json m = flying_legend("test.legendary.quiet", 40, 80, false);
+    m["legendary_actions"].push_back(
+        {{"id", "slip"}, {"name", "Slip"}, {"description", "Move without provoking."},
+         {"use", {{"move", "speed"}, {"no_opportunity_attacks", true}}}});
+    ContentLibrary l;
+    REQUIRE_FALSE(l.add(m, "monster"));
+    REQUIRE_FALSE(l.add(fly_foe(), "monster"));
+    auto ch = fly_arena("test.legendary.quiet", {4, 4}, {5, 4}, false, 0);
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 1);
+    REQUIRE(c);
+    const auto me = ch.spawns[0].stable_id;
+    offer(*c, me);
+    Command up;
+    up.request = {me, ActionKind::LegendaryAction};
+    up.request.feature_id = 3;
+    up.request.alt_to = 10;
+    up.to = c->pos(me);
+    auto r = c->submit(up);
+    REQUIRE_MESSAGE(r.ok, r.error);
+    CHECK(r.status == StepStatus::Done);
+    CHECK_FALSE(r.needs);
+    CHECK(rules5e::find(c->state(), me)->alt_ft == 10);
+    CHECK(c->log().back().step.request.leaves_reach);
+    CHECK_FALSE(rules5e::find(c->state(), ch.spawns[1].stable_id)->reaction_used);
+}
+
+TEST_CASE("a grappled flyer cannot legendary-fly") {
+    FlyFight f("test.legendary.flyer", 40, 80, {28, 28});
+    f.offer_me();
+    for (auto& k : CombatTestAccess::state(*f.c).combatants)
+        if (k.id == f.me) k.conditions |= rules5e::bit(rules5e::Condition::Grappled);
+    auto r = f.c->submit(f.vert(5));
+    CHECK(r.error == "not enough movement");
+    CHECK(f.alt() == 0);
+    CHECK(rules5e::find(f.c->state(), f.me)->la_cur == 3);
+}
+
+TEST_CASE("legendary vertical move uses the climb, swim, and burrow branches") {
+    auto run = [](Json monster, uint8_t flags, uint8_t elev, int16_t delta, int16_t expect_alt, uint8_t expect_mode) {
+        ContentLibrary l;
+        REQUIRE_FALSE(l.add(monster, "monster"));
+        REQUIRE_FALSE(l.add(fly_foe(), "monster"));
+        world::Chunk ch{};
+        ch.coord = {5, 5, 0};
+        ch.origin = world::Chunk::Origin::Handcrafted;
+        ch.palette = {"", "floor"};
+        ch.elevation_is_ground = true;
+        for (auto& cell : ch.layers[0]) cell.tile = 1;
+        auto& tile = ch.layers[0][std::size_t(4 * 32 + 4)];
+        tile.flags = flags;
+        tile.elevation = elev;
+        const std::string id = monster["id"].get<std::string>();
+        ch.spawns.push_back({id, {4, 4}, world::spawn_stable_id(ch.coord, 0), R"({"team":"a"})"});
+        ch.spawns.push_back({"test.legendary.flyfoe", {28, 28}, world::spawn_stable_id(ch.coord, 1), R"({"team":"b"})"});
+        ch.content_hash = world::compute_content_hash(ch);
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, l, 1);
+        REQUIRE(c);
+        const auto me = ch.spawns[0].stable_id;
+        offer(*c, me);
+        Command up;
+        up.request = {me, ActionKind::LegendaryAction};
+        up.request.feature_id = 1;
+        up.request.alt_to = delta;
+        up.to = c->pos(me);
+        auto r = finish_move(*c, c->submit(up));
+        REQUIRE_MESSAGE(r.ok, r.error);
+        CHECK(rules5e::find(c->state(), me)->alt_ft == expect_alt);
+        CHECK(c->log().back().step.request.move_mode == expect_mode);
+        CHECK(c->pos(me) == Vec2i{4, 4});
+    };
+    Json climb = flying_legend("test.legendary.climber", 30, 0, false);
+    climb["speed"] = {{"walk", 30}, {"climb", 30}};
+    run(climb, uint8_t(world::tile_flags::kBlocksMove | world::tile_flags::kClimbable), 0, 10, 10, 3);
+
+    Json swim = flying_legend("test.legendary.swimmer", 30, 0, false);
+    swim["speed"] = {{"walk", 30}, {"swim", 30}};
+    run(swim, world::tile_flags::kWater, 2, -20, -10, 2);   // depth 10 clamps the descent
+
+    Json burrow = flying_legend("test.legendary.burrower", 30, 0, false);
+    burrow["speed"] = {{"walk", 30}, {"burrow", 20}};
+    run(burrow, 0, 0, -10, -10, 4);
+}
+
+TEST_CASE("legendary walk-only path hashes stay pinned") {
+    // Full-speed walk to (8, 5), then the half-speed no-opportunity-attack walk to (9, 5).
+    // Pinned against main f7e09f93: same hash, log hash, and event stream.
+    auto l = lib_with();
+    auto ch = arena({{"srd51.character.fighter_1", {7, 4}}, {"test.legendary.beast", {8, 4}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 11);
+    REQUIRE(c);
+    const auto beast = ch.spawns[1].stable_id;
+    offer(*c, beast);
+    REQUIRE(c->submit(stride_to(beast, {8, 5})).ok);
+    REQUIRE(c->submit(stride_to(beast, {9, 5}, 4)).ok);
+    CHECK(c->events().size() == 10);
+    CHECK(c->hash() == 0x7d07f41eb15cb93cull);
+    CHECK(c->log_hash() == 0x56e20376f120e057ull);
+    CHECK(event_stream_hash(c->events()) == 0xbe39aaf00a82fb29ull);
+    expect_replay(ch, l, 11, *c);
+}

@@ -2164,6 +2164,8 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
                         r.error = std::move(err);
                         return r;
                     }
+                    // Cap is the lesser of the two. The errors stay distinct so a mode-speed miss
+                    // and an allowance miss are not the same string.
                     const int mode_cap = rules5e::mode_speed(state_, *me, v.mode);
                     if (mode_cap < 0 || v.cost > mode_cap) { r.error = "not enough movement"; return r; }
                     int allow = rules5e::modified_speed(state_, *me);
