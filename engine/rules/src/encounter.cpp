@@ -6689,6 +6689,60 @@ static std::string_view legendary_attack_target_refusal(const EncounterState& s,
     return {};
 }
 
+enum class LegendaryWalk : uint8_t { Done, Paused, Unreachable };
+
+// One legendary move request, walked tile by tile through the sim's legendary_step hook, or the single-step facts
+// when no hook is bound (rules-only callers, and #521's vertical change). Each step that leaves a hostile's reach opens
+// its own window against that step's two tiles. An interrupt stops on the last tile kept. Zones are the same per-tile
+// facts a Step would use. The logged destination still re-derives the path. Phase 1.2b: Wing Attack's flight uses the
+// same walk; its last entry may be the vertical change on the tile reached (no zone retile).
+LegendaryWalk legendary_walk(EncounterState& s, Ctx& ctx, const ActionRequest& req, int allow, bool no_oa,
+                             std::vector<Event>& events) {
+    Combatant* a = find_mut(s, req.actor);
+    if (!a) return LegendaryWalk::Done;
+    if (s.hooks.legendary_step) {
+        s.hooks.legendary_step(s, a->id, -1);
+        int moved = 0;
+        for (int i = 0;; ++i) {
+            auto st = s.hooks.legendary_step(s, a->id, i);
+            if (!st) {
+                if (i == 0) return LegendaryWalk::Unreachable;
+                break;
+            }
+            if (st->cost_ft <= 0 || moved + st->cost_ft > allow) break;
+            if (!no_oa && st->leaves_reach && !leaving_reach_window(s, ctx, *a, req, events)) {
+                emit(events, EventKind::MoveInterrupted, a->id, 0, st->cost_ft);
+                break;
+            }
+            if (ctx.need) return LegendaryWalk::Paused;
+            a = find_mut(s, req.actor);
+            if (!a || a->dead || a->hp <= 0) break;
+            moved += st->cost_ft;
+            if (s.hooks.legendary_step_kept) s.hooks.legendary_step_kept(s, a->id, i);
+            if (!s.zones.empty()) {
+                zone_membership(s, &ctx, a->id, st->zones_entered, st->zones_left, st->zones_within, events);
+                zone_changes(s, &ctx, st->zone_changes, events);
+            }
+            if (ctx.need) return LegendaryWalk::Paused;
+            a = find_mut(s, req.actor);
+            if (!a || a->dead || a->hp <= 0 || effective_speed(*a) == 0) break;
+        }
+        if (ctx.need) return LegendaryWalk::Paused;
+        s.hooks.legendary_step(s, req.actor, -2);
+        a = find_mut(s, req.actor);
+        if (a && moved > 0) emit(events, EventKind::Moved, a->id, 0, moved, 0);
+    } else if (!no_oa && req.leaves_reach && !leaving_reach_window(s, ctx, *a, req, events)) {
+        emit(events, EventKind::MoveInterrupted, a->id, 0, req.move_ft);
+    } else if (!a->dead && a->hp > 0) {
+        emit(events, EventKind::Moved, a->id, 0, req.move_ft, 0);
+        if (!s.zones.empty()) {
+            zone_membership(s, &ctx, a->id, req.zones_entered, req.zones_left, req.zones_within, events);
+            zone_changes(s, &ctx, req.zone_changes, events);
+        }
+    }
+    return LegendaryWalk::Done;
+}
+
 StepResult legendary_action(EncounterState& s, Ctx& ctx, const ActionRequest& req) {
     if (s.legendary_window.x == 0) return fail("no legendary window");
     if (req.actor != s.legendary_window.candidate) return fail("not the creature offered a legendary action");
@@ -6703,7 +6757,21 @@ StepResult legendary_action(EncounterState& s, Ctx& ctx, const ActionRequest& re
     const LegendaryOption opt = a->legendary[std::size_t(req.feature_id - 1)];
     if (opt.cost == 0 || opt.cost > a->la_cur) return fail("not enough legendary actions");
     if (!legendary_ready(s, *a)) return fail("cannot take a legendary action");
-    if (req.alt_to != 0 && opt.use != LegendaryUse::Move) return fail("alt_to: legendary move only");
+    // Phase 1.2b: Wing Attack's "The dragon can then fly up to half its flying speed". Optional: move_mode 1 opts in,
+    // move_mode 0 (the default, and every legal_actions row) declines, and the request is the pre-1.2b one.
+    const bool flight = opt.then_fly_half && req.move_mode != 0;
+    if (req.alt_to != 0 && opt.use != LegendaryUse::Move && !flight) return fail("alt_to: legendary move only");
+    int flight_allow = 0;
+    if (flight) {   // checked before the effect, so a refused flight spends and resolves nothing
+        if (req.move_mode != 1) return fail("bad move_mode");
+        if (a->has(Condition::Prone)) return fail("cannot fly while prone");
+        const int fly = mode_speed(s, *a, 1);
+        if (fly < 0) return fail("no such speed");
+        flight_allow = fly / 2;   // half the FLY speed (fly 80 -> 40), not half_speed's half of the walk speed
+        if (req.move_ft <= 0) return fail("move_ft must be positive");
+        if (req.move_ft > fly) return fail("not enough movement");
+        if (req.move_ft > flight_allow) return fail("legendary flight exceeds half its flying speed");
+    }
     StepResult out{true, {}, {}};
     if (opt.use == LegendaryUse::Attack) {
         if (opt.attack_index >= a->attacks.size()) return fail("bad legendary attack");
@@ -6751,55 +6819,19 @@ StepResult legendary_action(EncounterState& s, Ctx& ctx, const ActionRequest& re
             if (cap < 0) return fail("no such speed");
             if (req.move_ft > cap) return fail("not enough movement");
         }
-        if (s.hooks.legendary_step) {
-            // One request, walked tile by tile. Each step that leaves a hostile's reach opens its own
-            // window against that step's two tiles. An interrupt stops on the last tile kept. Zones
-            // are the same per-tile facts a Step would use. The logged destination still re-derives the path.
-            s.hooks.legendary_step(s, a->id, -1);
-            int moved = 0;
-            for (int i = 0;; ++i) {
-                auto st = s.hooks.legendary_step(s, a->id, i);
-                if (!st) {
-                    if (i == 0) return fail("legendary move destination unreachable");
-                    break;
-                }
-                if (st->cost_ft <= 0 || moved + st->cost_ft > allow) break;
-                if (!opt.no_opportunity_attacks && st->leaves_reach &&
-                    !leaving_reach_window(s, ctx, *a, req, out.events)) {
-                    emit(out.events, EventKind::MoveInterrupted, a->id, 0, st->cost_ft);
-                    break;
-                }
-                if (ctx.need) return out;
-                a = find_mut(s, req.actor);
-                if (!a || a->dead || a->hp <= 0) break;
-                moved += st->cost_ft;
-                if (s.hooks.legendary_step_kept) s.hooks.legendary_step_kept(s, a->id, i);
-                if (!s.zones.empty()) {
-                    zone_membership(s, &ctx, a->id, st->zones_entered, st->zones_left, st->zones_within, out.events);
-                    zone_changes(s, &ctx, st->zone_changes, out.events);
-                }
-                if (ctx.need) return out;
-                a = find_mut(s, req.actor);
-                if (!a || a->dead || a->hp <= 0 || effective_speed(*a) == 0) break;
-            }
-            if (ctx.need) return out;
-            s.hooks.legendary_step(s, req.actor, -2);
-            a = find_mut(s, req.actor);
-            if (a && moved > 0) emit(out.events, EventKind::Moved, a->id, 0, moved, 0);
-        } else if (!opt.no_opportunity_attacks && req.leaves_reach && !leaving_reach_window(s, ctx, *a, req, out.events)) {
-            emit(out.events, EventKind::MoveInterrupted, a->id, 0, req.move_ft);
-        } else if (!a->dead && a->hp > 0) {
-            emit(out.events, EventKind::Moved, a->id, 0, req.move_ft, 0);
-            if (!s.zones.empty()) {
-                zone_membership(s, &ctx, a->id, req.zones_entered, req.zones_left, req.zones_within, out.events);
-                zone_changes(s, &ctx, req.zone_changes, out.events);
-            }
-        }
+        const LegendaryWalk w = legendary_walk(s, ctx, req, allow, opt.no_opportunity_attacks, out.events);
+        if (w == LegendaryWalk::Unreachable) return fail("legendary move destination unreachable");
+        if (w == LegendaryWalk::Paused) return out;
     } else if (opt.use == LegendaryUse::Action || opt.use == LegendaryUse::Effect || opt.use == LegendaryUse::Spell) {
         if (auto why = legendary_resolve_ref(s, ctx, *a, opt, req, out.events); !why.empty()) {
             if (out.events.empty()) return fail(why);
             // A spell may have ended concentration before a later failure. That path validates first.
             return fail(why);
+        }
+        if (flight && !ctx.need) {   // the wings beat first; then the optional flight
+            const LegendaryWalk w = legendary_walk(s, ctx, req, flight_allow, false, out.events);
+            if (w == LegendaryWalk::Unreachable) return fail("legendary move destination unreachable");
+            if (w == LegendaryWalk::Paused) return out;
         }
     } else {
         return fail("bad legendary option");

@@ -57,7 +57,7 @@ Json frightful(int dc, bool disadvantage, int rounds = 10) {
 
 Json wing(int within, int dc) {
     return {{"id", "wing_attack"}, {"name", "Wing Attack (Costs 2 Actions)"}, {"cost", 2},
-            {"description", "The flight is not taken. Wing Attack resolves the save, damage and prone only; the dragon does not fly afterward. Deferred (legendary fly move, Q4)."},
+            {"description", "Fixture Wing Attack with no then_fly (this fixture has no fly speed)."},
             {"effect", {{"kind", "save_effect"}, {"id", "wing_attack"}, {"name", "Wing Attack"},
                         {"within_ft", within}, {"save", {{"ability", "dex"}, {"dc", dc}}},
                         {"damage", Json::array({{{"dice", "2d6+8"}, {"type", "bludgeoning"}}})},
@@ -929,4 +929,214 @@ TEST_CASE("C-D 13: pins, wyrmling digest, schema 14, 0xEC free, pool 42") {
     }
     REQUIRE(pool);
     CHECK(pool->forms.size() == 42);
+}
+
+// ---- Phase 1.2b: Wing Attack's optional flight ("The dragon can then fly up to half its flying speed") ----
+namespace {
+// Fixture dragon with walk 30 and fly 60: half the FLY speed is 30, half the walk speed (#521's half_speed) is 15.
+Json fly_dragon(const std::string& id, bool then_fly, int walk = 30, int fly = 60) {
+    Json m = dragon(id, 30, false);
+    m["speed"] = fly > 0 ? Json{{"walk", walk}, {"fly", fly}} : Json{{"walk", walk}};
+    m["legendary_actions"][2]["description"] =
+        "The dragon beats its wings. Each creature within 10 feet of the dragon must succeed on a DC 30 Dexterity "
+        "saving throw or take 15 (2d6 + 8) bludgeoning damage and be knocked prone. The dragon can then fly up to "
+        "half its flying speed.";
+    if (then_fly) m["legendary_actions"][2]["then_fly"] = "half_fly_speed";
+    return m;
+}
+ContentLibrary fly_lib(bool then_fly) {
+    ContentLibrary l;
+    REQUIRE(l.load(sample_set()).empty());
+    REQUIRE_FALSE(l.add(fly_dragon("t.wdragon", then_fly), "monster"));
+    REQUIRE_FALSE(l.add(victim("t.victim"), "monster"));
+    return l;
+}
+Command wing_fly(CombatantId d, Vec2i to, int16_t alt) {
+    Command w;
+    w.request = {d, ActionKind::LegendaryAction};
+    w.request.feature_id = 3;
+    w.request.move_mode = 1;
+    w.request.alt_to = alt;
+    w.to = to;
+    return w;
+}
+void same_replay(const world::Chunk& ch, const ContentLibrary& l, uint64_t seed, const Combat& c) {
+    ecs::Registry reg2;
+    std::string err;
+    auto again = replay(reg2, ch, l, seed, c.log(), &err);
+    REQUIRE_MESSAGE(again, err);
+    CHECK(again->hash() == c.hash());
+    CHECK(again->log_hash() == c.log_hash());
+    CHECK(event_stream_hash(again->events()) == event_stream_hash(c.events()));
+}
+}  // namespace
+
+TEST_CASE("1.2b: then_fly loads only on an effect option of a creature with a fly speed") {
+    auto l = fly_lib(true);
+    const auto* a = l.find("t.wdragon");
+    REQUIRE(a);
+    REQUIRE(a->base.legendary.size() == 3);
+    CHECK(a->base.legendary[2].then_fly_half);
+    CHECK_FALSE(a->base.legendary[0].then_fly_half);
+    CHECK_FALSE(a->base.legendary[2].half_speed);
+    ContentLibrary bad;
+    REQUIRE(bad.load(sample_set()).empty());
+    auto nofly = bad.add(fly_dragon("t.nofly", true, 30, 0), "monster");   // no fly speed
+    REQUIRE(nofly);
+    CHECK(nofly->find("then_fly needs a fly speed") != std::string::npos);
+    Json wrong = fly_dragon("t.wrong", true);
+    wrong["legendary_actions"][2]["then_fly"] = "half_speed";
+    auto w = bad.add(wrong, "monster");
+    REQUIRE(w);
+    CHECK(w->find("then_fly must be half_fly_speed") != std::string::npos);
+    Json on_use = fly_dragon("t.onuse", false);
+    on_use["legendary_actions"][0]["then_fly"] = "half_fly_speed";
+    auto u = bad.add(on_use, "monster");
+    REQUIRE(u);
+    CHECK(u->find("then_fly needs an effect") != std::string::npos);
+}
+
+TEST_CASE("1.2b: Wing Attack then a combined tile + altitude flight within half the fly speed") {
+    auto lib = fly_lib(true);
+    auto ch = arena({{"t.wdragon", 4, 4, ""}, {"t.victim", 3, 4, "foes"}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 8);
+    REQUIRE(c);
+    const auto d = ch.spawns[0].stable_id, v = ch.spawns[1].stable_id;
+    offer(*c, d);
+    // 4 tiles east (20 ft) + 10 ft up = 30 ft = half of fly 60. Half the walk speed would be 15.
+    auto first = c->submit(wing_fly(d, {8, 4}, 10));
+    REQUIRE_MESSAGE(first.ok, first.error);
+    // The horizontal leg leaves the goblin's reach: the same LeavingReach window a fly move opens.
+    REQUIRE(first.needs);
+    CHECK(first.needs->reactor == v);
+    auto r = first;
+    while (r.needs) r = c->decide(rules5e::ReactionDecision{r.needs->window_seq, false, 0});
+    REQUIRE_MESSAGE(r.ok, r.error);
+    CHECK(rules5e::find(c->state(), v)->has(Condition::Prone));   // the wings beat first
+    CHECK(c->pos(d) == Vec2i{8, 4});
+    CHECK(rules5e::find(c->state(), d)->alt_ft == 10);
+    CHECK(rules5e::find(c->state(), d)->la_cur == 1);
+    const auto& q = c->log().back().step.request;
+    CHECK(q.move_mode == 1);
+    CHECK(q.alt_to == 10);
+    CHECK(q.move_ft == 30);
+    CHECK(q.move_tiles == 4);
+    int alt_events = 0;
+    for (const auto& e : c->events())
+        if (e.kind == SimEvent::Kind::AltitudeChanged && e.actor == d && e.rules.b == kAltMove) ++alt_events;
+    CHECK(alt_events == 1);
+    same_replay(ch, lib, 8, *c);
+}
+
+TEST_CASE("1.2b: a horizontal-only flight uses the fly budget, a vertical-only one works too") {
+    auto lib = fly_lib(true);
+    auto ch = arena({{"t.wdragon", 4, 4, ""}, {"t.victim", 4, 5, "foes"}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 3);
+    REQUIRE(c);
+    const auto d = ch.spawns[0].stable_id;
+    offer(*c, d);
+    // 25 ft along the ground in the air layer: within 30 (half fly), beyond 15 (half walk).
+    REQUIRE(go(*c, wing_fly(d, {4, 0}, 0)).ok);
+    CHECK(c->pos(d) == Vec2i{4, 0});
+    same_replay(ch, lib, 3, *c);
+
+    auto ch2 = arena({{"t.wdragon", 4, 4, ""}, {"t.victim", 4, 5, "foes"}});
+    ecs::Registry reg2;
+    auto c2 = Combat::create(reg2, ch2, lib, 3);
+    REQUIRE(c2);
+    offer(*c2, d);
+    REQUIRE(go(*c2, wing_fly(d, {4, 4}, 30)).ok);
+    CHECK(c2->pos(d) == Vec2i{4, 4});
+    CHECK(rules5e::find(c2->state(), d)->alt_ft == 30);
+    same_replay(ch2, lib, 3, *c2);
+}
+
+TEST_CASE("1.2b: an over-budget flight, a prone dragon, and no fly option are refused before anything resolves") {
+    auto lib = fly_lib(true);
+    auto ch = arena({{"t.wdragon", 4, 4, ""}, {"t.victim", 3, 4, "foes"}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 8);
+    REQUIRE(c);
+    const auto d = ch.spawns[0].stable_id, v = ch.spawns[1].stable_id;
+    offer(*c, d);
+    const uint64_t h0 = c->hash();
+    auto over = go(*c, wing_fly(d, {9, 4}, 10));   // 25 + 10 = 35 > 30
+    CHECK_FALSE(over.ok);
+    CHECK(over.error == "legendary flight exceeds half its flying speed");
+    auto over_v = go(*c, wing_fly(d, {4, 4}, 35));
+    CHECK_FALSE(over_v.ok);
+    CHECK(over_v.error == "legendary flight exceeds half its flying speed");
+    CHECK(c->hash() == h0);
+    CHECK(rules5e::find(c->state(), d)->la_cur == 3);
+    CHECK_FALSE(rules5e::find(c->state(), v)->has(Condition::Prone));
+    Command bad_mode = wing_fly(d, {6, 4}, 0);
+    bad_mode.request.move_mode = 2;
+    auto bm = go(*c, bad_mode);
+    CHECK_FALSE(bm.ok);
+    CHECK(bm.error == "bad move_mode");
+
+    for (auto& k : CombatTestAccess::state(*c).combatants)
+        if (k.id == d) k.conditions |= rules5e::bit(Condition::Prone);
+    REQUIRE(rules5e::find(c->state(), d)->has(Condition::Prone));
+    auto prone = go(*c, wing_fly(d, {6, 4}, 5));
+    CHECK_FALSE(prone.ok);
+    CHECK(prone.error == "cannot fly while prone");
+    CHECK(rules5e::find(c->state(), d)->la_cur == 3);
+
+    // A creature whose Wing Attack has no then_fly (no fly speed fixture): alt_to stays a legendary-move-only field.
+    auto base = base_lib(30, false);
+    auto ch3 = arena({{"t.dragon", 4, 4, ""}, {"t.victim", 3, 4, "foes"}});
+    ecs::Registry reg3;
+    auto c3 = Combat::create(reg3, ch3, base, 8);
+    REQUIRE(c3);
+    const auto d3 = ch3.spawns[0].stable_id;
+    offer(*c3, d3);
+    auto nf = go(*c3, wing_fly(d3, {4, 4}, 10));
+    CHECK_FALSE(nf.ok);
+    CHECK(nf.error == "alt_to: legendary move only");
+    CHECK(rules5e::find(c3->state(), d3)->la_cur == 3);
+}
+
+TEST_CASE("1.2b: a Wing Attack that declines the flight is byte-identical to one with no flight offered") {
+    auto with = fly_lib(true), without = fly_lib(false);
+    auto run = [](const ContentLibrary& l) {
+        auto ch = arena({{"t.wdragon", 4, 4, ""}, {"t.victim", 3, 4, "foes"}});
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, l, 8);
+        REQUIRE(c);
+        const auto d = ch.spawns[0].stable_id;
+        offer(*c, d);
+        Command w;
+        w.request = {d, ActionKind::LegendaryAction};
+        w.request.feature_id = 3;
+        w.to = c->pos(d);
+        REQUIRE(go(*c, w).ok);
+        CHECK(c->pos(d) == Vec2i{4, 4});
+        CHECK(rules5e::find(c->state(), d)->alt_ft == 0);
+        return std::tuple{c->hash(), c->log_hash(), event_stream_hash(c->events())};
+    };
+    CHECK(run(with) == run(without));
+}
+
+TEST_CASE("1.2b: the AI declines the flight: legal_actions rows leave move_mode and alt_to at 0") {
+    auto lib = fly_lib(true);
+    auto ch = arena({{"t.wdragon", 4, 4, ""}, {"t.victim", 3, 4, "foes"}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 8);
+    REQUIRE(c);
+    const auto d = ch.spawns[0].stable_id;
+    offer(*c, d);
+    bool wing_row = false;
+    for (const auto& q : rules5e::legal_actions(c->state()))
+        if (q.kind == ActionKind::LegendaryAction && q.feature_id == 3) {
+            wing_row = true;
+            CHECK(q.move_mode == 0);
+            CHECK(q.alt_to == 0);
+        }
+    CHECK(wing_row);
+    const Command n = next_command(*c, std::nullopt);
+    CHECK(n.request.kind == ActionKind::LegendaryAction);
+    CHECK(n.request.feature_id == 0);   // the built-in policy passes; it never takes the flight
 }

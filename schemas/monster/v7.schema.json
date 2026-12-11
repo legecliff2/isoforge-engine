@@ -2952,6 +2952,10 @@
           "maximum": 3,
           "description": "Actions this option costs. Default 1. Must be <= legendary_actions_per_round."
         },
+        "then_fly": {
+          "const": "half_fly_speed",
+          "description": "Phase 1.2b (CONTENT_CONVENTIONS \u00a757): an effect option whose SRD text ends 'The dragon can then fly up to half its flying speed' (Wing Attack). Optional flight after the effect, opted in by the request (move_mode 1); the budget is half the fly speed, not half the walk speed. Needs effect and a fly speed."
+        },
         "use": {
           "oneOf": [
             {
