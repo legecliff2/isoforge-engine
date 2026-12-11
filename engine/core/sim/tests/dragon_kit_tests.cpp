@@ -1280,6 +1280,70 @@ TEST_CASE("1.2b fix: an opportunity attack that drops the dragon mid-leg stops o
     CHECK(dropped);
 }
 
+TEST_CASE("1.2b fix: an opportunity attack that hits the dragon mid-leg and leaves it alive lets the flight continue, and replays") {
+    auto lib = fly_lib(true);   // a 200 hp dragon, so a goblin hit cannot drop it
+    bool hit = false;
+    for (uint64_t seed = 1; seed <= 80 && !hit; ++seed) {
+        // The same board as the drop test: the goblin at (5,3) holds the first tiles of the leg and takes its attack.
+        auto ch = arena({{"t.wdragon", 4, 4, ""}, {"t.victim", 5, 3, "foes"}});
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, lib, seed);
+        REQUIRE(c);
+        const auto d = ch.spawns[0].stable_id, v = ch.spawns[1].stable_id;
+        offer(*c, d);
+        const int hp0 = rules5e::find(c->state(), d)->hp;
+        const std::size_t ev0 = c->events().size();
+        auto r = c->submit(wing_fly(d, {8, 4}, 10));   // 20 + 10 = 30 = half of fly 60; the goblin takes its attack
+        int windows = 0;
+        while (r.ok && r.needs) {
+            ++windows;
+            CHECK(r.needs->reactor == v);
+            r = c->decide(rules5e::ReactionDecision{r.needs->window_seq, true, 0});
+        }
+        REQUIRE_MESSAGE(r.ok, r.error);
+        const int hp1 = rules5e::find(c->state(), d)->hp;
+        if (hp1 == hp0) continue;   // the opportunity attack missed: look for a seed where it hits
+        hit = true;
+        CHECK(hp1 > 0);                                           // the dragon survives the hit
+        CHECK_FALSE(rules5e::find(c->state(), d)->dead);
+        // A surviving hit does not interrupt: the flight continues to the logged destination and keeps the rise.
+        CHECK(c->pos(d) == Vec2i{8, 4});
+        CHECK(rules5e::find(c->state(), d)->alt_ft == 10);
+        CHECK(windows == 1);                                      // the horizontal leg's window; the rise stays out of reach
+        CHECK(rules5e::find(c->state(), d)->la_cur == 1);          // Wing Attack costs 2
+        const auto& q = c->log().back().step.request;
+        CHECK(q.move_ft == 30);                                   // both legs count against the half-fly budget
+        CHECK(q.move_mode == 1);
+        CHECK(q.alt_to == 10);
+        CHECK(c->log().back().to == Vec2i{8, 4});
+        int taken = 0, interrupted = 0, moved = -1, tiles = 0, alts = 0;
+        Vec2i tile{-1, -1};
+        for (std::size_t i = ev0; i < c->events().size(); ++i) {
+            const auto& e = c->events()[i];
+            if (e.kind == SimEvent::Kind::Rules && e.rules.kind == rules5e::EventKind::ReactionTaken && e.rules.actor == v) ++taken;
+            if (e.kind == SimEvent::Kind::Rules && e.rules.kind == rules5e::EventKind::MoveInterrupted) ++interrupted;
+            if (e.kind == SimEvent::Kind::Rules && e.rules.kind == rules5e::EventKind::Moved && e.rules.actor == d &&
+                e.rules.reaction_depth == 0)
+                moved = e.rules.a;
+            if (e.kind == SimEvent::Kind::TileMoved && e.actor == d) { ++tiles; tile = e.tile; }
+            if (e.kind == SimEvent::Kind::AltitudeChanged && e.actor == d) {
+                ++alts;
+                CHECK(e.rules.b == kAltMove);
+                CHECK(e.rules.a == 10);                           // the net altitude of the flight
+            }
+        }
+        CHECK(taken == 1);
+        CHECK(interrupted == 0);
+        CHECK(moved == 30);                                       // the full 20 ft leg plus the 10 ft rise
+        CHECK(tiles == 1);
+        CHECK(tile == Vec2i{8, 4});
+        CHECK(alts == 1);                                         // one AltitudeChanged per flight
+        CHECK(alt_events(*c, d, ev0) == 1);
+        same_replay(ch, lib, seed, *c);
+    }
+    CHECK(hit);
+}
+
 TEST_CASE("1.2b fix: the vertical entry opens its own opportunity-attack window") {
     auto lib = fly_lib(true);
     // The goblin at (4,5) holds (4,4) and (5,4) in reach. The leg stays in reach, the 10 ft rise leaves it.
