@@ -405,7 +405,7 @@ All 12 stayed deferred at that point; jackal, kobold, wolf and dire wolf were au
 
 ## Unledgered SRD stat blocks (22)
 
-SRD 5.1 prints 317 stat blocks = 296 Authored rows - 5 variant rows (Giant Rat (Diseased) + 4 insect swarms) + 4 Deferred + 22 here (21 unauthored + goblin). This table lists every SRD 5.1 stat block that has no row in the Authored or Deferred tables above, so each of the 317 has a row. The goblin is authored (`monster@3`) and is here only because it has no Authored-table row. The rows carry no monster id in backticks, so none of them is parked: only the Deferred table above soft-blocks roster archetypes. `tools/bestiary_editor/ledger.py` does not read this section, and the counts stay 296 authored, 4 deferred and 151 partial. The status cell gives the category; the reason cell gives the mechanic or prerequisite. Nothing here is cleared or approximated.
+SRD 5.1 prints 317 stat blocks = 296 Authored rows - 5 variant rows (Giant Rat (Diseased) + 4 insect swarms) + 4 Deferred + 22 here (21 unauthored + goblin). This table lists every SRD 5.1 stat block that has no row in the Authored or Deferred tables above, so each of the 317 has a row. The goblin is authored (`monster@3`) and is here only because it has no Authored-table row. The rows carry no monster id in backticks, so none of them is parked: only the Deferred table above soft-blocks roster archetypes. `tools/bestiary_editor/ledger.py` does not read this section, and the counts stay 296 authored, 4 deferred and 147 partial. The status cell gives the category; the reason cell gives the mechanic or prerequisite. Nothing here is cleared or approximated.
 
 | monster | SRD 5.1 page | status | reason |
 |---|---|---|---|
