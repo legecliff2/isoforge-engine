@@ -543,7 +543,11 @@ private:
     // allowance (a miss of the mode speed is "not enough movement"; a miss of the allowance is
     // "legendary move exceeds speed").
     struct VerticalAlt { int16_t alt_to = 0; uint8_t mode = 0; int cost = 0; };
-    std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out) const;
+    // cur_alt_ft: the altitude the change is measured from. Default (none) is the creature's alt_ft. A combined
+    // flight (Phase 1.2b) passes the altitude after its horizontal leg re-based to the destination ground.
+    std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out,
+                                 std::optional<int> cur_alt_ft = std::nullopt) const;
+    int alt_after_leg(CombatantId id, Vec2i from, Vec2i to) const;
     SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0);
     // C-T T9 / E-C1: the container of a contain==1 or contain==2 effect, or 0.
     // Swallow still counts while the effect remains on a corpse. Engulf ends when the container dies.

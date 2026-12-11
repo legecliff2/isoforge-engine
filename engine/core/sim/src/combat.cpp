@@ -1781,9 +1781,24 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
                 if (legendary_move && interrupt) { place(q.actor, dest); stepped = true; }
                 else stepped = move_tile(q.actor, dest, evs);
             }
+            // One AltitudeChanged for the whole flight: the horizontal leg's re-base and the vertical change are applied
+            // as one net change (the re-base event, if any, is folded into the vertical one).
+            const std::size_t ev_mark = events_.size();
+            const auto* fc0 = rules5e::find(state_, q.actor);
+            const int16_t alt_before = fc0 ? fc0->alt_ft : int16_t(0);
             if (stepped) step_altitude(qh, g0, a0, air0);
             if (legendary_flight && legendary_fly_alt_kept_ && q.alt_to != 0)
-                if (const auto* fc = rules5e::find(state_, q.actor)) set_altitude(q.actor, int16_t(fc->alt_ft + q.alt_to), kAltMove);
+                if (const auto* fc = rules5e::find(state_, q.actor)) {
+                    const int16_t final_alt = int16_t(fc->alt_ft + q.alt_to);
+                    events_.erase(std::remove_if(events_.begin() + std::ptrdiff_t(ev_mark), events_.end(),
+                                                 [&](const SimEvent& x) {
+                                                     return x.kind == SimEvent::Kind::AltitudeChanged && x.actor == q.actor &&
+                                                            x.rules.b == kAltMove;
+                                                 }),
+                                  events_.end());
+                    for (auto& k : state_.combatants) if (k.id == q.actor) k.alt_ft = alt_before;
+                    set_altitude(q.actor, final_alt, kAltMove);
+                }
             if (stepped)   // drag: creatures the mover holds come along (same step, else into the vacated tile)
                 for (CombatantId held : rules5e::grappled_by(state_, q.actor)) {
                     const Vec2i hp = pos(held);
@@ -2597,8 +2612,13 @@ std::string Combat::plan_legendary_flight(rules5e::ActionRequest& req, Vec2i to)
     }
     int16_t alt = 0;
     if (req.alt_to != 0) {
+        // The vertical change is measured from the altitude the horizontal leg leaves the creature at: an airborne
+        // step re-bases alt_ft to the destination ground (step_altitude), so a rise or a drop is checked against that
+        // ground and not against the origin's. A flyer never ends below the ground it flew to.
+        const int after = alt_after_leg(req.actor, from, to);
+        if (after + int(req.alt_to) < 0) return "alt_to: cannot go below the ground";
         VerticalAlt v;
-        if (auto err = resolve_vertical(req.actor, to, req.alt_to, v); !err.empty()) return err;
+        if (auto err = resolve_vertical(req.actor, to, req.alt_to, v, after); !err.empty()) return err;
         if (v.mode != 1) return "legendary flight: fly only";
         alt = v.alt_to;
         cost += v.cost;
@@ -2623,13 +2643,29 @@ std::string Combat::plan_legendary_flight(rules5e::ActionRequest& req, Vec2i to)
     return {};
 }
 
-std::string Combat::resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out) const {
+// The alt_ft a creature has after its horizontal leg from `from` to `to`, as step_altitude will leave it (an airborne
+// step keeps its absolute height, never below the new ground; a ledge drop keeps a flyer in the air). Phase 1.2b.
+int Combat::alt_after_leg(CombatantId id, Vec2i from, Vec2i to) const {
+    const auto* c = rules5e::find(state_, id);
+    if (!c) return 0;
+    const int alt0 = c->alt_ft;
+    if (from == to || !grid_.has_ground()) return alt0;
+    const int fp = footprint_size(id);
+    const int g0 = grid_.footprint_ground_ft(from, fp), g1 = grid_.footprint_ground_ft(to, fp);
+    if (airborne(id)) return std::max(0, abs_height_ft(id) - g1);
+    if (alt0 != 0) return alt0;
+    const int drop = g0 - g1;
+    return drop > kWalkableStepFt && caps_of(id).fly && !c->has(rules5e::Condition::Prone) ? drop : 0;
+}
+
+std::string Combat::resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out,
+                                      std::optional<int> cur_alt_ft) const {
     if (requested % kFeetPerTile != 0) return "alt_to: multiple of 5 ft";
     const auto* me = rules5e::find(state_, id);
     if (!me) return "no mover";
     const MoveCaps caps = caps_of(id);
     const bool prone = me->has(rules5e::Condition::Prone);
-    const int cur = me->alt_ft;
+    const int cur = cur_alt_ft ? *cur_alt_ft : int(me->alt_ft);
     int target = cur + int(requested);
     uint8_t mode = 0;
     int mult = 1;
