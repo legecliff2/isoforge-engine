@@ -640,6 +640,10 @@ struct LegendaryOption {
     uint32_t ref_id = 0;
     bool half_speed = false;
     bool no_opportunity_attacks = false;
+    // appended (Phase 1.2b, CONTENT_CONVENTIONS §57): an `effect` option whose SRD text ends "The dragon can then fly up
+    // to half its flying speed" (Wing Attack). The flight is optional: a request opts in with move_mode 1. Its budget is
+    // half the modified FLY speed, never half_speed (half the walk speed). Static content, not hashed (ref_id names it).
+    bool then_fly_half = false;
 };
 
 // 7.2z Danger Sense: advantage on `ability` saves against effects the creature can see (source_seen: the effect's creature is

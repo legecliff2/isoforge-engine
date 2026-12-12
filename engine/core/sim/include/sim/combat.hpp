@@ -71,6 +71,9 @@ struct Command {
     // a Step alt_to. No altitude ceiling. The per-move cap is the lesser of the mode speed and
     // the walk-derived legendary allowance. Result: Combatant::alt_ft, abs_height_ft
     // (elevation × 5 + alt_ft), and AltitudeChanged cause kAltMove.
+    // Phase 1.2b: a LegendaryAction whose option has then_fly_half (Wing Attack) may add the optional flight with
+    // request.move_mode 1: `to` is the tile flown to (the ordinary legendary path, per-tile opportunity attacks and
+    // zones), then request.alt_to on that tile. Budget: half the fly speed. move_mode 0 declines (pre-1.2b request).
     // CastSpell of an area spell: `to` is the aim tile and sim derives the targets (the creatures inside the template)
     // when `request.targets` is empty. Opt-in: without it an area spell keeps the caller-supplied target list.
     bool aim = false;
@@ -540,7 +543,11 @@ private:
     // allowance (a miss of the mode speed is "not enough movement"; a miss of the allowance is
     // "legendary move exceeds speed").
     struct VerticalAlt { int16_t alt_to = 0; uint8_t mode = 0; int cost = 0; };
-    std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out) const;
+    // cur_alt_ft: the altitude the change is measured from. Default (none) is the creature's alt_ft. A combined
+    // flight (Phase 1.2b) passes the altitude after its horizontal leg re-based to the destination ground.
+    std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out,
+                                 std::optional<int> cur_alt_ft = std::nullopt) const;
+    int alt_after_leg(CombatantId id, Vec2i from, Vec2i to) const;
     SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0);
     // C-T T9 / E-C1: the container of a contain==1 or contain==2 effect, or 0.
     // Swallow still counts while the effect remains on a corpse. Engulf ends when the container dies.
@@ -631,8 +638,17 @@ private:
     std::optional<Vec2i> legendary_pos_;
     std::vector<Vec2i> legendary_path_;
     int16_t legendary_alt_ = 0;   // 0 on a walk, so moving_abs_height is unchanged
+    // Phase 1.2b combined move (Wing Attack's optional flight, `then_fly_half`, request move_mode 1): the horizontal leg
+    // is legendary_path_ (walked as above, at the current height), then the vertical change legendary_fly_alt_ on the
+    // tile reached, as one more hook entry (index == path size). legendary_step_alt_ is that entry's delta while its
+    // LeavingReach window is open; legendary_fly_alt_kept_ is set when it is kept. All 0 / false otherwise.
+    int16_t legendary_fly_alt_ = 0;
+    int16_t legendary_step_alt_ = 0;
+    bool legendary_fly_alt_kept_ = false;
+    bool legendary_flight_ = false;
     void clear_legendary_move();
     void bind_legendary_walk();
+    std::string plan_legendary_flight(rules5e::ActionRequest& req, Vec2i to);
     // Aggressive Dash of the current turn (sim-only, derived from the log, not hashed): the turn stamp (round << 16 |
     // turn_index), the dasher, and the movement left from before the Dash (spent first by its Moves).
     // R-G12: the stamp is the TurnKey (a summon inserted before the current actor shifts turn_index, not the key).

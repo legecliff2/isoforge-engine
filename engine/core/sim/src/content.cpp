@@ -4203,11 +4203,18 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                     if (unsupported) return a.id + ": legendary action '" + oid + "' effect is not usable";
                     lo.use = rules5e::LegendaryUse::Effect;
                     lo.ref_id = d.id;
+                    if (auto tf = opt.find("then_fly"); tf != opt.end()) {   // Phase 1.2b: Wing Attack's optional flight
+                        if (!tf->is_string() || tf->get<std::string>() != "half_fly_speed")
+                            return a.id + ": legendary action '" + oid + "' then_fly must be half_fly_speed";
+                        if (c.fly_ft == 0) return a.id + ": legendary action '" + oid + "' then_fly needs a fly speed";
+                        lo.then_fly_half = true;
+                    }
                     for (const auto& prev : synth)
                         if (prev.id == d.id) return a.id + ": legendary effect id collides with '" + prev.content_id + "'";
                     a.legendary_effect_ids.push_back(d.id);
                     synth.push_back(std::move(d));
                 } else {
+                    if (opt.contains("then_fly")) return a.id + ": legendary action '" + oid + "' then_fly needs an effect";
                     const Json& use = opt["use"];
                     if (!use.is_object()) return a.id + ": legendary action '" + oid + "' use must be an object";
                     const int keys = int(use.size());

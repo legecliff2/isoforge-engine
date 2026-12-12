@@ -251,7 +251,8 @@
       "id": "wing_attack",
       "name": "Wing Attack (Costs 2 Actions)",
       "cost": 2,
-      "description": "The dragon beats its wings. Each creature within 15 feet of the dragon must succeed on a DC 23 Dexterity saving throw or take 15 (2d6 + 8) bludgeoning damage and be knocked prone. The dragon can then fly up to half its flying speed. The flight is not taken. Wing Attack resolves the save, damage and prone only; the dragon does not fly afterward. Deferred (legendary fly move, Q4).",
+      "description": "The dragon beats its wings. Each creature within 15 feet of the dragon must succeed on a DC 23 Dexterity saving throw or take 15 (2d6 + 8) bludgeoning damage and be knocked prone. The dragon can then fly up to half its flying speed.",
+      "then_fly": "half_fly_speed",
       "effect": {
         "id": "wing_attack",
         "name": "Wing Attack",
