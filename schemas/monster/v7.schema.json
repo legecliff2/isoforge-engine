@@ -963,7 +963,21 @@
         },
         "ends_on_damage": {
           "const": true,
-          "description": "save_effect only. Sets SpellDef::ends_on bit kEndsOnDamage. The effect ends when the target takes damage. Wake is the existing special-5 action (the 5 ft check). Absent means the effect does not end on damage. Not hashed. No schema version bump."
+          "description": "save_effect only, monster@7. Sets SpellDef::ends_on bit kEndsOnDamage. The effect ends when the target takes damage. Wake is the existing special-5 action (the 5 ft check). Absent means the effect does not end on damage. The loader rejects it on monster@4/5/6, the same gate as shares_recharge_with. Not hashed. No schema version bump."
+        },
+        "forced_move": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["feet"],
+          "description": "save_effect only, monster@7. A failed save pushes the creature this far away from the user (SpellEffectKind::ForcedMove, mode push, affected_only, not up_to). A success does nothing. Feet are 5..60, a multiple of 5, the on-hit forced_move rider cap. The walk is the existing forced-movement convention (docs/proposals/FORCED_MOVEMENT.md): 8 directions, stops at walls and creatures. The loader rejects it on monster@4/5/6, the same gate as ends_on_damage. Not hashed. No schema version bump.",
+          "properties": {
+            "feet": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 60,
+              "multipleOf": 5
+            }
+          }
         },
         "magical": {
           "type": "boolean",
@@ -1659,6 +1673,21 @@
           }
         },
         {
+          "description": "forced_move is a save_effect key (Repulsion Breath). A failed save pushes. Other kinds cannot carry it. deadly_leap keeps its own push_ft.",
+          "if": {
+            "required": [
+              "forced_move"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "save_effect"
+              }
+            }
+          }
+        },
+        {
           "if": {
             "properties": {
               "kind": {
@@ -1741,6 +1770,11 @@
               {
                 "required": [
                   "possess"
+                ]
+              },
+              {
+                "required": [
+                  "forced_move"
                 ]
               }
             ],

@@ -57,12 +57,14 @@ ANCIENT_METALLIC = {
 }
 # L5 tarrasque. monster@7, Gargantuan. No visual key: bin_of resolves size to standin.gargantuan (#484).
 TARRASQUE = {"tarrasque"}
-# Phase 1.1: silver and brass second breaths are monster@7 save_effects (shares_recharge_with).
+# Phase 1.1: silver, brass, and bronze second breaths are monster@7 save_effects (shares_recharge_with).
 SHARED_BREATH = {
     "silver-dragon-wyrmling",
     "brass-dragon-wyrmling",
+    "bronze-dragon-wyrmling",
     "young-silver-dragon",
     "young-brass-dragon",
+    "young-bronze-dragon",
 }
 # Authored attacks with no table damage option: the table copies one damage line per attack, the SRD text has a second.
 EXTRA_ATTACKS = {
@@ -247,7 +249,7 @@ class MonsterTable(unittest.TestCase):
         for idx in AUTHORED:
             with self.subTest(monster=idx):
                 t, d = TABLE[idx], load(idx)
-                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, and the silver/brass shared-recharge breaths are monster@7
+                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, and the silver/brass/bronze shared-recharge breaths are monster@7
                 self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
                 self.assertEqual(d["name"], t["name"])
                 self.assertEqual(d["size"], t["size"].lower())
@@ -3323,11 +3325,11 @@ class MonsterTable(unittest.TestCase):
 
     def test_wy2_metallic_wyrmlings(self):
         # Wave-1 batch WY2: brass, copper, bronze, silver and gold dragon wyrmlings.
-        # Brass and silver are monster@7 so the second breath can share the damage breath's recharge.
-        # Copper, bronze, and gold stay monster@5. No new Deferred rows. Count headings stay at main's 231/4.
-        # The damage breath is the mechanical save_effect. Brass Sleep Breath and silver Paralyzing Breath
-        # are cone save_effects that share that recharge (CONTENT_CONVENTIONS 29). Copper Slowing Breath,
-        # bronze Repulsion Breath, and gold Weakening Breath stay kind special until later Phase 1.1 PRs.
+        # Brass, silver, and bronze are monster@7 so the second breath can share the damage breath's recharge.
+        # Copper and gold stay monster@5. No new Deferred rows. Count headings stay at main's 231/4.
+        # The damage breath is the mechanical save_effect. Brass Sleep Breath, silver Paralyzing Breath,
+        # and bronze Repulsion Breath are cone save_effects that share that recharge (CONTENT_CONVENTIONS 29).
+        # Copper Slowing Breath and gold Weakening Breath stay kind special until Phase 1.1 PR 4.
         # Bronze and gold Amphibious is description-only (black wyrmling).
         # None of the five SRD blocks prints Keen Hearing, Keen Sight, or Keen Smell.
 
@@ -3378,7 +3380,7 @@ class MonsterTable(unittest.TestCase):
             with self.subTest(monster=idx):
                 d = load(idx)
                 self.assertEqual(d["derive"], True)
-                self.assertEqual(d["$schema"], "monster@7" if sid in ("sleep_breath", "paralyzing_breath") else "monster@5")
+                self.assertEqual(d["$schema"], "monster@7" if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath") else "monster@5")
                 self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), ("medium", "dragon", align, 0))
                 self.assertNotIn("tags", d)
                 self.assertNotIn("equipment", d)
@@ -3418,20 +3420,28 @@ class MonsterTable(unittest.TestCase):
                 self.assertNotIn("(Recharge", breath["name"])
                 second = act(idx, sid)
                 self.assertIn(fragment, second["description"])
-                if sid in ("sleep_breath", "paralyzing_breath"):
+                if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath"):
                     self.assertEqual(second["kind"], "save_effect")
                     self.assertEqual(second["origin"], "self")
                     self.assertEqual(second["area"]["shape"], "cone")
-                    self.assertEqual(second["save"]["ability"], "con")
                     self.assertEqual(second["usage"], {"kind": "recharge", "min": 5})
                     self.assertEqual(second["shares_recharge_with"], bid)
                     self.assertNotIn("Descriptive only", second["description"])
                     if sid == "sleep_breath":
+                        self.assertEqual(second["save"]["ability"], "con")
                         self.assertIs(second["ends_on_damage"], True)
                         self.assertEqual(second["apply"][0]["condition"], "unconscious")
-                    else:
+                    elif sid == "paralyzing_breath":
+                        self.assertEqual(second["save"]["ability"], "con")
                         self.assertEqual(second["apply"][0]["condition"], "paralyzed")
                         self.assertEqual(second["apply"][0]["repeat_save"], "end_of_turn")
+                    else:
+                        self.assertEqual(second["save"], {"ability": "str", "dc": 12})
+                        self.assertEqual(second["area"], {"shape": "cone", "size_ft": 30})
+                        self.assertEqual(second["forced_move"], {"feet": 30})
+                        self.assertNotIn("apply", second)
+                        self.assertNotIn("damage", second)
+                        self.assertNotIn("on_success", second)
                     self.assertEqual(sum(1 for a in d["actions"] if a.get("usage", {}).get("kind") == "recharge"), 2)
                 else:
                     self.assertEqual(second["kind"], "special")
@@ -5637,7 +5647,7 @@ class MonsterTable(unittest.TestCase):
                 "skills": {"insight": 7, "perception": 12, "stealth": 5},
                 "immune": ["lightning"], "fp": 17, "mod": 7, "hit": 12,
                 "breath": ("lightning_breath", "dex", 19, {"shape": "line", "size_ft": 90, "width_ft": 5}, "12d10", "lightning"),
-                "second": ("repulsion_breath", shared + "Mechanical repulsion push, a 60-foot push, and a forced move are not authored. Lightning Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("repulsion_breath", "pushed 60 feet away from the dragon"),
                 "wa": (20, "2d6+7"), "amphibious": True, "change": True,
             },
             "adult-silver-dragon": {
@@ -5728,19 +5738,27 @@ class MonsterTable(unittest.TestCase):
             self.assertEqual(breath["usage"], {"kind": "recharge", "min": 5})
             sid, note = want["second"]
             second = actions[sid]
-            if sid in ("sleep_breath", "paralyzing_breath"):
+            if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath"):
                 self.assertEqual(second["kind"], "save_effect")
-                self.assertEqual(second["save"]["ability"], "con")
                 self.assertEqual(second["area"]["shape"], "cone")
                 self.assertEqual(second["usage"], {"kind": "recharge", "min": 5})
                 self.assertEqual(second["shares_recharge_with"], bid)
                 self.assertNotIn("Descriptive only", second["description"])
                 if sid == "sleep_breath":
+                    self.assertEqual(second["save"]["ability"], "con")
                     self.assertIs(second["ends_on_damage"], True)
                     self.assertIn("fall unconscious for 10 minutes", second["description"])
-                else:
+                elif sid == "paralyzing_breath":
+                    self.assertEqual(second["save"]["ability"], "con")
                     self.assertEqual(second["apply"][0]["repeat_save"], "end_of_turn")
                     self.assertIn("be paralyzed for 1 minute", second["description"])
+                else:
+                    self.assertEqual(second["save"], {"ability": "str", "dc": 19})
+                    self.assertEqual(second["area"], {"shape": "cone", "size_ft": 30})
+                    self.assertEqual(second["forced_move"], {"feet": 60})
+                    self.assertNotIn("apply", second)
+                    self.assertNotIn("on_success", second)
+                    self.assertIn(note, second["description"])
             else:
                 self.assertEqual(second["kind"], "special")
                 self.assertNotIn("usage", second)
@@ -6011,7 +6029,7 @@ class MonsterTable(unittest.TestCase):
                 "skills": {"insight": 10, "perception": 17, "stealth": 7}, "pp": 27,
                 "immune": ["lightning"], "fp": 20,
                 "breath": ("lightning_breath", "dex", 23, {"shape": "line", "size_ft": 120, "width_ft": 10}, "16d10", "lightning"),
-                "second": ("repulsion_breath", "str", 23, shared + "Mechanical repulsion push, a 60-foot push, and a forced move are not authored. Lightning Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("repulsion_breath", "str", 23, "pushed 60 feet away from the dragon"),
                 "hit": 16, "bite": "2d10+9", "claw": "2d6+9", "tail": "2d8+9",
                 "wa": (24, "2d6+9"), "amphibious": True,
             },
@@ -6117,20 +6135,28 @@ class MonsterTable(unittest.TestCase):
                 self.assertEqual(breath["usage"], {"kind": "recharge", "min": 5})
                 sid, sab, sdc, note = want["second"]
                 second = actions[sid]
-                if sid in ("sleep_breath", "paralyzing_breath"):
+                if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath"):
                     self.assertEqual(second["kind"], "save_effect")
                     self.assertEqual(second["save"], {"ability": sab, "dc": sdc})
-                    self.assertEqual(second["area"], {"shape": "cone", "size_ft": 90})
                     self.assertEqual(second["usage"], {"kind": "recharge", "min": 5})
                     self.assertEqual(second["shares_recharge_with"], bid)
-                    self.assertIn(f"DC {sdc} Constitution saving throw", second["description"])
                     self.assertNotIn("Descriptive only", second["description"])
-                    if sid == "sleep_breath":
-                        self.assertIs(second["ends_on_damage"], True)
-                        self.assertEqual(second["apply"][0]["duration"], {"kind": "rounds", "n": 100})
+                    if sid == "repulsion_breath":
+                        self.assertEqual(second["area"], {"shape": "cone", "size_ft": 30})
+                        self.assertEqual(second["forced_move"], {"feet": 60})
+                        self.assertIn(f"DC {sdc} Strength saving throw", second["description"])
+                        self.assertIn(note, second["description"])
+                        self.assertNotIn("apply", second)
+                        self.assertNotIn("on_success", second)
                     else:
-                        self.assertEqual(second["apply"][0]["repeat_save"], "end_of_turn")
-                        self.assertEqual(second["apply"][0]["duration"], {"kind": "rounds", "n": 10})
+                        self.assertEqual(second["area"], {"shape": "cone", "size_ft": 90})
+                        self.assertIn(f"DC {sdc} Constitution saving throw", second["description"])
+                        if sid == "sleep_breath":
+                            self.assertIs(second["ends_on_damage"], True)
+                            self.assertEqual(second["apply"][0]["duration"], {"kind": "rounds", "n": 100})
+                        else:
+                            self.assertEqual(second["apply"][0]["repeat_save"], "end_of_turn")
+                            self.assertEqual(second["apply"][0]["duration"], {"kind": "rounds", "n": 10})
                 else:
                     self.assertEqual(second["kind"], "special")
                     for k in ("usage", "effect", "save", "area", "apply"):
@@ -6588,11 +6614,11 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual([x["id"] for x in fs["actions"]], ["longsword"])
 
     def test_yd_young_dragons(self):
-        # YD. Young silver and young brass are monster@7. The others stay monster@5.
+        # YD. Young silver, young brass, and young bronze are monster@7. The others stay monster@5.
         # SRD 5.1 pp.283-284 (blue), 285-286 (green), 288 (red), 295 (bronze), 303 (silver), 300 (gold).
         # No errata. The damage breath is the mechanical save_effect. Young silver Paralyzing Breath
-        # shares Cold Breath's recharge (CONTENT_CONVENTIONS 29). Bronze Repulsion and gold Weakening
-        # stay kind special until later Phase 1.1 PRs.
+        # shares Cold Breath's recharge, and young bronze Repulsion Breath shares Lightning Breath's
+        # (CONTENT_CONVENTIONS 29). Gold Weakening stays kind special until Phase 1.1 PR 4.
         # Change Shape is not printed on these young blocks (it is on the adult and ancient bronze, silver,
         # and gold). Amphibious on green, bronze, and gold is the young black sentence. No Keen trait is printed.
         shared = (
@@ -6650,7 +6676,7 @@ class MonsterTable(unittest.TestCase):
                 "extra": None,
                 "breath": ("lightning_breath", "dex", 15, {"shape": "line", "size_ft": 60, "width_ft": 5}, "10d10", "lightning"),
                 "line": "a 60-foot line that is 5 feet wide",
-                "second": ("repulsion_breath", shared + "Mechanical repulsion push, a 40-foot push, and a forced move are not authored. Lightning Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("repulsion_breath", "pushed 40 feet away from the dragon"),
                 "actions": ["bite", "claw", "lightning_breath", "repulsion_breath"],
             },
             "young-silver-dragon": {
@@ -6684,7 +6710,7 @@ class MonsterTable(unittest.TestCase):
         }
         for idx, want in expect.items():
             d = load(idx)
-            self.assertEqual(d["$schema"], "monster@7" if idx in ("young-silver-dragon", "young-brass-dragon") else "monster@5")
+            self.assertEqual(d["$schema"], "monster@7" if idx in ("young-silver-dragon", "young-brass-dragon", "young-bronze-dragon") else "monster@5")
             self.assertIs(d["derive"], True)
             self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
             self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]),
@@ -6756,20 +6782,25 @@ class MonsterTable(unittest.TestCase):
             if want["second"]:
                 sid, note = want["second"]
                 second = actions[sid]
-                if sid in ("paralyzing_breath", "sleep_breath"):
+                if sid in ("paralyzing_breath", "sleep_breath", "repulsion_breath"):
                     self.assertEqual(second["kind"], "save_effect")
                     self.assertEqual(second["area"], {"shape": "cone", "size_ft": 30})
                     self.assertEqual(second["usage"], {"kind": "recharge", "min": 5})
                     self.assertEqual(second["shares_recharge_with"], want["breath"][0])
                     self.assertIn(note, second["description"])
                     self.assertNotIn("Descriptive only", second["description"])
+                    if sid == "repulsion_breath":
+                        self.assertEqual(second["save"], {"ability": "str", "dc": 15})
+                        self.assertEqual(second["forced_move"], {"feet": 40})
+                        self.assertNotIn("apply", second)
+                        self.assertNotIn("on_success", second)
                 else:
                     self.assertEqual(set(second), {"id", "name", "kind", "description"})
                     self.assertEqual(second["kind"], "special")
                     self.assertIn(note, second["description"])
                     self.assertIn("Descriptive only", second["description"])
                     self.assertIn("shared recharge", second["description"])
-            recharge_n = 2 if idx in ("young-silver-dragon", "young-brass-dragon") else 1
+            recharge_n = 2 if idx in ("young-silver-dragon", "young-brass-dragon", "young-bronze-dragon") else 1
             self.assertEqual(sum(1 for a in d["actions"] if a.get("usage", {}).get("kind") == "recharge"), recharge_n)
             self.assertEqual([a["name"] for a in TABLE[idx]["attacks"]], ["Bite", "Claw"])
             self.assertIn(idx, DEVIATIONS)

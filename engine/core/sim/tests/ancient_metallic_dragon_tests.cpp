@@ -1,6 +1,6 @@
 // L4: the five SRD 5.1 ancient metallic dragons (monster@7, Gargantuan).
 // Mirrors ancient_chromatic_dragon_tests.cpp (L3) and adult_metallic_dragon_tests.cpp (L2). The second breath
-// Change Shape is description only (kind special). Silver and brass also compile a second cone breath.
+// Change Shape is description only (kind special). Silver, brass, and bronze also compile a second cone breath.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -158,7 +158,7 @@ TEST_CASE("L4 ancient metallic dragons load Frightful Presence, Wing Attack, Tai
         CHECK(wing->condition == Condition::Prone);
         CHECK(wing->condition_untracked);
         int breath = 0;
-        int alt = 0;   // silver paralyzing / brass sleep: a second cone, not the damage breath
+        int alt = 0;   // silver paralyzing / brass sleep / bronze repulsion: a second cone, not the damage breath
         for (const auto& sa : arch->save_actions) {
             const auto* def = lib.spells()->find(sa.spell_id);
             REQUIRE(def);
@@ -172,7 +172,8 @@ TEST_CASE("L4 ancient metallic dragons load Frightful Presence, Wing Attack, Tai
         }
         CHECK(breath == 1);
         const std::string id = row.id;
-        const bool two = id.find("brass") != std::string::npos || id.find("silver") != std::string::npos;
+        const bool two = id.find("brass") != std::string::npos || id.find("silver") != std::string::npos ||
+                         id.find("bronze") != std::string::npos;
         CHECK(alt == (two ? 1 : 0));
     }
 }
