@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <memory>
+#include "golden_hash.hpp"
 #include "spell_util.hpp"
 
 using namespace enc;
@@ -59,6 +60,87 @@ TEST_CASE("7.2zg slow: one save gates every row; a slowed caster of a 1-action s
         else ++cast_ok;
     }
     CHECK(lost > 0); CHECK(cast_ok > 0);
+}
+
+// Pinned before the Slowing Breath gate. The gate must leave this replay byte-identical: the marker's source is the
+// Slow spell (is_spell defaults true). A skipped d20 would move the rng and this hash.
+void fold_events(GoldenHash& g, const std::vector<Event>& ev) {
+    g.u32(uint32_t(ev.size()));
+    for (const auto& e : ev) {
+        g.u32(uint32_t(e.kind)); g.u32(e.actor); g.u32(e.target);
+        g.i32(e.a); g.i32(e.b); g.i32(e.c); g.byte(e.reaction_depth);
+    }
+}
+
+TEST_CASE("7.2zg slow spell replay bytes stay pinned") {
+    auto w = wizard(1);
+    w.spells_known.push_back(kSlowZ);
+    w.spell_slots_max = {0, 4, 3, 3, 0, 0, 0, 0, 0, 0};
+    w.spell_slots = w.spell_slots_max;
+    never_react(w);
+    auto m = monster(2);
+    m.hp = m.hp_max = 300;
+    never_react(m);
+    auto s = begin_encounter({w, m}, 11, nullptr, zg_hooks());
+    end_turns_until(s, 1);
+    GoldenHash g;
+    auto slow = step(s, cast(1, kSlowZ, 2, 3));
+    REQUIRE(slow.ok);
+    fold_events(g, slow.events);
+    auto ended = step(s, {1, ActionKind::EndTurn});
+    REQUIRE(ended.ok);
+    fold_events(g, ended.events);
+    while (current_actor(s) != 1) {
+        auto turn = step(s, {current_actor(s), ActionKind::EndTurn});
+        REQUIRE(turn.ok);
+        fold_events(g, turn.events);
+    }
+    std::vector<Event> sink;
+    ModifierSpec mk = row(spell_id_of("test.zg.slow#slow_marker"), ModStat::Slow);
+    REQUIRE(apply_modifier(s, 2, 1, mk, sink));
+    fold_events(g, sink);
+    auto bolt = step(s, cast(1, kFireBolt, 2));
+    REQUIRE(bolt.ok);
+    fold_events(g, bolt.events);
+    const Event* ft = nullptr;
+    for (const auto& e : bolt.events)
+        if (e.kind == EventKind::FeatureTriggered && e.actor == 1) ft = &e;
+    REQUIRE(ft);
+    CHECK(ft->a == int32_t(kSlowZ));
+    auto st = s.rng.save();
+    g.u64(st.state);
+    g.u64(st.inc);
+    // Captured on unmodified encounter.cpp (seed 11) before the Slowing Breath gate. The gate must not move it.
+    CHECK(g.h == 0x2d92e256d65f9a70ull);
+}
+
+TEST_CASE("7.2zg slow spell delay does not apply when the marker source is not a spell") {
+    auto w = wizard(1);
+    never_react(w);
+    auto foe = monster(2);
+    foe.hp = foe.hp_max = 80;
+    never_react(foe);
+    auto hooks = zg_hooks();
+    auto book = std::make_shared<SpellBook>(*hooks.spells);
+    const uint32_t breath = spell_id_of("test.breath.slowing");
+    SpellDef br;
+    br.id = breath;
+    br.content_id = "test.breath.slowing";
+    br.is_spell = false;
+    br.magical = false;
+    br.kind = SpellEffectKind::Save;
+    REQUIRE(book->add(br));
+    hooks.spells = book;
+    auto s = begin_encounter({w, foe}, 11, nullptr, hooks);
+    end_turns_until(s, 1);
+    std::vector<Event> sink;
+    ModifierSpec mk = row(spell_id_of("test.breath.slowing#slow_marker"), ModStat::Slow);
+    mk.source = breath;
+    REQUIRE(apply_modifier(s, 2, 1, mk, sink));
+    auto bolt = step(s, cast(1, kFireBolt, 2));
+    REQUIRE(bolt.ok);
+    for (const auto& e : bolt.events) CHECK(e.kind != EventKind::FeatureTriggered);
+    CHECK(count_kind(bolt.events, EventKind::AttackResolved) == 1);
 }
 
 namespace {

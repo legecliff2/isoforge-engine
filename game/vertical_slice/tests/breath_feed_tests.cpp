@@ -288,9 +288,8 @@ TEST_CASE("breath feed: cone tiles, aim fallback, a spell with no area, and the 
     CHECK(fallback.live[0].tiles == combat.area_preview(dragon, *def, fallback.live[0].aim));
     CHECK(combat.hash() == hashed);
 
-    // Weakening Breath is kind "special": no area, and the loader does not compile it into a SpellDef.
-    // Spawn the dragon on the same pack path as the wyrmling, then record that no-area def on the
-    // fight's book so the feed reaches the shape check instead of the missing-def skip.
+    // Weakening Breath is a cone save_effect. The suffix look is the gas row from the breath-look table.
+    // A separate no-area id keeps the "draws nothing" check; the real breath is not that id.
     const std::string gold_arch = "srd51.monster.young_gold_dragon";
     const std::string weaken_key = gold_arch + "#weakening_breath";
     ecs::Registry gold_reg;
@@ -304,30 +303,40 @@ TEST_CASE("breath feed: cone tiles, aim fallback, a spell with no area, and the 
     REQUIRE(gold_id != 0);
     REQUIRE(lib.spells());
     const uint32_t weaken_spell = rules5e::spell_id_of(weaken_key);
-    if (!gold.spell_def(weaken_spell)) {
+    const rules5e::SpellDef* weaken = gold.spell_def(weaken_spell);
+    REQUIRE(weaken);
+    CHECK(weaken->content_id == weaken_key);
+    CHECK(weaken->area == rules5e::AreaShape::Cone);
+    CHECK(breath_burst_shape(*weaken) == BreathShape::Cone);
+    const eng::iso2d::BreathLook& weaken_look = eng::iso2d::resolve_breath_look(weaken_key, std::nullopt);
+    CHECK(weaken_look.key == "weakening_breath");
+    CHECK(weaken_look.medium == eng::iso2d::BreathMedium::Gas);
+    CHECK(weaken_look.pattern == eng::iso2d::ZonePattern::Specks);
+    CHECK(weaken_look.secondary == eng::iso2d::ZonePattern::Stripes);
+    const std::string none_key = gold_arch + "#placeholder_breath";
+    const uint32_t none_spell = rules5e::spell_id_of(none_key);
+    if (!gold.spell_def(none_spell)) {
         rules5e::SpellDef recorded;
-        recorded.content_id = weaken_key;
-        recorded.id = weaken_spell;
+        recorded.content_id = none_key;
+        recorded.id = none_spell;
         recorded.is_spell = false;
         recorded.area = rules5e::AreaShape::None;
         REQUIRE(lib.spells()->add(std::move(recorded)));
     }
-    const rules5e::SpellDef* weaken = gold.spell_def(weaken_spell);
-    REQUIRE(weaken);
-    CHECK(weaken->content_id == weaken_key);
-    CHECK(weaken->area == rules5e::AreaShape::None);
-    CHECK_FALSE(breath_burst_shape(*weaken));
+    const rules5e::SpellDef* none_def = gold.spell_def(none_spell);
+    REQUIRE(none_def);
+    CHECK_FALSE(breath_burst_shape(*none_def));
 
     const uint64_t gold_hash = gold.hash();
     sim::SimEvent noted[2];
     noted[0].kind = sim::SimEvent::Kind::Rules;
     noted[0].rules.kind = rules5e::EventKind::ActionUsed;
     noted[0].rules.actor = gold_id;
-    noted[0].rules.a = int32_t(weaken_spell);
+    noted[0].rules.a = int32_t(none_spell);
     noted[0].rules.b = 0;
     noted[1].kind = sim::SimEvent::Kind::SpellTarget;
     noted[1].actor = gold_id;
-    noted[1].rules.a = int32_t(weaken_spell);
+    noted[1].rules.a = int32_t(none_spell);
     noted[1].tile = gold.pos(id_of(gold, fighter_arch));
     BreathFeedState none;
     breath_note_committed(none, gold, std::span<const sim::SimEvent>(noted, 2), {});

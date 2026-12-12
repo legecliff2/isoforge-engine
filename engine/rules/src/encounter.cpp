@@ -38,6 +38,7 @@ Combatant* find_mut(EncounterState& s, CombatantId id) {
 }
 
 bool can_act(const Combatant& c) { return !c.dead && c.hp > 0 && !is_incapacitated(c); }
+const SpellDef* spell_def(const EncounterState& s, uint32_t id);
 bool is_dying(const Combatant& c) { return !c.dead && c.hp <= 0 && !c.death.stable; }
 
 void emit(std::vector<Event>& ev, EventKind k, CombatantId actor, CombatantId target = 0,
@@ -887,7 +888,13 @@ void repeat_modifier_saves(EncounterState& s, CombatantId cid, std::vector<Event
         const uint32_t src = m.spec.source ? m.spec.source : m.spec.id;
         if (std::find(done.begin(), done.end(), std::make_pair(src, m.caster)) != done.end()) continue;
         done.emplace_back(src, m.caster);
-        const SaveSource ssrc{true, 0, 0};
+        // A spell source (Slow) stays magical, and a missing book entry does too, so those bytes do not move.
+        // A non-spell source (Slowing Breath, Weakening Breath) uses that def's magical flag. Breaths are not magical.
+        bool magical = true;
+        if (const SpellDef* origin = spell_def(s, src)) {
+            if (!origin->is_spell) magical = origin->magical;
+        }
+        const SaveSource ssrc{magical, 0, 0};
         auto r = save_roll(s, *c, m.spec.repeat_ability, m.spec.repeat_dc, RollMode::Normal, ev, &ssrc);
         emit(ev, EventKind::SavingThrowRolled, cid, CombatantId(m.spec.repeat_ability), r.roll.natural, r.roll.total, int32_t(r.success));
         if (!r.success) continue;
@@ -5763,9 +5770,15 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
     if (def.is_spell && def.casting_time == CastingTime::Action && !s.modifiers.empty() && has_marker(s, a.id, ModStat::Slow)) {
         uint32_t src = 0;
         for (const auto& m : s.modifiers) if (m.target == a.id && m.spec.stat == ModStat::Slow) { src = m.spec.source; break; }
-        const int d20 = roll_d20(s.rng, 0, RollMode::Normal).natural;
-        slow_lost = d20 >= 11;
-        emit(out.events, EventKind::FeatureTriggered, a.id, a.id, int32_t(src), d20, int32_t(slow_lost));
+        // Slowing Breath reuses this marker. The d20 is the Slow spell's clause; the printed breath does not have it.
+        // A source SpellDef that is not a spell skips the roll. A missing def (unit tests apply the marker with no
+        // book entry) and a spell source keep the roll, so the Slow spell's replay bytes stay put.
+        const SpellDef* origin = spell_def(s, src);
+        if (!origin || origin->is_spell) {
+            const int d20 = roll_d20(s.rng, 0, RollMode::Normal).natural;
+            slow_lost = d20 >= 11;
+            emit(out.events, EventKind::FeatureTriggered, a.id, a.id, int32_t(src), d20, int32_t(slow_lost));
+        }
     }
     bool countered = slow_lost || (def.is_spell && spell_cast_window(s, ctx, a, def.id, lvl, ids[0], out.events));
     bool harmful = false;

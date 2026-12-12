@@ -45,6 +45,8 @@ Current gates:
 | monster | @7 | **`shares_recharge_with`**. A recharge action names another action of this monster. Absent means the action keeps its own ActionUse row. Present, the follower expends the named leader's row and registers none of its own. Several followers may share one leader. The named action must exist, use the same recharge `min`, and must not itself set `shares_recharge_with`. No schema version bump. `kMonsterSchemaVersion` stays 7. Authoring rules: `docs/CONTENT_CONVENTIONS.md` §29. |
 | monster | @7 | **`ends_on_damage`** on a `save_effect`. Absent means the effect does not end when the target takes damage. `true` sets `kEndsOnDamage` on the SpellDef. Wake is the existing special-5 action. No schema version bump. |
 | monster | @7 | **`forced_move`** on a `save_effect` ({feet}, 5..60, multiple of 5). Absent means no push. A failed save pushes away from the user. No schema version bump. |
+| monster | @7 | **`slow`** on a `save_effect`. Absent means no Slow marker. `true` applies the Slow marker and halves speed for 10 rounds, repeating the action's save at the end of each of the target's turns. Not the Slow spell's AC, Dexterity-save, or spell-delay clauses. No schema version bump. |
+| monster | @7 | **`weaken`** on a `save_effect`. Absent means no Strength disadvantage. `true` imposes disadvantage on Strength attack rolls, Strength checks, and Strength saves for 10 rounds, repeating the action's save at the end of each of the target's turns. No schema version bump. |
 
 Reserved keys: a key the schema accepts before any loader reads it (today: chunk@1 `surprise`, R-G16, see
 `docs/CONTENT_CONVENTIONS.md` section 8) is a new key the old schema rejected, so no old file carries it and no gate is needed. The

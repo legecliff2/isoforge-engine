@@ -57,14 +57,18 @@ ANCIENT_METALLIC = {
 }
 # L5 tarrasque. monster@7, Gargantuan. No visual key: bin_of resolves size to standin.gargantuan (#484).
 TARRASQUE = {"tarrasque"}
-# Phase 1.1: silver, brass, and bronze second breaths are monster@7 save_effects (shares_recharge_with).
+# Phase 1.1: silver, brass, bronze, copper, and gold second breaths are monster@7 save_effects (shares_recharge_with).
 SHARED_BREATH = {
     "silver-dragon-wyrmling",
     "brass-dragon-wyrmling",
     "bronze-dragon-wyrmling",
+    "copper-dragon-wyrmling",
+    "gold-dragon-wyrmling",
     "young-silver-dragon",
     "young-brass-dragon",
     "young-bronze-dragon",
+    "young-copper-dragon",
+    "young-gold-dragon",
 }
 # Authored attacks with no table damage option: the table copies one damage line per attack, the SRD text has a second.
 EXTRA_ATTACKS = {
@@ -184,7 +188,7 @@ DEVIATIONS = {
     "storm-giant": "Lightning Strike: SRD 5.1 prints 'Lightning Strike (Recharge 5-6)'; a6212be names it 'Lightning Strike' with the recharge in usage. The authored name has no recharge suffix (black wyrmling convention) and the recharge is usage {recharge, min 5}. It is not an attack row in the table (save, no attack bonus).",
     "treant": "Animate Trees: SRD 5.1 prints 'Animate Trees (1/Day)'; a6212be names it 'Animate Trees' with usage per day 1. The authored special action keeps the printed name, with no usage key (description only; knight Leadership has none).",
     "brass-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index brass-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. xp: the table lists 100 XP; SRD 5.1 prints Challenge 1 (200 XP), and the SRD is authoritative (CR 1 = 200 XP, as riding-horse). a6212be nests Fire Breath and Sleep Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (name without the wrapper, usage recharge min 5, on_success half; a6212be success_type half agrees) and Sleep Breath as a cone save_effect that shares Fire Breath's recharge (CONTENT_CONVENTIONS 29). The Unconscious prone and drop-held-items limit is the Sleep spell's. SRD and a6212be print 'an 20-foot line'; the authored sentence keeps that wording. Fire Breath and Sleep Breath are not attack rows.",
-    "copper-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index copper-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Acid Breath and Slowing Breath under one Breath Weapons action. Authored Acid Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Slowing Breath as description-only (CONTENT_CONVENTIONS 29, as young copper). SRD and a6212be print 'an 20-foot line'; the authored sentence keeps that wording. Acid Breath and Slowing Breath are not attack rows.",
+    "copper-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index copper-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Acid Breath and Slowing Breath under one Breath Weapons action. Authored Acid Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Slowing Breath as a cone save_effect that shares that recharge (CONTENT_CONVENTIONS 29). SRD and a6212be print 'an 20-foot line'; the authored sentence keeps that wording. Acid Breath and Slowing Breath are not attack rows.",
     "bronze-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index bronze-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Lightning Breath and Repulsion Breath under one Breath Weapons action. Authored Lightning Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Repulsion Breath as description-only (CONTENT_CONVENTIONS 29, as adult bronze). Amphibious is description-only (as black dragon wyrmling). Lightning Breath and Repulsion Breath are not attack rows.",
     "silver-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index silver-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Cold Breath and Paralyzing Breath under one Breath Weapons action. Authored Cold Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Paralyzing Breath as a cone save_effect that shares Cold Breath's recharge (CONTENT_CONVENTIONS 29). Cold Breath and Paralyzing Breath are not attack rows.",
     "tarrasque": "The fixture row was absent. Appended at authoring (L5) from 5e-database a6212be index tarrasque (src/2014/en/5e-SRD-Monsters.json). damage_immunities lists fire and poison only: the qualified entry lives in the damage_mitigation trait effect (immunities.nonmagical, the couatl pattern). a6212be writes it as 'bludgeoning, piercing, and slashing from nonmagical weapons'; SRD 5.1 p.350 prints 'from nonmagical attacks', and the trait description uses the PDF wording. Legendary actions: a6212be and the PDF print Attack (claw or tail) and Chomp (bite or Swallow) as one option each; the authored file splits each into two same-cost options (R3 ruling, exact).",
@@ -195,7 +199,7 @@ DEVIATIONS = {
     "ogre-zombie": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index ogre-zombie (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Undead Fortitude is the zombie's on_event drop_to_zero set_hp effect verbatim. a6212be writes 'a DC of 5+the damage taken'; the description uses the PDF's '5 + the damage taken'. Morningstar is the item with weapon_dice_multiplier 2 (2d8 + 4), as ogre.",
     "homunculus": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index homunculus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. The Bite's fail-by-5 clause (instead poisoned for 1d10 minutes and unconscious) is description only: CONTENT_CONVENTIONS §26 also_on_fail_by is save_effect-only and adds rather than replaces, so the print does not fit it (engine limit; partial). Telepathic Bond is description only. The descriptions use the PDF wording.",
     "assassin": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index assassin (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Shortsword and Light Crossbow: a6212be lists the 7d6 poison as a second hit-damage entry; SRD 5.1 p.396 prints it as a Con DC 15 save for half, so the content carries it as a save_condition rider and the table match is the piercing component alone (ATTACK_DAMAGE_DB_PDF_GAP; the print wins). DC 15 is the print (print-vs-formula note, not errata: 8 + PB 3 + Con 2 derives 13). Sneak Attack: a6212be names it 'Sneak Attack (1/Turn)' and writes 'The assassin deals an extra 13 (4d6) damage' and 'within 5 ft.'; SRD 5.1 p.396 prints 'Sneak Attack.' with 'Once per turn, the assassin deals an extra 14 (4d6) damage' and 'within 5 feet', which the content uses (the dice are 4d6 either way). Assassinate is description only (no monster key for the first-turn advantage or the crit against a surprised creature; engine limit; partial). Evasion compiles as the evasion trait kind.",
-    "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as adult gold). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
+    "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as a cone save_effect that shares that recharge (CONTENT_CONVENTIONS 29). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
     "flesh-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Lightning Absorption is absorb by lightning beside the printed lightning immunity (shambling mound, CONTENT_CONVENTIONS 43).",
     "clay-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slam: a6212be and SRD 5.1 both print +8; Str 20 (+5) and PB 4 derive +9, so the printed value is an attack_bonus override. Haste: SRD 5.1 prints 'Haste (Recharge 5–6)'; a6212be names it 'Haste' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
     "stone-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Slow: SRD 5.1 prints 'Slow (Recharge 5–6)'; a6212be names it 'Slow' with the recharge in usage. The authored special action keeps the printed name, with no usage key (description only; treant Animate Trees).",
@@ -206,7 +210,7 @@ DEVIATIONS = {
     "young-red-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-red-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Fire Breath is not an attack row. Change Shape is not on the SRD 5.1 young block.",
     "young-bronze-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-bronze-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Lightning Breath and Repulsion Breath under one Breath Weapons action. Authored Lightning Breath as the mechanical save_effect (usage recharge min 5, on_success half) and Repulsion Breath as description-only (CONTENT_CONVENTIONS 29, as young brass). Amphibious is description-only (as young black). Change Shape is not on the SRD 5.1 young block (p.295) and is not in that object's action list. Lightning Breath and Repulsion Breath are not attack rows.",
     "young-silver-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-silver-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Cold Breath and Paralyzing Breath under one Breath Weapons action. Authored Cold Breath as the mechanical save_effect (usage recharge min 5, on_success half) and Paralyzing Breath as a cone save_effect that shares Cold Breath's recharge (CONTENT_CONVENTIONS 29). Change Shape is not on the SRD 5.1 young block (p.303) and is not in that object's action list. Cold Breath and Paralyzing Breath are not attack rows.",
-    "young-gold-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-gold-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half) and Weakening Breath as description-only (CONTENT_CONVENTIONS 29, as young brass). Amphibious is description-only (as young black). Change Shape is not on the SRD 5.1 young block (p.300) and is not in that object's action list. Fire Breath and Weakening Breath are not attack rows.",
+    "young-gold-dragon": "The fixture row was absent. Appended at authoring (YD) from 5e-database a6212be index young-gold-dragon (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half) and Weakening Breath as a cone save_effect that shares that recharge (CONTENT_CONVENTIONS 29). Amphibious is description-only (as young black). Change Shape is not on the SRD 5.1 young block (p.300) and is not in that object's action list. Fire Breath and Weakening Breath are not attack rows.",
     "deva": "The fixture row was absent. Appended at authoring (CE) from 5e-database a6212be index deva (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Qualified resistance: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait resistances.nonmagical (as grick); damage_resistances lists radiant only.",
     "planetar": "The fixture row was absent. Appended at authoring (CE) from 5e-database a6212be index planetar (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Qualified resistance: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait resistances.nonmagical (as grick); damage_resistances lists radiant only.",
     "djinni": "The fixture row was absent. Appended at authoring (CE) from 5e-database a6212be index djinni (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Scimitar: a6212be stores the extra 1d6 as a choose-one damage entry (lightning or thunder) with no fixed damage_dice, so the reduced row pins the fixed 2d6+5 slashing entry only. The content authors 2d6 + 5 slashing; the 1d6 lightning-or-thunder (djinni's choice) is description only.",
@@ -249,7 +253,7 @@ class MonsterTable(unittest.TestCase):
         for idx in AUTHORED:
             with self.subTest(monster=idx):
                 t, d = TABLE[idx], load(idx)
-                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, and the silver/brass/bronze shared-recharge breaths are monster@7
+                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, and the shared-recharge second breaths are monster@7
                 self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
                 self.assertEqual(d["name"], t["name"])
                 self.assertEqual(d["size"], t["size"].lower())
@@ -3057,8 +3061,8 @@ class MonsterTable(unittest.TestCase):
 
     def test_cr7_batch_v(self):
         # CR 7 batch V from tip 5ccd71cc (188/18). Elf LOCK Option A: both authored, ledger
-        # 190/18. Young black is green. Young copper Slowing Breath and the shared recharge
-        # stay description-only (young brass Sleep Breath). No new parks.
+        # 190/18. Young black is green. Young copper Slowing Breath is a cone save_effect that
+        # shares Acid Breath's recharge (CONTENT_CONVENTIONS 29). No new parks.
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
@@ -3143,21 +3147,19 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(breath["damage"], [{"dice": "9d8", "type": "acid"}])
         self.assertEqual((breath["on_success"], breath["usage"]), ("half", {"kind": "recharge", "min": 5}))
         self.assertNotIn("apply", breath)
+        self.assertEqual(copper["$schema"], "monster@7")
         slow = act("young-copper-dragon", "slowing_breath")
-        self.assertEqual(slow["kind"], "special")
-        self.assertEqual(set(slow), {"id", "name", "kind", "description"})
-        self.assertNotIn("effect", slow)
-        self.assertNotIn("usage", slow)
-        self.assertNotIn("save", slow)
-        self.assertNotIn("apply", slow)
-        self.assertNotIn("area", slow)
-        self.assertIn("Descriptive only", slow["description"])
-        self.assertIn("shared recharge", slow["description"])
+        self.assertEqual(slow["kind"], "save_effect")
+        self.assertEqual(slow["save"], {"ability": "con", "dc": 14})
+        self.assertEqual(slow["area"], {"shape": "cone", "size_ft": 30})
+        self.assertIs(slow["slow"], True)
+        self.assertEqual(slow["usage"], {"kind": "recharge", "min": 5})
+        self.assertEqual(slow["shares_recharge_with"], "acid_breath")
+        self.assertNotIn("Descriptive only", slow["description"])
         self.assertIn("speed is halved", slow["description"])
-        self.assertIn("CONTENT_CONVENTIONS 29", slow["description"])
         self.assertNotIn("slowing_breath", opts("young-copper-dragon")["bite_claws"])
         self.assertEqual([a["id"] for a in copper["actions"]], ["bite", "claw", "acid_breath", "slowing_breath"])
-        self.assertEqual(sum(1 for a in copper["actions"] if a.get("usage", {}).get("kind") == "recharge"), 1)
+        self.assertEqual(sum(1 for a in copper["actions"] if a.get("usage", {}).get("kind") == "recharge"), 2)
         self.assertEqual([a["name"] for a in TABLE["young-copper-dragon"]["attacks"]], ["Bite", "Claw"])
 
         for idx in ("mage", "unicorn", "mimic", "doppelganger"):
@@ -3325,11 +3327,11 @@ class MonsterTable(unittest.TestCase):
 
     def test_wy2_metallic_wyrmlings(self):
         # Wave-1 batch WY2: brass, copper, bronze, silver and gold dragon wyrmlings.
-        # Brass, silver, and bronze are monster@7 so the second breath can share the damage breath's recharge.
-        # Copper and gold stay monster@5. No new Deferred rows. Count headings stay at main's 231/4.
+        # All five are monster@7 so the second breath can share the damage breath's recharge.
+        # No new Deferred rows. Count headings stay at main's 231/4.
         # The damage breath is the mechanical save_effect. Brass Sleep Breath, silver Paralyzing Breath,
-        # and bronze Repulsion Breath are cone save_effects that share that recharge (CONTENT_CONVENTIONS 29).
-        # Copper Slowing Breath and gold Weakening Breath stay kind special until Phase 1.1 PR 4.
+        # bronze Repulsion Breath, copper Slowing Breath, and gold Weakening Breath are cone save_effects
+        # that share that recharge (CONTENT_CONVENTIONS 29).
         # Bronze and gold Amphibious is description-only (black wyrmling).
         # None of the five SRD blocks prints Keen Hearing, Keen Sight, or Keen Smell.
 
@@ -3380,7 +3382,7 @@ class MonsterTable(unittest.TestCase):
             with self.subTest(monster=idx):
                 d = load(idx)
                 self.assertEqual(d["derive"], True)
-                self.assertEqual(d["$schema"], "monster@7" if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath") else "monster@5")
+                self.assertEqual(d["$schema"], "monster@7")
                 self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), ("medium", "dragon", align, 0))
                 self.assertNotIn("tags", d)
                 self.assertNotIn("equipment", d)
@@ -3420,7 +3422,7 @@ class MonsterTable(unittest.TestCase):
                 self.assertNotIn("(Recharge", breath["name"])
                 second = act(idx, sid)
                 self.assertIn(fragment, second["description"])
-                if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath"):
+                if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath", "slowing_breath", "weakening_breath"):
                     self.assertEqual(second["kind"], "save_effect")
                     self.assertEqual(second["origin"], "self")
                     self.assertEqual(second["area"]["shape"], "cone")
@@ -3435,13 +3437,25 @@ class MonsterTable(unittest.TestCase):
                         self.assertEqual(second["save"]["ability"], "con")
                         self.assertEqual(second["apply"][0]["condition"], "paralyzed")
                         self.assertEqual(second["apply"][0]["repeat_save"], "end_of_turn")
-                    else:
+                    elif sid == "repulsion_breath":
                         self.assertEqual(second["save"], {"ability": "str", "dc": 12})
                         self.assertEqual(second["area"], {"shape": "cone", "size_ft": 30})
                         self.assertEqual(second["forced_move"], {"feet": 30})
                         self.assertNotIn("apply", second)
                         self.assertNotIn("damage", second)
                         self.assertNotIn("on_success", second)
+                    elif sid == "slowing_breath":
+                        self.assertEqual(second["save"], {"ability": "con", "dc": 11})
+                        self.assertEqual(second["area"], {"shape": "cone", "size_ft": 15})
+                        self.assertIs(second["slow"], True)
+                        self.assertIn("its speed is halved", second["description"])
+                        self.assertNotIn("apply", second)
+                    else:
+                        self.assertEqual(second["save"], {"ability": "str", "dc": 13})
+                        self.assertEqual(second["area"], {"shape": "cone", "size_ft": 15})
+                        self.assertIs(second["weaken"], True)
+                        self.assertIn("disadvantage on Strength-based attack rolls", second["description"])
+                        self.assertNotIn("apply", second)
                     self.assertEqual(sum(1 for a in d["actions"] if a.get("usage", {}).get("kind") == "recharge"), 2)
                 else:
                     self.assertEqual(second["kind"], "special")
@@ -5637,7 +5651,7 @@ class MonsterTable(unittest.TestCase):
                 "skills": {"deception": 8, "perception": 12, "stealth": 6},
                 "immune": ["acid"], "fp": 16, "mod": 6, "hit": 11,
                 "breath": ("acid_breath", "dex", 18, {"shape": "line", "size_ft": 60, "width_ft": 5}, "12d8", "acid"),
-                "second": ("slowing_breath", shared + "Mechanical Slow, a slowed condition, and a repeat save are not authored. Acid Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("slowing_breath", "its speed is halved"),
                 "wa": (19, "2d6+6"), "amphibious": False, "change": False,
             },
             "adult-bronze-dragon": {
@@ -5667,7 +5681,7 @@ class MonsterTable(unittest.TestCase):
                 "skills": {"insight": 8, "perception": 14, "persuasion": 13, "stealth": 8},
                 "immune": ["fire"], "fp": 21, "mod": 8, "hit": 14,
                 "breath": ("fire_breath", "dex", 21, {"shape": "cone", "size_ft": 60}, "12d10", "fire"),
-                "second": ("weakening_breath", shared + "Mechanical Weakening, disadvantage on Strength-based attack rolls, Strength checks, and Strength saves, and a repeat save are not authored. Fire Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("weakening_breath", "disadvantage on Strength-based attack rolls"),
                 "wa": (22, "2d6+8"), "amphibious": True, "change": True,
             },
         }
@@ -5738,7 +5752,7 @@ class MonsterTable(unittest.TestCase):
             self.assertEqual(breath["usage"], {"kind": "recharge", "min": 5})
             sid, note = want["second"]
             second = actions[sid]
-            if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath"):
+            if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath", "slowing_breath", "weakening_breath"):
                 self.assertEqual(second["kind"], "save_effect")
                 self.assertEqual(second["area"]["shape"], "cone")
                 self.assertEqual(second["usage"], {"kind": "recharge", "min": 5})
@@ -5752,13 +5766,25 @@ class MonsterTable(unittest.TestCase):
                     self.assertEqual(second["save"]["ability"], "con")
                     self.assertEqual(second["apply"][0]["repeat_save"], "end_of_turn")
                     self.assertIn("be paralyzed for 1 minute", second["description"])
-                else:
+                elif sid == "repulsion_breath":
                     self.assertEqual(second["save"], {"ability": "str", "dc": 19})
                     self.assertEqual(second["area"], {"shape": "cone", "size_ft": 30})
                     self.assertEqual(second["forced_move"], {"feet": 60})
                     self.assertNotIn("apply", second)
                     self.assertNotIn("on_success", second)
                     self.assertIn(note, second["description"])
+                elif sid == "slowing_breath":
+                    self.assertEqual(second["save"], {"ability": "con", "dc": 18})
+                    self.assertEqual(second["area"], {"shape": "cone", "size_ft": 60})
+                    self.assertIs(second["slow"], True)
+                    self.assertIn(note, second["description"])
+                    self.assertNotIn("apply", second)
+                else:
+                    self.assertEqual(second["save"], {"ability": "str", "dc": 21})
+                    self.assertEqual(second["area"], {"shape": "cone", "size_ft": 60})
+                    self.assertIs(second["weaken"], True)
+                    self.assertIn(note, second["description"])
+                    self.assertNotIn("apply", second)
             else:
                 self.assertEqual(second["kind"], "special")
                 self.assertNotIn("usage", second)
@@ -6018,7 +6044,7 @@ class MonsterTable(unittest.TestCase):
                 "skills": {"deception": 11, "perception": 17, "stealth": 8}, "pp": 27,
                 "immune": ["acid"], "fp": 19,
                 "breath": ("acid_breath", "dex", 22, {"shape": "line", "size_ft": 90, "width_ft": 10}, "14d8", "acid"),
-                "second": ("slowing_breath", "con", 22, shared + "Mechanical Slow, a slowed condition, and a repeat save are not authored. Acid Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("slowing_breath", "con", 22, "its speed is halved"),
                 "hit": 15, "bite": "2d10+8", "claw": "2d6+8", "tail": "2d8+8",
                 "wa": (23, "2d6+8"), "amphibious": False,
             },
@@ -6051,7 +6077,7 @@ class MonsterTable(unittest.TestCase):
                 "skills": {"insight": 10, "perception": 17, "persuasion": 16, "stealth": 9}, "pp": 27,
                 "immune": ["fire"], "fp": 24,
                 "breath": ("fire_breath", "dex", 24, {"shape": "cone", "size_ft": 90}, "13d10", "fire"),
-                "second": ("weakening_breath", "str", 24, shared + "Mechanical Weakening, disadvantage on Strength-based attack rolls, Strength checks, and Strength saves, and a repeat save are not authored. Fire Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("weakening_breath", "str", 24, "disadvantage on Strength-based attack rolls"),
                 "hit": 17, "bite": "2d10+10", "claw": "2d6+10", "tail": "2d8+10",
                 "wa": (25, "2d6+10"), "amphibious": True,
             },
@@ -6135,7 +6161,7 @@ class MonsterTable(unittest.TestCase):
                 self.assertEqual(breath["usage"], {"kind": "recharge", "min": 5})
                 sid, sab, sdc, note = want["second"]
                 second = actions[sid]
-                if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath"):
+                if sid in ("sleep_breath", "paralyzing_breath", "repulsion_breath", "slowing_breath", "weakening_breath"):
                     self.assertEqual(second["kind"], "save_effect")
                     self.assertEqual(second["save"], {"ability": sab, "dc": sdc})
                     self.assertEqual(second["usage"], {"kind": "recharge", "min": 5})
@@ -6148,6 +6174,18 @@ class MonsterTable(unittest.TestCase):
                         self.assertIn(note, second["description"])
                         self.assertNotIn("apply", second)
                         self.assertNotIn("on_success", second)
+                    elif sid == "slowing_breath":
+                        self.assertEqual(second["area"], {"shape": "cone", "size_ft": 90})
+                        self.assertIs(second["slow"], True)
+                        self.assertIn(f"DC {sdc} Constitution saving throw", second["description"])
+                        self.assertIn(note, second["description"])
+                        self.assertNotIn("apply", second)
+                    elif sid == "weakening_breath":
+                        self.assertEqual(second["area"], {"shape": "cone", "size_ft": 90})
+                        self.assertIs(second["weaken"], True)
+                        self.assertIn(f"DC {sdc} Strength saving throw", second["description"])
+                        self.assertIn(note, second["description"])
+                        self.assertNotIn("apply", second)
                     else:
                         self.assertEqual(second["area"], {"shape": "cone", "size_ft": 90})
                         self.assertIn(f"DC {sdc} Constitution saving throw", second["description"])
@@ -6614,11 +6652,11 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual([x["id"] for x in fs["actions"]], ["longsword"])
 
     def test_yd_young_dragons(self):
-        # YD. Young silver, young brass, and young bronze are monster@7. The others stay monster@5.
+        # YD. Young silver, young brass, young bronze, and young gold are monster@7. The others stay monster@5.
         # SRD 5.1 pp.283-284 (blue), 285-286 (green), 288 (red), 295 (bronze), 303 (silver), 300 (gold).
         # No errata. The damage breath is the mechanical save_effect. Young silver Paralyzing Breath
-        # shares Cold Breath's recharge, and young bronze Repulsion Breath shares Lightning Breath's
-        # (CONTENT_CONVENTIONS 29). Gold Weakening stays kind special until Phase 1.1 PR 4.
+        # shares Cold Breath's recharge, young bronze Repulsion Breath shares Lightning Breath's, and
+        # young gold Weakening Breath shares Fire Breath's (CONTENT_CONVENTIONS 29).
         # Change Shape is not printed on these young blocks (it is on the adult and ancient bronze, silver,
         # and gold). Amphibious on green, bronze, and gold is the young black sentence. No Keen trait is printed.
         shared = (
@@ -6704,13 +6742,13 @@ class MonsterTable(unittest.TestCase):
                 "extra": None,
                 "breath": ("fire_breath", "dex", 17, {"shape": "cone", "size_ft": 30}, "10d10", "fire"),
                 "line": None,
-                "second": ("weakening_breath", shared + "Mechanical Weakening, disadvantage on Strength-based attack rolls, Strength checks, and Strength saves, and a repeat save are not authored. Fire Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"),
+                "second": ("weakening_breath", "disadvantage on Strength-based attack rolls"),
                 "actions": ["bite", "claw", "fire_breath", "weakening_breath"],
             },
         }
         for idx, want in expect.items():
             d = load(idx)
-            self.assertEqual(d["$schema"], "monster@7" if idx in ("young-silver-dragon", "young-brass-dragon", "young-bronze-dragon") else "monster@5")
+            self.assertEqual(d["$schema"], "monster@7" if idx in ("young-silver-dragon", "young-brass-dragon", "young-bronze-dragon", "young-gold-dragon") else "monster@5")
             self.assertIs(d["derive"], True)
             self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
             self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]),
@@ -6782,7 +6820,7 @@ class MonsterTable(unittest.TestCase):
             if want["second"]:
                 sid, note = want["second"]
                 second = actions[sid]
-                if sid in ("paralyzing_breath", "sleep_breath", "repulsion_breath"):
+                if sid in ("paralyzing_breath", "sleep_breath", "repulsion_breath", "weakening_breath"):
                     self.assertEqual(second["kind"], "save_effect")
                     self.assertEqual(second["area"], {"shape": "cone", "size_ft": 30})
                     self.assertEqual(second["usage"], {"kind": "recharge", "min": 5})
@@ -6794,13 +6832,17 @@ class MonsterTable(unittest.TestCase):
                         self.assertEqual(second["forced_move"], {"feet": 40})
                         self.assertNotIn("apply", second)
                         self.assertNotIn("on_success", second)
+                    elif sid == "weakening_breath":
+                        self.assertEqual(second["save"], {"ability": "str", "dc": 17})
+                        self.assertIs(second["weaken"], True)
+                        self.assertNotIn("apply", second)
                 else:
                     self.assertEqual(set(second), {"id", "name", "kind", "description"})
                     self.assertEqual(second["kind"], "special")
                     self.assertIn(note, second["description"])
                     self.assertIn("Descriptive only", second["description"])
                     self.assertIn("shared recharge", second["description"])
-            recharge_n = 2 if idx in ("young-silver-dragon", "young-brass-dragon", "young-bronze-dragon") else 1
+            recharge_n = 2 if idx in ("young-silver-dragon", "young-brass-dragon", "young-bronze-dragon", "young-gold-dragon") else 1
             self.assertEqual(sum(1 for a in d["actions"] if a.get("usage", {}).get("kind") == "recharge"), recharge_n)
             self.assertEqual([a["name"] for a in TABLE[idx]["attacks"]], ["Bite", "Claw"])
             self.assertIn(idx, DEVIATIONS)

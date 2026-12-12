@@ -1971,11 +1971,85 @@ std::optional<std::string> compile_save_action(const std::string& arch_id, const
         x.affected_only = true;
         d.extra_effects.push_back(x);
     }
+    // Slowing Breath and Weakening Breath. monster@7 only, the same gate as forced_move. A failed save applies
+    // existing modifier rows (affected_only, so a success applies none). No new ModStat, EventKind, or hash byte.
+    // `slow` is the Slow marker (no reactions, action or bonus action, one attack) plus speed 1/2. It is not the
+    // Slow spell: no AC penalty, no Dexterity-save penalty, and the spell-delay d20 stays on a spell source.
+    // `weaken` is disadvantage on Strength attack rolls (scope_ability 1), Strength checks, and Strength saves
+    // (has_ability; scope_ability does not filter those rolls). Duration is 1 minute (10 rounds). The repeat save
+    // is the action's save, at the end of each of the target's turns; a success ends every modifier of this source.
+    auto monster_at_7 = [&] {
+        const auto ref = assets::parse_schema_ref(doc.value("$schema", ""));
+        const uint32_t ver = declared != 0 ? declared : (ref ? ref->version : 0);
+        const bool is_monster = !ref || ref->type == "monster";
+        return is_monster && (ver == 0 || ver >= 7);
+    };
+    auto push_mod = [&](rules5e::ModifierSpec m) {
+        m.applies_to = rules5e::ModAppliesTo::Target;
+        m.expiry = uint8_t(rules5e::Expiry::Rounds);
+        m.rounds = 10;
+        rules5e::SpellEffect x;
+        x.kind = rules5e::SpellEffectKind::ApplyModifier;
+        x.modifier = m;
+        x.affected_only = true;
+        d.extra_effects.push_back(x);
+    };
+    if (act.contains("slow") || act.contains("weaken")) {
+        if (act.contains("slow") && act.contains("weaken"))
+            return where + ": slow and weaken are different breaths";
+        const bool slow = act.contains("slow");
+        const char* key = slow ? "slow" : "weaken";
+        if (!monster_at_7()) return where + ": " + std::string(key) + " needs a monster@7 file";
+        const Json& flag = act[key];
+        if (!flag.is_boolean() || !flag.get<bool>()) return where + ": " + std::string(key) + " must be true";
+        if (act.contains("damage") || act.contains("apply") || act.contains("forced_move") || act.contains("control"))
+            return where + ": " + std::string(key) + " takes no damage, apply, forced_move or control";
+        if (slow) {
+            rules5e::ModifierSpec marker;
+            marker.stat = rules5e::ModStat::Slow;
+            marker.id = rules5e::spell_id_of(d.content_id + "#slow_marker");
+            marker.repeat_save = 1;
+            marker.repeat_ability = d.save_ability;
+            push_mod(marker);
+            rules5e::ModifierSpec speed;
+            speed.stat = rules5e::ModStat::Speed;
+            speed.id = rules5e::spell_id_of(d.content_id + "#slow_speed");
+            speed.speed_num = 1;
+            speed.speed_den = 2;
+            push_mod(speed);
+        } else {
+            rules5e::ModifierSpec atk;
+            atk.stat = rules5e::ModStat::AttackRoll;
+            atk.mode = rules5e::RollMode::Disadvantage;
+            atk.scope_ability = 1;   // Strength. The attack path gates on this; a Dexterity attack is not covered.
+            atk.id = rules5e::spell_id_of(d.content_id + "#str_attack");
+            atk.repeat_save = 1;
+            atk.repeat_ability = d.save_ability;
+            push_mod(atk);
+            rules5e::ModifierSpec chk;
+            chk.stat = rules5e::ModStat::AbilityCheck;
+            chk.mode = rules5e::RollMode::Disadvantage;
+            chk.has_ability = true;
+            chk.ability = rules5e::Ability::Str;
+            chk.id = rules5e::spell_id_of(d.content_id + "#str_check");
+            push_mod(chk);
+            rules5e::ModifierSpec sav;
+            sav.stat = rules5e::ModStat::Save;
+            sav.mode = rules5e::RollMode::Disadvantage;
+            sav.has_ability = true;
+            sav.ability = rules5e::Ability::Str;
+            sav.id = rules5e::spell_id_of(d.content_id + "#str_save");
+            push_mod(sav);
+        }
+    }
     bool pushes = false;
-    for (const auto& ex : d.extra_effects)
+    bool on_fail_mods = false;
+    for (const auto& ex : d.extra_effects) {
         if (ex.kind == rules5e::SpellEffectKind::ForcedMove) pushes = true;
+        if (ex.kind == rules5e::SpellEffectKind::ApplyModifier) on_fail_mods = true;
+    }
     if (d.dice.count == 0 && d.dice.bonus == 0 && !d.applies_condition && d.control == rules5e::ControlKind::None &&
-        !d.drop_to_zero && !d.possess && !pushes)
+        !d.drop_to_zero && !d.possess && !pushes && !on_fail_mods)
         return where + ": needs damage[], apply[] or control";
     if (auto e = compile_action_usage(where, act, doc, d, sa, unsupported); e || unsupported) return e;
     sa.usage_kind = d.usage_kind;
@@ -3878,8 +3952,8 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         }
     }
     a.ai = assets::behavior_ai_script(doc);   // monster@2 / character@2
-    // monster@7 ends_on_damage and forced_move, matching shares_recharge_with: monster@4/5/6 are rejected.
-    // A non-save_effect kind cannot carry either key (the save_effect compile loop below never sees it).
+    // monster@7 ends_on_damage, forced_move, slow and weaken, matching shares_recharge_with: monster@4/5/6 are rejected.
+    // A non-save_effect kind cannot carry any of them (the save_effect compile loop below never sees it).
     // declared 0 (no schema tag) is allowed, as for shares_recharge_with.
     if (doc.contains("actions") && doc["actions"].is_array()) {
         const bool at7 = schema_type == "monster" && (declared == 0 || declared >= 7);
@@ -3896,6 +3970,12 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 if (!at7) return a.id + ": action '" + id + "': forced_move needs a monster@7 file";
                 if (ak != "save_effect")
                     return a.id + ": action '" + id + "': forced_move is a save_effect key";
+            }
+            for (const char* key : {"slow", "weaken"}) {
+                if (!act.contains(key)) continue;
+                if (!at7) return a.id + ": action '" + id + "': " + key + " needs a monster@7 file";
+                if (ak != "save_effect")
+                    return a.id + ": action '" + id + "': " + std::string(key) + " is a save_effect key";
             }
         }
     }
