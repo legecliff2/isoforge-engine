@@ -145,7 +145,7 @@ int owner_level(const Json& doc, const Json& per_levels) {
 std::optional<std::string> compile_save_action(const std::string& arch_id, const Json& act, rules5e::SpellDef& d,
                                                Archetype::SaveAction& sa, const Json& doc, bool& unsupported,
                                                bool untimed_ok = false, const char* kind_label = "save_effect",
-                                               bool untimed_prone_ok = false);
+                                               bool untimed_prone_ok = false, uint32_t declared = 0);
 
 // What a rider needs beyond its own JSON: the owner's attacks (bonus_attack resolves attack_id) and the list the
 // synthetic Save SpellDefs of area_save riders go to (registered in the SpellBook by ContentLibrary::add).
@@ -1407,7 +1407,8 @@ std::optional<std::string> compile_attack_effect(const std::string& arch_id, con
 
 std::optional<std::string> compile_save_action(const std::string& arch_id, const Json& act, rules5e::SpellDef& d,
                                                Archetype::SaveAction& sa, const Json& doc, bool& unsupported,
-                                               bool untimed_ok, const char* kind_label, bool untimed_prone_ok) {
+                                               bool untimed_ok, const char* kind_label, bool untimed_prone_ok,
+                                               uint32_t declared) {
     const std::string aid = act.value("id", "");
     const std::string where = arch_id + ": " + kind_label + " '" + aid + "'";
     // Pack load migrates monster@5 to the current schema (monster@6) before this runs. The keys were introduced at
@@ -1932,14 +1933,49 @@ std::optional<std::string> compile_save_action(const std::string& arch_id, const
     }
     // Sleep Breath: the effect ends when the target takes damage (kEndsOnDamage). Wake is the existing
     // special-5 action, which already ends ends_on_damage effects. Absent leaves every other save unchanged.
+    // monster@7 only, the same gate as shares_recharge_with: a monster@4/5/6 file is rejected. `declared` is the
+    // file's own version (pack load keeps it after the body is migrated). 0 means read the document tag.
     if (auto ed = act.find("ends_on_damage"); ed != act.end()) {
+        const auto ref = assets::parse_schema_ref(doc.value("$schema", ""));
+        const uint32_t ver = declared != 0 ? declared : (ref ? ref->version : 0);
+        const bool is_monster = !ref || ref->type == "monster";
+        if (!(is_monster && (ver == 0 || ver >= 7)))
+            return where + ": ends_on_damage needs a monster@7 file";
         if (!ed->is_boolean() || !ed->get<bool>()) return where + ": ends_on_damage must be true";
         if (!d.applies_condition || d.condition_untracked)
             return where + ": ends_on_damage needs a tracked primary condition in apply[]";
         d.ends_on = uint8_t(d.ends_on | rules5e::kEndsOnDamage);
     }
+    // Repulsion Breath: a failed save pushes, and a success does nothing. No damage and no condition.
+    // SpellEffectKind::ForcedMove, affected_only, mode push, not up_to. Feet use the on-hit rider cap
+    // (5..60, a multiple of 5). The walk is the existing forced-movement convention (docs/proposals/FORCED_MOVEMENT.md).
+    // monster@7 only, the same gate as ends_on_damage. `declared` is the file's own version.
+    if (auto fm = act.find("forced_move"); fm != act.end()) {
+        const auto ref = assets::parse_schema_ref(doc.value("$schema", ""));
+        const uint32_t ver = declared != 0 ? declared : (ref ? ref->version : 0);
+        const bool is_monster = !ref || ref->type == "monster";
+        if (!(is_monster && (ver == 0 || ver >= 7)))
+            return where + ": forced_move needs a monster@7 file";
+        if (!fm->is_object()) return where + ": forced_move must be an object";
+        for (auto it = fm->begin(); it != fm->end(); ++it)
+            if (it.key() != "feet") return where + ": forced_move: unknown key '" + it.key() + "'";
+        if (!fm->contains("feet") || !(*fm)["feet"].is_number_integer())
+            return where + ": forced_move: feet must be 5..60, a multiple of 5";
+        const int ft = (*fm)["feet"].get<int>();
+        if (ft < 5 || ft > 60 || ft % 5 != 0)
+            return where + ": forced_move: feet must be 5..60, a multiple of 5";
+        rules5e::SpellEffect x;
+        x.kind = rules5e::SpellEffectKind::ForcedMove;
+        x.forced.mode = 1;
+        x.forced.feet = uint16_t(ft);
+        x.affected_only = true;
+        d.extra_effects.push_back(x);
+    }
+    bool pushes = false;
+    for (const auto& ex : d.extra_effects)
+        if (ex.kind == rules5e::SpellEffectKind::ForcedMove) pushes = true;
     if (d.dice.count == 0 && d.dice.bonus == 0 && !d.applies_condition && d.control == rules5e::ControlKind::None &&
-        !d.drop_to_zero && !d.possess)
+        !d.drop_to_zero && !d.possess && !pushes)
         return where + ": needs damage[], apply[] or control";
     if (auto e = compile_action_usage(where, act, doc, d, sa, unsupported); e || unsupported) return e;
     sa.usage_kind = d.usage_kind;
@@ -2005,7 +2041,7 @@ std::optional<std::string> compile_area_action(const std::string& arch_id, const
         return where + ": on_success needs damage[]";
     }
     if (!has_dmg && !has_apply) return where + ": needs damage[] or apply[]";
-    if (auto e = compile_save_action(arch_id, act, d, sa, doc, unsupported, false, "area_effect")) return e;
+    if (auto e = compile_save_action(arch_id, act, d, sa, doc, unsupported, false, "area_effect", false, declared)) return e;
     if (unsupported) return std::nullopt;
     if (!sa.area) return where + ": needs an area";
     return std::nullopt;
@@ -3842,6 +3878,27 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         }
     }
     a.ai = assets::behavior_ai_script(doc);   // monster@2 / character@2
+    // monster@7 ends_on_damage and forced_move, matching shares_recharge_with: monster@4/5/6 are rejected.
+    // A non-save_effect kind cannot carry either key (the save_effect compile loop below never sees it).
+    // declared 0 (no schema tag) is allowed, as for shares_recharge_with.
+    if (doc.contains("actions") && doc["actions"].is_array()) {
+        const bool at7 = schema_type == "monster" && (declared == 0 || declared >= 7);
+        for (const Json& act : doc["actions"]) {
+            if (!act.is_object()) continue;
+            const std::string id = act.value("id", "");
+            const std::string ak = act.value("kind", "");
+            if (act.contains("ends_on_damage")) {
+                if (!at7) return a.id + ": action '" + id + "': ends_on_damage needs a monster@7 file";
+                if (ak != "save_effect")
+                    return a.id + ": action '" + id + "': ends_on_damage is a save_effect key";
+            }
+            if (act.contains("forced_move")) {
+                if (!at7) return a.id + ": action '" + id + "': forced_move needs a monster@7 file";
+                if (ak != "save_effect")
+                    return a.id + ": action '" + id + "': forced_move is a save_effect key";
+            }
+        }
+    }
     const std::size_t n_trigger_spells = synth.size();   // the area_save riders' defs come first
     for (std::size_t i = 0; i < n_trigger_spells; ++i) a.trigger_spell_ids.push_back(synth[i].id);
     // monster@4 / character@4 save_effect actions -> synthetic SpellDefs (never for a file that declared < 4).
@@ -3957,7 +4014,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 synth.push_back(std::move(d));
                 continue;
             }
-            if (auto e = compile_save_action(a.id, act, d, sa, doc, unsupported, false, "save_effect", true)) return e;
+            if (auto e = compile_save_action(a.id, act, d, sa, doc, unsupported, false, "save_effect", true, declared)) return e;
             if (unsupported) { a.unsupported_features.push_back(act.value("id", "?") + " (save_effect: unsupported usage or condition duration)"); continue; }
             for (const auto& prev : synth)
                 if (prev.id == d.id) return a.id + ": save_effect ids '" + prev.content_id + "' and '" + d.content_id + "' collide";
@@ -4137,7 +4194,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                     Archetype::SaveAction sa;
                     bool unsupported = false;
                     std::optional<std::string> err;
-                    if (ak == "save_effect") err = compile_save_action(a.id, body, d, sa, doc, unsupported, false, "save_effect", true);
+                    if (ak == "save_effect") err = compile_save_action(a.id, body, d, sa, doc, unsupported, false, "save_effect", true, declared);
                     else if (ak == "attack_effect") err = compile_attack_effect(a.id, body, d, sa, doc, unsupported);
                     else if (ak == "area_effect") err = compile_area_action(a.id, body, d, sa, doc, unsupported, schema_type, declared);
                     else if (ak == "healing_touch") err = compile_healing_touch(a.id, body, declared, schema_type, d, sa);
