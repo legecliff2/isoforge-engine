@@ -1,5 +1,5 @@
 {
-  "$schema": "monster@5",
+  "$schema": "monster@7",
   "derive": true,
   "id": "srd51.monster.young_bronze_dragon",
   "name": "Young Bronze Dragon",
@@ -160,8 +160,25 @@
     {
       "id": "repulsion_breath",
       "name": "Repulsion Breath",
-      "kind": "special",
-      "description": "The dragon exhales repulsion energy in a 30-foot cone. Each creature in that area must succeed on a DC 15 Strength saving throw. On a failed save, the creature is pushed 40 feet away from the dragon. (Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions (CONTENT_CONVENTIONS 29). Mechanical repulsion push, a 40-foot push, and a forced move are not authored. Lightning Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "kind": "save_effect",
+      "description": "The dragon exhales repulsion energy in a 30-foot cone. Each creature in that area must succeed on a DC 15 Strength saving throw. On a failed save, the creature is pushed 40 feet away from the dragon.",
+      "save": {
+        "ability": "str",
+        "dc": 15
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 30
+      },
+      "forced_move": {
+        "feet": 40
+      },
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      },
+      "shares_recharge_with": "lightning_breath"
     }
   ]
 }

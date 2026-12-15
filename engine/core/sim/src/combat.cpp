@@ -1337,7 +1337,7 @@ void Combat::install_hooks() {
         const Spot t = spot_at(w.trigger_actor, *to);
         const int zr = abs_height_ft(r.id);
         const int zf = leg ? abs_height_at(w.trigger_actor, *legendary_step_from_) : abs_height_ft(w.trigger_actor);
-        const int zt = leg ? abs_height_at(w.trigger_actor, *to) : moving_abs_height(w.trigger_actor, *to);
+        const int zt = leg ? abs_height_at(w.trigger_actor, *to, legendary_step_alt_) : moving_abs_height(w.trigger_actor, *to);
         return spot_distance(f, zf, rs, zr) <= reach && spot_distance(t, zt, rs, zr) > reach;   // altitude PR3: 3D
     };
     // A readied ranged attack's facts are taken when it fires, not when it was readied.
@@ -1483,12 +1483,16 @@ void Combat::clear_legendary_move() {
     legendary_pos_.reset();
     legendary_path_.clear();
     legendary_alt_ = 0;
+    legendary_fly_alt_ = 0;
+    legendary_step_alt_ = 0;
+    legendary_fly_alt_kept_ = false;
+    legendary_flight_ = false;
     state_.hooks.legendary_step = nullptr;
     state_.hooks.legendary_step_kept = nullptr;
 }
 
 void Combat::bind_legendary_walk() {
-    if (legendary_path_.empty() || !legendary_origin_ || legendary_mover_ == 0) return;
+    if ((legendary_path_.empty() && legendary_fly_alt_ == 0) || !legendary_origin_ || legendary_mover_ == 0) return;
     state_.hooks.legendary_step = [this](const rules5e::EncounterState&, rules5e::CombatantId who, int index)
         -> std::optional<rules5e::LegendaryStepFacts> {
         if (who != legendary_mover_) return std::nullopt;
@@ -1496,11 +1500,27 @@ void Combat::bind_legendary_walk() {
             legendary_step_from_.reset();
             legendary_step_to_.reset();
             legendary_pos_.reset();
-            if (index == -1) legendary_stop_ = legendary_origin_;
+            legendary_step_alt_ = 0;
+            if (index == -1) { legendary_stop_ = legendary_origin_; legendary_fly_alt_kept_ = false; }
             else if (legendary_stop_) legendary_to_ = legendary_stop_;   // -2: later hooks see where the walk ended
             return std::nullopt;
         }
+        if (index == int(legendary_path_.size()) && legendary_fly_alt_ != 0) {
+            // Phase 1.2b: the vertical change on the tile the horizontal leg reached. Same resolution as #521's
+            // vertical legendary move; it does not retile zones (zones cover every altitude).
+            const Vec2i p = legendary_path_.empty() ? *legendary_origin_ : legendary_path_.back();
+            legendary_step_from_ = p;
+            legendary_step_to_ = p;
+            legendary_to_ = p;
+            legendary_pos_ = p;
+            legendary_step_alt_ = legendary_fly_alt_;
+            rules5e::LegendaryStepFacts f;
+            f.cost_ft = int16_t(std::abs(int(legendary_fly_alt_)));
+            f.leaves_reach = leaves_reach(who, p, p, legendary_fly_alt_);
+            return f;
+        }
         if (index >= int(legendary_path_.size())) return std::nullopt;
+        legendary_step_alt_ = 0;
         const Vec2i prev = index == 0 ? *legendary_origin_ : legendary_path_[std::size_t(index - 1)];
         const Vec2i p = legendary_path_[std::size_t(index)];
         legendary_step_from_ = prev;
@@ -1522,7 +1542,9 @@ void Combat::bind_legendary_walk() {
         return f;
     };
     state_.hooks.legendary_step_kept = [this](const rules5e::EncounterState&, rules5e::CombatantId who, int index) {
-        if (who != legendary_mover_ || index < 0 || index >= int(legendary_path_.size())) return;
+        if (who != legendary_mover_ || index < 0) return;
+        if (index == int(legendary_path_.size()) && legendary_fly_alt_ != 0) { legendary_fly_alt_kept_ = true; return; }
+        if (index >= int(legendary_path_.size())) return;
         legendary_stop_ = legendary_path_[std::size_t(index)];
         legendary_pos_ = legendary_stop_;   // zone membership sees the tile just entered
     };
@@ -1719,9 +1741,11 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
         }
         const bool legendary_move = q.kind == ActionKind::LegendaryAction && q.feature_id > 0 && [&] {
             const auto* mv = rules5e::find(state_, q.actor);
-            return mv && q.feature_id <= mv->legendary.size() &&
-                   mv->legendary[std::size_t(q.feature_id - 1)].use == rules5e::LegendaryUse::Move;
+            if (!mv || q.feature_id > mv->legendary.size()) return false;
+            const auto& o = mv->legendary[std::size_t(q.feature_id - 1)];
+            return o.use == rules5e::LegendaryUse::Move || (o.then_fly_half && q.move_mode != 0);   // Phase 1.2b flight
         }();
+        const bool legendary_flight = legendary_move && legendary_flight_;
         if (e.kind == rules5e::EventKind::Moved && e.reaction_depth == 0 && e.actor == q.actor && to &&
             (q.kind == ActionKind::Move || legendary_move)) {
             const Vec2i from = pos(q.actor);
@@ -1743,17 +1767,38 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
             // altitude PR2: the board before the step (step_altitude derives the new alt_ft from it; replay runs the same code).
             const int g0 = grid_.footprint_ground_ft(from, footprint_size(q.actor)), a0 = abs_height_ft(q.actor);
             const bool air0 = airborne(q.actor);
-            if (q.alt_to != 0) {   // vertical move in place: no TileMoved
+            if (q.alt_to != 0 && !legendary_flight) {   // vertical move in place: no TileMoved
                 if (!interrupt)
                     step_altitude(q, g0, a0, air0);
                 continue;
             }
+            // Phase 1.2b: a flight's horizontal leg lands like a legendary walk (an airborne step keeps its height);
+            // its vertical change is then applied on the tile reached only when the rules kept that entry.
+            rules5e::ActionRequest qh = q;
+            if (legendary_flight) qh.alt_to = 0;
             bool stepped = false;
-            if (!(interrupt && dest == from)) {
+            if (!(interrupt && dest == from) && !(legendary_flight && dest == from)) {
                 if (legendary_move && interrupt) { place(q.actor, dest); stepped = true; }
                 else stepped = move_tile(q.actor, dest, evs);
             }
-            if (stepped) step_altitude(q, g0, a0, air0);
+            // One AltitudeChanged for the whole flight: the horizontal leg's re-base and the vertical change are applied
+            // as one net change (the re-base event, if any, is folded into the vertical one).
+            const std::size_t ev_mark = events_.size();
+            const auto* fc0 = rules5e::find(state_, q.actor);
+            const int16_t alt_before = fc0 ? fc0->alt_ft : int16_t(0);
+            if (stepped) step_altitude(qh, g0, a0, air0);
+            if (legendary_flight && legendary_fly_alt_kept_ && q.alt_to != 0)
+                if (const auto* fc = rules5e::find(state_, q.actor)) {
+                    const int16_t final_alt = int16_t(fc->alt_ft + q.alt_to);
+                    events_.erase(std::remove_if(events_.begin() + std::ptrdiff_t(ev_mark), events_.end(),
+                                                 [&](const SimEvent& x) {
+                                                     return x.kind == SimEvent::Kind::AltitudeChanged && x.actor == q.actor &&
+                                                            x.rules.b == kAltMove;
+                                                 }),
+                                  events_.end());
+                    for (auto& k : state_.combatants) if (k.id == q.actor) k.alt_ft = alt_before;
+                    set_altitude(q.actor, final_alt, kAltMove);
+                }
             if (stepped)   // drag: creatures the mover holds come along (same step, else into the vacated tile)
                 for (CombatantId held : rules5e::grappled_by(state_, q.actor)) {
                     const Vec2i hp = pos(held);
@@ -2133,7 +2178,8 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
         if (req.feature_id != 0) {
             if (req.feature_id > me->legendary.size()) { r.error = "bad legendary option"; return r; }
             const auto& opt = me->legendary[std::size_t(req.feature_id - 1)];
-            if (req.alt_to != 0 && opt.use != rules5e::LegendaryUse::Move) {
+            const bool flight = opt.then_fly_half && req.move_mode != 0;   // Phase 1.2b: opt-in, move_mode 1
+            if (req.alt_to != 0 && opt.use != rules5e::LegendaryUse::Move && !flight) {
                 r.error = "alt_to: legendary move only";
                 return r;
             }
@@ -2238,6 +2284,8 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
                     if (!req.targets.empty()) req.target = req.targets[0];
                 }
                 if (req.target != 0) req.target_within_5ft = distance_tiles(req.actor, req.target) <= 1;
+                if (flight)
+                    if (auto err = plan_legendary_flight(req, to); !err.empty()) { r.error = std::move(err); return r; }
             }
         }
         set_step_context(req);
@@ -2530,13 +2578,94 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
     return finish(rules5e::step(state_, req));
 }
 
-std::string Combat::resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out) const {
+// Phase 1.2b (CONTENT_CONVENTIONS §57): Wing Attack's optional "fly up to half its flying speed". One request: the
+// horizontal leg is the ordinary legendary path to `to` at the current height (per-tile opportunity attacks and
+// zones, as a legendary walk), then `alt_to` on the tile reached is #521's vertical resolution (resolve_vertical,
+// AltitudeChanged kAltMove). The budget is half the FLY speed (mode_speed(1) / 2), never the walk-derived allowance.
+// Logged as move_ft (total), move_mode 1 (0xC3) and alt_to (0xD7): no new field, tag or kind.
+std::string Combat::plan_legendary_flight(rules5e::ActionRequest& req, Vec2i to) {
+    const auto* me = rules5e::find(state_, req.actor);
+    if (!me) return "bad combatant";
+    if (req.move_mode != 1) return "bad move_mode";
+    if (!caps_of(req.actor).fly) return "no such speed";
+    if (me->has(rules5e::Condition::Prone)) return "cannot fly while prone";
+    const Vec2i from = pos(req.actor);
+    const int fp = footprint_size(req.actor);
+    if (to == from && req.alt_to == 0) return "legendary flight: no movement";
+    std::vector<Vec2i> path;
+    int cost = 0;
+    bool leave = false;
+    if (to != from) {
+        if (const rules5e::CombatantId src = rules5e::condition_source(state_, req.actor, rules5e::Condition::Frightened)) {
+            const Spot ss = spot(src);
+            if (rect_distance(to, fp, ss.p, ss.n) < rect_distance(from, fp, ss.p, ss.n))
+                return "frightened: cannot move closer to the source";
+        }
+        path = path_for(req.actor, from, {to}, fp);
+        if (path.empty() || path.back() != to) return "legendary move destination unreachable";
+        Vec2i prev = from;
+        for (Vec2i p : path) {
+            cost += step_cost_ft(req.actor, prev, p);
+            if (leaves_reach(req.actor, prev, p)) leave = true;
+            prev = p;
+        }
+    }
+    int16_t alt = 0;
+    if (req.alt_to != 0) {
+        // The vertical change is measured from the altitude the horizontal leg leaves the creature at: an airborne
+        // step re-bases alt_ft to the destination ground (step_altitude), so a rise or a drop is checked against that
+        // ground and not against the origin's. A flyer never ends below the ground it flew to.
+        const int after = alt_after_leg(req.actor, from, to);
+        if (after + int(req.alt_to) < 0) return "alt_to: cannot go below the ground";
+        VerticalAlt v;
+        if (auto err = resolve_vertical(req.actor, to, req.alt_to, v, after); !err.empty()) return err;
+        if (v.mode != 1) return "legendary flight: fly only";
+        alt = v.alt_to;
+        cost += v.cost;
+    }
+    const int fly = rules5e::mode_speed(state_, *me, 1);
+    if (fly < 0 || cost > fly) return "not enough movement";
+    if (cost <= 0 || cost > fly / 2) return "legendary flight exceeds half its flying speed";
+    req.move_ft = int16_t(cost);
+    req.move_tiles = uint8_t(std::min<std::size_t>(path.size(), 255));
+    req.move_mode = 1;
+    req.alt_to = alt;
+    req.leaves_reach = leave;
+    legendary_path_ = std::move(path);
+    legendary_origin_ = from;
+    legendary_stop_ = from;
+    legendary_mover_ = req.actor;
+    legendary_to_ = to;
+    legendary_log_to_ = to;
+    legendary_fly_alt_ = alt;
+    legendary_flight_ = true;
+    bind_legendary_walk();
+    return {};
+}
+
+// The alt_ft a creature has after its horizontal leg from `from` to `to`, as step_altitude will leave it (an airborne
+// step keeps its absolute height, never below the new ground; a ledge drop keeps a flyer in the air). Phase 1.2b.
+int Combat::alt_after_leg(CombatantId id, Vec2i from, Vec2i to) const {
+    const auto* c = rules5e::find(state_, id);
+    if (!c) return 0;
+    const int alt0 = c->alt_ft;
+    if (from == to || !grid_.has_ground()) return alt0;
+    const int fp = footprint_size(id);
+    const int g0 = grid_.footprint_ground_ft(from, fp), g1 = grid_.footprint_ground_ft(to, fp);
+    if (airborne(id)) return std::max(0, abs_height_ft(id) - g1);
+    if (alt0 != 0) return alt0;
+    const int drop = g0 - g1;
+    return drop > kWalkableStepFt && caps_of(id).fly && !c->has(rules5e::Condition::Prone) ? drop : 0;
+}
+
+std::string Combat::resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out,
+                                      std::optional<int> cur_alt_ft) const {
     if (requested % kFeetPerTile != 0) return "alt_to: multiple of 5 ft";
     const auto* me = rules5e::find(state_, id);
     if (!me) return "no mover";
     const MoveCaps caps = caps_of(id);
     const bool prone = me->has(rules5e::Condition::Prone);
-    const int cur = me->alt_ft;
+    const int cur = cur_alt_ft ? *cur_alt_ft : int(me->alt_ft);
     int target = cur + int(requested);
     uint8_t mode = 0;
     int mult = 1;
@@ -3995,6 +4124,19 @@ std::optional<Combat> replay(ecs::Registry& reg, std::span<const world::Chunk* c
                     c->legendary_to_ = e.to;
                     c->bind_legendary_walk();
                 }
+            } else if (mv && e.step.request.feature_id > 0 && e.step.request.feature_id <= mv->legendary.size() &&
+                       mv->legendary[std::size_t(e.step.request.feature_id - 1)].then_fly_half &&
+                       e.step.request.move_mode != 0) {
+                // Phase 1.2b: the flight re-derives its horizontal path from the logged destination.
+                const Vec2i from = c->pos(e.step.request.actor);
+                if (*e.to != from) c->legendary_path_ = c->path_for(e.step.request.actor, from, {*e.to}, c->footprint_size(e.step.request.actor));
+                c->legendary_origin_ = from;
+                c->legendary_stop_ = from;
+                c->legendary_mover_ = e.step.request.actor;
+                c->legendary_to_ = e.to;
+                c->legendary_fly_alt_ = e.step.request.alt_to;
+                c->legendary_flight_ = true;
+                c->bind_legendary_walk();
             }
         }
         c->derived_area_ = e.step.request.kind == ActionKind::CastSpell && e.to;   // logged targets came from an aim tile

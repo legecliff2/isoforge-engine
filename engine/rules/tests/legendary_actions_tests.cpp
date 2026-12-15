@@ -654,3 +654,105 @@ TEST_CASE("legendary fly: mode speed, flyby, and a walk still provokes") {
     CHECK(std::string(no_prone.error) == "cannot fly while prone");
     CHECK(find(prone, 2)->la_cur == 3);
 }
+
+// Phase 1.2b, rules only (no legendary_step hook bound): the optional flight after an effect option. The budget is
+// half the modified FLY speed, the request opts in with move_mode 1, and a refused flight spends and resolves nothing.
+TEST_CASE("legendary then_fly: half the fly speed, opt-in, refused before the effect, rules-only path") {
+    const uint32_t kBlast = spell_id_of("test.spell#wing_blast");
+    SpellDef blast;
+    blast.id = kBlast;
+    blast.content_id = "test.spell#wing_blast";
+    blast.level = 0;
+    blast.range_ft = 60;
+    blast.kind = SpellEffectKind::Save;
+    blast.save_ability = Ability::Dex;
+    blast.fixed_dc = 100;
+    blast.on_save = OnSave::None;
+    blast.dice = DiceExpr{1, 6, 0};
+    blast.damage_type = DamageType::Bludgeoning;
+    EncounterHooks h = spell_hooks();
+    auto book = std::make_shared<SpellBook>(*h.spells);
+    book->add(blast);
+    h.spells = book;
+    h.decide_reaction = [](const EncounterState&, const ReactionWindow&, const Combatant&,
+                           std::span<const ReactionOption>) { return ReactionDecision{0, false, 0}; };
+    REQUIRE_FALSE(static_cast<bool>(h.legendary_step));   // the rules-only path
+
+    LegendaryOption wing;
+    wing.cost = 2;
+    wing.use = LegendaryUse::Effect;
+    wing.ref_id = kBlast;
+    wing.then_fly_half = true;
+    LegendaryOption plain = wing;
+    plain.then_fly_half = false;
+
+    Combatant x = pc(1, 100), a = monster(2);
+    a.hp = a.hp_max = 100;
+    a.speed_ft = 40;   // half the walk speed (#521's half_speed) would be 20
+    a.fly_ft = 80;     // half the fly speed is 40
+    pool(a, {wing, plain}, 3);
+    const auto fresh = [&](Combatant mon) {
+        auto s = begin_encounter({x, mon}, 3, nullptr, h);
+        order_as(s, {1, 2});
+        REQUIRE(step(s, {1, ActionKind::EndTurn}).ok);
+        return s;
+    };
+    const auto moved_ft = [](const std::vector<Event>& ev) {
+        int ft = -1;
+        for (const auto& e : ev) if (e.kind == EventKind::Moved && e.actor == 2) ft = e.a;
+        return ft;
+    };
+
+    const auto used = [](const std::vector<Event>& ev) {
+        return std::any_of(ev.begin(), ev.end(), [](const Event& e) { return e.kind == EventKind::LegendaryActionUsed && e.actor == 2 && e.b == 2; });
+    };
+    auto ok = fresh(a);
+    ActionRequest fly = la(2, 1, 1);
+    fly.move_mode = 1;
+    fly.move_ft = 40;
+    auto res = step(ok, fly);
+    REQUIRE_MESSAGE(res.ok, res.error);
+    CHECK(moved_ft(res.events) == 40);   // 40 > half the walk speed 20, = half the fly speed
+    CHECK(used(res.events));             // the window then closes and the turn order regains the pool
+
+    auto declined = fresh(a);   // the default request: no flight, the pre-1.2b result
+    auto stay = step(declined, la(2, 1, 1));
+    REQUIRE_MESSAGE(stay.ok, stay.error);
+    CHECK(moved_ft(stay.events) == -1);
+    CHECK(used(stay.events));
+
+    auto over = fresh(a);
+    fly.move_ft = 41;
+    auto too_far = step(over, fly);
+    CHECK_FALSE(too_far.ok);
+    CHECK(std::string(too_far.error) == "legendary flight exceeds half its flying speed");
+    CHECK(find(over, 2)->la_cur == 3);
+    CHECK(find(over, 1)->hp == 100);   // the effect did not resolve
+
+    fly.move_ft = 0;
+    CHECK(std::string(step(over, fly).error) == "move_ft must be positive");
+    fly.move_ft = 20;
+    fly.move_mode = 2;
+    CHECK(std::string(step(over, fly).error) == "bad move_mode");
+    fly.move_mode = 1;
+
+    Combatant grounded = a;
+    grounded.fly_ft = 0;
+    auto no_fly = fresh(grounded);
+    CHECK(std::string(step(no_fly, fly).error) == "no such speed");
+    CHECK(find(no_fly, 2)->la_cur == 3);
+
+    Combatant down = a;
+    down.conditions |= bit(Condition::Prone);
+    auto prone = fresh(down);
+    CHECK(std::string(step(prone, fly).error) == "cannot fly while prone");
+    CHECK(find(prone, 1)->hp == 100);
+
+    auto no_opt = fresh(a);   // an effect option with no then_fly never takes a flight
+    ActionRequest other = la(2, 2, 1);
+    other.alt_to = 10;
+    other.move_mode = 1;
+    other.move_ft = 10;
+    CHECK(std::string(step(no_opt, other).error) == "alt_to: legendary move only");
+    CHECK(find(no_opt, 2)->la_cur == 3);
+}

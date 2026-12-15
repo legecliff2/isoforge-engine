@@ -160,7 +160,7 @@ TEST_CASE("L2 adult metallic dragons load Frightful Presence, Wing Attack, Tail 
             REQUIRE(def);
             if (def->id == fp->id || def->id == wing->id) continue;
             if (def->area == rules5e::AreaShape::None) continue;
-            if (def->dice.count == 0 && def->dice.bonus == 0) continue;   // condition breath: its own test
+            if (def->dice.count == 0 && def->dice.bonus == 0) continue;   // condition or push breath: its own test
             breath = true;
             CHECK(def->on_save == rules5e::OnSave::Half);
             CHECK(def->save_ability == row.breath_ability);

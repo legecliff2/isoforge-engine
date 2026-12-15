@@ -354,6 +354,13 @@ def check_legendary_actions(doc: dict, ctx: dict, errs: list[str]) -> None:
         if (use is None) == (effect is None):
             errs.append(f"{where}: needs exactly one of use or effect")
             continue
+        if "then_fly" in opt:   # Phase 1.2b: Wing Attack's optional flight
+            if opt.get("then_fly") != "half_fly_speed":
+                errs.append(f"{where}/then_fly: must be half_fly_speed")
+            elif effect is None:
+                errs.append(f"{where}/then_fly: needs effect")
+            elif not (isinstance(doc.get("speed"), dict) and is_int(doc["speed"].get("fly")) and doc["speed"]["fly"] > 0):
+                errs.append(f"{where}/then_fly: needs a fly speed")
         if effect is not None:
             continue
         if not isinstance(use, dict):
