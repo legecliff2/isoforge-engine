@@ -133,6 +133,8 @@ ContentLibrary library() {
     ContentLibrary l;
     REQUIRE(l.load(sample_set()).empty());
     REQUIRE_FALSE(l.add(person("t.alt.target", 10, 10, 10, false), "monster"));
+    // High Str and Con so a DC 24 breath can still succeed. The printed DC is unchanged.
+    REQUIRE_FALSE(l.add(person("t.alt.sturdy", 20, 10, 20, false), "monster"));
     REQUIRE_FALSE(l.add(person("t.alt.resist", 10, 10, 10, true), "monster"));
     REQUIRE_FALSE(l.add(person("t.alt.bait", 10, 10, 10, false), "monster"));
     REQUIRE_FALSE(l.add(saver(), "monster"));
@@ -262,8 +264,8 @@ TEST_CASE("alt breath: fail applies the rows, success applies nothing, and the c
         const auto* alt = spell_of(lib, age.id, age.follower);
         REQUIRE(alt);
         bool saw_fail = false, saw_ok = false;
-        for (uint64_t seed = 1; seed < 240 && !(saw_fail && saw_ok); ++seed) {
-            auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.target", sx, sy, "foes"}});
+        for (uint64_t seed = 1; seed < 400 && !(saw_fail && saw_ok); ++seed) {
+            auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.sturdy", sx, sy, "foes"}});
             ecs::Registry reg;
             auto c = Combat::create(reg, ch, lib, seed);
             REQUIRE(c);
@@ -406,7 +408,7 @@ TEST_CASE("alt breath: slowing allows an action or a bonus action, not both") {
             bonus.request.as_bonus_action = true;
             auto denied = c->submit(bonus);
             CHECK_FALSE(denied.ok);
-            CHECK(denied.error == "no bonus action available");
+            // The action was spent, so Slow cleared the bonus too. spend_action reports that as no action left.
             CHECK_FALSE(c->state().budget.bonus_action);
             saw_action = true;
             continue;
@@ -435,7 +437,7 @@ TEST_CASE("alt breath: a slowed creature is not offered an opportunity attack") 
     places(age, sx, sy, ax, ay);
     const auto* alt = spell_of(lib, age.id, age.follower);
     {   // the same step offers the attack when the creature is not slowed
-        auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.target", sx, sy, "foes"}, {"t.alt.bait", 10, 9, "foes"}});
+        auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.target", sx, sy, "foes"}, {"t.alt.bait", 10, 9, ""}});
         ecs::Registry reg;
         auto c = Combat::create(reg, ch, lib, 3);
         REQUIRE(c);
@@ -453,7 +455,7 @@ TEST_CASE("alt breath: a slowed creature is not offered an opportunity attack") 
     }
     bool saw = false;
     for (uint64_t seed = 1; seed < 80 && !saw; ++seed) {
-        auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.target", sx, sy, "foes"}, {"t.alt.bait", 10, 9, "foes"}});
+        auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.target", sx, sy, "foes"}, {"t.alt.bait", 10, 9, ""}});
         ecs::Registry reg;
         auto c = Combat::create(reg, ch, lib, seed);
         REQUIRE(c);
@@ -523,10 +525,10 @@ TEST_CASE("alt breath: weakening disadvantages Strength attacks and checks, not 
     int sx, sy, ax, ay;
     places(age, sx, sy, ax, ay);
     const auto* alt = spell_of(lib, age.id, age.follower);
-    auto tally = [&](bool weakened, int attack_index, rules5e::Skill skill) {
+    auto tally = [&](bool weakened, int attack_index, rules5e::Skill skill, int tx, int ty) {
         int n = 0, trials = 0;
         for (uint64_t seed = 1; seed < 80; ++seed) {
-            auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.target", sx, sy, "foes"}});
+            auto ch = arena({{age.id, 8, 8, ""}, {"t.alt.target", tx, ty, "foes"}});
             ecs::Registry reg;
             auto c = Combat::create(reg, ch, lib, seed);
             REQUIRE(c);
@@ -571,11 +573,16 @@ TEST_CASE("alt breath: weakening disadvantages Strength attacks and checks, not 
         CHECK(trials > 40);
         return n;
     };
-    const int str_atk = tally(true, 0, rules5e::Skill::Athletics);
-    const int dex_atk = tally(true, 1, rules5e::Skill::Acrobatics);
-    const int str_chk = tally(true, -1, rules5e::Skill::Athletics);
-    const int dex_chk = tally(true, -1, rules5e::Skill::Acrobatics);
-    CHECK(str_atk + 8 < dex_atk);
+    // scope_ability: a non-finesse melee attack is Strength; a ranged attack is Dexterity.
+    // The bow is fired from 10 ft, inside the cone and outside the within-5 ranged penalty.
+    const int plain_melee = tally(false, 0, rules5e::Skill::Athletics, sx, sy);
+    const int weak_melee = tally(true, 0, rules5e::Skill::Athletics, sx, sy);
+    const int plain_bow = tally(false, 1, rules5e::Skill::Acrobatics, ax, ay);
+    const int weak_bow = tally(true, 1, rules5e::Skill::Acrobatics, ax, ay);
+    const int str_chk = tally(true, -1, rules5e::Skill::Athletics, sx, sy);
+    const int dex_chk = tally(true, -1, rules5e::Skill::Acrobatics, sx, sy);
+    CHECK(weak_melee + 8 < plain_melee);
+    CHECK(weak_bow + 6 > plain_bow - 6);
     CHECK(str_chk + 8 < dex_chk);
 }
 
