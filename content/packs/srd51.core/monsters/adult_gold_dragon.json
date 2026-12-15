@@ -224,8 +224,23 @@
     {
       "id": "weakening_breath",
       "name": "Weakening Breath",
-      "kind": "special",
-      "description": "The dragon exhales gas in a 60-foot cone. Each creature in that area must succeed on a DC 21 Strength saving throw or have disadvantage on Strength-based attack rolls, Strength checks, and Strength saving throws for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. (Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions (CONTENT_CONVENTIONS 29). Mechanical Weakening, disadvantage on Strength-based attack rolls, Strength checks, and Strength saves, and a repeat save are not authored. Fire Breath is the mechanical save_effect. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "kind": "save_effect",
+      "description": "The dragon exhales gas in a 60-foot cone. Each creature in that area must succeed on a DC 21 Strength saving throw or have disadvantage on Strength-based attack rolls, Strength checks, and Strength saving throws for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+      "save": {
+        "ability": "str",
+        "dc": 21
+      },
+      "origin": "self",
+      "area": {
+        "shape": "cone",
+        "size_ft": 60
+      },
+      "weaken": true,
+      "usage": {
+        "kind": "recharge",
+        "min": 5
+      },
+      "shares_recharge_with": "fire_breath"
     },
     {
       "id": "change_shape",
