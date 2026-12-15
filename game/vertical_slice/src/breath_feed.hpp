@@ -6,8 +6,8 @@
 // A burst is an ActionUsed with b == 0 (not a spell) whose SpellDef is a cone or a line
 // and whose action id ends in "_breath". The aim tile is LogEntry::to when that cast
 // used the aim flag (the log records it). Otherwise the first SpellTarget tile. No aim,
-// or a SpellDef with no cone/line area: no burst and no invented geometry. Metallic
-// breaths are still kind "special" and have no area, so they emit nothing.
+// or a SpellDef with no cone/line area: no burst and no invented geometry. A cone or
+// line whose id ends in _breath, including copper Slowing and gold Weakening, emits one.
 #include <cstdint>
 #include <optional>
 #include <span>
