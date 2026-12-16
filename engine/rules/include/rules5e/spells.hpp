@@ -314,6 +314,11 @@ struct TempHpSpec {
     bool ability = false;
     bool per_turn = false;
     uint32_t immune_conditions = 0;
+    // appended (Phase 2.3 Enhance Ability). only_if_chosen: granted only when the cast's chosen ability
+    // (ActionRequest::mark_ability) is 'chosen' (Bear's Endurance: Constitution). lost_on_end: ModifierSpec::lost_on_end.
+    bool only_if_chosen = false;
+    Ability chosen = Ability::Con;
+    bool lost_on_end = false;
 };
 // 7.2zh Branding Smite. The charge waits on the caster. The next weapon-attack hit (spell_id == 0, not a spell attack)
 // deals `dice` of the effect's damage type (a crit doubles the dice) and, when reveal_invisible or dim_ft is set, leaves the
@@ -354,6 +359,8 @@ struct ZoneSpec {
     Ability aura_bonus_ability = Ability::Cha;
     uint32_t aura_immunity = 0;
     bool aura_allies_only = false;
+    // appended (Phase 2.3 Flaming Sphere): the anchor tile must be unoccupied at the cast (sim legal_zone_tiles). Static. Not hashed.
+    bool unoccupied = false;
 };
 
 struct SpellDef {
@@ -702,6 +709,13 @@ struct SpellDef {
     // ActiveSpellEffect::repeat_save_magical. Default false leaves every other effect at the historical
     // default (repeat saves stay magical). Static content. Not hashed.
     bool repeat_save_follows_magical = false;
+    // appended (Phase 2.3 Vampiric Touch, CONTENT_CONVENTIONS section 83). Static content. Not hashed.
+    // repeat_action: spell@1 repeat {action: action}: while the caster concentrates on the spell it may make the spell's attack
+    // again on a later request (ActionRequest::sustain) with its action: no slot, no components, no SpellCast window. The cast
+    // leaves a no_condition ActiveSpellEffect on the caster (the spell's duration and slot level) that holds the concentration.
+    // heal_caster_half: SpellAttack: on a hit the caster regains half the spell's damage type dealt (Attack::heal_half_typed).
+    bool repeat_action = false;
+    bool heal_caster_half = false;
 };
 
 // B10 Whirlwind and B11 Whelm name creatures already in the user's space. Rules does not see tiles.

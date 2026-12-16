@@ -148,7 +148,7 @@ std::string parse_zone(const Json& z, SpellDef& s) {
     std::string bad;
     if (!only_keys(z, {"shape", "size_ft", "height_ft", "anchor", "flags", "move", "chooses_excluded", "needs_conscious_owner",
                        "triggers", "length_ft", "upcast_size_ft", "ring_size_ft", "sided", "side_ft", "aura_modifier",
-                       "aura_bonus_ability", "aura_immunity", "aura_allies_only"}, bad))
+                       "aura_bonus_ability", "aura_immunity", "aura_allies_only", "unoccupied"}, bad))
         return "zone: unknown key '" + bad + "'";
     static const std::map<std::string, AreaShape> kZoneShape{{"sphere", AreaShape::Sphere}, {"cylinder", AreaShape::Cylinder},
                                                              {"cube", AreaShape::Cube}, {"line", AreaShape::Line}};
@@ -175,6 +175,11 @@ std::string parse_zone(const Json& z, SpellDef& s) {
     }
     static const std::map<std::string, ZoneAnchor> kAnchor{{"point", ZoneAnchor::Point}, {"creature", ZoneAnchor::Creature}};
     if (!lookup(kAnchor, z.value("anchor", Json()), zs.anchor)) return "zone.anchor must be point or creature";
+    if (z.contains("unoccupied")) {   // Phase 2.3 Flaming Sphere: "in an unoccupied space of your choice"
+        if (z["unoccupied"] != Json(true)) return "zone.unoccupied must be true";
+        if (zs.anchor != ZoneAnchor::Point) return "zone: unoccupied needs anchor point";
+        zs.unoccupied = true;
+    }
     if (z.contains("flags")) {
         static const std::map<std::string, uint8_t> kFlag{{"difficult", kZoneDifficult}, {"light_obscured", kZoneLightObscured},
             {"heavy_obscured", kZoneHeavyObscured}, {"magical_darkness", kZoneMagicalDarkness}, {"silence", kZoneSilence},
@@ -782,6 +787,10 @@ SpellLoad spell_from_json(const Json& j) {
             const std::string atk = e.value("attack", "");
             if (atk != "melee" && atk != "ranged") return ("effect attack: '" + atk + "' is not one of ['melee', 'ranged']");
             s.melee = atk == "melee";
+            if (e.contains("heal_caster")) {   // Phase 2.3 Vampiric Touch: half the damage dealt heals the caster
+                if (e["heal_caster"] != Json("half_damage")) return ("effect heal_caster must be half_damage");
+                s.heal_caster_half = true;
+            }
             if (e.contains(zi::kHitOnly)) {   // 7.2zi Ray of Enfeeblement: the attack deals no hit points
                 if (!e[zi::kHitOnly].is_boolean() || !e[zi::kHitOnly].get<bool>()) return ("effect hit_only must be true");
                 if (e.contains("damage")) return ("effect hit_only and damage together");
@@ -1006,7 +1015,16 @@ SpellLoad spell_from_json(const Json& j) {
                     if (s.modifier.applies_to != ModAppliesTo::Attackers) return ("effect scope from_types needs applies_to attackers");
                 }
             }
-            if (s.modifier.chosen_ability && s.modifier.mark_scope == 0) return ("effect modifier ability chosen needs scope target marked");
+            // Phase 2.3: "chosen needs scope target marked" moved to the cross-field block (only a marked spell needs it).
+            if (e.contains("chosen_fall_guard")) {   // Phase 2.3 Enhance Ability (Cat's Grace)
+                const Json& fg = e["chosen_fall_guard"];
+                int ft = 0;
+                if (!fg.is_object() || fg.size() != 2 || !fg.contains("ability") || !fg.contains("max_ft") ||
+                    !lookup(kAbility, fg["ability"], s.modifier.fall_guard_ability) || !small_int(fg["max_ft"], 5, 255, ft) || ft % 5 != 0)
+                    return ("effect chosen_fall_guard must be {ability, max_ft (5..255, a multiple of 5)}");
+                if (!s.modifier.chosen_ability) return ("effect chosen_fall_guard needs modifier ability chosen");
+                s.modifier.fall_guard_ft = uint8_t(ft);
+            }
             if (e.contains(zi::kOnNextTurn)) {   // 7.2zi True Strike
                 if (!e[zi::kOnNextTurn].is_boolean() || !e[zi::kOnNextTurn].get<bool>()) return ("effect on_next_turn must be true");
                 if (s.modifier.stat != ModStat::AttackRoll) return ("effect on_next_turn needs an attack_roll modifier");
@@ -1283,6 +1301,15 @@ SpellLoad spell_from_json(const Json& j) {
                 if (!e[zg::kPerTurn].is_boolean()) return ("effect per_turn must be a boolean");
                 th.per_turn = e[zg::kPerTurn].get<bool>();
             }
+            if (e.contains("if_chosen_ability")) {   // Phase 2.3 Enhance Ability (Bear's Endurance)
+                if (!lookup(kAbility, e["if_chosen_ability"], th.chosen)) return ("effect if_chosen_ability invalid");
+                th.only_if_chosen = true;
+            }
+            if (e.contains("lost_on_end")) {   // Phase 2.3: "which are lost when the spell ends"
+                if (e["lost_on_end"] != Json(true)) return ("effect lost_on_end must be true");
+                if (!s.concentration) return ("effect lost_on_end needs a concentration spell");
+                th.lost_on_end = true;
+            }
             if (e.contains(zg::kConditionImmunity)) {
                 const Json& ci = e[zg::kConditionImmunity];
                 if (!ci.is_array() || ci.empty()) return ("effect condition_immunity must be a non-empty list of conditions");
@@ -1471,6 +1498,8 @@ SpellLoad spell_from_json(const Json& j) {
                                xe.value("kind", "") == zh::kWeaponSmite || xe.value("kind", "") == zi::kStabilize ||
                                xe.value("kind", "") == zj::kGrantFly || xe.value("kind", "") == zj::kRestore))   // 7.2zg, 7.2zh, 7.2zi, 7.2zj
             return err("effects[" + std::to_string(i) + "]: " + xe.value("kind", "") + " is only allowed as the first effect");
+        if (xe.is_object() && xe.contains("heal_caster"))   // Phase 2.3: the heal reads the primary attack's damage
+            return err("effects[" + std::to_string(i) + "]: heal_caster is only allowed on the first effect");
         SpellDef x;
         std::string xk;
         if (auto m = parse_effect(j["effects"][i], x, xk); !m.empty()) return err("effects[" + std::to_string(i) + "]: " + m);
@@ -1524,6 +1553,19 @@ SpellLoad spell_from_json(const Json& j) {
             ends = ends || x.ends_on != 0;
             marked = marked || (x.kind == SpellEffectKind::ApplyModifier && x.modifier.mark_scope != 0);
         }
+        // Phase 2.3 (Enhance Ability): an unmarked spell's chosen ability is the cast's own choice; in a marked spell the
+        // chosen row must follow the mark too.
+        bool chosen_any = s.kind == SpellEffectKind::ApplyModifier && s.modifier.chosen_ability;
+        if (marked && chosen_any && s.modifier.mark_scope == 0) return err("effect modifier ability chosen needs scope target marked");
+        for (std::size_t k = 0; k < s.extra_effects.size(); ++k) {
+            const SpellEffect& x = s.extra_effects[k];
+            if (x.kind != SpellEffectKind::ApplyModifier || !x.modifier.chosen_ability) continue;
+            chosen_any = true;
+            if (marked && x.modifier.mark_scope == 0)
+                return err("effects[" + std::to_string(k + 1) + "]: effect modifier ability chosen needs scope target marked");
+        }
+        if (s.kind == SpellEffectKind::TempHp && s.temp_hp.only_if_chosen && !chosen_any)
+            return err("effect if_chosen_ability needs an apply_modifier with modifier ability chosen");
         const bool lasting = s.concentration || s.duration == SpellDuration::Rounds || s.duration == SpellDuration::Minutes ||
                              s.duration == SpellDuration::Hours;
         if (ends && !lasting) return err("effect ends_on needs concentration or a rounds, minutes or hours duration");
@@ -1584,6 +1626,16 @@ SpellLoad spell_from_json(const Json& j) {
             if (!marked) return err("move_mark needs an apply_modifier with scope target marked");
             s.move_mark = 1;
         }
+        if (j.contains("repeat")) {   // Phase 2.3 Vampiric Touch: "you can make the attack again on each of your turns as an action"
+            const Json& rp = j["repeat"];
+            if (!rp.is_object() || rp.size() != 1 || !rp.contains("action") || rp["action"] != Json("action"))
+                return err("repeat must be {action: action}");
+            if (!s.concentration) return err("repeat needs a concentration spell");
+            if (s.kind != SpellEffectKind::SpellAttack) return err("repeat needs a spell_attack as the first effect");
+            s.repeat_action = true;
+        }
+        // Phase 2.3: range self with a melee spell attack "against a creature within your reach" reaches like touch (5 ft).
+        if (s.kind == SpellEffectKind::SpellAttack && s.melee && s.range_ft == 0) s.range_ft = 5;
     }
     // 7.2zg Hellish Rebuke: a `damaged` reaction is a save effect against the damager, who must be seen and within range.
     const bool damaged_trigger = s.casting_time == CastingTime::Reaction && s.reaction_trigger == ReactionTrigger::Damaged;
