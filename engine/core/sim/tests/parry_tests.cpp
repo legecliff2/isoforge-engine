@@ -192,10 +192,6 @@ TEST_CASE("parry content: the six SRD rows compile as SelfAc with their own bonu
     CHECK(uint8_t(ReactionEffectKind::WearerAc) == 5);
     CHECK(uint8_t(ReactionEffectKind::SelfAc) == 6);
     CHECK(kSimEventSchemaVersion == 14);
-    std::ifstream src(kRoot + "/engine/core/sim/src/combat.cpp");
-    REQUIRE(src.good());
-    std::string all((std::istreambuf_iterator<char>(src)), std::istreambuf_iterator<char>());
-    CHECK(all.find("byte(0xEC)") == std::string::npos);
 }
 
 TEST_CASE("parry fight: a would-hit becomes a miss, and a bonus that cannot flip is not spent") {

@@ -2529,6 +2529,6 @@ What the sentences fix:
 
 The render signal is the existing `ReactionTaken` event (the feed line "REACTS") and the existing `react` clip. No new clip id.
 
-No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. `kSimEventSchemaVersion` stays 14. Next free stays **0xEC**. `ReactionEffectKind::SelfAc` is appended after `WearerAc` (value 6). `self_ac_bonus` is not stored and not hashed. Replay re-runs the attack. The Auto decision is not logged.
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. `kSimEventSchemaVersion` stays 14. No new hash tag. `ReactionEffectKind::SelfAc` is appended after `WearerAc` (value 6). `self_ac_bonus` is not stored and not hashed. Replay re-runs the attack. The Auto decision is not logged.
 
 `srd51.monster.noble`, `srd51.monster.bandit_captain`, `srd51.monster.knight`, `srd51.monster.gladiator`, `srd51.monster.erinyes`, and `srd51.monster.marilith` author this reaction. Knight Leadership stays description only. Marilith Reactive (a reaction on every turn) and the tail's automatic hit stay description only. The ledger partial marks and the partial count stay; T&C flips those after merge. Counts in this file are unchanged.
