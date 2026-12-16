@@ -4808,7 +4808,7 @@
         "leap": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Phase 2 jumping (CONTENT_CONVENTIONS \u00a780). Optional, added in place (no schema version bump; event schema stays 14). Replaces the Strength jump limit for each distance it sets. needs_run true: only with a running start (lion Running Leap; a 0 or omitted high_ft leaves the high jump on Strength). needs_run false or absent: with or without a running start (Standing Leap). Older files omit leap and still load.",
+          "description": "Phase 2 jumping (CONTENT_CONVENTIONS \u00a781). Optional, added in place (no schema version bump; event schema stays 14). Replaces the Strength jump limit for each distance it sets. needs_run true: only with a running start (lion Running Leap; a 0 or omitted high_ft leaves the high jump on Strength). needs_run false or absent: with or without a running start (Standing Leap). Older files omit leap and still load.",
           "properties": {
             "long_ft": {
               "type": "integer",

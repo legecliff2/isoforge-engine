@@ -304,7 +304,7 @@ struct ActionRequest {
     // Rules copies it into the hit's TrigCtx::charge_ft for PredicateKind::ChargedStraight. Not part of sim's log_hash;
     // sim re-derives it on replay.
     uint16_t charge_straight_ft = 0;
-    // Phase 2 jumping (CONTENT_CONVENTIONS §80). Move only. 0 = none: a jump_ft label keeps the B8 behaviour
+    // Phase 2 jumping (CONTENT_CONVENTIONS §81). Move only. 0 = none: a jump_ft label keeps the B8 behaviour
     // (no Strength check, no running start). 1 = long jump, 2 = high jump. Not a request for the running start
     // (the engine derives that). log_hash folds this byte inside 0xE4 only when it is non-zero.
     uint8_t jump_kind = 0;

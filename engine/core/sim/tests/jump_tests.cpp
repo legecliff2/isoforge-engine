@@ -216,7 +216,69 @@ TEST_CASE("phase 2 jump: high jump spends movement and writes no altitude") {
     }
     CHECK(flagged);
     CHECK(hi.c->log().back().step.request.jump_kind == 2);
-    CHECK(hi.high(5).error == "jump exceeds high jump distance");   // the hop spent the usable 5
+    // The run-up was spent, so this second hop is standing (half of 6 is 3, usable 0).
+    // Five feet is over that hop's own limit. It does not spend the movement left.
+    CHECK(hi.high(5).error == "jump exceeds high jump distance");
+    CHECK(hi.left() == 15);
+}
+
+TEST_CASE("phase 2 jump: each high jump is its own hop") {
+    // Bulette Standing Leap: 15 ft high, with or without a running start. Walk 40.
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/bulette.json"), "monster"));
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    world::Chunk ch{};
+    ch.coord = {4, 4, 0};
+    ch.origin = world::Chunk::Origin::Handcrafted;
+    ch.palette = {"", "floor"};
+    for (auto& cell : ch.layers[0]) cell.tile = 1;
+    ch.spawns.push_back({"srd51.monster.bulette", Vec2i{4, 4}, world::spawn_stable_id(ch.coord, 0), R"({"team":"a"})"});
+    ch.spawns.push_back({"srd51.monster.goblin", Vec2i{28, 28}, world::spawn_stable_id(ch.coord, 1), R"({"team":"b"})"});
+    ch.content_hash = world::compute_content_hash(ch);
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 1);
+    REQUIRE(c);
+    const CombatantId me = ch.spawns[0].stable_id;
+    for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != me; ++i) {
+        Command e;
+        e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+        REQUIRE(c->submit(e).ok);
+    }
+    const Vec2i at = c->pos(me);
+    CHECK(c->state().budget.movement_ft == 40);
+    auto hop = [&](uint16_t feet, CommandKind kind) {
+        Command s;
+        s.kind = kind;
+        s.to = at;
+        s.request.jump_kind = 2;
+        s.request.jump_ft = feet;
+        return c->submit(s);
+    };
+    auto over = hop(20, CommandKind::Jump);
+    CHECK(over.error == "jump exceeds high jump distance");
+    CHECK(c->state().budget.movement_ft == 40);
+    auto first = hop(15, CommandKind::Jump);
+    REQUIRE_MESSAGE(first.ok, first.error);
+    CHECK(c->pos(me) == at);
+    CHECK(rules5e::find(c->state(), me)->alt_ft == 0);
+    CHECK(c->state().budget.movement_ft == 25);
+    CHECK(c->state().budget.jumped_ft == 15);
+    // 20 ft is over this hop's own 15 ft limit, and 25 ft of movement is still left.
+    auto too = hop(20, CommandKind::Jump);
+    CHECK(too.error == "jump exceeds high jump distance");
+    CHECK(c->state().budget.movement_ft == 25);
+    auto second = hop(15, CommandKind::Step);
+    REQUIRE_MESSAGE(second.ok, second.error);
+    CHECK(c->pos(me) == at);
+    CHECK(c->state().budget.movement_ft == 10);
+    CHECK(c->state().budget.jumped_ft == 30);
+    ecs::Registry r2;
+    std::string err;
+    auto again = eng::sim::replay(r2, ch, lib, c->seed(), c->log(), &err);
+    REQUIRE_MESSAGE(again, err);
+    CHECK(again->hash() == c->hash());
+    CHECK(again->log_hash() == c->log_hash());
+    CHECK(event_stream_hash(again->events()) == event_stream_hash(c->events()));
 }
 
 TEST_CASE("phase 2 jump: prone, and each run-up breaker") {

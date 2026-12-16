@@ -7172,7 +7172,10 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
                 if (req.move_tiles != 0) return fail("high jump stays on its tile");
                 if (req.move_ft != int(req.jump_ft)) return fail("high jump costs the feet it clears");
             }
-            jump_cont = b.jump_leg == req.jump_kind;
+            // Later tiles of one long jump share the leg the first tile opened.
+            // A high jump is one complete hop. It never continues a previous leg,
+            // so each hop is checked against its own limit and the movement left.
+            jump_cont = req.jump_kind == 1 && b.jump_leg == 1;
             jump_running = jump_cont ? b.jump_leg_running : b.runup_ft >= 10;
             const int raw = req.jump_kind == 1 ? long_jump_limit_ft(a, jump_running) : high_jump_limit_ft(a, jump_running);
             const int used = jump_cont ? int(b.jump_leg_ft) : 0;

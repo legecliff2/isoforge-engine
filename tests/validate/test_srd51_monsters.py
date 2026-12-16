@@ -3851,7 +3851,7 @@ class MonsterTable(unittest.TestCase):
     def test_bulette(self):
         # Deadly Leap is the deadly_leap action (CONTENT_CONVENTIONS §38). The packets are the
         # SRD 5.1 print (a6212be): 3d6+4 bludgeoning and 3d6+4 slashing. Standing Leap is the
-        # leap distances (CONTENT_CONVENTIONS §80). The built-in AI does not leap. Burrow is the speed entry.
+        # leap distances (CONTENT_CONVENTIONS §81). The built-in AI does not leap. Burrow is the speed entry.
         b = load("bulette")
         self.assertEqual((b["$schema"], b["derive"], b["id"]),
                          ("monster@5", True, "srd51.monster.bulette"))
