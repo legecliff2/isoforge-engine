@@ -1136,12 +1136,53 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
             if (!possession_attack_ok(*me, uint8_t(next))) return end;
             const auto& seq = me->multiattacks[s.budget.sequence - 1];
             ai = swallow_slot(seq, uint8_t(next));
+            // Phase 2.2: a Multiattack condition refuses this attack at the target (tyrannosaurus rex: not the bitten creature
+            // again; grick: no beak after a missed tentacles). Make it at the first other hostile the rules list for it and
+            // that is in reach, in combatant order; with none, the sequence stops here.
+            if (!rules5e::multiattack_refusal(s, *me, s.budget.sequence, ai, t->id, false).empty()) {
+                const int r = reach_tiles(me->attacks[ai].reach_or_range_ft);
+                for (const auto& q : c.legal_actions()) {
+                    if (q.kind != ActionKind::Attack || q.attack_index != ai || q.special != 0 || q.as_bonus_action || q.grapple_instead) continue;
+                    const auto* k = rules5e::find(s, q.target);
+                    if (!k || !c.hostile(self, k->id) || !rules5e::is_conscious(*k) || me->attacks[ai].ranged ||
+                        c.distance_tiles(self, k->id) > r)
+                        continue;
+                    Command a;
+                    a.request = {self, ActionKind::Attack, k->id};
+                    a.request.attack_index = ai;
+                    return a;
+                }
+                return end;
+            }
         }
     } else {
         int melee_i = -1, ranged_i = -1;
         for (std::size_t i = 0; i < me->multiattacks.size() && i < 255; ++i) {
             if (melee_i < 0 && pure(me->multiattacks[i], false)) melee_i = int(i);
             if (ranged_i < 0 && pure(me->multiattacks[i], true)) ranged_i = int(i);
+        }
+        // Phase 2.2 (nalfeshnee "uses Horror Nimbus if it can"): while the option's required lead action can be used, the
+        // plain option is refused. Use the lead (an area save, aimed at the target as the area-template row does) when it
+        // catches a hostile and no ally; that arms the attacks. Otherwise no Multiattack this turn (a plain attack below).
+        if (melee_i >= 0 && me->multiattacks[std::size_t(melee_i)].lead_required != 0 &&
+            !rules5e::multiattack_refusal(s, *me, uint8_t(melee_i + 1), me->multiattacks[std::size_t(melee_i)].attacks[0], t->id, true).empty()) {
+            const auto* def = c.spell_def(me->multiattacks[std::size_t(melee_i)].lead_required);
+            if (def && !beast_form && rules5e::is_conscious(*t) && (s.budget.action || s.budget.extra_actions > 0) &&
+                s.budget.attacks_remaining == 0) {
+                const auto hit = c.area_targets(self, *def, c.pos(t->id));
+                bool hostile = false, ally = false;
+                for (CombatantId id : hit) (c.hostile(self, id) ? hostile : ally) = true;
+                if (!hit.empty() && hostile && !ally) {
+                    Command cast;
+                    cast.request = {self, ActionKind::CastSpell, hit[0]};
+                    cast.request.spell_id = def->id;
+                    cast.request.spell_level = 0;
+                    cast.aim = true;
+                    cast.to = c.pos(t->id);
+                    return cast;
+                }
+            }
+            melee_i = -1;
         }
         if (melee_i >= 0) {
             const auto& seq = me->multiattacks[std::size_t(melee_i)];
