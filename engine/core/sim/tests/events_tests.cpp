@@ -42,6 +42,7 @@ TEST_CASE("event layout: schema version and numeric enum values are locked") {
     CHECK(kMovedForced == 1);     // v8 Moved.c flag bits
     CHECK(kMovedTeleport == 2);
     CHECK(kMovedDrag == 4);
+    CHECK(kMovedJump == 8);       // phase 2: jump steps only; schema stays 14
     CHECK(uint8_t(SimEvent::Kind::SpellTarget) == 2);   // v5
     CHECK(uint8_t(SimEvent::Kind::Footprint) == 3);     // v6
     CHECK(uint8_t(SimEvent::Kind::Rules) == 0);

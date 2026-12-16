@@ -53,7 +53,12 @@
     {
       "id": "standing_leap",
       "name": "Standing Leap",
-      "description": "The bulette's long jump is up to 30 ft. and its high jump is up to 15 ft., with or without a running start. (Descriptive only: those distances are not checked. Strength jump limits, a running start, and high jump are not checked. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The bulette's long jump is up to 30 ft. and its high jump is up to 15 ft., with or without a running start.",
+      "leap": {
+        "long_ft": 30,
+        "high_ft": 15,
+        "needs_run": false
+      }
     }
   ],
   "actions": [
@@ -81,7 +86,7 @@
       "id": "deadly_leap",
       "name": "Deadly Leap",
       "kind": "deadly_leap",
-      "description": "If the bulette jumps at least 15 ft. as part of its movement, it can then use this action to land on its feet in a space that contains one or more other creatures. Each of those creatures must succeed on a DC 16 Strength or Dexterity saving throw (target's choice) or be knocked prone and take 14 (3d6 + 4) bludgeoning damage plus 14 (3d6 + 4) slashing damage. On a successful save, the creature takes only half the damage, isn't knocked prone, and is pushed 5 ft. out of the bulette's space into an unoccupied space of the creature's choice. If no unoccupied space is within range, the creature instead falls prone in the bulette's space. (The built-in AI does not leap. Strength jump limits, a running start, and high jump are not checked. See docs/CONTENT_CONVENTIONS.md §38.)",
+      "description": "If the bulette jumps at least 15 ft. as part of its movement, it can then use this action to land on its feet in a space that contains one or more other creatures. Each of those creatures must succeed on a DC 16 Strength or Dexterity saving throw (target's choice) or be knocked prone and take 14 (3d6 + 4) bludgeoning damage plus 14 (3d6 + 4) slashing damage. On a successful save, the creature takes only half the damage, isn't knocked prone, and is pushed 5 ft. out of the bulette's space into an unoccupied space of the creature's choice. If no unoccupied space is within range, the creature instead falls prone in the bulette's space. (The built-in AI does not leap. This action keys off jumped_ft. A jump_ft label does not check Strength. A checked jump is jump_kind. See docs/CONTENT_CONVENTIONS.md §38 and §80.)",
       "jump_ft": 15,
       "save": {
         "ability": "str",

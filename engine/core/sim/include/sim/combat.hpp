@@ -227,8 +227,9 @@ public:
     bool forbids_stop(CombatantId id, Vec2i anchor, int n) const;
     struct StepPlan { int n = 1; int cost = 5; uint8_t squeeze = 0; bool ends_in_other = false; };
     // allow_occupied: a jump step (B8) may enter another creature's space even when may_pass is false.
+    // jump_over: a checked long jump may pass over open_air. The landing tile is still checked by do_step.
     std::optional<std::string> plan_step(CombatantId mover, Vec2i to, StepPlan& plan, bool allow_squeeze = false,
-                                         bool allow_occupied = false) const;
+                                         bool allow_occupied = false, bool jump_over = false) const;
     MoveCaps caps_of(CombatantId id) const;   // feat/move-modes: fly / swim / climb speeds present
     // feat/move-modes: the speed a step from `from` to `to` costing `cost` ft uses (0 walk, 1 fly, 2 swim, 3 climb);
     // 0xFF: no fitting speed has enough left; 0xFE: only flight fits and the mover is prone.
@@ -548,7 +549,8 @@ private:
     std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out,
                                  std::optional<int> cur_alt_ft = std::nullopt) const;
     int alt_after_leg(CombatantId id, Vec2i from, Vec2i to) const;
-    SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0);
+    SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0,
+                         uint8_t jump_kind = 0);
     // C-T T9 / E-C1: the container of a contain==1 or contain==2 effect, or 0.
     // Swallow still counts while the effect remains on a corpse. Engulf ends when the container dies.
     rules5e::CombatantId swallow_container(rules5e::CombatantId id) const;

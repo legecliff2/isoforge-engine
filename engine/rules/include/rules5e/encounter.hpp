@@ -75,6 +75,14 @@ struct TurnBudget {
     // Appended (B8, Bulette Deadly Leap): feet of completed own-turn Moves that were a jump
     // (ActionRequest::jump_ft). Not moved_ft. Not hashed (replay re-runs the moves). Reset with the turn budget.
     uint16_t jumped_ft = 0;
+    // Phase 2 jumping. Not hashed (replay re-runs the moves). Reset with the turn budget, so a running
+    // start does not carry across turns: the engine's reading of "immediately before" is this turn.
+    // runup_ft: consecutive own-turn on-foot walk, in feet, immediately before now. A checked jump
+    // (jump_leg 1 long / 2 high) locks jump_leg_running when the jump starts and accumulates jump_leg_ft.
+    uint16_t runup_ft = 0;
+    uint8_t jump_leg = 0;
+    bool jump_leg_running = false;
+    uint16_t jump_leg_ft = 0;
 };
 
 // Answer to a reaction window (names/layout shared with sim::Combat).
@@ -296,6 +304,10 @@ struct ActionRequest {
     // Rules copies it into the hit's TrigCtx::charge_ft for PredicateKind::ChargedStraight. Not part of sim's log_hash;
     // sim re-derives it on replay.
     uint16_t charge_straight_ft = 0;
+    // Phase 2 jumping (CONTENT_CONVENTIONS §80). Move only. 0 = none: a jump_ft label keeps the B8 behaviour
+    // (no Strength check, no running start). 1 = long jump, 2 = high jump. Not a request for the running start
+    // (the engine derives that). log_hash folds this byte inside 0xE4 only when it is non-zero.
+    uint8_t jump_kind = 0;
 };
 
 enum class EventKind : uint8_t {
@@ -334,7 +346,9 @@ inline constexpr std::size_t kEventKindCount = std::size_t(EventKind::Count_);
 // Flat tagged event; meaning of a/b/c per kind:
 //   InitiativeRolled a=total; TurnStarted a=round; AttackResolved a=natural b=total c=hit|crit<<1;
 //   DamageDealt a=dealt b=hp_after; ConditionAdded/Removed a=Condition; DeathSaveRolled a=natural
-//   b=successes c=failures; Moved a=feet b=movement left (0 when c != 0) c=flags (R-G9: bit0 forced, bit1 teleport, bit2 drag; target = source); Dashed a=movement left;
+//   b=successes c=failures; Moved a=feet b=movement left (0 when c is a forced/teleport/drag flag) c=flags
+//   (bit0 forced, bit1 teleport, bit2 drag, bit3 jump; target = source for a forced/teleport/drag move);
+//   a jump keeps b as movement left; Dashed a=movement left;
 //   EncounterEnded a=EndReason; Healed a=healed b=hp_after c=from_zero;
 //   MedicineCheck a=natural b=total c=success; Helped target=ally a=vs; Hid a=stealth total;
 //   Readied a=ready_kind b=trigger_id; ReadyTriggered a=trigger_id;
@@ -681,6 +695,7 @@ struct FeatureSpec {
 inline constexpr int32_t kMovedForced = 1;     // Moved.c bit0: forced movement (push / pull)
 inline constexpr int32_t kMovedTeleport = 2;   // Moved.c bit1: teleport
 inline constexpr int32_t kMovedDrag = 4;       // Moved.c bit2: dragged by a grappler's own Move (sim emits it)
+inline constexpr int32_t kMovedJump = 8;       // Moved.c bit3: this step is a jump (jump_kind != 0). Not a forced move.
 // R-G9 forced movement / teleport (docs/proposals/FORCED_MOVEMENT.md §2.4, §3). One query per creature moved by an effect.
 // mode: 1 push, 2 pull, 3 line (ForcedMoveSpec), 0 teleport. feet: requested distance (teleport: ActionRequest::teleport_feet).
 // step_seq: index of the query among the forced moves of this step (0, 1, ...). The destination fields are the request's.
@@ -1180,6 +1195,9 @@ struct EncounterState {
         std::vector<CombatantId> queue;
     };
     LegendaryWindow legendary_window;
+    // Phase 2 jumping. Set when a forced move, teleport, or drag hits the turn body during a step whose
+    // budget copy has not yet been committed. The Move handler consumes it. Not hashed.
+    bool runup_broken = false;
 };
 
 // Action log entry: the request plus the reaction decisions it needed. Every state-changing call
@@ -1250,6 +1268,15 @@ int move_allowance(const EncounterState&, const Combatant&, uint8_t mode);
 // the ground (alt_ft = 0). Deaths, concentration and the end check settle as after a step. Not recorded in `landed` (sim
 // emits its own AltitudeChanged for the drop).
 void fall(EncounterState&, CombatantId id, int fell_ft, std::vector<Event>& out);
+// Phase 2 jumping. halved_speed_ft is the exhaustion halving in effective_speed (integer divide, which floors).
+// long/high limits are the SRD distance before the 5 ft grid cutoff. jump_usable_ft is that distance down to
+// the last whole 5 ft tile (an engine grid limit: 8 ft is 5 ft). jump_landing is the difficult-landing check:
+// DC 10 Dexterity (Acrobatics), prone on a failure. It rolls only when sim calls it.
+int halved_speed_ft(int ft);
+int long_jump_limit_ft(const Combatant&, bool running_start);
+int high_jump_limit_ft(const Combatant&, bool running_start);
+int jump_usable_ft(int limit_ft);
+void jump_landing(EncounterState&, CombatantId id, std::vector<Event>& out);
 // Fly spell hook: a temporary fly speed from an effect (`source`, opaque to rules: e.g. the caster). The creature's fly speed
 // is max(fly_ft, granted_fly_ft). grant_fly replaces an earlier grant; false when the creature is missing / dead or
 // fly_ft == 0. revoke_fly removes the grant (source 0 = any; else only that source's); a creature still off the ground

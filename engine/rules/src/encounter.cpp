@@ -1357,6 +1357,16 @@ void defer_forced(EncounterState& s, Ctx& ctx, std::vector<Event>& ev, int32_t s
         m.step_seq = uint32_t(ctx.forced_deferred.size());
         ctx.forced_deferred.push_back(Ctx::Deferred{m, flags, group});
         emit(ev, EventKind::Moved, m.mover, m.source, int32_t(m.feet), 0, flags);
+        // A forced move or teleport of the turn body breaks a running start. An opportunity attack that
+        // does not move the jumper does not. The Move handler applies this to its budget copy if the
+        // step has not committed yet; otherwise the live budget is already cleared here.
+        if (!s.order.empty() && m.mover == turn_body(s)) {
+            s.runup_broken = true;
+            s.budget.runup_ft = 0;
+            s.budget.jump_leg = 0;
+            s.budget.jump_leg_ft = 0;
+            s.budget.jump_leg_running = false;
+        }
     }
 }
 
@@ -6876,6 +6886,8 @@ StepResult step_impl(EncounterState& s, Ctx& ctx, const ActionRequest& req) {
                           req.kind != ActionKind::LegendaryAction;
     Combatant* a = own_turn ? find_mut(s, req.actor) : nullptr;
     if (req.jump_ft != 0 && req.kind != ActionKind::Move) return fail("jump_ft: Move only");   // B8: never an ignored flag
+    if (req.jump_kind > 2) return fail("bad jump_kind");
+    if (req.jump_kind != 0 && req.kind != ActionKind::Move) return fail("jump_kind: Move only");
     if ((req.forced_feet != 0 || req.teleport_feet != 0 || req.has_teleport_dest) && req.kind != ActionKind::CastSpell)
         return fail("forced_feet / teleport: CastSpell only");
     if ((req.has_zone_dest || req.zone_move != 0 || req.zone_move_ft != 0 || !req.zone_excluded.empty() || req.has_zone_end ||
@@ -6916,8 +6928,18 @@ StepResult step_impl(EncounterState& s, Ctx& ctx, const ActionRequest& req) {
     a = find_mut(s, req.actor);
     if (!r.ok) {
         s.budget = saved;
+        s.runup_broken = false;
         if (a) a->reckless_active = was_reckless;
         return r;
+    }
+    // Phase 2: an action, a bonus action, or standing up by the jumper breaks a running start.
+    // A Move updates the run-up itself. EndTurn replaces the budget. A reaction does not reach here.
+    if (own_turn && req.kind != ActionKind::Move && req.kind != ActionKind::EndTurn) {
+        s.budget.runup_ft = 0;
+        s.budget.jump_leg = 0;
+        s.budget.jump_leg_ft = 0;
+        s.budget.jump_leg_running = false;
+        s.runup_broken = false;
     }
     if (req.haste_action) {   // the extra action is spent; the creature's own action, surges and attack sequence are as before
         s.budget.action = saved.action; s.budget.extra_actions = saved.extra_actions;
@@ -7083,10 +7105,31 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         int cost = req.move_ft * (a.has(Condition::Prone) ? 2 : 1);   // crawling
         if (drags_grappled(s, a)) cost *= 2;                           // SRD: half speed while moving a grappled creature
         if (req.move_mode > 4) return fail("bad move_mode");
-        if (req.jump_ft != 0) {   // B8: feet of this step that are a jump. Not a speed. The cost stays move_ft.
+        // jump_kind 0 keeps the B8 label: feet of this step, not a speed, no Strength check.
+        // jump_kind 1 / 2 is a checked long / high jump. The cost is still move_ft (the feet cleared).
+        bool jump_cont = false, jump_running = false;
+        if (req.jump_kind == 0 && req.jump_ft != 0) {
             if (req.jump_ft % 5 != 0) return fail("jump_ft: a multiple of 5");
             if (req.move_tiles == 0 || req.jump_ft > uint16_t(5 * req.move_tiles)) return fail("jump_ft exceeds this step");
             if (a.has(Condition::Prone)) return fail("cannot jump while prone");
+        } else if (req.jump_kind != 0) {
+            if (a.has(Condition::Prone)) return fail("cannot jump while prone");
+            if (req.move_mode != 0) return fail("jump: on foot only");
+            if (req.alt_to != 0) return fail("jump does not change altitude");
+            if (req.jump_ft == 0 || req.jump_ft % 5 != 0) return fail("jump_ft: a multiple of 5");
+            if (req.jump_kind == 1) {
+                if (req.move_tiles == 0 || req.jump_ft > uint16_t(5 * req.move_tiles)) return fail("jump_ft exceeds this step");
+                if (req.move_ft != int(req.jump_ft)) return fail("jump costs the feet it clears");
+            } else {
+                if (req.move_tiles != 0) return fail("high jump stays on its tile");
+                if (req.move_ft != int(req.jump_ft)) return fail("high jump costs the feet it clears");
+            }
+            jump_cont = b.jump_leg == req.jump_kind;
+            jump_running = jump_cont ? b.jump_leg_running : b.runup_ft >= 10;
+            const int raw = req.jump_kind == 1 ? long_jump_limit_ft(a, jump_running) : high_jump_limit_ft(a, jump_running);
+            const int used = jump_cont ? int(b.jump_leg_ft) : 0;
+            if (used + int(req.jump_ft) > jump_usable_ft(raw))
+                return fail(req.jump_kind == 1 ? "jump exceeds long jump distance" : "jump exceeds high jump distance");
         }
         if (req.move_mode != 0) {   // feat/move-modes: fly / swim / climb / burrow speed; the shared budget may go below 0
             const int allow = move_allowance(s, a, req.move_mode);
@@ -7096,18 +7139,48 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         } else if (cost > b.movement_ft) return fail("not enough movement");
         // Pause before leaving reach; opportunity attacks may stop the move.
         if (req.leaves_reach && !leaving_reach_window(s, ctx, a, req, out.events)) {
+            if (s.runup_broken) s.runup_broken = false;   // a shove already cleared the live run-up
             emit(out.events, EventKind::MoveInterrupted, a.id, 0, req.move_ft);
             check_end(s, out.events);
             return out;
+        }
+        const bool runup_broke = s.runup_broken;
+        s.runup_broken = false;
+        if (runup_broke) {
+            b.runup_ft = 0;
+            b.jump_leg = 0;
+            b.jump_leg_ft = 0;
+            b.jump_leg_running = false;
+            jump_cont = false;
+            jump_running = false;
         }
         b.movement_ft = int16_t(b.movement_ft - cost);
         b.moved_ft = uint16_t(b.moved_ft + 5 * req.move_tiles);   // only a completed move counts
         if (req.jump_ft != 0)   // B8: only a completed own-turn jump. An interrupted move returned above.
             b.jumped_ft = uint16_t(std::min(65535, int(b.jumped_ft) + int(req.jump_ft)));
+        if (req.jump_kind != 0 && !runup_broke) {
+            b.jump_leg = req.jump_kind;
+            b.jump_leg_running = jump_running;
+            b.jump_leg_ft = uint16_t((jump_cont ? b.jump_leg_ft : 0) + req.jump_ft);
+            b.runup_ft = 0;   // the jump consumes the run-up; later tiles of this jump keep jump_leg
+        } else if (req.jump_kind != 0) {
+            b.runup_ft = 0;   // forced movement broke the leg; the next jump starts over
+        } else if (req.move_mode == 0 && req.alt_to == 0 && req.jump_ft == 0 && !a.has(Condition::Prone) &&
+                   req.move_tiles > 0) {
+            b.runup_ft = uint16_t(std::min(65535, int(b.runup_ft) + 5 * int(req.move_tiles)));
+            b.jump_leg = 0;
+            b.jump_leg_ft = 0;
+            b.jump_leg_running = false;
+        } else {
+            b.runup_ft = 0;   // fly, swim, climb, burrow, crawl, a vertical move, or a legacy jump label
+            b.jump_leg = 0;
+            b.jump_leg_ft = 0;
+            b.jump_leg_running = false;
+        }
         if (req.squeeze == 1) a.squeezing = true;    // SRD Squeezing (sim fact)
         else if (req.squeeze == 2) a.squeezing = false;
         s.budget = b;
-        emit(out.events, EventKind::Moved, a.id, 0, req.move_ft, b.movement_ft);
+        emit(out.events, EventKind::Moved, a.id, 0, req.move_ft, b.movement_ft, req.jump_kind != 0 ? kMovedJump : 0);
         // Re-find: an opportunity attack on the way out can insert or drop an earlier effect.
         if (corpse) {
             corpse.reset();
@@ -9790,6 +9863,42 @@ int imbue_bonus(const WeaponImbueSpec& w, int slot) {   // 7.2zf Magic Weapon: b
 } // namespace rules5e
 
 namespace rules5e {
+// Phase 2 jumping. The standing half is effective_speed's exhaustion halving: s /= 2, which floors.
+int halved_speed_ft(int ft) {
+    if (ft <= 0) return 0;
+    Combatant c{};
+    c.speed_ft = uint8_t(std::min(ft, 255));
+    c.exhaustion_level = 2;
+    return effective_speed(c);
+}
+
+int long_jump_limit_ft(const Combatant& c, bool running_start) {
+    if (c.leap.long_ft > 0 && (running_start || !c.leap.needs_run)) return int(c.leap.long_ft);
+    int str = std::max(0, int(c.abilities[Ability::Str]));
+    if (!running_start) str = halved_speed_ft(str);
+    return str;
+}
+
+int high_jump_limit_ft(const Combatant& c, bool running_start) {
+    if (c.leap.high_ft > 0 && (running_start || !c.leap.needs_run)) return int(c.leap.high_ft);
+    int h = 3 + modifier(c.abilities, Ability::Str);
+    if (h < 0) h = 0;
+    if (!running_start) h = halved_speed_ft(h);
+    return h;
+}
+
+int jump_usable_ft(int limit_ft) { return limit_ft <= 0 ? 0 : (limit_ft / 5) * 5; }
+
+void jump_landing(EncounterState& s, CombatantId id, std::vector<Event>& out) {
+    Combatant* c = find_mut(s, id);
+    if (!c || c->dead) return;
+    const CheckResult rolled = roll_check(s, *c, Skill::Acrobatics, 10, RollMode::Normal, out);
+    if (!rolled.success && !c->has(Condition::Prone) && (c->condition_immunities & bit(Condition::Prone)) == 0) {
+        add_condition(*c, Condition::Prone);
+        emit(out, EventKind::ConditionAdded, c->id, 0, int32_t(Condition::Prone));
+    }
+}
+
 // ---- altitude PR4: falling and the Fly spell hook (SRD 5.1 Falling; docs/SRD_COMBAT_COVERAGE.md 11.8) ----
 void fall(EncounterState& s, CombatantId id, int fell_ft, std::vector<Event>& out) {
     if (!find(s, id) || fell_ft <= 0) return;

@@ -1209,11 +1209,11 @@ It is its own action. It is not a Multiattack rider and not a `free_rider`. A mo
 
 The two packets are one roll each, shared by every target (`also_damage`, the Ice Storm peer: one save, not two). Half is integer division. A creature killed by the first packet does not take the second. Resistance, immunity, and vulnerability are the existing per-type mitigation. The damage is not magical. Prone on a failure is untracked, the Shove peer. Immunity to prone skips the condition. The damage still applies.
 
-`log_hash` tag **0xE4** folds `ActionRequest::jump_ft` on a Move, only when it is non-zero. `TurnBudget::jumped_ft` is not hashed. Replay re-runs the moves. Next free is **0xE5**.
+`log_hash` tag **0xE4** folds `ActionRequest::jump_ft` on a Move, only when it is non-zero. When `jump_kind` is non-zero the same tag also appends that byte (§80). A `jump_kind` of 0 keeps the u16-only payload. `TurnBudget::jumped_ft` is not hashed. Replay re-runs the moves. Next free is **0xE5**.
 
 Product calls:
 
-* **Jump distance.** A completed own-turn Move may set `jump_ft`: a multiple of 5, at most `5 * move_tiles` (the distance of the step, not its terrain cost). Those feet add to `jumped_ft`. They are not a second movement spend (`move_ft` is the cost). An interrupted move does not add them, the same place `moved_ft` is added. A prone creature cannot jump. A walk with `jump_ft` 0 does not qualify, including a walk of 15 feet or more. This is not the Charge / Pounce `moved_ft` proxy. Strength, a 10-foot running start, and high jump are not checked. The built-in pathing does not set `jump_ft`. A caller does.
+* **Jump distance.** A completed own-turn Move may set `jump_ft`: a multiple of 5, at most `5 * move_tiles` (the distance of the step, not its terrain cost). Those feet add to `jumped_ft`. They are not a second movement spend (`move_ft` is the cost). An interrupted move does not add them, the same place `moved_ft` is added. A prone creature cannot jump. A walk with `jump_ft` 0 does not qualify, including a walk of 15 feet or more. This is not the Charge / Pounce `moved_ft` proxy. Strength, a 10-foot running start, and high jump are not checked on a `jump_ft` label (`jump_kind` 0). A checked jump is `jump_kind` (§80). The built-in pathing does not set `jump_ft`. A caller does.
 * **Landing.** A Step with `jump_ft` greater than 0 may enter and end in another creature's space, including a hostile fewer than two sizes away. The occupied tile still costs as difficult terrain (the existing through-creature cost). The action does not move the token. Sim requires every named target's footprint to overlap the leaper's current footprint (`target is not in the landing space`). Rules does not see tiles: the named targets are the creatures in the space. The engine does not add a creature the caller left out. At most 8, the existing multi-target save cap. There is no size gate. Overlap is the space, so a Large leaper's footprint is the space. An ally may be named. `legal_actions` lists hostiles only, the existing save-action list, and only once `jumped_ft` meets the gate.
 * **Str or Dex.** At the roll, each target uses whichever of the two abilities has the higher `save_modifier` (ability modifier, plus proficiency when proficient in that save). A tie uses `save.ability` (Strength for the printed leap). The choice is not a request field and is not hashed. Cover's bonus and Evasion apply only when Dexterity is the one rolled (the existing Dexterity save rules). Legendary Resistance can turn a failure into a success (the existing rule). A caller cannot pick the lower bonus.
 * **Push.** A success queues the existing push (mode 1): straight away from the leaper's centre, coincident centres break toward +x, exactly `push_ft`, not "up to". That walk is the creature's choice of unoccupied space. There is no per-creature destination. If the hook moves 0 feet, the creature falls prone in the space unless it is immune to prone, and it still has the half damage. With no hook the push is reported as the full distance (the existing no-hook rule), so the blocked case is the sim.
@@ -2488,3 +2488,30 @@ Limitations:
 * **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list).
 
 `srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
+
+## 80. Jumping (SRD 5.1 Strength, long jump and high jump)
+
+A Move may set `ActionRequest::jump_kind`: 0 none, 1 long jump, 2 high jump. `jump_kind` 0 with `jump_ft` is the B8 label (§38) and is unchanged. The caller does not send a running start. The engine derives it.
+
+**Same turn.** The SRD says "if you move at least 10 feet on foot immediately before the jump." The engine reads that as this turn. `TurnBudget::runup_ft` is replaced with the turn budget, so feet from an earlier turn do not count.
+
+**Running start.** At least 10 feet of the creature's own walking, on foot, immediately before the jump. A checked jump locks that answer for the rest of the jump. These break it: any action or bonus action by the jumper; standing up; fly, swim, climb, burrow, crawl, a vertical move, or a `jump_ft` label; forced movement, teleport, or drag of the jumper. A reaction or an opportunity attack against the jumper does not break it when the jumper is not moved. Jump tiles do not count as the run-up for a later jump.
+
+**Limits.** Long jump: Strength score with a running start, otherwise half. High jump: 3 + Strength modifier with a running start, otherwise half. The half is `halved_speed_ft`, which is `effective_speed`'s exhaustion halving (`s /= 2`). That divides in integers, so it floors. The score is the effective Strength. Usable distance is then the last whole 5 foot tile (`jump_usable_ft`): Strength 17 standing is 8 feet, which clears 5 feet. That cutoff is an engine grid limit. Movement cost is the feet cleared (tiles × 5). Difficult terrain under the path adds nothing. A jump over the limit or over the movement left is refused. A prone creature cannot jump.
+
+**Long jump.** One tile per Step, through `do_step`. There is no second movement or altitude path. Opportunity attacks and zones apply as for a walk. A middle tile may be open air. The landing tile must be walkable; a step onto open air is refused when another tile of jump and movement is not left (`landing tile is not standable`), and EndTurn on open air at altitude 0 is refused the same way. A rise on landing is allowed only within the walk step-up (5 feet). A drop uses `step_altitude` and the existing fall. A landing on difficult ground (tile or zone) calls `jump_landing`: DC 10 Dexterity (Acrobatics), prone on a failure. Normal ground does not roll.
+
+**High jump.** Spends the usable feet and writes no `alt_ft`. No `AltitudeChanged`. The Moved flag is the render hop.
+
+**Leap.** Optional `leap` on a trait: `{long_ft, high_ft, needs_run}`. Added in place (monster schema unchanged, event schema 14). A set distance replaces the Strength limit. `needs_run` false applies it with or without a running start. `needs_run` true applies it only to that running jump; the other jumps stay on Strength. Omitted distance means Strength. Authored from 5e-database `a6212be`: bulette Standing Leap 30 / 15, `needs_run` false; giant toad 20 / 10, `needs_run` false; giant frog 20 / 10, `needs_run` false (the file was already authored); lion Running Leap long 25, `needs_run` true. The frog (10 / 5) is not authored.
+
+**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` stays free.
+
+**Deferred.**
+
+* Arm reach (half the creature's height). The engine has no creature height.
+* The GM-option obstacle check (DC 10 Strength (Athletics), "otherwise you hit it" is undefined, and no low-obstacle tile exists).
+* The GM-option higher jump (Strength (Athletics) to jump higher).
+* A high jump onto a ledge. The hop does not change altitude, and the height is often not a multiple of 5 feet.
+* Spells and class features that change jump distance (Jump, Step of the Wind, Second-Story Work, and the rest).
+* AI use of jumps. The built-in policy does not set `jump_kind`.
