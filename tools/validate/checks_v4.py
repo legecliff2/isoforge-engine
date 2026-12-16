@@ -3026,6 +3026,8 @@ def check_spell_gaps(doc: dict) -> list[str]:
     errs: list[str] = []
     effs = [e for e in (doc.get("effects") or []) if isinstance(e, dict)]
     marked = False
+    any_marked = any(e.get("kind") == "apply_modifier" and isinstance(e.get("scope"), dict) and e["scope"].get("target") == "marked"
+                     for e in effs)
     for i, e in enumerate(effs):
         pre = f"effects[{i}]: " if i > 0 else ""
         if e.get("kind") != "apply_modifier":
@@ -3038,7 +3040,9 @@ def check_spell_gaps(doc: dict) -> list[str]:
             errs.append(f"{pre}effect modifier ability chosen: ability_check modifiers only")
             continue
         has_scope = isinstance(e.get("scope"), dict) and e["scope"].get("target") == "marked"
-        if chosen and not has_scope:
+        # Phase 2.3 (Enhance Ability): an unmarked spell's chosen ability is the cast's own choice; in a marked spell the
+        # chosen row must follow the mark too.
+        if chosen and not has_scope and any_marked:
             errs.append(f"{pre}effect modifier ability chosen needs scope target marked")
             continue
         if not has_scope:
@@ -3064,6 +3068,44 @@ def check_spell_gaps(doc: dict) -> list[str]:
             errs.append("move_mark needs a concentration spell")
         elif not marked:
             errs.append("move_mark needs an apply_modifier with scope target marked")
+    return errs
+
+
+def check_spell_phase2_3(doc: dict) -> list[str]:
+    """Phase 2.3 spell@1 cross-field rules (rules5e_content spell_loader.cpp, same wording and order; docs/CONTENT_CONVENTIONS.md
+    section 83): repeat (Vampiric Touch), heal_caster (Vampiric Touch), temp_hp if_chosen_ability / lost_on_end
+    and apply_modifier chosen_fall_guard (Enhance Ability). Zone unoccupied (Flaming Sphere) is in validate_packs.check_spell_zone."""
+    errs: list[str] = []
+    effs = [e for e in (doc.get("effects") or []) if isinstance(e, dict)]
+    if not effs:
+        return errs
+    du = doc.get("duration") if isinstance(doc.get("duration"), dict) else {}
+    conc = du.get("concentration") is True
+    for i, e in enumerate(effs[1:], 1):
+        if "heal_caster" in e:
+            errs.append(f"effects[{i}]: heal_caster is only allowed on the first effect")
+            return errs
+    chosen = any(e.get("kind") == "apply_modifier" and isinstance(e.get("modifier"), dict) and e["modifier"].get("ability") == "chosen"
+                 for e in effs)
+    for i, e in enumerate(effs):   # the loader's per-effect parse, in effect order
+        pre = f"effects[{i}]: " if i > 0 else ""
+        if e.get("kind") == "temp_hp" and e.get("lost_on_end") is True and not conc:
+            errs.append(f"{pre}effect lost_on_end needs a concentration spell")
+            return errs
+        if "chosen_fall_guard" in e and not (isinstance(e.get("modifier"), dict) and e["modifier"].get("ability") == "chosen"):
+            errs.append(f"{pre}effect chosen_fall_guard needs modifier ability chosen")
+            return errs
+    for i, e in enumerate(effs):   # then the loader's cross-field block
+        pre = f"effects[{i}]: " if i > 0 else ""
+        if e.get("kind") == "temp_hp" and "if_chosen_ability" in e and not chosen:
+            errs.append(f"{pre}effect if_chosen_ability needs an apply_modifier with modifier ability chosen")
+            return errs
+    if "repeat" in doc:
+        first = effs[0]
+        if not conc:
+            errs.append("repeat needs a concentration spell")
+        elif first.get("kind") != "spell_attack":
+            errs.append("repeat needs a spell_attack as the first effect")
     return errs
 
 
