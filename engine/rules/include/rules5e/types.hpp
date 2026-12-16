@@ -1041,6 +1041,15 @@ struct Combatant {
     // (Turn Undead, Turn the Unholy), so CastSpell refuses it on the same list. Empty for monsters.
     // Content-derived. Not hashed.
     std::vector<uint32_t> possession_blocked_features{};
+    // Phase 2 jumping (CONTENT_CONVENTIONS §82). Static content, not hashed. A 0 distance does not
+    // replace the Strength rule. needs_run: the printed distances apply only with a running start
+    // (lion Running Leap). Otherwise they apply with or without one (Standing Leap).
+    struct Leap {
+        uint8_t long_ft = 0;
+        uint8_t high_ft = 0;
+        bool needs_run = false;
+    };
+    Leap leap{};
 };
 
 // SRD Etherealness: a creature cannot affect or be affected by anything on the other plane.

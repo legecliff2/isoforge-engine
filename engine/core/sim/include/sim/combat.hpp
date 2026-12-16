@@ -61,6 +61,12 @@ enum class CommandKind : uint8_t {
               // needs (target_within_5ft, ranged disadvantage facts, Ready response details);
               // Ready with ready_kind Move uses `to` as the destination.
     Step,     // to: move the current actor one tile (8-neighbour) -> rules5e Move{leaves_reach}
+    // Long or high jump. `to` is the landing tile. A long jump (`request.jump_kind` 1) must be a
+    // straight 8-way line; sim walks it one adjacent tile at a time through do_step, so opportunity
+    // attacks, zones and interrupts apply on the crossed tiles. A high jump (`jump_kind` 2) stays on
+    // the current tile and `request.jump_ft` is the height cleared. The command is not itself logged
+    // or hashed: each tile is an ordinary Move with the existing 0xE4 fold. Step stays adjacent-only.
+    Jump,
 };
 struct Command {
     CommandKind kind = CommandKind::Rules;
@@ -227,8 +233,11 @@ public:
     bool forbids_stop(CombatantId id, Vec2i anchor, int n) const;
     struct StepPlan { int n = 1; int cost = 5; uint8_t squeeze = 0; bool ends_in_other = false; };
     // allow_occupied: a jump step (B8) may enter another creature's space even when may_pass is false.
+    // jump_over: a checked long jump may pass over open_air. The landing tile is still checked by do_step.
+    // from_at: validate a later tile of a jump as if the mover already stood on that anchor. Empty uses pos().
     std::optional<std::string> plan_step(CombatantId mover, Vec2i to, StepPlan& plan, bool allow_squeeze = false,
-                                         bool allow_occupied = false) const;
+                                         bool allow_occupied = false, bool jump_over = false,
+                                         std::optional<Vec2i> from_at = std::nullopt) const;
     MoveCaps caps_of(CombatantId id) const;   // feat/move-modes: fly / swim / climb speeds present
     // feat/move-modes: the speed a step from `from` to `to` costing `cost` ft uses (0 walk, 1 fly, 2 swim, 3 climb);
     // 0xFF: no fitting speed has enough left; 0xFE: only flight fits and the mover is prone.
@@ -548,7 +557,18 @@ private:
     std::string resolve_vertical(CombatantId id, Vec2i at, int16_t requested, VerticalAlt& out,
                                  std::optional<int> cur_alt_ft = std::nullopt) const;
     int alt_after_leg(CombatantId id, Vec2i from, Vec2i to) const;
-    SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0);
+    SubmitResult do_step(Vec2i to, bool allow_squeeze = false, int16_t alt_to = 0, uint16_t jump_ft = 0,
+                         uint8_t jump_kind = 0);
+    // CommandKind::Jump. Walks the named landing through do_step. No new hash tag or EventKind.
+    SubmitResult do_jump(const Command& cmd);
+    // Empty when the whole line may be walked. A refusal commits no tile and spends nothing.
+    std::string check_long_jump(rules5e::CombatantId mover, Vec2i landing) const;
+    // The actor's latest logged request is a completed long-jump step. Another long jump must wait.
+    bool landed_long_jump(rules5e::CombatantId id) const;
+    SubmitResult walk_jump();
+    SubmitResult resume_jump(SubmitResult done);
+    // A checked jump is still open and the jumper is standing on open air at altitude 0.
+    bool jump_open_over_air(rules5e::CombatantId id) const;
     // C-T T9 / E-C1: the container of a contain==1 or contain==2 effect, or 0.
     // Swallow still counts while the effect remains on a corpse. Engulf ends when the container dies.
     rules5e::CombatantId swallow_container(rules5e::CombatantId id) const;
@@ -619,6 +639,25 @@ private:
     std::optional<Vec2i> ready_to_;               // destination of the Ready being resolved
     std::optional<Vec2i> aim_to_;                 // aim tile of the area CastSpell being resolved
     std::optional<Vec2i> step_to_;   // destination of the Move being resolved / paused (sim-only)
+    // CommandKind::Jump, live only (not hashed, not logged). `next` is the tile index being resolved
+    // (1..tiles). takeoff_ground is the ground under the take-off tile, in feet. Replay does not store
+    // the command: it re-derives crossing vs landing from the logged Moves (see replay()).
+    struct JumpCourse {
+        bool active = false;
+        Vec2i origin{};
+        int sx = 0;
+        int sy = 0;
+        int tiles = 0;
+        int next = 1;
+        int takeoff_ground = 0;
+    };
+    JumpCourse jump_course_{};
+    bool jump_continuing_ = false;     // an internal tile of walk_jump, not a new caller action
+    bool jump_crossing_ = false;       // a middle tile: do not settle altitude and do not roll the landing
+    bool jump_is_landing_ = false;     // the named landing (or a lone Step, which is its own landing)
+    bool jump_must_land_ = false;      // the named landing must be standable even if more jump remains
+    int jump_takeoff_ground_ = -1;     // ground under the take-off, for the landing and an interrupt fall
+    int jump_run_ground_ = -1;         // replay: take-off ground of the current jump_kind 1 run
     // LegendaryAction: the destination tile finish logs (MUST-1). A move walks legendary_path_ one
     // tile at a time; legendary_step_from_/to_ are the tile the LeavingReach check is on, and
     // legendary_stop_ is the last tile kept (an interrupt does not place the creature on the
