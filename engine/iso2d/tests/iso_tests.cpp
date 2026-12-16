@@ -2,6 +2,7 @@
 
 #include "iso2d/altitude.hpp"
 #include "iso2d/iso.hpp"
+#include "iso2d/jump_hop.hpp"
 #include "iso2d/sprite_batch.hpp"
 
 using namespace eng::iso2d;
@@ -173,6 +174,37 @@ TEST_CASE("airborne sort: huge and gargantuan footprints") {
     CHECK(garg_air < garg_behind);
     CHECK(garg_air < garg_front);
     CHECK(garg_behind < make_sort_key(garg, 1, 4, 11, altitude_sort_tiles(5)));
+}
+
+TEST_CASE("jump hop: the arc peaks at mid tween and the path is the logged tiles") {
+    CHECK(kJumpHopArcFt == 10);
+    CHECK(jump_hop_lift_ft(kJumpHopArcFt, 0) == 0);
+    CHECK(jump_hop_lift_ft(kJumpHopArcFt, 40) == 5);
+    CHECK(jump_hop_lift_ft(kJumpHopArcFt, kAltTweenMs / 2) == 10);
+    CHECK(jump_hop_lift_ft(kJumpHopArcFt, 120) == 5);
+    CHECK(jump_hop_lift_ft(kJumpHopArcFt, kAltTweenMs) == 0);
+    CHECK(jump_hop_lift_ft(5, kAltTweenMs / 2) == 5);   // a logged 5 ft high jump
+
+    const eng::Vec2i path[] = {{4, 4}, {5, 4}, {6, 4}, {7, 4}};
+    const JumpHopSample start = jump_hop_sample(path, kJumpHopArcFt, 0);
+    CHECK(start.tile_x == doctest::Approx(4.f));
+    CHECK(start.tile_y == doctest::Approx(4.f));
+    CHECK(start.lift_ft == 0);
+    const JumpHopSample mid = jump_hop_sample(path, kJumpHopArcFt, kAltTweenMs / 2);
+    CHECK(mid.tile_x == doctest::Approx(5.5f));
+    CHECK(mid.tile_y == doctest::Approx(4.f));
+    CHECK(mid.lift_ft == 10);
+    const JumpHopSample landed = jump_hop_sample(path, kJumpHopArcFt, kAltTweenMs);
+    CHECK(landed.tile_x == doctest::Approx(7.f));
+    CHECK(landed.tile_y == doctest::Approx(4.f));
+    CHECK(landed.lift_ft == 0);
+
+    const eng::Vec2i high[] = {{4, 4}};
+    const JumpHopSample up = jump_hop_sample(high, 5, kAltTweenMs / 2);
+    CHECK(up.tile_x == doctest::Approx(4.f));
+    CHECK(up.tile_y == doctest::Approx(4.f));
+    CHECK(up.lift_ft == 5);
+    CHECK(jump_hop_sample(high, 5, kAltTweenMs).lift_ft == 0);
 }
 
 TEST_CASE("camera zoom: world <-> screen round trip") {

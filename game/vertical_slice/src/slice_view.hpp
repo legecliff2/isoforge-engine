@@ -63,6 +63,15 @@ private:
     // Feet shown this frame. The first time an actor is seen, the altitude snaps. A later
     // change tweens on ViewModel::frame_ms. Presentation only.
     int advance_altitude(const ActorView& actor, uint32_t frame_ms);
+    // Anchor tile and arc feet for this frame. An inactive hop returns the actor's tile
+    // and 0, so an ordinary move snaps. A new stamp starts at frame_ms (elapsed 0 is
+    // the take-off). Presentation only.
+    struct HopFrame {
+        float x = 0.f;
+        float y = 0.f;
+        int lift_ft = 0;
+    };
+    HopFrame advance_hop(const ActorView& actor, uint32_t frame_ms);
 
     struct AltTween {
         uint32_t id = 0;
@@ -71,6 +80,12 @@ private:
         uint32_t start_ms = 0;
     };
     std::vector<AltTween> alt_tween_;
+    struct HopTween {
+        uint32_t id = 0;
+        uint32_t stamp = 0;
+        uint32_t start_ms = 0;
+    };
+    std::vector<HopTween> hop_tween_;
 
     eng::iso2d::SpriteBatch world_, ui_;
     eng::iso2d::LightMaps lights_;
