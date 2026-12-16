@@ -4928,7 +4928,7 @@ class MonsterTable(unittest.TestCase):
         # Honest partial. Hellish Weapons is magic_weapons plus the printed 3d8 poison
         # on every weapon line. Magic Resistance is live. The longbow poison is
         # until_cured (SRD: removed by the lesser restoration spell or similar magic).
-        # Parry stays uncompiled. No rope of entanglement. a6212be index erinyes.
+        # Parry is live (CONTENT_CONVENTIONS §80). No rope of entanglement. a6212be index erinyes.
         e = load("erinyes")
         self.assertEqual((e["$schema"], e["derive"], e["id"]),
                          ("monster@5", True, "srd51.monster.erinyes"))
@@ -7045,7 +7045,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(mar["reactions"], [{
             "id": "parry", "name": "Parry",
             "description": ("The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon. "
-                         "(Data only: the loader lists the being_hit ac_bonus reaction effect as unsupported, so this reaction does not fire. See docs/SRD_COMBAT_COVERAGE.md.)"),
+                         "(CONTENT_CONVENTIONS §80: this attack only. The longsword is the melee weapon. The tail is not.)"),
             "window": {"kind": "being_hit", "melee_only": True, "requires_sight": True},
             "effect": {"kind": "ac_bonus", "bonus": 5}}])
 

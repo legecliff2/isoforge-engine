@@ -48,6 +48,7 @@ Current gates:
 | monster | @7 | **`forced_move`** on a `save_effect` ({feet}, 5..60, multiple of 5). Absent means no push. A failed save pushes away from the user. No schema version bump. |
 | monster | @7 | **`slow`** on a `save_effect`. Absent means no Slow marker. `true` applies the Slow marker and halves speed for 10 rounds, repeating the action's save at the end of each of the target's turns. Not the Slow spell's AC, Dexterity-save, or spell-delay clauses. No schema version bump. |
 | monster | @7 | **`weaken`** on a `save_effect`. Absent means no Strength disadvantage. `true` imposes disadvantage on Strength attack rolls, Strength checks, and Strength saves for 10 rounds, repeating the action's save at the end of each of the target's turns. No schema version bump. |
+| monster | reactions already on @4 and later | **Parry** (CONTENT_CONVENTIONS §80). `being_hit` + `ac_bonus` compiles only when `melee_only` and `requires_sight` are both set. Any other `being_hit` entry stays unsupported, as it did. Pre-@4 `reactions[]` stay inert. No schema version bump. The fl1 goblin's descriptive parry is not this shape. |
 
 Reserved keys: a key the schema accepts before any loader reads it (today: chunk@1 `surprise`, R-G16, see
 `docs/CONTENT_CONVENTIONS.md` section 8) is a new key the old schema rejected, so no old file carries it and no gate is needed. The
