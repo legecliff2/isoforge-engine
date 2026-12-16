@@ -94,7 +94,7 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(len(book.authored), 296)
         self.assertEqual(book.parked_expected, 4)
         self.assertEqual(len(book.parked), 4)
-        self.assertEqual(len(book.partial), 147)   # 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 151 after the MNG batch, plus homunculus and assassin (MISC). The warhorse skeleton and ogre zombie are not partial. Prior: 149 after the MN1 batch, plus purple worm and dragon turtle (MNG). The roc is not partial. Prior: 147: 146 after remorhaz and tyrannosaurus rex, plus behir (the killed-by-bite swallow limit). Prior: 144 after the SM1 batch, plus remorhaz and tyrannosaurus rex (MN1). Prior: 142 after the DM2 batch, plus octopus and giant rat (diseased) (SM1). Prior: 137 after the DM1 batch, plus marilith, balor, pit fiend, nightmare, and magmin (DM2). Prior: 133 after the DV batch, plus dretch, vrock, glabrezu, and nalfeshnee (DM1). Hezrou is not partial. Prior: 130 after the CE batch, plus the three DV devils (bone devil, horned devil, and ice devil). Prior: 126 after the YD batch, plus the four CE monsters (deva, planetar, djinni, and efreeti). Prior: 123 after the L5 tarrasque, plus young bronze, young silver, and young gold (YD). Young blue, young green, and young red are not partial
+        self.assertEqual(len(book.partial), 141)   # 141: 147 after the Phase 1.3 flip 1, minus copper, bronze and gold dragon wyrmling and young copper, young bronze and young gold dragon (Phase 1.3 flip 2). Prior: 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 151 after the MNG batch, plus homunculus and assassin (MISC). The warhorse skeleton and ogre zombie are not partial. Prior: 149 after the MN1 batch, plus purple worm and dragon turtle (MNG). The roc is not partial. Prior: 147: 146 after remorhaz and tyrannosaurus rex, plus behir (the killed-by-bite swallow limit). Prior: 144 after the SM1 batch, plus remorhaz and tyrannosaurus rex (MN1). Prior: 142 after the DM2 batch, plus octopus and giant rat (diseased) (SM1). Prior: 137 after the DM1 batch, plus marilith, balor, pit fiend, nightmare, and magmin (DM2). Prior: 133 after the DV batch, plus dretch, vrock, glabrezu, and nalfeshnee (DM1). Hezrou is not partial. Prior: 130 after the CE batch, plus the three DV devils (bone devil, horned devil, and ice devil). Prior: 126 after the YD batch, plus the four CE monsters (deva, planetar, djinni, and efreeti). Prior: 123 after the L5 tarrasque, plus young bronze, young silver, and young gold (YD). Young blue, young green, and young red are not partial
         self.assertEqual(book.count_errors(), ())
         partial_ids = {row.monster_id for row in book.partial}
         for mid in ("srd51.monster.panther", "srd51.monster.tiger", "srd51.monster.saber_toothed_tiger",
@@ -107,17 +107,12 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.ancient_green_dragon", "srd51.monster.ancient_blue_dragon",
                     "srd51.monster.ancient_red_dragon",
                     "srd51.monster.cloud_giant", "srd51.monster.storm_giant", "srd51.monster.treant",
-                    "srd51.monster.copper_dragon_wyrmling",
-                    "srd51.monster.bronze_dragon_wyrmling",
-                    "srd51.monster.gold_dragon_wyrmling",
                     "srd51.monster.ancient_brass_dragon", "srd51.monster.ancient_copper_dragon",
                     "srd51.monster.ancient_bronze_dragon", "srd51.monster.ancient_silver_dragon",
                     "srd51.monster.ancient_gold_dragon",
                     "srd51.monster.flesh_golem", "srd51.monster.clay_golem", "srd51.monster.stone_golem",
                     "srd51.monster.iron_golem", "srd51.monster.flying_sword",
                     "srd51.monster.tarrasque",
-                    "srd51.monster.young_bronze_dragon",
-                    "srd51.monster.young_gold_dragon",
                     "srd51.monster.deva", "srd51.monster.planetar", "srd51.monster.djinni", "srd51.monster.efreeti",
                     "srd51.monster.bone_devil", "srd51.monster.horned_devil", "srd51.monster.ice_devil",
                     "srd51.monster.dretch", "srd51.monster.vrock", "srd51.monster.glabrezu",
@@ -141,6 +136,14 @@ class LedgerTests(unittest.TestCase):
         for mid in ("srd51.monster.brass_dragon_wyrmling", "srd51.monster.young_brass_dragon"):   # Phase 1.3, Rules ruling (b): complete, with the Sleep prone/drop engine-wide limit label kept
             self.assertNotIn(mid, partial_ids)
         for mid in ("srd51.monster.adult_brass_dragon", "srd51.monster.adult_silver_dragon"):   # Phase 1.3: stay partial
+            self.assertIn(mid, partial_ids)
+        for mid in ("srd51.monster.copper_dragon_wyrmling", "srd51.monster.young_copper_dragon"):   # Phase 1.3 flip 2: Slowing Breath is mechanical (#530); nothing remains
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.bronze_dragon_wyrmling", "srd51.monster.young_bronze_dragon"):   # Phase 1.3 flip 2: Repulsion Breath is mechanical (#529); Amphibious stays descriptive as on the complete black and green wyrmling rows
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.gold_dragon_wyrmling", "srd51.monster.young_gold_dragon"):   # Phase 1.3 flip 2: Weakening Breath is mechanical (#530); Amphibious stays descriptive as on the complete black and green wyrmling rows
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.adult_copper_dragon", "srd51.monster.adult_bronze_dragon", "srd51.monster.adult_gold_dragon"):   # Phase 1.3 flip 2: stay partial (lair and regional effects, Frightful Presence limit, Change Shape hold)
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
