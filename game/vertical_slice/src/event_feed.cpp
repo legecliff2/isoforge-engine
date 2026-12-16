@@ -30,9 +30,8 @@ void apply_events(std::span<const SimEvent> events, FeedState& st, const NameFn&
             continue;
         }
         if (e.kind == SimEvent::Kind::AltitudeChanged) {
-            // rules.a is the new alt_ft, an i16 stored as u16. Not a log line: the view reads
-            // the combatant's alt_ft. This only keeps the kind from counting as unknown.
-            st.altitude[e.actor] = int(int16_t(uint16_t(e.rules.a)));
+            // The view reads Combatant::alt_ft. Consumed so the kind is not unknown:
+            // no log line, and the tile is left alone.
             continue;
         }
         if (e.kind != SimEvent::Kind::Rules) { ++st.skipped_unknown; continue; }   // newer sim kind
