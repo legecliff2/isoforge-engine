@@ -1,4 +1,4 @@
-// Creature lights (CONTENT_CONVENTIONS §82): emits_light is loaded, the light driver attaches one source per living
+// Creature lights (CONTENT_CONVENTIONS §83): emits_light is loaded, the light driver attaches one source per living
 // carrier, and ignited_illumination toggles as a bonus action. 0xEC folds only while ablaze.
 #include <doctest/doctest.h>
 

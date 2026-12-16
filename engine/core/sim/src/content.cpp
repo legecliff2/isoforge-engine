@@ -3784,7 +3784,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
     }
     if (declared == 0 || declared >= 4)
         if (auto e = compile_resources(a, doc, schema_type == "character", c)) return *e;
-    // emits_light (CONTENT_CONVENTIONS §82). Optional on monster@5 and later. Absent means no always-on light.
+    // emits_light (CONTENT_CONVENTIONS §83). Optional on monster@5 and later. Absent means no always-on light.
     // dim_ft is the extra ring past bright_ft. Azer and giant fire beetle already author this; reading it is approved.
     if (auto el = doc.find("emits_light"); el != doc.end()) {
         if (schema_type != "monster") return a.id + ": emits_light: only valid on monsters";

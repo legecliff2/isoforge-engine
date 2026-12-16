@@ -220,7 +220,7 @@ struct Archetype {
     std::vector<EquipmentEntry> equipment;   // equipment[] in array order (priced materials; Combat copies it per combatant)
     // Presentation only (Engine Core M0). Not folded into Combat::hash or log_hash.
     CreatureVisual visual;
-    // Creature light (CONTENT_CONVENTIONS §82). Static content, not hashed. always_on is emits_light.
+    // Creature light (CONTENT_CONVENTIONS §83). Static content, not hashed. always_on is emits_light.
     // toggle is ignited_illumination; the ablaze bit lives on the spawn and is hashed as 0xEC only while set.
     // preset is a presentation key. Radius comes from the stat block, not from the preset.
     struct CreatureLight {
