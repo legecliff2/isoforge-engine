@@ -31,6 +31,7 @@ inline constexpr rules5e::EventKind kLastRulesEventKindV6 = rules5e::EventKind::
 inline constexpr int32_t kMovedForced = rules5e::kMovedForced;       // bit0: forced movement (shove push, R-G9 spell pushes)
 inline constexpr int32_t kMovedTeleport = rules5e::kMovedTeleport;   // bit1: teleport (R-G9 Misty Step)
 inline constexpr int32_t kMovedDrag = rules5e::kMovedDrag;           // bit2: dragged along by a grappler's own Move
+inline constexpr int32_t kMovedJump = rules5e::kMovedJump;           // bit3: a jump step (jump_kind != 0)
 
 // SimEvent::Kind::AltitudeChanged `rules.b` (v12).
 inline constexpr uint8_t kAltMove = 0, kAltFall = 1, kAltFlyEnded = 2, kAltForced = 3;

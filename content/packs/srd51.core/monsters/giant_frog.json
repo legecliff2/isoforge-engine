@@ -53,7 +53,12 @@
     {
       "id": "standing_leap",
       "name": "Standing Leap",
-      "description": "The frog's long jump is up to 20 ft. and its high jump is up to 10 ft., with or without a running start."
+      "description": "The frog's long jump is up to 20 ft. and its high jump is up to 10 ft., with or without a running start.",
+      "leap": {
+        "long_ft": 20,
+        "high_ft": 10,
+        "needs_run": false
+      }
     }
   ],
   "actions": [

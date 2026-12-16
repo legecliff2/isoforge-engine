@@ -660,8 +660,8 @@ bool Combat::overlaps_other(CombatantId id, Vec2i anchor, int n) const {
 // first; a Large+ creature that does not fit squeezes into a space one size smaller (side n - 1: every foot costs one extra
 // foot). A squeezing creature stops squeezing on the first step where its full footprint fits.
 std::optional<std::string> Combat::plan_step(CombatantId mover, Vec2i to, StepPlan& plan, bool allow_squeeze,
-                                             bool allow_occupied) const {
-    const Vec2i from = pos(mover);
+                                             bool allow_occupied, bool jump_over, std::optional<Vec2i> from_at) const {
+    const Vec2i from = from_at ? *from_at : pos(mover);
     if (chebyshev(from, to) != 1) return std::string("step must be to an adjacent tile");
     const int cur = footprint_size(mover), full = natural_footprint(mover);
     const auto* me = rules5e::find(state_, mover);
@@ -678,11 +678,17 @@ std::optional<std::string> Combat::plan_step(CombatantId mover, Vec2i to, StepPl
             for (int dx = 0; dx < n; ++dx) {
                 const Vec2i t{to.x + dx, to.y + dy};
                 if (t.x >= from.x && t.x < from.x + cur && t.y >= from.y && t.y < from.y + cur) continue;
-                if (under ? !(grid_.walkable(t) && !grid_.water(t))
-                          : air ? !grid_.passable_over(t, caps, air_abs) : !grid_.enterable(t, caps))
+                // A checked long jump crosses open air only. A climbable wall, and any other
+                // non-walkable tile, is refused. The named landing is refused later if it is not standable.
+                if (jump_over && !grid_.walkable(t) && !grid_.open_air(t))
+                    return std::string("tile not walkable");
+                const bool crossed = jump_over && grid_.open_air(t);
+                if (!crossed && !jump_over && (under ? !(grid_.walkable(t) && !grid_.water(t))
+                                        : air ? !grid_.passable_over(t, caps, air_abs) : !grid_.enterable(t, caps)))
                     return std::string("tile not walkable");   // feat/move-modes
                 if (const CombatantId o = occupant_at(t, mover, abs_ft)) {
-                    // B8: a jump may land in another creature's space. may_pass (two sizes apart) is unchanged for a walk.
+                    // B8 (allow_occupied, jump_kind 0): a Deadly Leap may land in another creature's space.
+                    // A checked jump uses may_pass: through a hostile only when it is two sizes larger or smaller.
                     if (!may_pass(mover, o) && !allow_occupied) return std::string("tile occupied");
                     through = true;
                 }
@@ -1806,7 +1812,27 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
             const std::size_t ev_mark = events_.size();
             const auto* fc0 = rules5e::find(state_, q.actor);
             const int16_t alt_before = fc0 ? fc0->alt_ft : int16_t(0);
-            if (stepped) step_altitude(qh, g0, a0, air0);
+            // A planned middle tile is a crossing only while the jump continues. If the jumper
+            // arrived and is down, with no MoveInterrupted, this tile is where the jump stops.
+            // Replay has no following jump Move, so it settles the same tile as the landing.
+            if (q.jump_kind == 1 && jump_crossing_) {
+                const bool stopped = std::any_of(evs.begin(), evs.end(), [&](const rules5e::Event& x) {
+                    return x.kind == rules5e::EventKind::MoveInterrupted && x.actor == q.actor;
+                });
+                const bool down = fc0 && (fc0->dead || fc0->hp <= 0 || rules5e::counts_as_incapacitated(*fc0));
+                if (!stopped && down) {
+                    jump_crossing_ = false;
+                    jump_is_landing_ = true;
+                }
+            }
+            // A middle tile of a checked long jump does not settle altitude, so a lower
+            // chasm is crossed without a fall. The landing measures the drop from the take-off.
+            if (stepped && !(q.jump_kind == 1 && jump_crossing_)) {
+                if (q.jump_kind == 1 && jump_takeoff_ground_ >= 0)
+                    step_altitude(qh, jump_takeoff_ground_, jump_takeoff_ground_, false);
+                else
+                    step_altitude(qh, g0, a0, air0);
+            }
             if (legendary_flight && legendary_fly_alt_kept_ && q.alt_to != 0)
                 if (const auto* fc = rules5e::find(state_, q.actor)) {
                     const int16_t final_alt = int16_t(fc->alt_ft + q.alt_to);
@@ -1832,6 +1858,13 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
                         const int32_t ft = 5 * std::max(std::abs(drag_to->x - hp.x), std::abs(drag_to->y - hp.y));
                         dm.rules = {rules5e::EventKind::Moved, held, q.actor, ft, 0, kMovedDrag, 0};
                         events_.push_back(dm);
+                        if (held == rules5e::turn_body(state_)) {
+                            state_.runup_broken = true;
+                            state_.budget.runup_ft = 0;
+                            state_.budget.jump_leg = 0;
+                            state_.budget.jump_leg_ft = 0;
+                            state_.budget.jump_leg_running = false;
+                        }
                         place(held, *drag_to);
                     }
                     release_out_of_reach(held);
@@ -1969,6 +2002,66 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     for (auto& sl : slots_)   // gone summons: the entity goes at the end of the step (never mid-step)
         if (sl.gone && reg_->alive(sl.entity)) { reg_->destroy(sl.entity); sl.entity = ecs::kNullEntity; }
     if (options_.equipment) equipment_after_step(ls, evs);
+    // The landing of a checked long jump, and only that tile, rolls DC 10 Dexterity (Acrobatics) when
+    // it is difficult. A middle tile that the jump continues past never rolls. A stop on a reached tile
+    // (the named landing, or an early stop that left the jumper down) does. Open air is not a landing.
+    // Normal ground rolls nothing. Replay sets jump_is_landing_ from the same run and runs this call.
+    if (q.kind == ActionKind::Move && q.jump_kind == 1 && jump_is_landing_ && to && pos(q.actor) == *to) {
+        const bool interrupted = std::any_of(evs.begin(), evs.end(), [&](const rules5e::Event& x) {
+            return x.kind == rules5e::EventKind::MoveInterrupted && x.actor == q.actor;
+        });
+        const int fp = footprint_size(q.actor);
+        bool standable = true, difficult = false;
+        for (int dy = 0; dy < fp; ++dy)
+            for (int dx = 0; dx < fp; ++dx) {
+                const Vec2i t{to->x + dx, to->y + dy};
+                if (!grid_.walkable(t)) standable = false;
+                else if (grid_.difficult(t)) difficult = true;
+            }
+        if (standable && !state_.zones.empty() && spells_)
+            for (const auto& z : state_.zones) {
+                const rules5e::SpellDef* d = spells_->find(z.spell_id);
+                if (!d || !(d->zone.flags & rules5e::kZoneDifficult)) continue;
+                if (std::binary_search(z.excluded.begin(), z.excluded.end(), q.actor)) continue;
+                if (zone_holds(z, q.actor, Spot{*to, fp}, false)) difficult = true;
+            }
+        if (!interrupted && standable && difficult) {
+            std::vector<rules5e::Event> lev;
+            rules5e::jump_landing(state_, q.actor, lev);
+            apply_rules_events(lev);
+        }
+    }
+    // Engine reading: an interruption that leaves a checked long jump over open air falls through
+    // step_altitude from the take-off ground. A jump_kind 1 fall that leaves the jumper on open air
+    // at altitude 0 closes the leg, so the turn cannot wedge. A middle tile the jump continues
+    // across does not fall and does not close the leg. A flyer who is not mid-jump is not this case.
+    if (q.kind == ActionKind::Move && q.jump_kind == 1) {
+        const bool interrupted = std::any_of(evs.begin(), evs.end(), [&](const rules5e::Event& x) {
+            return x.kind == rules5e::EventKind::MoveInterrupted && x.actor == q.actor;
+        });
+        const auto* jumper = rules5e::find(state_, q.actor);
+        const bool down = !jumper || jumper->dead || jumper->hp <= 0 || rules5e::counts_as_incapacitated(*jumper);
+        const bool on_air = jumper && jumper->alt_ft <= 0 && grid_.open_air(pos(q.actor));
+        // Altitude already ran when a reached landing was settled. An interrupt never moves the
+        // jumper, including when the refused tile was the named landing, so the fall is still due.
+        if (on_air && interrupted) {
+            const int g0 = jump_takeoff_ground_ >= 0 ? jump_takeoff_ground_
+                                                     : grid_.footprint_ground_ft(pos(q.actor), footprint_size(q.actor));
+            rules5e::ActionRequest fq = q;
+            fq.alt_to = 0;
+            step_altitude(fq, g0, g0, false);
+        }
+        if (on_air && (interrupted || down || jump_is_landing_)) {
+            state_.budget.jump_leg = 0;
+            state_.budget.jump_leg_ft = 0;
+            state_.budget.jump_leg_running = false;
+            jump_course_.active = false;
+        }
+    }
+    jump_crossing_ = false;
+    jump_is_landing_ = false;
+    jump_must_land_ = false;
+    jump_takeoff_ground_ = -1;
     sync_creature_lights(ls.request);
     step_to_.reset();
     ready_to_.reset();
@@ -2147,7 +2240,19 @@ SubmitResult Combat::submit(const Command& cmd) {
     }
     install_hooks();
     charge_begin();   // C-CHG: every creature's pose before this step
-    return cmd.kind == CommandKind::Step ? do_step(cmd.to, cmd.request.squeeze == 1, cmd.request.alt_to, cmd.request.jump_ft)
+    // A jump_kind 1 Step is one complete one-tile jump: standable landing, altitude from the
+    // take-off, and land-first. It is not a tile of a longer per-step jump. A non-adjacent Step
+    // stays refused; the multi-tile form is CommandKind::Jump.
+    if (cmd.kind == CommandKind::Step && cmd.request.jump_kind == 1) {
+        if (chebyshev(pos(rules5e::turn_body(state_)), cmd.to) != 1) {
+            r.error = "step must be to an adjacent tile";
+            return r;
+        }
+        return do_jump(cmd);
+    }
+    if (cmd.kind == CommandKind::Jump) return do_jump(cmd);
+    return cmd.kind == CommandKind::Step ? do_step(cmd.to, cmd.request.squeeze == 1, cmd.request.alt_to, cmd.request.jump_ft,
+                                                  cmd.request.jump_kind)
                                          : do_rules(cmd.request, cmd.to, cmd.aim);
 }
 
@@ -2161,7 +2266,9 @@ SubmitResult Combat::decide(const ReactionDecision& d) {
     if (state_.pending) set_step_context(state_.pending->request);
     clear_forced();
     charge_begin();   // C-CHG: the paused step has not moved anyone yet
-    return finish(rules5e::step(state_, rules5e::decision_request(*nd, d)));
+    r = finish(rules5e::step(state_, rules5e::decision_request(*nd, d)));
+    if (r.ok && r.status == StepStatus::Done && jump_course_.active) return resume_jump(std::move(r));
+    return r;
 }
 
 SubmitResult Combat::settle(const ReactionDeciderFn& decider) {
@@ -2333,6 +2440,13 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
     // SRD (feat/size-space): a creature can't willingly end its move in another creature's space. The turn may not end
     // while it overlaps one it may not stop in, unless no step out is possible (then it stays: unwilling).
     // B8: a Deadly Leap landing does not grant a lasting exception. B9: Air/Water Form may keep a hostile's space.
+    // A checked jump that is still open over open air is not a place the jumper can act or end the turn.
+    // A flyer at altitude 0, and a jumper whose jump has already closed (they fell), are not this case.
+    if (jump_open_over_air(actor)) {
+        r.error = req.kind == ActionKind::EndTurn ? "landing tile is not standable"
+                                                  : "cannot act while jumping over open air";
+        return r;
+    }
     if (req.kind == ActionKind::EndTurn && forbids_stop(actor, pos(actor), footprint_size(actor))) {
         const Vec2i p = pos(actor);
         for (int dy = -1; dy <= 1; ++dy)
@@ -2718,7 +2832,7 @@ std::string Combat::resolve_vertical(CombatantId id, Vec2i at, int16_t requested
     return {};
 }
 
-SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint16_t jump_ft) {
+SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint16_t jump_ft, uint8_t jump_kind) {
     SubmitResult r;
     const CombatantId mover = rules5e::turn_body(state_);
     if (const auto* slot_c = rules5e::find(state_, rules5e::current_actor(state_));
@@ -2728,6 +2842,13 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
     }
     if (state_.budget.gaze_pending) { r.error = "gaze pending: answer with GazeResponse first"; return r; }
     if (state_.budget.appearance_pending) { r.error = "appearance pending: answer with AppearanceResponse first"; return r; }
+    // A jump that is open over open air can only be continued (another long-jump step). A walk,
+    // a high jump, or a vertical move would be the jumper acting. The internal walk of CommandKind::Jump
+    // sets jump_continuing_ and is the same continuation.
+    if (!jump_continuing_ && jump_kind != 1 && jump_open_over_air(mover)) {
+        r.error = "cannot act while jumping over open air";
+        return r;
+    }
     // C-T T8 / Q-T3. Inside a dead swallower the only move is an exit: one Move of exit_ft, logged `to`
     // an unoccupied tile in the corpse's footprint or within 5 ft (1 tile, 3D). Any other move is refused.
     // E-C1: swallow_container also names a living engulf container. The exit below still requires
@@ -2742,7 +2863,7 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
             break;
         }
         if (hold) {
-            if (alt_to != 0 || jump_ft != 0) { r.error = "inside a corpse: exit with exit_ft of movement"; return r; }
+            if (alt_to != 0 || jump_ft != 0 || jump_kind != 0) { r.error = "inside a corpse: exit with exit_ft of movement"; return r; }
             const int fp = std::max(1, footprint_size(mover));
             const auto* me = rules5e::find(state_, mover);
             const int alt = me ? int(me->alt_ft) : 0;
@@ -2776,6 +2897,24 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
         }
     }
     const Vec2i from = pos(mover);
+    if (jump_kind > 2) { r.error = "bad jump_kind"; return r; }
+    if (jump_kind != 0 && alt_to != 0) { r.error = "jump does not change altitude"; return r; }
+    if (jump_kind == 2) {   // high jump: spend the feet, stay on the tile, write no altitude
+        if (to != from) { r.error = "high jump stays on its tile"; return r; }
+        const auto* me = rules5e::find(state_, mover);
+        if (!me) { r.error = "no mover"; return r; }
+        if (me->alt_ft != 0) { r.error = "jump: on foot only"; return r; }
+        ActionRequest mv{mover, ActionKind::Move};
+        mv.move_ft = int16_t(jump_ft);
+        mv.move_tiles = 0;
+        mv.move_mode = 0;
+        mv.jump_ft = jump_ft;
+        mv.jump_kind = 2;
+        step_to_.reset();   // no TileMoved: the hop is the Moved flag, not a tile change
+        set_step_context(mv);
+        clear_forced();
+        return finish(rules5e::step(state_, mv));
+    }
     if (alt_to != 0) {   // altitude PR2: vertical movement in place (5 ft per 5 ft from the shared budget)
         if (to != from) { r.error = "alt_to: a vertical move is a Step to the mover's own tile"; return r; }
         VerticalAlt v;
@@ -2795,24 +2934,76 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
         clear_forced();
         return finish(rules5e::step(state_, mv));
     }
+    const bool long_jump = jump_kind == 1;
+    if (long_jump && jump_ft == 0) jump_ft = kFeetPerTile;   // one tile cleared
+    // jump_kind 0 with jump_ft is the Deadly Leap landing exception. A checked jump uses may_pass.
+    const bool leap_land = jump_kind == 0 && jump_ft != 0;
     StepPlan plan;
-    if (auto e = plan_step(mover, to, plan, allow_squeeze, jump_ft != 0)) { r.error = *e; return r; }
+    if (auto e = plan_step(mover, to, plan, allow_squeeze, leap_land, long_jump)) { r.error = *e; return r; }
     const int fp = plan.n;
     // R-G8 Frightened: no step that ends closer to the recorded source of the fear.
     if (const CombatantId src = rules5e::condition_source(state_, mover, rules5e::Condition::Frightened)) {
         const Spot ss = spot(src);
         if (rect_distance(to, fp, ss.p, ss.n) < rect_distance(from, fp, ss.p, ss.n)) { r.error = "frightened: cannot move closer to the source"; return r; }
     }
-    const int cost = plan.cost;   // R-G11 zone overlays, another creature's space, squeezing, terrain (feat/move-modes)
-    // feat/move-modes: the speed that fits the terrain (SRD "using different speeds"); the rules check the allowance.
-    const uint8_t mode = step_mode(mover, from, to, cost, fp);
-    if (mode == 0xFF) { r.error = "not enough movement"; return r; }
-    if (mode == 0xFE) { r.error = "cannot fly while prone"; return r; }
+    int cost = plan.cost;   // R-G11 zone overlays, another creature's space, squeezing, terrain (feat/move-modes)
+    uint8_t mode = 0;
+    if (long_jump) {
+        const auto* me = rules5e::find(state_, mover);
+        if (!me) { r.error = "no mover"; return r; }
+        if (me->alt_ft != 0) { r.error = "jump: on foot only"; return r; }
+        if (jump_course_.active) {
+            jump_crossing_ = jump_course_.next < jump_course_.tiles;
+            jump_is_landing_ = !jump_crossing_;
+            jump_must_land_ = jump_is_landing_;
+            jump_takeoff_ground_ = jump_course_.takeoff_ground;
+        } else {
+            // A jump_kind 1 step outside a course is one complete jump. The landing must be standable.
+            jump_crossing_ = false;
+            jump_is_landing_ = true;
+            jump_must_land_ = true;
+            jump_takeoff_ground_ = grid_.footprint_ground_ft(from, fp);
+        }
+        // Step-up is measured from the take-off to the landing, not from a lower middle tile.
+        // A middle tile of a Jump command does not settle altitude at all.
+        if (grid_.has_ground() && !jump_crossing_) {
+            const int g0 = jump_takeoff_ground_ >= 0 ? jump_takeoff_ground_ : grid_.footprint_ground_ft(from, fp);
+            const int g1 = grid_.footprint_ground_ft(to, fp);
+            if (g1 - g0 > kWalkableStepFt) { r.error = "jump cannot step up that far"; return r; }
+        }
+        bool standable = true;
+        for (int dy = 0; dy < fp && standable; ++dy)
+            for (int dx = 0; dx < fp; ++dx)
+                if (!grid_.walkable({to.x + dx, to.y + dy})) { standable = false; break; }
+        if (!standable && jump_must_land_) { r.error = "landing tile is not standable"; return r; }
+        if (!standable) {
+            const auto& bud = state_.budget;
+            const bool cont = bud.jump_leg == 1;
+            const bool running = cont ? bud.jump_leg_running : bud.runup_ft >= 10;
+            const int raw = rules5e::long_jump_limit_ft(*me, running);
+            const int used = cont ? int(bud.jump_leg_ft) : 0;
+            const int after = int(bud.movement_ft) - int(jump_ft);
+            if (after < kFeetPerTile || used + int(jump_ft) + kFeetPerTile > rules5e::jump_usable_ft(raw)) {
+                r.error = "landing tile is not standable";
+                return r;
+            }
+        }
+        cost = int(jump_ft);   // feet cleared: difficult terrain under the path adds nothing
+        const int allow = rules5e::move_allowance(state_, *me, 0);
+        if (allow < 0 || cost > allow) { r.error = "not enough movement"; return r; }
+        mode = 0;
+    } else {
+        // feat/move-modes: the speed that fits the terrain (SRD "using different speeds"); the rules check the allowance.
+        mode = step_mode(mover, from, to, cost, fp);
+        if (mode == 0xFF) { r.error = "not enough movement"; return r; }
+        if (mode == 0xFE) { r.error = "cannot fly while prone"; return r; }
+    }
     // SRD: a creature can't willingly end its move in another creature's space. A step that would finish in a space it
     // may not stop in needs movement left (in the step's speed) for another 5 ft step. EndTurn refuses a later overlap
-    // the mover may not keep (do_rules). B8: a jump step may end there. That is the Deadly Leap landing, and it is not a
-    // lasting exception. B9: Air/Water Form may stop in a hostile's space, so that overlap does not need the spare step.
-    if (jump_ft == 0 && forbids_stop(mover, to, fp) &&
+    // the mover may not keep (do_rules). B8: a jump_kind 0 step may end there. That is the Deadly Leap landing, and it
+    // is not a lasting exception. A checked jump uses the same spare-step rule as a walk. B9: Air/Water Form may stop
+    // in a hostile's space, so that overlap does not need the spare step.
+    if (!leap_land && forbids_stop(mover, to, fp) &&
         rules5e::move_allowance(state_, *rules5e::find(state_, mover), mode) - cost < 5) {
         r.error = "cannot end movement in another creature's space";
         return r;
@@ -2823,6 +3014,7 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
     mv.move_tiles = 1;
     mv.move_mode = mode;
     mv.jump_ft = jump_ft;   // B8: rules rejects a bad distance; 0 is an ordinary step
+    mv.jump_kind = jump_kind;
     mv.leaves_reach = leaves_reach(mover, from, to);
     mv.squeeze = plan.squeeze;
     if (!state_.zones.empty()) {   // R-G11: membership facts, sim-derived (Q2 / Q8)
@@ -2833,6 +3025,135 @@ SubmitResult Combat::do_step(Vec2i to, bool allow_squeeze, int16_t alt_to, uint1
     set_step_context(mv);
     clear_forced();
     return finish(rules5e::step(state_, mv));
+}
+
+bool Combat::jump_open_over_air(CombatantId id) const {
+    if (state_.budget.jump_leg == 0) return false;
+    const auto* c = rules5e::find(state_, id);
+    if (!c || c->alt_ft > 0) return false;
+    return grid_.open_air(pos(id));
+}
+
+bool Combat::landed_long_jump(CombatantId id) const {
+    for (auto it = log_.rbegin(); it != log_.rend(); ++it) {
+        if (it->step.request.actor != id) continue;
+        const auto& req = it->step.request;
+        return req.kind == ActionKind::Move && req.jump_kind == 1 && it->to && pos(id) == *it->to;
+    }
+    return false;
+}
+
+std::string Combat::check_long_jump(CombatantId mover, Vec2i landing) const {
+    const auto* me = rules5e::find(state_, mover);
+    if (!me) return "no mover";
+    if (me->has(rules5e::Condition::Prone)) return "cannot jump while prone";
+    if (me->alt_ft != 0) return "jump: on foot only";
+    // The leg stays open across Heal, AbilityCheck, EndConcentration, and the turn-start
+    // answers. Those are logged, so the last request is no longer the landing, but the
+    // next jump must not inherit this leg's running start or feet. Later tiles of the
+    // jump already underway do not come through here: walk_jump calls do_step.
+    if (landed_long_jump(mover) || state_.budget.jump_leg == 1) return "land first";
+    const Vec2i from = pos(mover);
+    const int dx = landing.x - from.x, dy = landing.y - from.y;
+    const int adx = std::abs(dx), ady = std::abs(dy);
+    if (adx == 0 && ady == 0) return "jump needs a landing tile";
+    if (!(adx == 0 || ady == 0 || adx == ady)) return "jump must be in a straight line";
+    const int sx = dx == 0 ? 0 : dx / adx, sy = dy == 0 ? 0 : dy / ady;
+    const int tiles = std::max(adx, ady);
+    const int feet = tiles * kFeetPerTile;
+    const bool cont = state_.budget.jump_leg == 1;
+    const bool running = cont ? state_.budget.jump_leg_running : state_.budget.runup_ft >= 10;
+    const int raw = rules5e::long_jump_limit_ft(*me, running);
+    const int used = cont ? int(state_.budget.jump_leg_ft) : 0;
+    if (used + feet > rules5e::jump_usable_ft(raw)) return "jump exceeds long jump distance";
+    if (rules5e::move_allowance(state_, *me, 0) < feet) return "not enough movement";
+    const int fp = footprint_size(mover);
+    if (grid_.has_ground()) {
+        const int g0 = grid_.footprint_ground_ft(from, fp);
+        const int g1 = grid_.footprint_ground_ft(landing, fp);
+        if (g1 - g0 > kWalkableStepFt) return "jump cannot step up that far";
+    }
+    const CombatantId fear = rules5e::condition_source(state_, mover, rules5e::Condition::Frightened);
+    const Spot fear_at = fear ? spot(fear) : Spot{};
+    Vec2i prev = from;
+    for (int i = 1; i <= tiles; ++i) {
+        const Vec2i tile{from.x + sx * i, from.y + sy * i};
+        StepPlan plan;
+        if (auto e = plan_step(mover, tile, plan, false, false, true, prev)) return *e;
+        bool standable = true;
+        for (int y = 0; y < plan.n && standable; ++y)
+            for (int x = 0; x < plan.n; ++x)
+                if (!grid_.walkable({tile.x + x, tile.y + y})) standable = false;
+        if (i == tiles && !standable) return "landing tile is not standable";
+        if (i == tiles && forbids_stop(mover, tile, plan.n)) return "cannot end movement in another creature's space";
+        if (fear && rect_distance(tile, plan.n, fear_at.p, fear_at.n) < rect_distance(prev, plan.n, fear_at.p, fear_at.n))
+            return "frightened: cannot move closer to the source";
+        prev = tile;
+    }
+    return {};
+}
+
+SubmitResult Combat::do_jump(const Command& cmd) {
+    SubmitResult r;
+    const uint8_t kind = cmd.request.jump_kind;
+    if (kind != 1 && kind != 2) { r.error = "jump command needs a long or high jump"; return r; }
+    const CombatantId mover = rules5e::turn_body(state_);
+    const Vec2i from = pos(mover);
+    if (kind == 2) {
+        if (cmd.to != from) { r.error = "high jump stays on its tile"; return r; }
+        return do_step(from, false, 0, cmd.request.jump_ft, 2);
+    }
+    if (auto why = check_long_jump(mover, cmd.to); !why.empty()) { r.error = std::move(why); return r; }
+    const int dx = cmd.to.x - from.x, dy = cmd.to.y - from.y;
+    const int adx = std::abs(dx), ady = std::abs(dy);
+    jump_course_ = {};
+    jump_course_.active = true;
+    jump_course_.origin = from;
+    jump_course_.sx = dx == 0 ? 0 : dx / adx;
+    jump_course_.sy = dy == 0 ? 0 : dy / ady;
+    jump_course_.tiles = std::max(adx, ady);
+    jump_course_.next = 1;
+    jump_course_.takeoff_ground = grid_.footprint_ground_ft(from, footprint_size(mover));
+    return walk_jump();
+}
+
+SubmitResult Combat::walk_jump() {
+    SubmitResult r;
+    r.ok = true;
+    r.status = StepStatus::Done;
+    while (jump_course_.active && jump_course_.next <= jump_course_.tiles) {
+        const JumpCourse course = jump_course_;
+        const Vec2i tile{course.origin.x + course.sx * course.next, course.origin.y + course.sy * course.next};
+        jump_continuing_ = true;
+        charge_begin();   // each tile is its own one-tile step for the charge trail
+        r = do_step(tile, false, 0, kFeetPerTile, 1);
+        jump_continuing_ = false;
+        if (!r.ok) { jump_course_.active = false; return r; }
+        if (r.status == StepStatus::NeedsDecision) return r;   // next stays; decide() resumes this tile
+        const CombatantId mover = rules5e::turn_body(state_);
+        const auto* me = rules5e::find(state_, mover);
+        const bool reached = pos(mover) == tile;
+        const bool down = !me || me->dead || me->hp <= 0 || rules5e::counts_as_incapacitated(*me);
+        if (!reached || down) { jump_course_.active = false; return r; }
+        if (course.next >= course.tiles) { jump_course_.active = false; return r; }
+        jump_course_.next = course.next + 1;
+    }
+    jump_course_.active = false;
+    return r;
+}
+
+SubmitResult Combat::resume_jump(SubmitResult done) {
+    if (!jump_course_.active) return done;
+    const JumpCourse course = jump_course_;
+    const CombatantId mover = rules5e::turn_body(state_);
+    const auto* me = rules5e::find(state_, mover);
+    const Vec2i tile{course.origin.x + course.sx * course.next, course.origin.y + course.sy * course.next};
+    const bool reached = pos(mover) == tile;
+    const bool down = !me || me->dead || me->hp <= 0 || rules5e::counts_as_incapacitated(*me);
+    if (!reached || down) { jump_course_.active = false; return done; }
+    if (course.next >= course.tiles) { jump_course_.active = false; return done; }
+    jump_course_.next = course.next + 1;
+    return walk_jump();
 }
 
 // R-G12 summons (§3.1): may a summon footprint `sp` appear for `caster`'s `def`: in bounds and walkable, not on a living
@@ -3517,7 +3838,11 @@ uint64_t Combat::log_hash() const {
         if (q.flexible != 0) { h.byte(0xBA); h.byte(q.flexible); h.byte(q.flexible_level); }
         if (q.squeeze != 0) { h.byte(0xC2); h.byte(q.squeeze); }   // SRD Squeezing on a Move (feat/size-space)
         if (q.move_mode != 0) { h.byte(0xC3); h.byte(q.move_mode); }   // feat/move-modes: the speed a Move used
-        if (q.jump_ft != 0) { h.byte(0xE4); h.u16(q.jump_ft); }   // B8 Deadly Leap: feet of this Move that are a jump
+        if (q.jump_ft != 0 || q.jump_kind != 0) {   // 0xE4. jump_kind 0 keeps the u16-only payload (B8).
+            h.byte(0xE4);
+            h.u16(q.jump_ft);
+            if (q.jump_kind != 0) h.byte(q.jump_kind);
+        }
         if (q.alt_to != 0) { h.byte(0xD7); h.i16(q.alt_to); }   // altitude PR2: vertical Move delta, only when non-zero
         if (q.command_word != 0) { h.byte(0xC4); h.byte(q.command_word); }   // 7.2v Command's word on a CastSpell: folded only when set
         if (q.has_guess) { h.byte(0xC6); h.i32(q.guess_x); h.i32(q.guess_y); }   // vision 7.2x: guessed tile of a hidden target
@@ -4228,6 +4553,28 @@ std::optional<Combat> replay(ecs::Registry& reg, std::span<const world::Chunk* c
             }
         }
         c->derived_area_ = e.step.request.kind == ActionKind::CastSpell && e.to;   // logged targets came from an aim tile
+        // A checked long jump is one run of jump_kind 1 Moves. Every step but the last is a crossing
+        // (no altitude, no landing check). The last settles altitude from the take-off ground and is
+        // the landing. R&P reads the same run: take-off is the tile before the first TileMoved, landing
+        // is the last TileMoved. No new tag. A lone Step followed by a non-jump is its own landing.
+        {
+            const auto& req = e.step.request;
+            if (req.kind == ActionKind::Move && req.jump_kind == 1) {
+                const bool prev = i > 0 && log[i - 1].step.request.kind == ActionKind::Move &&
+                                  log[i - 1].step.request.jump_kind == 1 && log[i - 1].step.request.actor == req.actor;
+                if (!prev)
+                    c->jump_run_ground_ = c->grid_.footprint_ground_ft(c->pos(req.actor), c->footprint_size(req.actor));
+                c->jump_takeoff_ground_ = c->jump_run_ground_;
+                const bool next = i + 1 < log.size() && log[i + 1].step.request.kind == ActionKind::Move &&
+                                  log[i + 1].step.request.jump_kind == 1 && log[i + 1].step.request.actor == req.actor;
+                c->jump_crossing_ = next;
+                c->jump_is_landing_ = !next;
+            } else {
+                c->jump_crossing_ = false;
+                c->jump_is_landing_ = false;
+                c->jump_takeoff_ground_ = -1;
+            }
+        }
         c->set_step_context(e.step.request);
         c->clear_forced();
         c->charge_begin();
