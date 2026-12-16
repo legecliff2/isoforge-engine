@@ -185,6 +185,19 @@ public:
     const rules5e::Loadout* loadout(CombatantId id) const;   // nullptr: no loadout (always with equipment off)
     const ItemDefTable* item_defs() const noexcept { return items_.get(); }
     std::vector<EquipmentLight> equipment_lights() const;    // light id order
+    // One attached creature light per living carrier (not dead, not gone) whose archetype emits_light, or whose
+    // ignited_illumination is ablaze. Ids are kCreatureLightIdBase plus the combatant's index. Presentation preset only.
+    struct CreatureLightSource {
+        uint32_t id = 0;
+        uint32_t carrier = 0;
+        Vec2i tile{};
+        uint16_t bright_ft = 0;
+        uint16_t dim_ft = 0;
+        std::string preset;
+        bool from_toggle = false;
+    };
+    std::vector<CreatureLightSource> creature_lights() const;
+    bool ignited(CombatantId id) const;   // the ablaze bit; false when the creature has no toggle
     uint32_t recomputes() const noexcept { return recomputes_; }   // recompute_derived calls (diagnostics, never hashed)
     // Setup diagnostics (never hashed): rules5e::hands_overfull_error lines for creatures whose equipped holdables need more
     // hands than they have (the extra items start carried).
@@ -478,7 +491,7 @@ private:
     bool derived_area_ = false;   // targets of the request being resolved came from area_targets (skips the per-target range check)
     // summoned / gone (R-G12): a summon slot (appended after the create-time slots) and whether it ended; `last` = its anchor
     // when it ended (its entity is destroyed at the end of that step).
-    struct Slot { CombatantId id; ecs::Entity entity; const Archetype* archetype; bool summoned = false; bool gone = false; Vec2i last{}; };
+    struct Slot { CombatantId id; ecs::Entity entity; const Archetype* archetype; bool summoned = false; bool gone = false; Vec2i last{}; bool ablaze = false; };
     Combat(ecs::Registry& reg, Grid grid, CombatOptions options = {}) : reg_(&reg), grid_(std::move(grid)) { options_ = options; }
     // Equipment (EQUIPMENT.md 9): options, the item table, light ids per light item, recompute inputs per loadout (sim-only,
     // derived from the replayed state, not hashed).
@@ -586,6 +599,9 @@ private:
     std::vector<Fall> falls_;
     void complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::Event>& evs, std::optional<Vec2i> to,
                   std::optional<std::size_t> teardown_begin = std::nullopt);
+    // Flip ignited_illumination after a successful UseFeature, then put the flame out on death or removal.
+    // Unconscious does not clear the bit. Replay runs the same function.
+    void sync_creature_lights(const rules5e::ActionRequest& q);
     // R-G12 summons: push one rules event (counting TurnStarted), spawning the summon of a Summoned event (+ TokenSpawned).
     void push_rules_event(const rules5e::Event& e, const rules5e::LoggedStep* ls);
     void spawn_summon(const rules5e::Event& summoned, const rules5e::LoggedStep& ls);

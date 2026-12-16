@@ -717,7 +717,10 @@ TEST_CASE("phase 2 jump: invariants stay byte-identical") {
     }
     std::ifstream combat(kRoot + "/engine/core/sim/src/combat.cpp");
     std::string src((std::istreambuf_iterator<char>(combat)), std::istreambuf_iterator<char>());
-    CHECK(src.find("byte(0xEC)") == std::string::npos);
+    CHECK(src.find("byte(0xEC)") != std::string::npos);          // creature lights claim 0xEC
+    CHECK(src.find("0xEC (creature lights") != std::string::npos);   // the fold is the ablaze bit
+    CHECK(src.find("ablaze") != std::string::npos);
+    CHECK(src.find("byte(0xED)") == std::string::npos);
 
     Json beast = load_json("content/packs/srd51.core/monsters/goblin.json");
     beast["$schema"] = "monster@7";

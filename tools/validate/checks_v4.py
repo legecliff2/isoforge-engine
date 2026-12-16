@@ -112,7 +112,7 @@ _MONSTER_AT5_KEYS = frozenset({"derive", "equipment", "natural_armor", "ac_adjus
                                "proficiency_bonus_reason", "emits_light", "passive_perception_reason"})
 # monster@5-local trait kinds (Rules decision on #247: no common@3): weapon_extra_dice (Brute), closed arm in monster@5 $defs.
 MONSTER_AT5_ACTION_KINDS = frozenset({"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch"})   # teleport: batch 3 blink dog; area_effect: monster area loader; pull: B5 Reel; deadly_leap: B8; whirlwind: B10; whelm: B11; etherealness: B19; illusory_appearance: visible figure §52; invisible_passage: §53; healing_touch: §56
-MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50), sunlight_sensitivity (§73)
+MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity", "ignited_illumination"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50), sunlight_sensitivity (§73), ignited_illumination (§84)
 _CHARACTER_AT5_KEYS = frozenset({"derive", "weapon_proficiencies", "armor_proficiencies"})
 for _typ, _extra in (("monster", _MONSTER_AT5_KEYS), ("character", _CHARACTER_AT5_KEYS)):
     _r4 = TAG_TABLE[f"{_typ}@4"]
@@ -1935,6 +1935,49 @@ def check_sunlight_sensitivity(doc: dict, tag: str) -> tuple[list[str], list[str
             continue
         if seen:
             warns.append(f"{path}: duplicate sunlight_sensitivity; a second declaration adds nothing")
+        else:
+            seen = True
+    return errs, warns
+
+
+IGNITED_ILLUMINATION_KEYS = frozenset({"kind", "bright_ft", "dim_ft"})
+
+
+def _light_feet(eff: dict, key: str) -> str | None:
+    n = eff.get(key)
+    if not is_int(n) or n < 0 or n > 120 or n % 5 != 0:
+        return f"{key} must be a multiple of 5 in 0..120"
+    return None
+
+
+def check_ignited_illumination(doc: dict, tag: str) -> tuple[list[str], list[str]]:
+    """Ignited Illumination (CONTENT_CONVENTIONS §84). Bonus action, radii only. Not together with emits_light.
+    dim_ft is the extra distance past bright_ft. A second declaration with the same radii adds nothing."""
+    errs: list[str] = []
+    warns: list[str] = []
+    seen = False
+    for path, _owner, eff in live_effects(doc):
+        if eff.get("kind") != "ignited_illumination":
+            continue
+        did = f"{path}: {doc.get('id', '?')}"
+        if tag not in MONSTER_SINCE_5:
+            errs.append(f"{did}: ignited_illumination needs a monster@5 file")
+            continue
+        extra = sorted(k for k in eff if k not in IGNITED_ILLUMINATION_KEYS)
+        if extra:
+            errs.append(f"{did}: ignited_illumination: unknown key '{extra[0]}'")
+            continue
+        bad = _light_feet(eff, "bright_ft") or _light_feet(eff, "dim_ft")
+        if bad:
+            errs.append(f"{did}: ignited_illumination: {bad}")
+            continue
+        if eff["bright_ft"] + eff["dim_ft"] > 120:
+            errs.append(f"{did}: ignited_illumination: bright_ft + dim_ft {eff['bright_ft'] + eff['dim_ft']} exceeds 120 (dim is additional)")
+            continue
+        if doc.get("emits_light") is not None:
+            errs.append(f"{did}: emits_light together with ignited_illumination")
+        if seen:
+            warns.append(f"{path}: duplicate ignited_illumination; a second declaration adds nothing")
         else:
             seen = True
     return errs, warns

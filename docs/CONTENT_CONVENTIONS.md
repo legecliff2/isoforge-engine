@@ -110,7 +110,7 @@ bit mask is gone with the index. No pack file has that many attacks.
 
 Versioning: no tag change, no migration. The reaction parts were already in the `@4` schemas (only check 9 rejected them), and the
 feature arms only constrain kinds that no file can have relied on (they were unknown kinds; no shipped pack or `tests/compat` file
-uses them, and both validate unchanged). No new hash byte. Next free stays **0xEC**.
+uses them, and both validate unchanged). No new hash byte. Next free stays **0xEC** (historical; 0xEC is now creature lights §84, next free 0xED).
 
 
 ## 4. R-G11 zones and auras: spell@1 effect kind `zone` (loader contract)
@@ -848,7 +848,7 @@ Not a pack document and not a migrated content type. The C++ `SchemaRegistry` do
 | `seed` | integer 0 .. 2^64-1. The encounter RNG seed |
 | `pack` | pack id under `content/packs`. Archetypes resolve through that pack and its depends |
 | `board` | exactly one of `chunk` (pack-relative `chunk@` file, no `..`) or `map` (open 32×32 floor, optional `blocked` tiles that block move and sight) |
-| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams |
+| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`), optional `ablaze` (boolean). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams. `ablaze` true is copied into the spawn override and starts a creature with `ignited_illumination` ablaze (§84). Absent or false leaves it dark. A creature without that trait is `spawn overrides.ablaze needs ignited_illumination`. Old scenarios omit the key and load unchanged |
 | `surprise` | roster ids, or `{hiders: [{who, stealth}]}` (`stealth` is a Dexterity (Stealth) total, -32768..32767). An empty array surprises nobody |
 | `end_condition` | `teams` (a team with nobody conscious), `no_pc_conscious`, or `no_pc_or_no_opponent` |
 | `round_cap` | integer 1..10000 |
@@ -1050,7 +1050,7 @@ Grapple `max_size` is §5. Chuul's pincer is Large or smaller; an otyugh's tenta
 
 Chuul is authored (`srd51.monster.chuul`): pincer `max_size: large` and `max_grapples: 2`, Multiattack `pincer` ×2 with `free_rider: tentacles`. Amphibious and Sense Magic stay descriptive.
 
-**Legendary `use.attack` (C-D D7).** A legendary `use.attack` runs the own-turn target refusals, after the bad-or-dead check and before anything is spent: `plane_affect_refusal`, total cover (`target has total cover`), `charmed_by`, a hidden target with no guessed tile, `possession_attack_refusal`, `possession_target_refusal`, `target_gate_refusal` (including `grappled_by_self`), and `attack_locked`. `legal_actions` omits those rows. A creature warded by Sanctuary stays listed: the ward is a save, not a refusal. The attacker then makes that Wisdom save (`SavingThrowRolled`, c bit 2) against the caster's DC, before `do_attack`. Success attacks the warded creature. Failure with no `ward_alternate` loses the attack; `la_cur` still drops by the option's cost and `LegendaryActionUsed` is emitted. Failure with a legal `ward_alternate` attacks that creature. `ward_alternate` on an unwarded target, or naming a creature that is not in `ward_alternate_targets`, is refused and nothing is spent. The attack branch of `ward_alternate_targets` applies the same plane, possession, target-gate (including `target_max_size`), and `attack_locked` filters, so an own-turn Attack redirected by Sanctuary uses them too. Reach stays the sim check (`combat.cpp`, the same test as an own-turn melee attack). `grapple_instead` and the loadout and hands checks are not copied. `ward_alternate` already folds as 0xCD. No new hash tag and no new event. Next free stays **0xEC**.
+**Legendary `use.attack` (C-D D7).** A legendary `use.attack` runs the own-turn target refusals, after the bad-or-dead check and before anything is spent: `plane_affect_refusal`, total cover (`target has total cover`), `charmed_by`, a hidden target with no guessed tile, `possession_attack_refusal`, `possession_target_refusal`, `target_gate_refusal` (including `grappled_by_self`), and `attack_locked`. `legal_actions` omits those rows. A creature warded by Sanctuary stays listed: the ward is a save, not a refusal. The attacker then makes that Wisdom save (`SavingThrowRolled`, c bit 2) against the caster's DC, before `do_attack`. Success attacks the warded creature. Failure with no `ward_alternate` loses the attack; `la_cur` still drops by the option's cost and `LegendaryActionUsed` is emitted. Failure with a legal `ward_alternate` attacks that creature. `ward_alternate` on an unwarded target, or naming a creature that is not in `ward_alternate_targets`, is refused and nothing is spent. The attack branch of `ward_alternate_targets` applies the same plane, possession, target-gate (including `target_max_size`), and `attack_locked` filters, so an own-turn Attack redirected by Sanctuary uses them too. Reach stays the sim check (`combat.cpp`, the same test as an own-turn melee attack). `grapple_instead` and the loadout and hands checks are not copied. `ward_alternate` already folds as 0xCD. No new hash tag and no new event. Next free stays **0xEC** (historical; 0xEC is now creature lights §84, next free 0xED).
 
 Otyugh is authored (`srd51.monster.otyugh`): tentacle `max_size: medium`, `max_grapples: 2`, and `restrains` (escape DC 13). Tentacle Slam is its own action. `range_ft` 10 is the tentacle reach; the slam text names no separate distance, and the cast does not add a grappled creature the caller left out. Limited Telepathy stays descriptive.
 
@@ -2080,7 +2080,7 @@ Legendary Resistance is unchanged: a failed save still spends `Combatant::legend
 
 A legendary `use.attack` uses the target refusals in §33, including the Sanctuary ward. A legendary `effect` of kind `save_effect` may apply untimed prone (§61). Wing Attack's optional flight is `then_fly` (§57, §61).
 
-`Combat::hash` tag **0xE8** folds the live pool and the open window while some creature has `la_max > 0`, and appends a Polymorph-suspended pool (saved `la_max`, `la_cur`, option identity, and `legendary_pool`) only when `la_suspended` is set. That flag is set only when the creature had a pool, an option, or Legendary Resistance, so a Polymorph with none of those emits no 0xE8. `log_hash` tag **0xE9** folds a `LegendaryAction` creature-target list only. §58 claims 0xEA while a Moonbeam form lock is set. §59 claims 0xEB while a possession link exists. Next free is **0xEC**. Initiative count 20, lair loses ties, is an engine convention (lair-hooks contract v0.1), not SRD 5.1 text. monster@7 carries no lair key.
+`Combat::hash` tag **0xE8** folds the live pool and the open window while some creature has `la_max > 0`, and appends a Polymorph-suspended pool (saved `la_max`, `la_cur`, option identity, and `legendary_pool`) only when `la_suspended` is set. That flag is set only when the creature had a pool, an option, or Legendary Resistance, so a Polymorph with none of those emits no 0xE8. `log_hash` tag **0xE9** folds a `LegendaryAction` creature-target list only. §58 claims 0xEA while a Moonbeam form lock is set. §59 claims 0xEB while a possession link exists. 0xEC is creature lights (§84). Next free is **0xED**. Initiative count 20, lair loses ties, is an engine convention (lair-hooks contract v0.1), not SRD 5.1 text. monster@7 carries no lair key.
 
 ## 58. Shapechanger forms (live)
 
@@ -2481,7 +2481,7 @@ What the sentence fixes:
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
 * **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Content is static, so no golden or pin moves.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§84) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
 
 Limitations:
 
@@ -2575,7 +2575,7 @@ A checked jump uses the normal hostile-space rule on middle and landing tiles: i
 
 **Leap.** Optional `leap` on a trait: `{long_ft, high_ft, needs_run}`. Added in place (monster schema unchanged, event schema 14). A set distance replaces the Strength limit. `needs_run` false applies it with or without a running start. `needs_run` true applies it only to that running jump; the other jumps stay on Strength. Omitted distance means Strength. Authored from 5e-database `a6212be`: bulette Standing Leap 30 / 15, `needs_run` false; giant toad 20 / 10, `needs_run` false; giant frog 20 / 10, `needs_run` false (the file was already authored); lion Running Leap long 25, `needs_run` true. The frog (10 / 5) is not authored.
 
-**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` stays free.
+**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§84). Next free is **0xED**.
 
 **Rendering.** R&P recovers the hop from the existing stream. A run is the maximal sequence of depth-0 `Moved` events for one actor with bit3 set, and another logged request by that actor ends it. Dodge is such a request: it emits no `Moved`, and a renderer that keeps only `Moved` events would otherwise join the jump before it to the jump after it. Take-off is the actor's tile before the first `TileMoved` of that run (the tile occupied when the first jump `Moved` was logged; the previous log `to` for that actor, or the spawn tile). Landing is the tile of the last `TileMoved` of the run, which is also the `to` of the last jump Move in the log. A high jump logs no `TileMoved`; take-off and landing are that same tile. Intermediate tiles are the crossed path. A second long jump cannot start while the leg is open (`land first`), so one run is one jump.
 
@@ -2627,3 +2627,34 @@ Deferred, and not approximated:
 * **Call Lightning** (whole spell). SRD 5.1: the storm cloud is a cylinder 10 feet tall with a 60-foot radius, "centered on a point you can see 100 feet directly above you". SRD 5.1: "When you cast the spell, choose a point you can see within range." Exact modelling needs two things the engine lacks: (1) "The spell fails if you can't see a point in the air where the storm cloud could appear (for example, if you are in a room that can't accommodate the cloud)": there is no ceiling-height or open-air data; (2) "outdoors in stormy conditions" (control of the existing storm and +1d10 damage): there is no weather model. Treating every cast as outdoors, clear and with room for the cloud would approximate the spell.
 * **Wind Wall** (whole spell). SRD 5.1: a wall up to 50 feet long, 15 feet high and 1 foot thick, "in any way you choose so long as it makes one continuous path along the ground"; a Strength save (3d8 bludgeoning, half on a success) for each creature in its area when it appears; it keeps fog, smoke and other gases at bay, Small or smaller flying creatures or objects can't pass through it, loose lightweight materials are flung upward, ordinary arrows, bolts and projectiles aimed at targets behind it automatically miss (boulders and siege projectiles are unaffected), and creatures in gaseous form can't pass through it. The zone shape is only a straight line, the sim refuses wall zones ("zone: walls and rings are not supported by sim yet"), and the projectile, flyer and gas rules have no hook in attacks, movement or zones.
 
+
+## 84. Creature lights (`emits_light`, trait `ignited_illumination`)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Monsters.json`):
+
+> Magmin, Ignited Illumination: "As a bonus action, the magmin can set itself ablaze or extinguish its flames. While ablaze, the magmin sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+> Nightmare, Illumination: "The nightmare sheds bright light in a 10-foot radius and dim light for an additional 10 feet."
+> Azer, Illumination: "The azer sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+> Giant Fire Beetle, Illumination: "The beetle sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+
+`dim_ft` is the extra distance past the bright radius, so 10 and 10 reach 20 ft. Distance is Chebyshev tiles times 5 ft, the same rule as a torch. The light is not magical and does not illuminate a Darkness zone.
+
+`emits_light` `{bright_ft, dim_ft}` is the existing optional monster@5–@7 key. The loader reads it. Absent means no always-on light. `srd51.monster.nightmare` authors 10/10. Azer and giant fire beetle already authored 10/10; they shed that light when a combat has a light driver. That is the printed trait. Combats with no driver are unchanged, and the light is not hashed.
+
+`ignited_illumination` `{bright_ft, dim_ft}` is a trait effect, not an `emits_light` toggle flag. It is a bonus action through the existing `UseFeature` (`FeatureSpec::cost` 2). Each use flips the spawn's ablaze bit and emits `FeatureUsed`. No new `ActionKind` and no new `EventKind`. Refused when the bonus action is spent, it is not the creature's turn, or the creature is incapacitated. Monster@5 or later, monsters only. Carrying it together with `emits_light` is a load error. A second declaration with the same radii adds nothing.
+
+The magmin starts **not ablaze**. a6212be does not print an initial state. A scenario or chunk spawn may set `overrides.ablaze` true (optional boolean). Absent or false leaves it dark. Old scenarios and old chunks omit the key and load unchanged. `scenario@1` copies an optional actor `ablaze` into that override only when true.
+
+The flame goes out on death and when the creature is removed. It stays lit while the magmin is unconscious. Death clears the bit on the committed step that observes `dead`. Unconscious does not.
+
+`Combat::hash` tag **0xEC** folds only while some combatant with this trait is ablaze: a u32 count, then those ids in `combatants` order. A fight that never lights a magmin hashes as before. Always-on `emits_light` is static and claims no tag. `log_hash` is unchanged: the toggle is the existing `UseFeature` feature id. Replay runs the same flip and the same death clear. Next free is **0xED**. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. The new kind is optional, so a file that omits it loads as before.
+
+The light id is `kCreatureLightIdBase` (`0x20000000`) plus the combatant's index, so it does not collide with equipment ids (from 1) or interim carried lights (from `0x40000000`). The source sits on `carrier_centre`. The driver appends one source per living carrier (not dead, not gone). Rules sight and fog of war both read that frame. No game-side producer is required.
+
+The preset is presentation only. Named ids: `magmin`, `nightmare`, `azer`, `giant_fire_beetle`. Magmin, nightmare and azer use the torch glow `rgba8(255, 170, 70)`. Giant fire beetle uses `#FF7A3C` (`rgba8(255, 122, 60)`), same alpha and torch flicker. Any other id, including a missing one, is the torch preset `srd51.core.light.torch`.
+
+The built-in AI does not toggle the flame.
+
+Deferred, not this section: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura (monster zones), the warlock invocation Devil's Sight (a different sentence), and light by height (lighting stays 2D; a flying nightmare lights the tile under it). Ledger rows are not flipped here.
+
+Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`.

@@ -36,6 +36,10 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$",
           "description": "Faction id (spawn overrides.team). Default: party for party entries, monsters for monster entries."
+        },
+        "ablaze": {
+          "type": "boolean",
+          "description": "Start a creature with ignited_illumination ablaze. Absent or false leaves it dark. Refused on a creature without that trait. Old scenarios omit it."
         }
       }
     }

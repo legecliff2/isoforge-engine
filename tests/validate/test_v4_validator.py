@@ -1188,6 +1188,41 @@ class SunlightSensitivity(unittest.TestCase):
         self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
 
 
+class IgnitedIllumination(unittest.TestCase):
+    """Creature lights (CONTENT_CONVENTIONS §84). bright_ft plus extra dim_ft. Not together with emits_light."""
+
+    def doc(self, schema="monster@5", effects=None, emits=None):
+        if effects is None:
+            effects = [{"kind": "ignited_illumination", "bright_ft": 10, "dim_ft": 10}]
+        d = {"$schema": schema, "id": "t.magmin",
+             "traits": [{"id": f"ig_{i}", "name": "Ignited Illumination", "description": "x", "effect": e}
+                        for i, e in enumerate(effects)]}
+        if emits is not None:
+            d["emits_light"] = emits
+        return d
+
+    def test_ok_and_refusals(self):
+        self.assertEqual(checks_v4.check_ignited_illumination(self.doc(), "monster@5"), ([], []))
+        errs, warns = checks_v4.check_ignited_illumination(
+            self.doc(effects=[{"kind": "ignited_illumination", "bright_ft": 10, "dim_ft": 10},
+                              {"kind": "ignited_illumination", "bright_ft": 10, "dim_ft": 10}]), "monster@7")
+        self.assertEqual(errs, [])
+        self.assertTrue(any("duplicate ignited_illumination" in w for w in warns), warns)
+        errs, _ = checks_v4.check_ignited_illumination(self.doc("monster@4"), "monster@4")
+        self.assertTrue(any("needs a monster@5 file" in e for e in errs), errs)
+        errs, _ = checks_v4.check_ignited_illumination(
+            self.doc(effects=[{"kind": "ignited_illumination", "bright_ft": 10, "dim_ft": 10, "note": 1}]), "monster@5")
+        self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
+        errs, _ = checks_v4.check_ignited_illumination(
+            self.doc(effects=[{"kind": "ignited_illumination", "bright_ft": 7, "dim_ft": 10}]), "monster@5")
+        self.assertTrue(any("bright_ft must be a multiple of 5" in e for e in errs), errs)
+        errs, _ = checks_v4.check_ignited_illumination(
+            self.doc(effects=[{"kind": "ignited_illumination", "bright_ft": 60, "dim_ft": 65}]), "monster@5")
+        self.assertTrue(any("exceeds 120" in e for e in errs), errs)
+        errs, _ = checks_v4.check_ignited_illumination(self.doc(emits={"bright_ft": 10, "dim_ft": 10}), "monster@5")
+        self.assertTrue(any("emits_light together with ignited_illumination" in e for e in errs), errs)
+
+
 class BloodFrenzy(unittest.TestCase):
     """C-BF (CONTENT_CONVENTIONS §78): open kind blood_frenzy. No parameters; monsters only. The duplicate warning is the shared
     NO_STACK_EFFECT_KINDS one (validate_packs.effect_findings)."""

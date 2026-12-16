@@ -1779,6 +1779,55 @@ std::optional<std::string> apply_echolocation(Archetype& a, const FeatureDecl& f
     return std::nullopt;
 }
 
+// ignited_illumination {bright_ft, dim_ft} (CONTENT_CONVENTIONS §84). A bonus action that flips the spawn's ablaze bit.
+// dim_ft is the extra distance past the bright radius. The magmin starts dark unless the spawn override says otherwise.
+// Refused together with emits_light. Monster@5 or later, monsters only. The radii are static; the bit is 0xEC.
+std::optional<std::string> apply_ignited_illumination(Archetype& a, const FeatureDecl& f, uint32_t fid, const FeatureBuildCtx& ctx) {
+    if (ctx.declared_version != 0 && ctx.declared_version < 5)
+        return f.id + ": ignited_illumination needs a monster@5 file";
+    if (a.schema_type != "monster") return f.id + ": ignited_illumination: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind" && it.key() != "bright_ft" && it.key() != "dim_ft")
+            return f.id + ": ignited_illumination: unknown key '" + it.key() + "'";
+    auto feet = [&](const char* key, uint16_t& out) -> std::optional<std::string> {
+        auto it = f.effect.find(key);
+        if (it == f.effect.end() || !it->is_number_integer())
+            return f.id + ": ignited_illumination: " + key + " must be a multiple of 5 in 0..120";
+        const int n = it->get<int>();
+        if (n < 0 || n > 120 || n % 5 != 0)
+            return f.id + ": ignited_illumination: " + key + " must be a multiple of 5 in 0..120";
+        out = uint16_t(n);
+        return std::nullopt;
+    };
+    uint16_t bright = 0, dim = 0;
+    if (auto e = feet("bright_ft", bright)) return e;
+    if (auto e = feet("dim_ft", dim)) return e;
+    if (int(bright) + int(dim) > 120)
+        return f.id + ": ignited_illumination: bright_ft + dim_ft " + std::to_string(int(bright) + int(dim)) +
+               " exceeds 120 (dim is additional)";
+    if (a.creature_light.always_on) return f.id + ": emits_light together with ignited_illumination";
+    if (a.creature_light.toggle) {
+        if (a.creature_light.bright_ft == bright && a.creature_light.dim_ft == dim) return std::nullopt;
+        return f.id + ": ignited_illumination: a creature has one ignited illumination";
+    }
+    ActiveFeature af;
+    af.feature_id = fid;
+    af.id = f.id;
+    af.kind = f.kind;
+    af.cost = FeatureCost::BonusAction;
+    af.uses = 0;
+    rules5e::FeatureSpec spec;
+    spec.cost = 2;   // bonus action, through the existing UseFeature cost path
+    a.feature_specs[fid] = spec;
+    a.active.push_back(std::move(af));
+    a.creature_light.toggle = true;
+    a.creature_light.bright_ft = bright;
+    a.creature_light.dim_ft = dim;
+    a.creature_light.feature_id = fid;
+    a.creature_light.preset = creature_light_preset(a.id);
+    return std::nullopt;
+}
+
 // horrific_appearance {radius_ft, save, immunity_hours} (CONTENT_CONVENTIONS §45). A feature aura (the ghast Stench
 // peer) whose StartTurn row is deferred for AppearanceResponse. Humanoid, sight, 1 minute frightened, end-of-turn
 // repeat at disadvantage in line of sight, immunity on success or when the effect ends, and avert-eyes are the kind.
@@ -1943,6 +1992,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("absorb", {apply_absorb});                   // monster@5 (CONTENT_CONVENTIONS §43): gated in the hook
     r.add_hook("innate_invisibility", {apply_innate_invisibility});   // monster@5 (CONTENT_CONVENTIONS §44): gated in the hook
     r.add_hook("sunlight_sensitivity", {apply_sunlight_sensitivity});   // monster@5 (CONTENT_CONVENTIONS §73): gated in the hook
+    r.add_hook("ignited_illumination", {apply_ignited_illumination});   // monster@5 (CONTENT_CONVENTIONS §84): gated in the hook
     r.add_hook("horrific_appearance", {apply_horrific_appearance});   // monster@5 (CONTENT_CONVENTIONS §45): gated in the hook
     r.add_hook("aura", {apply_aura});                       // monster@5 (batch 3 ghast Stench): gated in the hook
     r.add_hook("grant_die", {apply_grant_die});         // 7.2za Bardic Inspiration: gated in the hook

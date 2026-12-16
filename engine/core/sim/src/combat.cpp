@@ -200,9 +200,23 @@ std::optional<Combat> Combat::create(ecs::Registry& reg, std::span<const world::
         apply_true_form(k, *a);   // B2: the true form's action and trait subset; the archetype keeps the full block
         k.id = sp.stable_id;
         k.team = uint8_t(std::lower_bound(c.team_names_.begin(), c.team_names_.end(), team_name) - c.team_names_.begin());
+        bool start_ablaze = false;
         if (!sp.overrides_json.empty()) {   // B18: the amulet wearer. Not an item. Replay reads the same spawn override.
             const assets::Json ov = assets::Json::parse(sp.overrides_json, nullptr, false);
             if (ov.is_object()) {
+                if (auto az = ov.find("ablaze"); az != ov.end()) {
+                    if (!az->is_boolean()) {
+                        if (error) *error = "spawn overrides.ablaze must be a boolean";
+                        return std::nullopt;
+                    }
+                    if (az->get<bool>()) {
+                        if (!a->creature_light.toggle) {
+                            if (error) *error = "spawn overrides.ablaze needs ignited_illumination";
+                            return std::nullopt;
+                        }
+                        start_ablaze = true;
+                    }
+                }
                 if (auto w = ov.find("bound_wearer"); w != ov.end()) {
                     if (k.bound.radius_ft == 0) {
                         if (error) *error = "spawn overrides.bound_wearer needs the bound trait";
@@ -231,7 +245,9 @@ std::optional<Combat> Combat::create(ecs::Registry& reg, std::span<const world::
         reg.emplace(e, TilePos{ws.tile.x, ws.tile.y});
         if (fp > 1) reg.emplace(e, Footprint{uint8_t(fp)});
         reg.emplace(e, CombatantLink{k.id});
-        c.slots_.push_back({k.id, e, a});
+        Slot made{k.id, e, a};
+        made.ablaze = start_ablaze;
+        c.slots_.push_back(made);
         if (!a->equipment.empty()) c.equipment_[k.id] = a->equipment;
         cs.push_back(std::move(k));
     }
@@ -1458,6 +1474,10 @@ rules5e::HealSplitCheck Combat::heal_split_check(CombatantId user, const rules5e
 bool Combat::can_use_feature(CombatantId id, uint32_t fid) const {
     const ActiveFeature* f = find_active(archetype(id), fid);
     if (!f || state_.ended || state_.pending || rules5e::turn_body(state_) != id) return false;
+    if (f->kind == "ignited_illumination") {
+        const auto* k = rules5e::find(state_, id);
+        if (!k || rules5e::is_incapacitated(*k)) return false;
+    }
     // The ghost's turn drives the body (current_actor stays the ghost). A blocked class
     // feature is refused whoever the actor is, or the built-in AI offers it and the rules reject it.
     if (const auto* k0 = rules5e::find(state_, id); k0 && k0->possessed_by != 0 &&
@@ -2042,6 +2062,7 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     jump_is_landing_ = false;
     jump_must_land_ = false;
     jump_takeoff_ground_ = -1;
+    sync_creature_lights(ls.request);
     step_to_.reset();
     ready_to_.reset();
 }
@@ -2448,6 +2469,10 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
     if (req.kind == ActionKind::UseFeature) {   // parameters come from content, not the caller
         const ActiveFeature* f = find_active(archetype(actor), req.feature_id);
         if (!f) { r.error = "no such active feature"; return r; }
+        if (f->kind == "ignited_illumination") {
+            const auto* k = rules5e::find(state_, actor);
+            if (k && rules5e::is_incapacitated(*k)) { r.error = "incapacitated"; return r; }
+        }
         if (feature_uses_left(actor, req.feature_id) == 0) { r.error = "feature has no uses left"; return r; }
         req.as_bonus_action = f->cost == FeatureCost::BonusAction;   // rules read FeatureSpec::cost when a spec exists
         req.heal_dice = f->heal;   // zero unless the hook set a heal
@@ -3636,7 +3661,7 @@ uint64_t Combat::hash() const {
         }
     }
     // 0xEA (Shapechange B7): Moonbeam's form lock. Folded only while some form_lock_zones is non-empty,
-    // so a fight that never fails that save hashes as before. Next free tag is 0xEC.
+    // so a fight that never fails that save hashes as before. Creature lights claim 0xEC; next free is 0xED.
     // u32 count of locked combatants, then per such combatant in combatants order: id, zone count, zone ids ascending.
     {
         uint32_t locked = 0;
@@ -3655,7 +3680,7 @@ uint64_t Combat::hash() const {
     // 0xEB (Possession): the link and the overlay's saved mental block. Folded only while some
     // possessing id is non-zero, so a fight with no possession hashes as before. Combat::hash never
     // folds AC, attacks, or speed. class_live is captured deterministically at the link (kind 55 is
-    // in the hashed stream), and replay re-derives it. Next free tag is 0xEC.
+    // in the hashed stream), and replay re-derives it. Creature lights claim 0xEC; next free is 0xED.
     {
         uint32_t links = 0;
         for (const auto& c : state_.combatants) if (c.possessing != 0) ++links;
@@ -3678,7 +3703,70 @@ uint64_t Combat::hash() const {
             }
         }
     }
+    // 0xEC (creature lights, CONTENT_CONVENTIONS §84): the magmin's ablaze bit. Folded only while some
+    // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
+    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xED.
+    {
+        auto ablaze_toggle = [&](const rules5e::Combatant& c) {
+            if (c.dead) return false;
+            for (const auto& sl : slots_) {
+                if (sl.id != c.id || sl.gone || !sl.ablaze || !sl.archetype) continue;
+                return sl.archetype->creature_light.toggle;
+            }
+            return false;
+        };
+        uint32_t lit = 0;
+        for (const auto& c : state_.combatants) if (ablaze_toggle(c)) ++lit;
+        if (lit != 0) {
+            h.byte(0xEC);
+            h.u32(lit);
+            for (const auto& c : state_.combatants) if (ablaze_toggle(c)) h.u32(c.id);
+        }
+    }
     return h.value();
+}
+
+std::vector<Combat::CreatureLightSource> Combat::creature_lights() const {
+    std::vector<CreatureLightSource> out;
+    const auto& cs = state_.combatants;
+    for (std::size_t i = 0; i < cs.size(); ++i) {
+        const auto& c = cs[i];
+        if (c.dead || c.possessing != 0) continue;
+        const Slot* sl = nullptr;
+        for (const auto& s : slots_) if (s.id == c.id) sl = &s;
+        if (!sl || sl->gone || !sl->archetype) continue;
+        const Archetype::CreatureLight& L = sl->archetype->creature_light;
+        const bool on = L.always_on || (L.toggle && sl->ablaze);
+        if (!on) continue;
+        CreatureLightSource v;
+        v.id = kCreatureLightIdBase + uint32_t(i);
+        v.carrier = c.id;
+        v.tile = carrier_centre(pos(c.id), footprint_size(c.id));
+        v.bright_ft = L.bright_ft;
+        v.dim_ft = L.dim_ft;
+        v.preset = L.preset.empty() ? std::string("srd51.core.light.torch") : L.preset;
+        v.from_toggle = L.toggle && sl->ablaze;
+        out.push_back(std::move(v));
+    }
+    return out;
+}
+
+bool Combat::ignited(CombatantId id) const {
+    for (const auto& sl : slots_) if (sl.id == id) return sl.ablaze;
+    return false;
+}
+
+void Combat::sync_creature_lights(const rules5e::ActionRequest& q) {
+    if (q.kind == ActionKind::UseFeature) {
+        const ActiveFeature* f = find_active(archetype(q.actor), q.feature_id);
+        if (f && f->kind == "ignited_illumination")
+            for (auto& sl : slots_)
+                if (sl.id == q.actor) sl.ablaze = !sl.ablaze;
+    }
+    for (auto& sl : slots_) {
+        const auto* c = rules5e::find(state_, sl.id);
+        if (sl.gone || !c || c->dead) sl.ablaze = false;
+    }
 }
 
 bool Combat::apply_surprise(const std::vector<CombatantId>& ids, std::string* error) {

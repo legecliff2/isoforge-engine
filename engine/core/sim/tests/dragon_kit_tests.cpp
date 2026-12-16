@@ -889,7 +889,7 @@ TEST_CASE("C-D 12a filter: ward alternates omit cover, reach, plane, gate, size,
     CHECK(c->ward_alternates(dragon, warded, 0, tail).empty());
 }
 
-TEST_CASE("C-D 13: pins, wyrmling digest, schema 14, 0xEC free, pool 42") {
+TEST_CASE("C-D 13: pins, wyrmling digest, schema 14, 0xED free, pool 42") {
     CHECK(sim::kSimEventSchemaVersion == 14);
     {
         std::ifstream g(kRoot + "/scenarios/wyrmling_breath/golden.txt");
@@ -918,7 +918,8 @@ TEST_CASE("C-D 13: pins, wyrmling digest, schema 14, 0xEC free, pool 42") {
         CHECK_FALSE(contains(ent.path(), "0x40c5e7a2531bae06"));
         CHECK_FALSE(contains(ent.path(), "0x67bca9677135717d"));
     }
-    CHECK_FALSE(contains(std::filesystem::path(kRoot) / "engine/core/sim/src/combat.cpp", "byte(0xEC)"));
+    CHECK(contains(std::filesystem::path(kRoot) / "engine/core/sim/src/combat.cpp", "byte(0xEC)"));   // creature lights claim 0xEC
+    CHECK_FALSE(contains(std::filesystem::path(kRoot) / "engine/core/sim/src/combat.cpp", "byte(0xED)"));
     auto lib = base_lib();
     const auto* couatl = lib.find("srd51.monster.couatl");
     REQUIRE(couatl);

@@ -144,6 +144,17 @@ std::shared_ptr<const LightFrame> LightDriver::step(const Combat& combat) {
         if (same && common) w.ambient = Ambient{AmbientKind(common->kind), Light(common->level)};
     }
     if (in_.attached_sources) in_.attached_sources(combat, w.sources);
+    // Creature lights are sim-owned, so rules sight and fog of war see them with no game-side producer.
+    for (const Combat::CreatureLightSource& cl : combat.creature_lights()) {
+        AttachedLight l;
+        l.id = cl.id;
+        l.carrier = Carrier::Creature;
+        l.carrier_id = cl.carrier;
+        l.bright_ft = cl.bright_ft;
+        l.dim_ft = cl.dim_ft;
+        l.flags = light_src::kLit;
+        w.sources.push_back(attached_source(l, cl.tile, cl.preset));
+    }
     // R-G11 → light: map live ActiveZones that carry obscurement / magical darkness / opaque into LightWorld::zones so
     // LightSample flags (kObscured*, kMagicalDark) and opaque occlusion match Fog Cloud / Darkness / Web / Wall of Fire.
     append_active_zones(combat, w.zones);
