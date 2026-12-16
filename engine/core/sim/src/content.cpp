@@ -3984,6 +3984,27 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 return a.id + ": multiattack option '" + m.id + "': instead: the alternate must be a variant_of that attack";
             c.multiattacks.back().alternates.push_back({slot, uint8_t(alt)});
         }
+        // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 81). Static; the rules check them per attack.
+        auto& sq = c.multiattacks.back();
+        sq.distinct_targets = m.distinct_targets;
+        for (const auto& aid : m.after_hit_same_target)
+            for (std::size_t p = 1; p < m.attacks.size(); ++p) {
+                if (m.attacks[p] >= c.attacks.size() || c.attacks[m.attacks[p]].id != aid) continue;
+                if (p >= 32) return a.id + ": multiattack option '" + m.id + "': after_hit_same_target past the 32nd attack";
+                sq.hit_gate |= uint32_t(1) << p;
+            }
+        if (!m.in_place_of_one.empty()) {
+            int alt = -1;
+            for (std::size_t i = 0; i < c.attacks.size(); ++i)
+                if (c.attacks[i].id == m.in_place_of_one) alt = int(i);
+            if (alt < 0 || alt > 255) return a.id + ": multiattack option '" + m.id + "': in_place_of_one names no attack";
+            for (std::size_t p = 0; p < m.attacks.size(); ++p) {
+                bool seen = false;
+                for (std::size_t q = 0; q < p; ++q) seen = seen || m.attacks[q] == m.attacks[p];
+                if (!seen) sq.alternates.push_back({m.attacks[p], uint8_t(alt), true});
+            }
+            sq.one_alternate = true;
+        }
     }
     a.ai = assets::behavior_ai_script(doc);   // monster@2 / character@2
     // monster@7 ends_on_damage, forced_move, slow and weaken, matching shares_recharge_with: monster@4/5/6 are rejected.
@@ -4212,6 +4233,22 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             seq.id = strings_.back();
             seq.attacks = c.multiattacks[i].attacks;
             seq.alternates = c.multiattacks[i].alternates;   // C-T T10: the FP-led copy keeps instead
+            seq.distinct_targets = c.multiattacks[i].distinct_targets;   // Phase 2.2: the copy keeps the conditions
+            seq.hit_gate = c.multiattacks[i].hit_gate;
+            seq.one_alternate = c.multiattacks[i].one_alternate;
+            if (!m.lead_in_place_of.empty()) {   // Phase 2.2 (chimera): the save takes the place of one of the two attacks
+                int first = -1, second = -1;
+                for (std::size_t p = 0; p < seq.attacks.size(); ++p) {
+                    const uint8_t ix = seq.attacks[p];
+                    if (ix < c.attacks.size() && c.attacks[ix].id == m.lead_in_place_of[0]) first = int(p);
+                    if (ix < c.attacks.size() && c.attacks[ix].id == m.lead_in_place_of[1]) second = int(p);
+                }
+                if (first < 0 || second < 0) return a.id + ": multiattack option '" + m.id + "': lead_in_place_of names no attack of this option";
+                const uint8_t gone = seq.attacks[std::size_t(first)], kept = seq.attacks[std::size_t(second)];
+                seq.attacks.erase(seq.attacks.begin() + first);
+                seq.alternates.push_back({kept, gone, false});
+            }
+            if (m.lead_required) c.multiattacks[i].lead_required = sa->spell_id;   // Phase 2.2 (nalfeshnee): "if it can"
             seq.after_action = sa->spell_id;
             c.multiattacks.push_back(std::move(seq));
         }
