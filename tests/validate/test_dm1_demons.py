@@ -99,12 +99,12 @@ class Dm1Demons(unittest.TestCase):
             self.assertNotIn("usage", action, f"{name}.{aid}")
             self.assertNotIn("effect", action, f"{name}.{aid}")
 
-    def test_nalfeshnee_is_partial(self):
+    def test_nalfeshnee_is_complete(self):
         book = ledger.load_ledger()
         row = {r.monster_id: r for r in book.authored}["srd51.monster.nalfeshnee"]
-        self.assertTrue(row.partial)
-        self.assertIn("**partial**", row.notes)
-        self.assertIn("lead_required", row.notes)   # Phase 2.2: "if it can" is enforced; the flag waits for T&C
+        self.assertFalse(row.partial)   # Phase 2.2 post-merge ledger review: Horror Nimbus is enforced first and nothing else remains
+        self.assertNotIn("**partial**", row.notes)
+        self.assertIn("lead_required", row.notes)   # Phase 2.2: "if it can" is enforced
 
 
 if __name__ == "__main__":
