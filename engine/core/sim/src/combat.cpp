@@ -3023,7 +3023,11 @@ std::string Combat::check_long_jump(CombatantId mover, Vec2i landing) const {
     if (!me) return "no mover";
     if (me->has(rules5e::Condition::Prone)) return "cannot jump while prone";
     if (me->alt_ft != 0) return "jump: on foot only";
-    if (landed_long_jump(mover)) return "land first";
+    // The leg stays open across Heal, AbilityCheck, EndConcentration, and the turn-start
+    // answers. Those are logged, so the last request is no longer the landing, but the
+    // next jump must not inherit this leg's running start or feet. Later tiles of the
+    // jump already underway do not come through here: walk_jump calls do_step.
+    if (landed_long_jump(mover) || state_.budget.jump_leg == 1) return "land first";
     const Vec2i from = pos(mover);
     const int dx = landing.x - from.x, dy = landing.y - from.y;
     const int adx = std::abs(dx), ady = std::abs(dy);

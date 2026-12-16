@@ -35,12 +35,13 @@ Json load_json(const std::string& rel) {
     return Json::parse(f);
 }
 
-Json jumper(const std::string& id, int str, int speed, int dex = 10) {
+Json jumper(const std::string& id, int str, int speed, int dex = 10, int fly = 0) {
     Json m = load_json("content/packs/srd51.core/monsters/goblin.json");
     m["id"] = "test.monster." + id;
     m["abilities"]["str"] = str;
     m["abilities"]["dex"] = dex;
     m["speed"] = {{"walk", speed}};
+    if (fly > 0) m["speed"]["fly"] = fly;
     m["hit_points"]["average"] = 40;
     m["armor_class"]["value"] = 10;
     return m;
@@ -77,9 +78,9 @@ struct Fight {
     CombatantId me = 0;
     CombatantId foe = 0;
     Fight(const std::string& who, int str, int speed, const std::vector<Cell>& cells = {}, uint64_t seed = 1,
-          bool ground = false, int dex = 10, std::optional<Vec2i> foe_at = Vec2i{28, 28})
+          bool ground = false, int dex = 10, std::optional<Vec2i> foe_at = Vec2i{28, 28}, int fly = 0)
         : chunk(arena(who, cells, ground, foe_at)) {
-        REQUIRE_FALSE(l.add(jumper(who, str, speed, dex), "monster"));
+        REQUIRE_FALSE(l.add(jumper(who, str, speed, dex, fly), "monster"));
         REQUIRE_FALSE(l.add(jumper("foe", 10, 30), "monster"));
         c = Combat::create(reg, chunk, l, seed);
         REQUIRE(c);
@@ -1223,11 +1224,10 @@ TEST_CASE("phase 2 jump: a one-tile step onto a lower chasm does not wedge the t
 }
 
 TEST_CASE("phase 2 jump: after landing, a flyer at altitude 0 over open air can end the turn") {
-    Fight f("n1", 16, 40, {{{6, 4}, tf::kOpenAir, false}});
+    Fight f("n1", 16, 40, {{{6, 4}, tf::kOpenAir, false}}, 1, false, 10, Vec2i{28, 28}, 30);
     REQUIRE(f.step({4, 5}).ok);
     REQUIRE(f.step({4, 4}).ok);
     REQUIRE(f.leap({5, 4}).ok);                 // landed; the leg is still the last request
-    f.body().fly_ft = 30;
     auto fly = f.step({6, 4});
     REQUIRE_MESSAGE(fly.ok, fly.error);
     CHECK(f.c->pos(f.me) == Vec2i{6, 4});
@@ -1237,6 +1237,125 @@ TEST_CASE("phase 2 jump: after landing, a flyer at altitude 0 over open air can 
     end.request = {f.me, ActionKind::EndTurn};
     auto done = f.c->submit(end);
     CHECK_MESSAGE(done.ok, done.error);
+    f.replay();
+}
+
+TEST_CASE("phase 2 jump: land first stays shut across a logged non-action") {
+    // A multi-tile jump is still one leg. The second and third tiles are not a new jump.
+    Fight span("span", 20, 40);
+    REQUIRE(span.step({5, 4}).ok);
+    REQUIRE(span.step({6, 4}).ok);
+    REQUIRE(span.leap({9, 4}).ok);             // 15 ft, three tiles, one command
+    CHECK(span.c->pos(span.me) == Vec2i{9, 4});
+    CHECK(span.c->state().budget.jump_leg == 1);
+    CHECK(span.leap({10, 4}).error == "land first");
+    span.replay();
+
+    auto logged = [](Fight& f, const Command& quiet) {
+        const Vec2i at = f.c->pos(f.me);
+        const int left = f.left();
+        REQUIRE(f.c->submit(quiet).ok);
+        CHECK(f.c->state().budget.jump_leg == 1);   // the logged request left the leg open
+        auto again = f.leap({at.x + 3, at.y});      // 15 ft, no new run-up
+        CHECK(again.error == "land first");
+        CHECK(f.c->pos(f.me) == at);
+        CHECK(f.left() == left);
+        REQUIRE(f.step({at.x + 1, at.y}).ok);       // a walk closes the leg
+        CHECK(f.c->state().budget.jump_leg == 0);
+        CHECK(f.leap({at.x + 4, at.y}).error == "jump exceeds long jump distance");   // standing 10, not the running 20
+        REQUIRE(f.leap({at.x + 3, at.y}).ok);       // standing 10 is the limit
+        f.replay();
+    };
+    Fight check("chk2", 20, 40);
+    REQUIRE(check.step({5, 4}).ok);
+    REQUIRE(check.step({6, 4}).ok);                // 10 ft on foot
+    REQUIRE(check.jump({7, 4}).ok);                // running 5 ft
+    Command ac;
+    ac.request = {check.me, ActionKind::AbilityCheck};
+    ac.request.skill = rules5e::Skill::Acrobatics;
+    ac.request.dc = 10;
+    logged(check, ac);
+
+    Fight heal("heal2", 20, 40);
+    REQUIRE(heal.step({5, 4}).ok);
+    REQUIRE(heal.step({6, 4}).ok);
+    REQUIRE(heal.jump({7, 4}).ok);
+    Command h;
+    h.request = {heal.me, ActionKind::Heal, heal.me};
+    h.request.amount = 1;
+    logged(heal, h);
+
+    // Standing 10, then AbilityCheck, then a walk, then another standing 10.
+    Fight stand("st2", 20, 40);
+    REQUIRE(stand.leap({6, 4}).ok);
+    Command ac2;
+    ac2.request = {stand.me, ActionKind::AbilityCheck};
+    ac2.request.skill = rules5e::Skill::Acrobatics;
+    ac2.request.dc = 10;
+    REQUIRE(stand.c->submit(ac2).ok);
+    const int stood = stand.left();
+    CHECK(stand.leap({8, 4}).error == "land first");
+    CHECK(stand.c->pos(stand.me) == Vec2i{6, 4});
+    CHECK(stand.left() == stood);
+    REQUIRE(stand.step({7, 4}).ok);
+    REQUIRE(stand.leap({9, 4}).ok);
+    stand.replay();
+
+    // EndConcentration is logged and is not an action, so it does not close the leg either.
+    Json strike = load_json("tests/validate/fixtures/v4/extra/true_strike.json");
+    strike["id"] = "test.spell.jump_true_strike";
+    Json me = jumper("conc", 20, 40);
+    me["spellcasting"] = {{"ability", "int"}, {"caster_level", 1}, {"dc", 10},
+                          {"spells", Json::array({"test.spell.jump_true_strike"})}};
+    world::Chunk ch = arena("conc", {});
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add_spell(strike));
+    REQUIRE_FALSE(lib.add(me, "monster"));
+    REQUIRE_FALSE(lib.add(jumper("foe", 10, 30), "monster"));
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 1);
+    REQUIRE(c);
+    const CombatantId id = ch.spawns[0].stable_id;
+    for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != id; ++i) {
+        Command e;
+        e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+        REQUIRE(c->submit(e).ok);
+    }
+    Command cast;
+    cast.request = {id, ActionKind::CastSpell, id};
+    cast.request.spell_id = rules5e::spell_id_of("test.spell.jump_true_strike");
+    cast.request.spell_level = 0;
+    cast.request.targets = {id};
+    auto placed = c->submit(cast);
+    REQUIRE_MESSAGE(placed.ok, placed.error);
+    Command w;
+    w.kind = CommandKind::Step;
+    w.to = {5, 4};
+    REQUIRE(c->submit(w).ok);
+    w.to = {6, 4};
+    REQUIRE(c->submit(w).ok);
+    Command hop;
+    hop.kind = CommandKind::Jump;
+    hop.to = {7, 4};
+    hop.request.jump_kind = 1;
+    REQUIRE(c->submit(hop).ok);
+    Command drop;
+    drop.request = {id, ActionKind::EndConcentration};
+    REQUIRE(c->submit(drop).ok);
+    CHECK(c->state().budget.jump_leg == 1);
+    const int left = c->state().budget.movement_ft;
+    hop.to = {10, 4};
+    auto refused = c->submit(hop);
+    CHECK(refused.error == "land first");
+    CHECK(c->pos(id) == Vec2i{7, 4});
+    CHECK(c->state().budget.movement_ft == left);
+    ecs::Registry r2;
+    std::string err;
+    auto again = eng::sim::replay(r2, ch, lib, c->seed(), c->log(), &err);
+    REQUIRE_MESSAGE(again, err);
+    CHECK(again->hash() == c->hash());
+    CHECK(again->log_hash() == c->log_hash());
+    CHECK(event_stream_hash(again->events()) == event_stream_hash(c->events()));
 }
 
 TEST_CASE("phase 2 jump: a jump that stops on a reached tile replays as that landing") {
