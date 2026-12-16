@@ -69,7 +69,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack",
-      "description": "The grick makes one attack with its tentacles. If that attack hits, the grick can make one beak attack against the same target. (The beak is unconditional in the multiattack option: the SRD's \"if that attack hits\" gate is not a construct. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "description": "The grick makes one attack with its tentacles. If that attack hits, the grick can make one beak attack against the same target. (after_hit_same_target beak, CONTENT_CONVENTIONS §81: the beak is legal only after the tentacles hit, and only against that creature.)",
       "effect": {
         "kind": "multiattack",
         "options": [
@@ -77,6 +77,9 @@
             "id": "tentacles_beak",
             "attacks": [
               "tentacles",
+              "beak"
+            ],
+            "after_hit_same_target": [
               "beak"
             ]
           }

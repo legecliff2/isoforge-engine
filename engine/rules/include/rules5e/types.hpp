@@ -242,8 +242,24 @@ struct AttackSequence {
     uint32_t engulf_both = 0;
     // C-T T10: a slot attack index may be replaced by `instead` (Swallow for the bite). Static. Not hashed.
     // The request's attack_index is already logged. A lead_action copy inherits the same pairs.
-    struct Alternate { uint8_t slot = 0; uint8_t instead = 0; };
+    // Phase 2.2 (appended): while_flying = the pair is legal only while the creature is flying (alt_ft > 0 with a fly speed,
+    // not prone; SRD 5.1 wyvern "While flying, it can use its claws in place of one other attack.").
+    struct Alternate { uint8_t slot = 0; uint8_t instead = 0; bool while_flying = false; };
     std::vector<Alternate> alternates{};
+    // Phase 2.2 (SRD 5.1 Multiattack conditions; static, not hashed; legality, checked by rules for every Attack of the
+    // sequence and by legal_actions). See docs/CONTENT_CONVENTIONS.md section 81.
+    // distinct_targets: no two attacks of this sequence at the same creature (tyrannosaurus rex: "It can't make both
+    // attacks against the same target.").
+    bool distinct_targets = false;
+    // hit_gate: bit p = the attack at position p is legal only when the attack at position p - 1 of this sequence hit,
+    // and only against that same creature (grick: "If that attack hits, the grick can make one beak attack against the
+    // same target."). Position 0 never carries the bit.
+    uint32_t hit_gate = 0;
+    // one_alternate: at most one alternate in this sequence ("in place of one other attack").
+    bool one_alternate = false;
+    // lead_required: SpellDef id of this plain option's lead_action when the print makes it mandatory (nalfeshnee: "uses
+    // Horror Nimbus if it can"). The plain option is refused while that action can be used; 0 = optional lead or none.
+    uint32_t lead_required = 0;
 };
 // The attack index the multiattack in progress requires next, or -1 (none in progress / sequence done).
 inline int multiattack_next(const std::vector<AttackSequence>& ms, uint8_t sequence, uint8_t pos) {

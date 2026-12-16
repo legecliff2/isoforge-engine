@@ -61,8 +61,9 @@ class Dm1Demons(unittest.TestCase):
         self.assertEqual((nimbus["origin"], nimbus["area"]), ("self", {"shape": "sphere", "size_ft": 15}))
         self.assertEqual(nimbus["apply"], [
             {"condition": "frightened", "duration": {"kind": "rounds", "n": 10}, "repeat_save": "end_of_turn"}])
-        self.assertIn("The print is mandatory when Horror Nimbus is available. The engine treats Horror Nimbus as an "
-                      "optional lead action, so a controller may skip it while it's available.",
+        # Phase 2.2: "if it can" is lead_required (CONTENT_CONVENTIONS section 81)
+        self.assertIs(option["lead_required"], True)
+        self.assertIn("while Horror Nimbus can be used, the plain bite and claws option is refused",
                       trait(doc, "multiattack")["description"])
         self.assertTrue(trait(doc, "multiattack")["description"].startswith(
             "The nalfeshnee uses Horror Nimbus if it can."))
@@ -103,7 +104,7 @@ class Dm1Demons(unittest.TestCase):
         row = {r.monster_id: r for r in book.authored}["srd51.monster.nalfeshnee"]
         self.assertTrue(row.partial)
         self.assertIn("**partial**", row.notes)
-        self.assertIn("optional lead action", row.notes)
+        self.assertIn("lead_required", row.notes)   # Phase 2.2: "if it can" is enforced; the flag waits for T&C
 
 
 if __name__ == "__main__":
