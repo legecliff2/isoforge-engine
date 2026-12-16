@@ -1013,7 +1013,10 @@ rules5e::SightFacts Combat::sight_facts_of(CombatantId viewer, CombatantId subje
     f.subject = to_tile(sample_at(sp));
 
     // `between`: max zone obscurement on mid-tiles of the centre-to-centre supercover (same walk as Grid::line_of_sight).
+    // `between_heavy_only_magical`: every Heavy mid-tile is also magical darkness, so Devil's Sight
+    // can treat the line's heavy flag as the darkness itself. One non-magical Heavy tile (fog) clears it.
     rules5e::Obscured between = rules5e::Obscured::None;
+    bool any_heavy = false, nonmagical_heavy = false;
     if (vp != sp) {
         const int dx = vp.x < sp.x ? sp.x - vp.x : vp.x - sp.x, dy = vp.y < sp.y ? sp.y - vp.y : vp.y - sp.y;
         const int sx = sp.x > vp.x ? 1 : -1, sy = sp.y > vp.y ? 1 : -1;
@@ -1033,11 +1036,17 @@ rules5e::SightFacts Combat::sight_facts_of(CombatantId viewer, CombatantId subje
                 ++iy;
             }
             if (x == sp.x && y == sp.y) break;   // endpoint is subject.obscured, not between
-            const rules5e::Obscured o = obscured_of(sample_at({x, y}));
+            const LightSample sample = sample_at({x, y});
+            const rules5e::Obscured o = obscured_of(sample);
+            if (o == rules5e::Obscured::Heavy) {
+                any_heavy = true;
+                if ((sample.flags & light_flags::kMagicalDark) == 0) nonmagical_heavy = true;
+            }
             if (uint8_t(o) > uint8_t(between)) between = o;
         }
     }
     f.between = between;
+    f.between_heavy_only_magical = any_heavy && !nonmagical_heavy;
     return f;
 }
 

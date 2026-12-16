@@ -48,6 +48,7 @@ Current gates:
 | monster | @7 | **`forced_move`** on a `save_effect` ({feet}, 5..60, multiple of 5). Absent means no push. A failed save pushes away from the user. No schema version bump. |
 | monster | @7 | **`slow`** on a `save_effect`. Absent means no Slow marker. `true` applies the Slow marker and halves speed for 10 rounds, repeating the action's save at the end of each of the target's turns. Not the Slow spell's AC, Dexterity-save, or spell-delay clauses. No schema version bump. |
 | monster | @7 | **`weaken`** on a `save_effect`. Absent means no Strength disadvantage. `true` imposes disadvantage on Strength attack rolls, Strength checks, and Strength saves for 10 rounds, repeating the action's save at the end of each of the target's turns. No schema version bump. |
+| monster | @5 and later | **`devils_sight`**. A new trait kind. Absent means magical darkness still blocks that creature's darkvision. Present sets a static flag. Inside darkvision range the creature sees magical darkness as dim light (disadvantage on sight-based Perception, not blindness). Beyond that range the flag does nothing. Not hashed. No schema version bump. Event schema stays 14. No new `EventKind`. |
 
 Reserved keys: a key the schema accepts before any loader reads it (today: chunk@1 `surprise`, R-G16, see
 `docs/CONTENT_CONVENTIONS.md` section 8) is a new key the old schema rejected, so no old file carries it and no gate is needed. The

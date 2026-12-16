@@ -747,6 +747,11 @@ struct SightFacts {
     TileLight subject{};                      // the subject's tile
     TileLight viewer{};                       // the viewer's tile
     Obscured between = Obscured::None;        // zone obscurement on the line between them
+    // True when every Heavy tile on that line is magical darkness (the Darkness spell's own
+    // heavy_obscured). Devil's Sight treats that as the darkness. Fog, a Heavy tile that is not
+    // magical darkness, leaves this false, so the line still blocks. Default false: a hand-built
+    // `between` of Heavy still blocks a devil.
+    bool between_heavy_only_magical = false;
     uint16_t distance_ft = 0;
     bool line_of_sight = true;                // no total cover / wall in between
     bool subject_invisible = false;

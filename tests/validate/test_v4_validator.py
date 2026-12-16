@@ -1188,6 +1188,28 @@ class SunlightSensitivity(unittest.TestCase):
         self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
 
 
+class DevilsSight(unittest.TestCase):
+    """Devil's Sight (CONTENT_CONVENTIONS §81). Kind only. monster@5 and later."""
+
+    def doc(self, schema="monster@5", effects=None):
+        if effects is None:
+            effects = [{"kind": "devils_sight"}]
+        return {"$schema": schema, "id": "t.devil",
+                "traits": [{"id": f"ds_{i}", "name": "Devil's Sight", "description": "x", "effect": e}
+                           for i, e in enumerate(effects)]}
+
+    def test_ok_and_refusals(self):
+        self.assertEqual(checks_v4.check_devils_sight(self.doc(), "monster@5"), ([], []))
+        errs, warns = checks_v4.check_devils_sight(
+            self.doc(effects=[{"kind": "devils_sight"}, {"kind": "devils_sight"}]), "monster@7")
+        self.assertEqual(errs, [])
+        self.assertTrue(any("duplicate devils_sight" in w for w in warns), warns)
+        errs, _ = checks_v4.check_devils_sight(self.doc("monster@4"), "monster@4")
+        self.assertTrue(any("needs a monster@5 file" in e for e in errs), errs)
+        errs, _ = checks_v4.check_devils_sight(self.doc(effects=[{"kind": "devils_sight", "note": 1}]), "monster@5")
+        self.assertTrue(any("unknown key 'note'" in e for e in errs), errs)
+
+
 class BloodFrenzy(unittest.TestCase):
     """C-BF (CONTENT_CONVENTIONS §78): open kind blood_frenzy. No parameters; monsters only. The duplicate warning is the shared
     NO_STACK_EFFECT_KINDS one (validate_packs.effect_findings)."""

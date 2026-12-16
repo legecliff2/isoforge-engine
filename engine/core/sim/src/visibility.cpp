@@ -21,7 +21,12 @@ bool within(uint16_t r, int d) noexcept { return r != 0 && d <= int(r); }
 template <class Los> bool visible_rule(const Viewer& v, LightSample s, int d, Los&& los) {
     if (within(v.senses.blindsight_ft, d) || within(v.senses.tremorsense_ft, d)) return true;
     if (v.blinded) return false;
-    const bool heavy = perceived_light(s, v.senses, d) == Light::Dark || (s.flags & light_flags::kObscuredHeavy) != 0;
+    // The Darkness spell's heavy flag is the darkness. Devil's Sight, inside darkvision, sees that
+    // tile as dim light. Heavy obscurement that is not magical darkness (fog) still hides the tile.
+    const bool magical = (s.flags & light_flags::kMagicalDark) != 0;
+    const bool devil_sees_dark = v.senses.devils_sight && magical && within(v.senses.darkvision_ft, d);
+    const bool zone_heavy = (s.flags & light_flags::kObscuredHeavy) != 0 && !devil_sees_dark;
+    const bool heavy = perceived_light(s, v.senses, d) == Light::Dark || zone_heavy;
     if (heavy && !within(v.senses.truesight_ft, d)) return false;
     return los();
 }
@@ -98,12 +103,15 @@ struct WallMap {
 } // namespace
 
 SenseRanges senses_of(const rules5e::Combatant& c) noexcept {
-    return SenseRanges{c.darkvision_ft, c.blindsight_in_use_ft(), c.tremorsense_ft, c.truesight_ft};   // Echolocation: none while Deafened (§79)
+    SenseRanges s{c.darkvision_ft, c.blindsight_in_use_ft(), c.tremorsense_ft, c.truesight_ft};   // Echolocation: none while Deafened (§79)
+    s.devils_sight = c.devils_sight;
+    return s;
 }
 
 Light perceived_light(LightSample s, const SenseRanges& senses, int d) noexcept {
     Light l = s.level;
-    if (within(senses.darkvision_ft, d) && (s.flags & light_flags::kMagicalDark) == 0 && l != Light::Bright)
+    const bool magical = (s.flags & light_flags::kMagicalDark) != 0;
+    if (within(senses.darkvision_ft, d) && (!magical || senses.devils_sight) && l != Light::Bright)
         l = Light(uint8_t(uint8_t(l) + 1));
     return l;
 }

@@ -95,7 +95,10 @@
     {
       "id": "devils_sight",
       "name": "Devil's Sight",
-      "description": "Magical darkness doesn't impede the devil's darkvision. (Descriptive only: no engine flag.)"
+      "description": "Magical darkness doesn't impede the devil's darkvision. (Engine flag devils_sight. It lifts the magical-darkness block on this creature's darkvision only, and only within that range. Inside the darkness the devil sees as in dim light.)",
+      "effect": {
+        "kind": "devils_sight"
+      }
     },
     {
       "id": "magic_resistance",
