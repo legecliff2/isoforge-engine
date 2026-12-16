@@ -52,7 +52,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack",
-      "description": "The wyvern makes two attacks: one with its bite and one with its stinger. While flying, it can use its claws in place of one other attack. (The flying substitution is descriptive only: the multiattack option is bite and stinger. Claws is a standalone action. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "description": "The wyvern makes two attacks: one with its bite and one with its stinger. While flying, it can use its claws in place of one other attack. (in_place_of_one claws while flying, CONTENT_CONVENTIONS §80: while the wyvern is aloft on its fly speed, claws may fill the bite or the stinger slot, once per Multiattack.)",
       "effect": {
         "kind": "multiattack",
         "options": [
@@ -61,7 +61,11 @@
             "attacks": [
               "bite",
               "stinger"
-            ]
+            ],
+            "in_place_of_one": {
+              "attack": "claws",
+              "while": "flying"
+            }
           }
         ]
       }

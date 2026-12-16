@@ -50,7 +50,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack",
-      "description": "The tyrannosaurus makes two attacks: one with its bite and one with its tail. It can't make both attacks against the same target. (The same-target ban has no multiattack key. The option is bite then tail, unconditional, as grick's beak. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "description": "The tyrannosaurus makes two attacks: one with its bite and one with its tail. It can't make both attacks against the same target. (distinct_targets, CONTENT_CONVENTIONS §80: the bite and the tail can't be made against the same creature.)",
       "effect": {
         "kind": "multiattack",
         "options": [
@@ -59,7 +59,8 @@
             "attacks": [
               "bite",
               "tail"
-            ]
+            ],
+            "distinct_targets": true
           }
         ]
       }

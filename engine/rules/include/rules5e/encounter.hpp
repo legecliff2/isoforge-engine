@@ -3,6 +3,7 @@
 // Positions/distances/perception live in `sim`; requests carry the facts rules needs.
 // Rules never decide win or loss: the encounter ends via an end-condition policy (hook) that
 // reports a factual outcome (each PC's state); the game layer interprets it.
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -75,7 +76,21 @@ struct TurnBudget {
     // Appended (B8, Bulette Deadly Leap): feet of completed own-turn Moves that were a jump
     // (ActionRequest::jump_ft). Not moved_ft. Not hashed (replay re-runs the moves). Reset with the turn budget.
     uint16_t jumped_ft = 0;
+    // Phase 2.2 (SRD 5.1 Multiattack conditions): the multiattack in progress so far. seq_targets holds the creatures its
+    // attacks were made at, in order (0 = a swing lost to a ward); seq_last_hit is whether the latest one hit; seq_alt_used
+    // is whether an alternate filled a slot. Reset when a multiattack starts or an action arms one. Not hashed (replay
+    // re-runs the attacks). Read by multiattack_refusal.
+    // seq_last_target is the creature of the latest attack (seq_targets keeps the first 8 only).
+    std::array<CombatantId, 8> seq_targets{};
+    uint8_t seq_n = 0;
+    bool seq_last_hit = false;
+    bool seq_alt_used = false;
+    CombatantId seq_last_target = 0;
 };
+// Phase 2.2: forget the attacks of the previous multiattack (a new one starts or an action arms one).
+inline void reset_multiattack_progress(TurnBudget& b) {
+    b.seq_targets = {}; b.seq_n = 0; b.seq_last_hit = false; b.seq_alt_used = false; b.seq_last_target = 0;
+}
 
 // Answer to a reaction window (names/layout shared with sim::Combat).
 struct ReactionDecision {
@@ -1394,6 +1409,13 @@ uint64_t feature_uses_digest(const EncounterState&, uint64_t seed = 0xCBF29CE484
 // with no row is unlimited (the feature-use precedent).
 void register_action_use(EncounterState&, CombatantId actor, uint32_t spell_id, bool expended = false);
 const ActionUse* find_action_use(const EncounterState&, CombatantId actor, uint32_t spell_id);
+// Phase 2.2 (SRD 5.1 Multiattack conditions, docs/CONTENT_CONVENTIONS.md section 80): why the turn creature `actor` can't
+// make attack `requested` at `target` as the next attack of multiattack `sequence` (1 + index into Combatant::multiattacks),
+// or empty when the conditions allow it. starting = the request opens the sequence (otherwise the one in progress, per
+// EncounterState::budget). Checks hit_gate, distinct_targets, a while_flying alternate, one_alternate and lead_required.
+// It does not check the declared order (multiattack_accepts) or anything a plain Attack checks.
+std::string_view multiattack_refusal(const EncounterState&, const Combatant& actor, uint8_t sequence, uint8_t requested,
+                                     CombatantId target, bool starting);
 // Resource pools. `can_spend` is false for an unregistered pool; spend_pool returns false (no change) when short.
 void register_pool(EncounterState&, CombatantId actor, uint32_t pool_id, uint16_t max, uint16_t cur,
                    FeatureRecharge = FeatureRecharge::None);
