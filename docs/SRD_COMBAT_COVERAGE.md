@@ -418,7 +418,7 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 | Beacon of Hope | Done (7.2zi) | Advantage on Wisdom saves and death saves; healing dice are the maximum. Any number of creatures (`targets.count` 255). |
 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). |
 | Blink | NEW | Phasing (R-G9). |
-| Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no engine state for the cloud's position, so a bolt's point can't be limited to under it. |
+| Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no engine state for the cloud's position above the caster (so a bolt's point can't be limited to under it), no room-for-the-cloud check, no weather model (stormy +1d10). |
 | Animate Dead (controlling the undead in an encounter) | NEW (wiring) | R-G12 rules PR 2 (7.2r): the 1-minute cast happens before the encounter (sim); `Summon` (Group initiative per cast, D2; bonus-action command for any or all; Dodge when uncommanded; does not vanish: drops as a monster). Lasting control past the encounter is out of scope (Q15). |
 | Conjure Animals | NEW (wiring) | R-G12 rules PR 2 (7.2r): `Summon`, the caster picks the creatures (D1, `summon_choice_ok` CR band), one initiative group (D2), verbal commands (free), Dodge when uncommanded (D4), vanish at 0 HP, end with concentration (D10) and at encounter end (D15). Sim: placement, 0xAF / 0xBC. |
 | Counterspell | DATA | Shipped (`counter`). |
