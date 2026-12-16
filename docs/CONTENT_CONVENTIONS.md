@@ -1209,11 +1209,11 @@ It is its own action. It is not a Multiattack rider and not a `free_rider`. A mo
 
 The two packets are one roll each, shared by every target (`also_damage`, the Ice Storm peer: one save, not two). Half is integer division. A creature killed by the first packet does not take the second. Resistance, immunity, and vulnerability are the existing per-type mitigation. The damage is not magical. Prone on a failure is untracked, the Shove peer. Immunity to prone skips the condition. The damage still applies.
 
-`log_hash` tag **0xE4** folds `ActionRequest::jump_ft` on a Move, only when it is non-zero. When `jump_kind` is non-zero the same tag also appends that byte (§80). A `jump_kind` of 0 keeps the u16-only payload. `TurnBudget::jumped_ft` is not hashed. Replay re-runs the moves. Next free is **0xE5**.
+`log_hash` tag **0xE4** folds `ActionRequest::jump_ft` on a Move, only when it is non-zero. When `jump_kind` is non-zero the same tag also appends that byte (§81). A `jump_kind` of 0 keeps the u16-only payload. `TurnBudget::jumped_ft` is not hashed. Replay re-runs the moves. Next free is **0xE5**.
 
 Product calls:
 
-* **Jump distance.** A completed own-turn Move may set `jump_ft`: a multiple of 5, at most `5 * move_tiles` (the distance of the step, not its terrain cost). Those feet add to `jumped_ft`. They are not a second movement spend (`move_ft` is the cost). An interrupted move does not add them, the same place `moved_ft` is added. A prone creature cannot jump. A walk with `jump_ft` 0 does not qualify, including a walk of 15 feet or more. This is not the Charge / Pounce `moved_ft` proxy. Strength, a 10-foot running start, and high jump are not checked on a `jump_ft` label (`jump_kind` 0). A checked jump is `jump_kind` (§80). The built-in pathing does not set `jump_ft`. A caller does.
+* **Jump distance.** A completed own-turn Move may set `jump_ft`: a multiple of 5, at most `5 * move_tiles` (the distance of the step, not its terrain cost). Those feet add to `jumped_ft`. They are not a second movement spend (`move_ft` is the cost). An interrupted move does not add them, the same place `moved_ft` is added. A prone creature cannot jump. A walk with `jump_ft` 0 does not qualify, including a walk of 15 feet or more. This is not the Charge / Pounce `moved_ft` proxy. Strength, a 10-foot running start, and high jump are not checked on a `jump_ft` label (`jump_kind` 0). A checked jump is `jump_kind` (§81). The built-in pathing does not set `jump_ft`. A caller does.
 * **Landing.** A Step with `jump_ft` greater than 0 may enter and end in another creature's space, including a hostile fewer than two sizes away. The occupied tile still costs as difficult terrain (the existing through-creature cost). The action does not move the token. Sim requires every named target's footprint to overlap the leaper's current footprint (`target is not in the landing space`). Rules does not see tiles: the named targets are the creatures in the space. The engine does not add a creature the caller left out. At most 8, the existing multi-target save cap. There is no size gate. Overlap is the space, so a Large leaper's footprint is the space. An ally may be named. `legal_actions` lists hostiles only, the existing save-action list, and only once `jumped_ft` meets the gate.
 * **Str or Dex.** At the roll, each target uses whichever of the two abilities has the higher `save_modifier` (ability modifier, plus proficiency when proficient in that save). A tie uses `save.ability` (Strength for the printed leap). The choice is not a request field and is not hashed. Cover's bonus and Evasion apply only when Dexterity is the one rolled (the existing Dexterity save rules). Legendary Resistance can turn a failure into a success (the existing rule). A caller cannot pick the lower bonus.
 * **Push.** A success queues the existing push (mode 1): straight away from the leaper's centre, coincident centres break toward +x, exactly `push_ft`, not "up to". That walk is the creature's choice of unoccupied space. There is no per-creature destination. If the hook moves 0 feet, the creature falls prone in the space unless it is immune to prone, and it still has the half damage. With no hook the push is reported as the full distance (the existing no-hook rule), so the blocked case is the sim.
@@ -1939,7 +1939,7 @@ SRD 5.1 Shield Guardian, the Reactions entry only. Verified against 5e-bits/5e-d
 
 "When a creature makes an attack against the wearer of the guardian's amulet, the guardian grants a +2 bonus to the wearer's AC if the guardian is within 5 feet of the wearer."
 
-It is a reaction. The trigger is "makes an attack", before the attack roll is compared to AC. It is not "when the wearer is hit". The Shield spell is that later trigger (`BeingHit`), and its bonus is `reaction_ac_bonus` until the start of the caster's next turn. This reaction is not that spell. `being_hit` plus `ac_bonus` stays uncompiled.
+It is a reaction. The trigger is "makes an attack", before the attack roll is compared to AC. It is not "when the wearer is hit". The Shield spell is that later trigger (`BeingHit`), and its bonus is `reaction_ac_bonus` until the start of the caster's next turn. This reaction is not that spell. Parry is §80. A `being_hit` `ac_bonus` without `melee_only` and `requires_sight` stays uncompiled.
 
 ```json
 { "id": "shield", "name": "Shield", "window": { "kind": "ally_attacked" }, "effect": { "kind": "ac_bonus", "bonus": 2 } }
@@ -1949,7 +1949,7 @@ The window kind `ally_attacked` is the existing moment: an attack roll against t
 
 | key | rule | loader error |
 |---|---|---|
-| `window.kind` | `ally_attacked`. Any other window with `ac_bonus`, including `being_hit`, stays uncompiled | listed unsupported, as before |
+| `window.kind` | `ally_attacked`. A `being_hit` `ac_bonus` is Parry (§80) only when `melee_only` and `requires_sight` are both set. Any other window with `ac_bonus` stays uncompiled | listed unsupported, as before |
 | `effect.bonus` | 2. The sentence's bonus | `shield: bonus must be 2` |
 | bound trait | the creature has `bound` (`Combatant::bound.radius_ft` non-zero). monster@5 only. Not a character | `shield: needs the bound trait` / `shield reaction needs a monster@5 file` / `shield: only valid on monsters` |
 | one | a second Shield reaction | `shield: a creature has one shield` |
@@ -2202,7 +2202,7 @@ A possessor that is already in a form is refused, not deferred (D16). `begin_pos
 
 Deferred, not this section: D9 legendary host or possessor beyond the B10 guard (a linked creature is never `legendary_ready` and is not refilled); D10 player possessor and Magic Jar; Dispel Evil and Good, Hallow, and Magic Circle (reason 4 is reserved and never emitted); casting Polymorph on a possessed body; languages as knowledge; Incorporeal Movement and Ethereal Sight. A host is refused, not deferred, when a class feature's baked number does not match the printed statistic (`possessed: unsupported host: <feature>`).
 
-A stat-block spell (`is_spell` true), including a monster's innate or prepared spell, stays refused. SRD 5.1 does not say whether spellcasting printed on the stat block is the target's knowledge or one of its statistics. This section does not treat a spell as a statistic. A non-spell save action keeps the action's printed DC (`fixed_dc`), including the proficiency bonus already inside that number. The ghost's Intelligence, Wisdom, and Charisma are not substituted into that DC, and the proficiency bonus is not removed from it. The SRD does not say to recompute it. A possessed humanoid host's Etherealness, teleport, and leap are not gated. Those actions are not spells, so a cast is not refused for possession. SRD 5.1 does not say whether they are statistics the ghost uses. They are not approximated. The built-in AI does not choose them. A printed reaction the loader does not compile (Parry: `being_hit` and `ac_bonus`) stays uncompiled. It is not given another window.
+A stat-block spell (`is_spell` true), including a monster's innate or prepared spell, stays refused. SRD 5.1 does not say whether spellcasting printed on the stat block is the target's knowledge or one of its statistics. This section does not treat a spell as a statistic. A non-spell save action keeps the action's printed DC (`fixed_dc`), including the proficiency bonus already inside that number. The ghost's Intelligence, Wisdom, and Charisma are not substituted into that DC, and the proficiency bonus is not removed from it. The SRD does not say to recompute it. A possessed humanoid host's Etherealness, teleport, and leap are not gated. Those actions are not spells, so a cast is not refused for possession. SRD 5.1 does not say whether they are statistics the ghost uses. They are not approximated. The built-in AI does not choose them. A printed reaction the loader does not compile stays uncompiled. It is not given another window. Parry (§80) is compiled, so a possessed body that has it is still offered that reaction (Design N15).
 
 D3: `counts_as_incapacitated` is `is_incapacitated` or a possessed body. `can_act` stays on the real condition, so the possessor's Attack, Dash, and the other actions through the body still run. Dodge gives no benefit (the attack-roll disadvantage and the Dexterity-save advantage). Dodge, Grapple (`special` 1), and `grapple_instead` are refused with `incapacitated` and are not offered. An on-hit grapple a body attack starts is dropped at the next prune, because the grappler counts as incapacitated. An opportunity attack is not offered against the possessing ghost.
 
@@ -2489,7 +2489,51 @@ Limitations:
 
 `srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
 
-## 80. Jumping (SRD 5.1 Strength, long jump and high jump)
+## 80. Parry (monster reaction `being_hit` + `ac_bonus`)
+
+SRD 5.1 Parry, the Reactions entry. The six prints, quoted from the authored stat blocks (SRD 5.1, not the 2014 Monster Manual and not later errata):
+
+"The noble adds 2 to its AC against one melee attack that would hit it. To do so, the noble must see the attacker and be wielding a melee weapon." (p.401)
+
+"The captain adds 2 to its AC against one melee attack that would hit it. To do so, the captain must see the attacker and be wielding a melee weapon." (p.397)
+
+"The knight adds 2 to its AC against one melee attack that would hit it. To do so, the knight must see the attacker and be wielding a melee weapon." (p.400)
+
+"The gladiator adds 3 to its AC against one melee attack that would hit it. To do so, the gladiator must see the attacker and be wielding a melee weapon." (p.399)
+
+"The erinyes adds 4 to its AC against one melee attack that would hit it. To do so, the erinyes must see the attacker and be wielding a melee weapon."
+
+"The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon."
+
+```json
+{ "id": "parry", "name": "Parry", "window": { "kind": "being_hit", "melee_only": true, "requires_sight": true }, "effect": { "kind": "ac_bonus", "bonus": 2 } }
+```
+
+`bonus` is the stat block's own N (1..30). The noble, the bandit captain, and the knight are 2. The gladiator is 3. The erinyes is 4. The marilith is 5.
+
+| key | rule | loader |
+|---|---|---|
+| `window.kind` | `being_hit` | a `being_hit` entry that is not this shape stays unsupported |
+| `window.melee_only` | true. A ranged attack does not offer it | without it, the entry stays unsupported |
+| `window.requires_sight` | true. The reactor must see the attacker (`rules5e::sight`) | without it, the entry stays unsupported |
+| `effect.kind` | `ac_bonus` | other effects on `being_hit` stay unsupported |
+| `effect.bonus` | integer 1..30 | `parry: bonus must be an integer 1..30` |
+| monster | not a character | `parry: only valid on monsters` |
+
+What the sentences fix:
+
+* **Adds N to its AC against one melee attack that would hit it.** The window is `ReactionTrigger::BeingHit`, after the roll and before damage, only when the attack would hit. Taking it adds N to `AttackContext::self_ac_bonus` for that attack only. `evaluate_hit` reads it. A total that met AC and is now short of AC + N misses. A natural 20 still hits. The bonus is not `reaction_ac_bonus` and it does not last until the creature's next turn. It does not emit `AcBonus`. The Shield spell still does both of those.
+* **Must see the attacker.** `requires_sight`. Blinded, with no sense that still sees, does not offer it. An invisible attacker the reactor cannot see does not offer it. No sight hook: `sight()` reports that the reactor can see, the same as other `requires_sight` reactions.
+* **Must be wielding a melee weapon.** A non-ranged attack with `weapon_dice_base` > 0. That field is set when the action has a `weapon` key and is not a natural attack. A natural attack (the marilith's tail) does not count. A ranged weapon attack does not count. The v0 wield model has no separate hand. Clearing those attacks is not wielding a melee weapon.
+* **A reaction, one per round.** `reaction_used`, cleared at the start of the creature's turn. The loader sets `ReactionPolicy::Auto` for `BeingHit`. Auto spends the reaction only when option 0 would turn the hit into a miss. That is the existing BeingHit rule. A bonus that cannot change the hit is not spent.
+
+The render signal is the existing `ReactionTaken` event (the feed line "REACTS") and the existing `react` clip. No new clip id.
+
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. `kSimEventSchemaVersion` stays 14. No new hash tag. `ReactionEffectKind::SelfAc` is appended after `WearerAc` (value 6). `self_ac_bonus` is not stored and not hashed. Replay re-runs the attack. The Auto decision is not logged.
+
+`srd51.monster.noble`, `srd51.monster.bandit_captain`, `srd51.monster.knight`, `srd51.monster.gladiator`, `srd51.monster.erinyes`, and `srd51.monster.marilith` author this reaction. Knight Leadership stays description only. Marilith Reactive (a reaction on every turn) and the tail's automatic hit stay description only. The ledger partial marks and the partial count stay; T&C flips those after merge. Counts in this file are unchanged.
+
+## 81. Jumping (SRD 5.1 Strength, long jump and high jump)
 
 A Move may set `ActionRequest::jump_kind`: 0 none, 1 long jump, 2 high jump. `jump_kind` 0 with `jump_ft` is the B8 label (§38) and is unchanged. The caller does not send a running start. The engine derives it.
 

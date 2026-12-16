@@ -1667,17 +1667,49 @@ bool evaluate_hit(const D20Roll& roll, const Combatant& t, const AttackContext& 
 bool spell_cast_window(EncounterState& s, Ctx& ctx, Combatant& caster, uint32_t spell_id, uint8_t level,
                        CombatantId target, std::vector<Event>& ev);
 
+// A melee weapon the creature is wielding (CONTENT_CONVENTIONS §80). The v0 model has no separate hand:
+// a non-ranged attack compiled from a weapon key sets weapon_dice_base. A natural attack stays at 0.
+// A ranged weapon attack does not count. Not hashed.
+bool wields_melee_weapon(const Combatant& c) {
+    for (const Attack& at : c.attacks)
+        if (!at.ranged && at.weapon_dice_base > 0) return true;
+    return false;
+}
+
+// Parry (CONTENT_CONVENTIONS §80). Offered on a BeingHit that is an attack roll, not a targeted spell
+// (Magic Missile: attack_natural 0). One AcBonus option per SelfAc row. The bonus is this attack only.
+std::vector<ReactionOption> self_ac_options(const EncounterState& s, const Combatant& r, const ReactionWindow& w) {
+    std::vector<ReactionOption> out;
+    if (w.attack_natural == 0 || !wields_melee_weapon(r)) return out;
+    for (const Reaction& rx : r.reactions) {
+        if (rx.kind != ReactionEffectKind::SelfAc || rx.window != ReactionTrigger::BeingHit) continue;
+        if ((rx.melee_only && w.ranged) || (rx.ranged_only && !w.ranged)) continue;
+        if (rx.requires_sight && (w.trigger_actor == 0 || !sight(s, r.id, w.trigger_actor).can_see)) continue;
+        ReactionOption o{};
+        o.kind = ReactionOptionKind::AcBonus;
+        o.ac_bonus = rx.ac_bonus;
+        o.option_id = rx.id;
+        o.uses_reaction = true;
+        out.push_back(o);
+    }
+    return out;
+}
+
 // BeingHit window for `t` (attack hit, or a spell such as Magic Missile with w.spell_id set).
 // Returns true if `t` reacted. SpellBook AcBonus options (Shield) spend a slot and are spells
 // themselves (a nested SpellCast window when chaining is allowed); hook options just apply.
+// `one_attack_ac`, when set, receives a Parry bonus (SelfAc). That bonus is not written to
+// reaction_ac_bonus and does not emit AcBonus. The caller adds it to AttackContext::self_ac_bonus.
 bool being_hit_window(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const ReactionWindow& w,
-                      std::vector<Event>& ev, const std::function<bool(const ReactionOption&)>& auto_ok) {
+                      std::vector<Event>& ev, const std::function<bool(const ReactionOption&)>& auto_ok,
+                      int8_t* one_attack_ac = nullptr) {
     if (!may_open(s, w) || !may_react(s, t, w.trigger) || !in_range(s, w, t)) return false;
     auto opts = spell_reaction_options(s, t, w, SpellEffectKind::AcBonus);
     if (s.hooks.being_hit_options) {
         auto extra = s.hooks.being_hit_options(s, w, t);
         opts.insert(opts.end(), extra.begin(), extra.end());
     }
+    if (auto extra = self_ac_options(s, t, w); !extra.empty()) opts.insert(opts.end(), extra.begin(), extra.end());
     if (opts.empty()) return false;
     ++s.next_window_seq;
     emit(ev, EventKind::ReactionWindowOpened, a.id, t.id, int32_t(w.trigger), int32_t(w.seq));
@@ -1686,6 +1718,11 @@ bool being_hit_window(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, c
     const ReactionOption o = opts[d.option];
     if (o.uses_reaction) t.reaction_used = true;
     if (o.kind != ReactionOptionKind::AcBonus) return true;
+    for (const Reaction& rx : t.reactions) {
+        if (rx.id != o.option_id || rx.kind != ReactionEffectKind::SelfAc) continue;
+        if (one_attack_ac) *one_attack_ac = o.ac_bonus;   // §80: this attack only. No AcBonus event.
+        return true;
+    }
     const SpellDef* def = o.slot_level > 0 ? spell_def(s, o.option_id) : nullptr;
     if (def) {
         spend_slot(t, o.slot_level);
@@ -2145,6 +2182,8 @@ std::vector<ReactionOption> reaction_options(const EncounterState& s, const Comb
             o.kind = ReactionOptionKind::SubtractRoll; o.dice = rx.dice; break;
         case ReactionEffectKind::WearerAc:
             continue;   // §54: wearer_shield_window offers it. The disadvantage poll does not.
+        case ReactionEffectKind::SelfAc:
+            continue;   // §80: being_hit_window offers it. Not this poll.
         }
         out.push_back(o);
     }
@@ -2948,12 +2987,17 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
         w.target = t.id; w.attack_total = roll.total; w.attack_natural = roll.natural;
         w.target_ac = int16_t(attack_target_ac(t, actx));
         w.spell_id = spell_id;
+        w.ranged = atk.ranged;   // §80: Parry is melee_only. A ranged attack does not offer it.
         // Auto only spends the reaction when option 0 would turn the hit into a miss.
         auto would_miss = [&](const ReactionOption& o) {
             return o.kind == ReactionOptionKind::AcBonus && roll.natural != 20 &&
                    roll.total < int(w.target_ac) + o.ac_bonus;
         };
-        if (being_hit_window(s, ctx, a, t, w, ev, would_miss)) hit = evaluate_hit(roll, t, actx, crit, crit_min);
+        int8_t parry_ac = 0;
+        if (being_hit_window(s, ctx, a, t, w, ev, would_miss, &parry_ac)) {
+            if (parry_ac != 0) actx.self_ac_bonus = parry_ac;   // this attack only; reaction_ac_bonus stays
+            hit = evaluate_hit(roll, t, actx, crit, crit_min);
+        }
     }
     if (hit && within_5ft && (t.has(Condition::Paralyzed) || t.has(Condition::Unconscious))) crit = true;
     std::optional<DamagePiece> smite_piece;   // 7.2zh: extra dice of the oldest pending weapon smite, crit doubles them
