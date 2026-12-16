@@ -1779,7 +1779,7 @@ std::optional<std::string> apply_echolocation(Archetype& a, const FeatureDecl& f
     return std::nullopt;
 }
 
-// ignited_illumination {bright_ft, dim_ft} (CONTENT_CONVENTIONS §83). A bonus action that flips the spawn's ablaze bit.
+// ignited_illumination {bright_ft, dim_ft} (CONTENT_CONVENTIONS §84). A bonus action that flips the spawn's ablaze bit.
 // dim_ft is the extra distance past the bright radius. The magmin starts dark unless the spawn override says otherwise.
 // Refused together with emits_light. Monster@5 or later, monsters only. The radii are static; the bit is 0xEC.
 std::optional<std::string> apply_ignited_illumination(Archetype& a, const FeatureDecl& f, uint32_t fid, const FeatureBuildCtx& ctx) {
@@ -1992,7 +1992,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("absorb", {apply_absorb});                   // monster@5 (CONTENT_CONVENTIONS §43): gated in the hook
     r.add_hook("innate_invisibility", {apply_innate_invisibility});   // monster@5 (CONTENT_CONVENTIONS §44): gated in the hook
     r.add_hook("sunlight_sensitivity", {apply_sunlight_sensitivity});   // monster@5 (CONTENT_CONVENTIONS §73): gated in the hook
-    r.add_hook("ignited_illumination", {apply_ignited_illumination});   // monster@5 (CONTENT_CONVENTIONS §83): gated in the hook
+    r.add_hook("ignited_illumination", {apply_ignited_illumination});   // monster@5 (CONTENT_CONVENTIONS §84): gated in the hook
     r.add_hook("horrific_appearance", {apply_horrific_appearance});   // monster@5 (CONTENT_CONVENTIONS §45): gated in the hook
     r.add_hook("aura", {apply_aura});                       // monster@5 (batch 3 ghast Stench): gated in the hook
     r.add_hook("grant_die", {apply_grant_die});         // 7.2za Bardic Inspiration: gated in the hook

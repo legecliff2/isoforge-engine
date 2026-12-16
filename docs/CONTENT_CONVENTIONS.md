@@ -848,7 +848,7 @@ Not a pack document and not a migrated content type. The C++ `SchemaRegistry` do
 | `seed` | integer 0 .. 2^64-1. The encounter RNG seed |
 | `pack` | pack id under `content/packs`. Archetypes resolve through that pack and its depends |
 | `board` | exactly one of `chunk` (pack-relative `chunk@` file, no `..`) or `map` (open 32×32 floor, optional `blocked` tiles that block move and sight) |
-| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`), optional `ablaze` (boolean). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams. `ablaze` true is copied into the spawn override and starts a creature with `ignited_illumination` ablaze (§83). Absent or false leaves it dark. A creature without that trait is `spawn overrides.ablaze needs ignited_illumination`. Old scenarios omit the key and load unchanged |
+| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`), optional `ablaze` (boolean). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams. `ablaze` true is copied into the spawn override and starts a creature with `ignited_illumination` ablaze (§84). Absent or false leaves it dark. A creature without that trait is `spawn overrides.ablaze needs ignited_illumination`. Old scenarios omit the key and load unchanged |
 | `surprise` | roster ids, or `{hiders: [{who, stealth}]}` (`stealth` is a Dexterity (Stealth) total, -32768..32767). An empty array surprises nobody |
 | `end_condition` | `teams` (a team with nobody conscious), `no_pc_conscious`, or `no_pc_or_no_opponent` |
 | `round_cap` | integer 1..10000 |
@@ -2080,7 +2080,7 @@ Legendary Resistance is unchanged: a failed save still spends `Combatant::legend
 
 A legendary `use.attack` uses the target refusals in §33, including the Sanctuary ward. A legendary `effect` of kind `save_effect` may apply untimed prone (§61). Wing Attack's optional flight is `then_fly` (§57, §61).
 
-`Combat::hash` tag **0xE8** folds the live pool and the open window while some creature has `la_max > 0`, and appends a Polymorph-suspended pool (saved `la_max`, `la_cur`, option identity, and `legendary_pool`) only when `la_suspended` is set. That flag is set only when the creature had a pool, an option, or Legendary Resistance, so a Polymorph with none of those emits no 0xE8. `log_hash` tag **0xE9** folds a `LegendaryAction` creature-target list only. §58 claims 0xEA while a Moonbeam form lock is set. §59 claims 0xEB while a possession link exists. 0xEC is creature lights (§83). Next free is **0xED**. Initiative count 20, lair loses ties, is an engine convention (lair-hooks contract v0.1), not SRD 5.1 text. monster@7 carries no lair key.
+`Combat::hash` tag **0xE8** folds the live pool and the open window while some creature has `la_max > 0`, and appends a Polymorph-suspended pool (saved `la_max`, `la_cur`, option identity, and `legendary_pool`) only when `la_suspended` is set. That flag is set only when the creature had a pool, an option, or Legendary Resistance, so a Polymorph with none of those emits no 0xE8. `log_hash` tag **0xE9** folds a `LegendaryAction` creature-target list only. §58 claims 0xEA while a Moonbeam form lock is set. §59 claims 0xEB while a possession link exists. 0xEC is creature lights (§84). Next free is **0xED**. Initiative count 20, lair loses ties, is an engine convention (lair-hooks contract v0.1), not SRD 5.1 text. monster@7 carries no lair key.
 
 ## 58. Shapechanger forms (live)
 
@@ -2481,7 +2481,7 @@ What the sentence fixes:
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
 * **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§83) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§84) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
 
 Limitations:
 
@@ -2575,7 +2575,7 @@ A checked jump uses the normal hostile-space rule on middle and landing tiles: i
 
 **Leap.** Optional `leap` on a trait: `{long_ft, high_ft, needs_run}`. Added in place (monster schema unchanged, event schema 14). A set distance replaces the Strength limit. `needs_run` false applies it with or without a running start. `needs_run` true applies it only to that running jump; the other jumps stay on Strength. Omitted distance means Strength. Authored from 5e-database `a6212be`: bulette Standing Leap 30 / 15, `needs_run` false; giant toad 20 / 10, `needs_run` false; giant frog 20 / 10, `needs_run` false (the file was already authored); lion Running Leap long 25, `needs_run` true. The frog (10 / 5) is not authored.
 
-**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§83). Next free is **0xED**.
+**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§84). Next free is **0xED**.
 
 **Rendering.** R&P recovers the hop from the existing stream. A run is the maximal sequence of depth-0 `Moved` events for one actor with bit3 set, and another logged request by that actor ends it. Dodge is such a request: it emits no `Moved`, and a renderer that keeps only `Moved` events would otherwise join the jump before it to the jump after it. Take-off is the actor's tile before the first `TileMoved` of that run (the tile occupied when the first jump `Moved` was logged; the previous log `to` for that actor, or the spawn tile). Landing is the tile of the last `TileMoved` of the run, which is also the `to` of the last jump Move in the log. A high jump logs no `TileMoved`; take-off and landing are that same tile. Intermediate tiles are the crossed path. A second long jump cannot start while the leg is open (`land first`), so one run is one jump.
 
@@ -2589,7 +2589,7 @@ A checked jump uses the normal hostile-space rule on middle and landing tiles: i
 * AI use of jumps. The built-in policy does not set `jump_kind`.
 * A second long jump with no walk or action in between. `land first` refuses it. That is the engine limit above, not an SRD rule.
 
-## 83. Creature lights (`emits_light`, trait `ignited_illumination`)
+## 84. Creature lights (`emits_light`, trait `ignited_illumination`)
 
 SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Monsters.json`):
 

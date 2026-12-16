@@ -755,7 +755,7 @@ def effect_findings(rel: str, doc: dict, tag: str, registry: Registry, on_disk: 
         warns += [f"{rel}: {m}" for m in ab_warns]
         ii_errs, ii_warns = c4.check_innate_invisibility(doc, tag)   # Innate Invisibility (CONTENT_CONVENTIONS §44, monster@5 only)
         sn_errs, sn_warns = c4.check_sunlight_sensitivity(doc, tag)   # Sunlight Sensitivity (CONTENT_CONVENTIONS §73, monster@5 only)
-        ig_errs, ig_warns = c4.check_ignited_illumination(doc, tag)   # Ignited Illumination (CONTENT_CONVENTIONS §83)
+        ig_errs, ig_warns = c4.check_ignited_illumination(doc, tag)   # Ignited Illumination (CONTENT_CONVENTIONS §84)
         errs += [f"{rel}: {m}" for m in ig_errs]
         warns += [f"{rel}: {m}" for m in ig_warns]
         ha_errs, ha_warns = c4.check_horrific_appearance(doc, tag)   # Horrific Appearance (CONTENT_CONVENTIONS §45, monster@5 only)

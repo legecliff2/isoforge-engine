@@ -1189,7 +1189,7 @@ class SunlightSensitivity(unittest.TestCase):
 
 
 class IgnitedIllumination(unittest.TestCase):
-    """Creature lights (CONTENT_CONVENTIONS §83). bright_ft plus extra dim_ft. Not together with emits_light."""
+    """Creature lights (CONTENT_CONVENTIONS §84). bright_ft plus extra dim_ft. Not together with emits_light."""
 
     def doc(self, schema="monster@5", effects=None, emits=None):
         if effects is None:
