@@ -1189,7 +1189,7 @@ class SunlightSensitivity(unittest.TestCase):
 
 
 class DevilsSight(unittest.TestCase):
-    """Devil's Sight (CONTENT_CONVENTIONS §81). Kind only. monster@5 and later."""
+    """Devil's Sight (CONTENT_CONVENTIONS §85). Kind only. monster@5 and later."""
 
     def doc(self, schema="monster@5", effects=None):
         if effects is None:

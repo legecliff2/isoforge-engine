@@ -1,4 +1,4 @@
-// Devil's Sight content and the shared sight / fog guard (CONTENT_CONVENTIONS §81).
+// Devil's Sight content and the shared sight / fog guard (CONTENT_CONVENTIONS §85).
 #include <doctest/doctest.h>
 
 #include <fstream>

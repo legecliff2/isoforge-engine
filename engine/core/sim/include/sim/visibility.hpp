@@ -21,7 +21,7 @@ namespace eng::sim {
 // §6 senses in feet (0 = none). Sim's view of rules5e::Combatant::darkvision_ft ... truesight_ft; all zero = normal sight.
 struct SenseRanges {
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
-    bool devils_sight = false;   // magical darkness does not block darkvision (CONTENT_CONVENTIONS §81)
+    bool devils_sight = false;   // magical darkness does not block darkvision (CONTENT_CONVENTIONS §85)
     bool operator==(const SenseRanges&) const = default;
 };
 SenseRanges senses_of(const rules5e::Combatant& c) noexcept;

@@ -2659,9 +2659,7 @@ Deferred, not this section: will-o'-wisp variable illumination, fire elemental i
 
 Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`.
 
-## 81. Devil's Sight (monster@5 trait `devils_sight`)
-
-Section 81 leaves 80 for the creature-lights work if that PR lands first. This branch does not depend on it.
+## 85. Devil's Sight (monster@5 trait `devils_sight`)
 
 SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Monsters.json`):
 
@@ -2678,7 +2676,7 @@ Every authored carrier also has darkvision 120 ft. The warlock invocation is a d
 |---|---|---|
 | (none) | `kind` only | `devils_sight: unknown key '...'` |
 
-Monster@5 or later, monsters only. A file that declared an older version, or a character, is refused. A second declaration adds nothing. The flag is `Combatant::devils_sight`. It is static, copied at spawn, and not hashed. No new `EventKind`. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Next free hash tag stays **0xEC** on this branch.
+Monster@5 or later, monsters only. A file that declared an older version, or a character, is refused. A second declaration adds nothing. The flag is `Combatant::devils_sight`. It is static, copied at spawn, and not hashed. No new `EventKind`. No new hash tag. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Creature lights (§84) claim **0xEC**. Next free is **0xED**.
 
 What the sentence does:
 

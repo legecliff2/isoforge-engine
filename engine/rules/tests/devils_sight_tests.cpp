@@ -1,4 +1,4 @@
-// Devil's Sight (CONTENT_CONVENTIONS §81). Magical darkness does not block darkvision inside its range.
+// Devil's Sight (CONTENT_CONVENTIONS §85). Magical darkness does not block darkvision inside its range.
 // The creature sees as in dim light: it can see, and sight-based Perception has disadvantage. It is not blindness.
 #include <doctest/doctest.h>
 
