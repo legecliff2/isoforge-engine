@@ -286,7 +286,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Animate Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). | R-G2, R-G3 (B1, B2) |
 | 3 | Blink | NEW | Phasing (R-G9). | R-G9 (C2) |
-| 3 | Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no engine state for the cloud's position above the caster (so a bolt's point can't be limited to under it), no room-for-the-cloud check, no weather model (stormy +1d10). | R-G11 (C4) |
+| 3 | Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no room-for-the-cloud check (the spell fails where the cloud can't appear), no weather model (stormy conditions +1d10). | R-G11 (C4) |
 | 3 | Clairvoyance | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Conjure Animals | NEW | Summons rules (R-G12 PR 2) exist, but spell@1 has no summon key yet. | R-G12 (C5) |
 | 3 | Create Food and Water | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |

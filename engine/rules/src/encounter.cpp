@@ -3043,6 +3043,7 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
                 modp.push_back({std::max(0, amt), m.spec.has_damage_type ? m.spec.damage_type : atk.type});
             }
         }
+        const std::size_t ev_before_damage = ev.size();   // Phase 2.3: the DamageDealt events of this hit
         const uint32_t tbit = bit(t.creature_type);   // 7.2y bonus_vs
         bool vs_any = (atk.vs_types & tbit) != 0;
         for (const DamagePart& p : atk.extra_damage) vs_any = vs_any || (p.vs_types & tbit) != 0;
@@ -3079,8 +3080,14 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
             damage_creature(s, t, zone_apply_damage_parts(s, t, parts, atk.qualifiers), crit, ev, &tsrc, &ctx);
         }
         if (atk.heal_half_typed && !a.dead) {   // Phase 2.3 Vampiric Touch: half the necrotic damage dealt, rounded down
-            const int lost = drain_before - (int(t.hp) + int(t.temp_hp));
-            const int amt = std::min(lost, typed_dealt) / 2;
+            // The DamageDealt events on the target carry the damage after immunity / resistance / vulnerability and after a
+            // reduce-damage reaction (and a Bound transfer). SRD 5.1: no cap at the hit points the target had left.
+            int dealt = 0;
+            for (std::size_t i = ev_before_damage; i < ev.size(); ++i)
+                if (ev[i].kind == EventKind::DamageDealt && ev[i].target == t.id) dealt += int(ev[i].a);
+            // Other damage types in the same hit (riders) are not the spell's necrotic damage: bound by typed_dealt.
+            const int necrotic = std::min(std::max(0, dealt), typed_dealt);
+            const int amt = necrotic / 2;
             if (amt > 0) {
                 auto h = heal_hp(s, a, int16_t(amt));
                 commit_healing(a, h);

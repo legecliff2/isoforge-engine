@@ -389,3 +389,56 @@ TEST_CASE("Sleet Storm: a creature starting its turn in the area makes a Dexteri
     CHECK(f.count(EventKind::SavingThrowRolled, f.id[1]) >= saves + 1);
     f.same_replay();
 }
+
+TEST_CASE("Vampiric Touch: overkill heals half the necrotic damage dealt, not half the hit points the target lost") {
+    // Rules review 6366569190: a target at 3 HP hit for 12 necrotic heals the caster 6, not 1.
+    int fixed = 0, twelve = 0, halved = 0, nulled = 0;
+    for (uint64_t seed = 1; seed <= 600 && (fixed < 2 || twelve < 1 || halved < 1 || nulled < 1); ++seed) {
+        for (int mode = 0; mode < 3; ++mode) {
+            if (mode == 0 && fixed >= 2 && twelve >= 1) continue;
+            if (mode == 1 && halved >= 1) continue;
+            if (mode == 2 && nulled >= 1) continue;
+            Fight f({{kCaster, 10, 10}, {kGoblin, 11, 10}}, seed);
+            if (f.who(0).id > f.who(1).id && rules5e::current_actor(f.c->state()) != f.id[0]) continue;   // caster acts first
+            f.advance_to(0);
+            f.who(1).hp = 3; f.who(1).hp_max = 200; f.who(1).ac = 1;
+            if (mode == 1) f.who(1).resistances |= rules5e::bit(rules5e::DamageType::Necrotic);
+            if (mode == 2) f.who(1).immunities |= rules5e::bit(rules5e::DamageType::Necrotic);
+            f.who(0).hp = 1;
+            const std::size_t from = f.c->events().size();
+            auto r = f.submit(f.cast(kVt, 1, 3));
+            if (!r.ok) continue;
+            bool hit = false, crit = false, duplicate = false;
+            int dealt = 0, healed = 0;
+            const auto& evs = f.c->events();
+            for (std::size_t i = from; i < evs.size(); ++i) {
+                if (evs[i].kind != SimEvent::Kind::Rules) continue;
+                const auto& e = evs[i].rules;
+                if (e.kind == EventKind::AttackResolved && e.actor == f.id[0]) { hit = (e.c & 1) != 0; crit = (e.c & 2) != 0; duplicate = (e.c & 4) != 0; }
+                if (e.kind == EventKind::DamageDealt && e.target == f.id[1]) dealt += e.a;
+                if (e.kind == EventKind::Healed && e.actor == f.id[0] && e.target == f.id[0]) healed += e.a;
+            }
+            if (!hit || crit || duplicate) continue;
+            const int room = f.who(0).hp_max - 1;
+            if (mode == 2) {
+                CHECK(dealt == 0);
+                CHECK(healed == 0);
+                ++nulled;
+                continue;
+            }
+            if (dealt <= 3 || dealt / 2 > room) continue;   // overkill, and the caster has room for the whole heal
+            CHECK(healed == dealt / 2);
+            CHECK(f.who(0).hp == 1 + dealt / 2);
+            if (mode == 0) {
+                if (dealt == 12) { CHECK(healed == 6); ++twelve; ++fixed; }
+                else ++fixed;   // any overkill hit: half the damage dealt
+            } else {
+                ++halved;
+            }
+        }
+    }
+    CHECK(fixed >= 2);
+    CHECK_MESSAGE(twelve >= 1, "a 12-necrotic overkill hit: caster heals 6");
+    CHECK(halved >= 1);
+    CHECK(nulled >= 1);
+}

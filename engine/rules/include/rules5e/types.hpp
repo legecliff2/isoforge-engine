@@ -158,8 +158,8 @@ struct Attack {
     // Static content. Not hashed. The loader sets it from target_max_size (monster@5).
     int8_t target_max_size = -1;
     // appended (Phase 2.3 Vampiric Touch, CONTENT_CONVENTIONS section 83): on a hit the attacker regains hit points equal to
-    // half (rounded down) of the damage of drain_damage_type the target took (after immunity / resistance / vulnerability,
-    // capped at the hit points it actually lost). Static content. Not hashed.
+    // half (rounded down) of the damage of drain_damage_type dealt to the target (after immunity / resistance /
+    // vulnerability and a reduce-damage reaction), with no cap at the hit points the target had left. Static content. Not hashed.
     bool heal_half_typed = false;
 };
 inline constexpr int8_t kAttackAbilityFinesse = 6;
