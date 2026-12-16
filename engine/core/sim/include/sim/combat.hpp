@@ -234,8 +234,10 @@ public:
     struct StepPlan { int n = 1; int cost = 5; uint8_t squeeze = 0; bool ends_in_other = false; };
     // allow_occupied: a jump step (B8) may enter another creature's space even when may_pass is false.
     // jump_over: a checked long jump may pass over open_air. The landing tile is still checked by do_step.
+    // from_at: validate a later tile of a jump as if the mover already stood on that anchor. Empty uses pos().
     std::optional<std::string> plan_step(CombatantId mover, Vec2i to, StepPlan& plan, bool allow_squeeze = false,
-                                         bool allow_occupied = false, bool jump_over = false) const;
+                                         bool allow_occupied = false, bool jump_over = false,
+                                         std::optional<Vec2i> from_at = std::nullopt) const;
     MoveCaps caps_of(CombatantId id) const;   // feat/move-modes: fly / swim / climb speeds present
     // feat/move-modes: the speed a step from `from` to `to` costing `cost` ft uses (0 walk, 1 fly, 2 swim, 3 climb);
     // 0xFF: no fitting speed has enough left; 0xFE: only flight fits and the mover is prone.
@@ -559,6 +561,10 @@ private:
                          uint8_t jump_kind = 0);
     // CommandKind::Jump. Walks the named landing through do_step. No new hash tag or EventKind.
     SubmitResult do_jump(const Command& cmd);
+    // Empty when the whole line may be walked. A refusal commits no tile and spends nothing.
+    std::string check_long_jump(rules5e::CombatantId mover, Vec2i landing) const;
+    // The actor's latest logged request is a completed long-jump step. Another long jump must wait.
+    bool landed_long_jump(rules5e::CombatantId id) const;
     SubmitResult walk_jump();
     SubmitResult resume_jump(SubmitResult done);
     // A checked jump is still open and the jumper is standing on open air at altitude 0.

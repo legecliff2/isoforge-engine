@@ -162,20 +162,23 @@ TEST_CASE("phase 2 jump: halved speed floors, and the grid keeps the last 5 ft")
 
 TEST_CASE("phase 2 jump: long jump running and standing, over-limit and over-movement") {
     Fight stand("s", 17, 30);   // standing 8 ft, usable 5
+    auto over = stand.leap({6, 4});
+    CHECK(over.error == "jump exceeds long jump distance");
+    CHECK(stand.c->pos(stand.me) == Vec2i{4, 4});
     REQUIRE(stand.jump({5, 4}).ok);
     CHECK(stand.left() == 25);                 // cost is 5, not terrain
-    CHECK(stand.jump({6, 4}).error == "jump exceeds long jump distance");
     Fight run("r", 10, 30);     // running 10, standing 5
     REQUIRE(run.step({5, 4}).ok);
     REQUIRE(run.step({6, 4}).ok);              // 10 ft on foot
     CHECK(run.runup() == 10);
-    REQUIRE(run.jump({7, 4}).ok);
-    REQUIRE(run.jump({8, 4}).ok);              // 10 ft
-    CHECK(run.jump({9, 4}).error == "jump exceeds long jump distance");
+    CHECK(run.leap({9, 4}).error == "jump exceeds long jump distance");   // 15 ft, refused before any tile
+    CHECK(run.c->pos(run.me) == Vec2i{6, 4});
+    REQUIRE(run.leap({8, 4}).ok);              // 10 ft, one jump
+    CHECK(run.leap({9, 4}).error == "land first");
     Fight poor("p", 10, 30);
     for (int x = 5; x <= 9; ++x) REQUIRE(poor.step({x, 4}).ok);   // 25 ft, 5 left
+    CHECK(poor.leap({11, 4}).error == "not enough movement");     // 10 ft, 5 left, nobody moves
     REQUIRE(poor.jump({10, 4}).ok);            // spends the last 5
-    CHECK(poor.jump({11, 4}).error == "not enough movement");
     // Difficult ground under the jump costs the feet cleared, not double.
     Fight dirt("d", 16, 40, {{{5, 4}, tf::kDifficult}, {{6, 4}, tf::kDifficult}});
     REQUIRE(dirt.step({5, 4}).ok);
@@ -221,10 +224,11 @@ TEST_CASE("phase 2 jump: prone, and each run-up breaker") {
     CHECK(prone.jump({5, 4}).error == "cannot jump while prone");
 
     auto two_fails = [](Fight& f) {
-        auto first = f.jump({f.c->pos(f.me).x + 1, f.c->pos(f.me).y});
-        REQUIRE_MESSAGE(first.ok, first.error);
+        // Standing limit is 5 ft. A 10 ft jump is refused whole: nobody moves.
         const Vec2i at = f.c->pos(f.me);
-        CHECK(f.jump({at.x + 1, at.y}).error == "jump exceeds long jump distance");
+        auto far = f.leap({at.x + 2, at.y});
+        CHECK(far.error == "jump exceeds long jump distance");
+        CHECK(f.c->pos(f.me) == at);
     };
     Fight dash("d", 10, 40);
     REQUIRE(dash.step({5, 4}).ok);
@@ -297,11 +301,9 @@ TEST_CASE("phase 2 jump: prone, and each run-up breaker") {
         between(*c, me);
         CHECK(c->state().budget.runup_ft == 0);
         c->set_altitude(me, 0, kAltMove);
-        a.to = {c->pos(me).x + 1, c->pos(me).y};
+        a.kind = CommandKind::Jump;
+        a.to = {c->pos(me).x + 2, c->pos(me).y};
         a.request.jump_kind = 1;
-        a.request.jump_ft = 5;
-        REQUIRE(c->submit(a).ok);
-        a.to = {c->pos(me).x + 1, c->pos(me).y};
         CHECK(c->submit(a).error == "jump exceeds long jump distance");
     };
     mode_breaks(fly, {}, [](Combat& c, CombatantId me) {
@@ -339,8 +341,7 @@ TEST_CASE("phase 2 jump: an opportunity attack that does not move the jumper kee
     REQUIRE(taken.ok);
     CHECK(f.c->pos(f.me) == Vec2i{6, 4});      // the attack did not move the jumper
     CHECK(f.runup() == 10);
-    REQUIRE(f.jump({7, 4}).ok);
-    REQUIRE(f.jump({8, 4}).ok);                // running 10; standing would stop at 5
+    REQUIRE(f.leap({8, 4}).ok);                // running 10, one jump; standing would stop at 5
 }
 
 TEST_CASE("phase 2 jump: chasm, step-up, drop, and a difficult landing") {
@@ -348,21 +349,18 @@ TEST_CASE("phase 2 jump: chasm, step-up, drop, and a difficult landing") {
     Fight gap("g", 16, 40, chasm);             // running 15 ft clears the two-tile chasm
     REQUIRE(gap.step({5, 4}).ok);
     REQUIRE(gap.step({6, 4}).ok);
-    REQUIRE(gap.jump({7, 4}).ok);              // over open air
-    CHECK(gap.c->pos(gap.me) == Vec2i{7, 4});
-    REQUIRE(gap.jump({8, 4}).ok);
-    REQUIRE(gap.jump({9, 4}).ok);              // standable landing
+    CHECK(gap.leap({10, 4}).error == "jump exceeds long jump distance");   // 20 ft, refused whole
+    CHECK(gap.c->pos(gap.me) == Vec2i{6, 4});
+    REQUIRE(gap.leap({9, 4}).ok);              // 15 ft, open air in the middle, standable landing
     CHECK(gap.c->pos(gap.me) == Vec2i{9, 4});
-    CHECK(gap.jump({10, 4}).error == "jump exceeds long jump distance");
 
     Fight hole("h", 10, 30, {{{5, 4}, tf::kOpenAir, false}});
     CHECK(hole.jump({5, 4}).error == "landing tile is not standable");   // standing 5 ft cannot clear past the hole
     CHECK(hole.step({5, 4}).error == "tile not walkable");                // a walk still cannot enter it
 
     Fight stepup("su", 20, 30, {{{6, 4}, 0, true, 1}}, 1, true);   // standing 10 ft, two tiles
-    REQUIRE(stepup.jump({5, 4}).ok);
-    auto rose = stepup.jump({6, 4});
-    REQUIRE_MESSAGE(rose.ok, rose.error);     // a 5 ft rise is the walk step-up
+    auto rose = stepup.leap({6, 4});
+    REQUIRE_MESSAGE(rose.ok, rose.error);     // a 5 ft rise on the landing is the walk step-up
     Fight cliff("cl", 16, 30, {{{5, 4}, 0, true, 2}}, 1, true);
     CHECK(cliff.jump({5, 4}).error == "jump cannot step up that far");
 
@@ -474,24 +472,23 @@ TEST_CASE("phase 2 jump: leap traits, and a scripted lion Pounce after Running L
             e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
             REQUIRE(c->submit(e).ok);
         }
-        for (int i = 0; i < tiles_without_run; ++i) {
-            Command s;
-            s.kind = CommandKind::Step;
-            s.to = {3 + i, 8};
-            s.request.jump_kind = 1;
-            s.request.jump_ft = 5;
-            auto r = c->submit(s);
-            REQUIRE_MESSAGE(r.ok, r.error);
-        }
         Command too_far;
-        too_far.kind = CommandKind::Step;
-        too_far.to = {3 + tiles_without_run, 8};
+        too_far.kind = CommandKind::Jump;
+        too_far.to = {2 + tiles_without_run + 1, 8};
         too_far.request.jump_kind = 1;
-        too_far.request.jump_ft = 5;
-        CHECK(c->submit(too_far).error == expect);
+        auto refused = c->submit(too_far);
+        CHECK(refused.error == std::string(expect));   // refused whole: the longer jump moves nobody
+        CHECK(c->pos(me) == Vec2i{2, 8});
+        Command s;
+        s.kind = CommandKind::Jump;
+        s.to = {2 + tiles_without_run, 8};
+        s.request.jump_kind = 1;
+        auto r = c->submit(s);
+        REQUIRE_MESSAGE(r.ok, r.error);
+        CHECK(c->pos(me) == Vec2i{2 + tiles_without_run, 8});
     };
     leap_of("srd51.monster.bulette", 6, "jump exceeds long jump distance");   // 30 ft, no run-up; Str 19 standing is one tile
-    leap_of("srd51.monster.giant_toad", 4, "not enough movement");            // speed 20 spends the 20 ft trait
+    leap_of("srd51.monster.giant_toad", 4, "jump exceeds long jump distance");   // 25 ft is over the 20 ft trait
     leap_of("srd51.monster.giant_frog", 4, "jump exceeds long jump distance");
 
     // Lion: standing long jump is Strength (17 -> 8 -> 5). Running long jump is 25. High jump stays Strength.
@@ -515,13 +512,13 @@ TEST_CASE("phase 2 jump: leap traits, and a scripted lion Pounce after Running L
     for (auto& k : CombatTestAccess::state(*c).combatants)
         if (k.id == prey) k.ac = 5;
     Command one;
-    one.kind = CommandKind::Step;
-    one.to = {3, 10};
+    one.kind = CommandKind::Jump;
+    one.to = {4, 10};   // 10 ft; standing Strength 17 clears 5
     one.request.jump_kind = 1;
-    one.request.jump_ft = 5;
-    REQUIRE(c->submit(one).ok);
-    one.to = {4, 10};
     CHECK(c->submit(one).error == "jump exceeds long jump distance");
+    CHECK(c->pos(me) == Vec2i{2, 10});
+    one.to = {3, 10};
+    REQUIRE(c->submit(one).ok);
     Command back;
     back.kind = CommandKind::Step;
     back.to = {2, 10};
@@ -549,23 +546,18 @@ TEST_CASE("phase 2 jump: leap traits, and a scripted lion Pounce after Running L
         w.to = {start.x + i, start.y};
         REQUIRE(c->submit(w).ok);
     }
-    for (int i = 3; i <= 7; ++i) {
-        Command j;
-        j.kind = CommandKind::Step;
-        j.to = {start.x + i, start.y};
-        j.request.jump_kind = 1;
-        j.request.jump_ft = 5;
-        auto r = c->submit(j);
-        REQUIRE_MESSAGE(r.ok, r.error);
-    }
-    CHECK(c->submit([&] {
-        Command j;
-        j.kind = CommandKind::Step;
-        j.to = {start.x + 8, start.y};
-        j.request.jump_kind = 1;
-        j.request.jump_ft = 5;
-        return j;
-    }()).error == "jump exceeds long jump distance");
+    Command too_long;
+    too_long.kind = CommandKind::Jump;
+    too_long.to = {start.x + 8, start.y};   // 30 ft; Running Leap is 25, and a refusal moves nobody
+    too_long.request.jump_kind = 1;
+    CHECK(c->submit(too_long).error == "jump exceeds long jump distance");
+    CHECK(c->pos(me) == Vec2i{start.x + 2, start.y});
+    Command leap25;
+    leap25.kind = CommandKind::Jump;
+    leap25.to = {start.x + 7, start.y};
+    leap25.request.jump_kind = 1;
+    auto ran = c->submit(leap25);
+    REQUIRE_MESSAGE(ran.ok, ran.error);
     // Pounce: the same straight Running Leap, then the claw. The prey stands one tile past the landing.
     bool pounce = false;
     for (uint64_t seed = 1; seed < 30 && !pounce; ++seed) {
@@ -587,13 +579,15 @@ TEST_CASE("phase 2 jump: leap traits, and a scripted lion Pounce after Running L
             w.to = {s0.x + i, s0.y};
             moved = c2->submit(w).ok;
         }
-        for (int i = 3; i <= 7 && moved; ++i) {
+        if (moved) {
             Command j;
-            j.kind = CommandKind::Step;
-            j.to = {s0.x + i, s0.y};
+            j.kind = CommandKind::Jump;
+            j.to = {s0.x + 7, s0.y};
             j.request.jump_kind = 1;
-            j.request.jump_ft = 5;
-            moved = c2->submit(j).ok;
+            auto hopped = c2->submit(j);
+            if (hopped.status == StepStatus::NeedsDecision)
+                hopped = c2->settle([](const Combat&, const NeedsDecision&) { return ReactionDecision{}; });
+            moved = hopped.ok && c2->pos(me) == Vec2i{s0.x + 7, s0.y};
         }
         if (!moved) continue;
         const std::size_t from = c2->events().size();
@@ -622,9 +616,7 @@ TEST_CASE("phase 2 jump: replay, old content, and a legacy jump_ft label") {
     Fight f("rep", 16, 40, {{{8, 4}, tf::kOpenAir, false}});
     REQUIRE(f.step({5, 4}).ok);
     REQUIRE(f.step({6, 4}).ok);
-    REQUIRE(f.jump({7, 4}).ok);
-    REQUIRE(f.jump({8, 4}).ok);
-    REQUIRE(f.jump({9, 4}).ok);
+    REQUIRE(f.leap({9, 4}).ok);   // crosses the open-air tile and lands beyond it
     f.replay();
 
     ContentLibrary old;
@@ -792,8 +784,8 @@ TEST_CASE("phase 2 jump: a checked long jump cannot cross a climbable wall") {
 TEST_CASE("phase 2 jump: Heal, AbilityCheck and turn-start answers keep the run-up") {
     auto still = [](Fight& f) {
         CHECK(f.runup() >= 10);
-        REQUIRE(f.jump({5, 4}).ok);
-        REQUIRE(f.jump({6, 4}).ok);   // Str 10 running is 10 ft; a broken run-up stops at 5
+        const Vec2i at = f.c->pos(f.me);
+        REQUIRE(f.leap({at.x + 2, at.y}).ok);   // Str 10 running is 10 ft; a broken run-up stops at 5
     };
     Fight heal("heal", 10, 30);
     REQUIRE(heal.step({5, 4}).ok);
@@ -1010,7 +1002,10 @@ TEST_CASE("phase 2 jump: an opportunity attack that downs the jumper over a lowe
     };
     bool fell = false;
     Json who = jumper("down", 16, 40);
+    who["hit_points"]["average"] = 1;
+    who["armor_class"]["value"] = 5;
     Json opp = jumper("foe", 10, 30);
+    opp["actions"][0]["to_hit"] = 19;
     for (uint64_t seed = 1; seed < 40 && !fell; ++seed) {
         // A second ally keeps the encounter open after the jumper is dropped, so EndTurn is still a request.
         world::Chunk ch = arena("down", gap, true, Vec2i{6, 5});
@@ -1022,15 +1017,11 @@ TEST_CASE("phase 2 jump: an opportunity attack that downs the jumper over a lowe
         ecs::Registry reg;
         auto c = Combat::create(reg, ch, l, seed);
         REQUIRE(c);
-        const CombatantId id = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
+        const CombatantId id = ch.spawns[0].stable_id;
         for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != id; ++i) {
             Command e;
             e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
             REQUIRE(c->submit(e).ok);
-        }
-        for (auto& k : CombatTestAccess::state(*c).combatants) {
-            if (k.id == id) { k.hp = 1; k.ac = 5; }
-            if (k.id == foe && !k.attacks.empty()) k.attacks[0].to_hit = 19;
         }
         Command w;
         w.kind = CommandKind::Step;
@@ -1059,6 +1050,13 @@ TEST_CASE("phase 2 jump: an opportunity attack that downs the jumper over a lowe
         end.request = {id, ActionKind::EndTurn};
         auto done = c->submit(end);
         CHECK_MESSAGE(done.ok, done.error);
+        ecs::Registry r2;
+        std::string err;
+        auto again = eng::sim::replay(r2, ch, l, seed, c->log(), &err);
+        REQUIRE_MESSAGE(again, err);
+        CHECK(again->hash() == c->hash());
+        CHECK(again->log_hash() == c->log_hash());
+        CHECK(event_stream_hash(again->events()) == event_stream_hash(c->events()));
         fell = true;
     }
     REQUIRE(fell);
@@ -1072,9 +1070,10 @@ TEST_CASE("phase 2 jump: a checked jump passes a hostile only when two sizes apa
     CHECK(no.error == "tile occupied");
     CHECK(blocked.c->pos(blocked.me) == Vec2i{4, 4});
 
-    Fight through("thru", 16, 40, {}, 1, false, 10, Vec2i{6, 4});
+    // The jumper is Small (goblin). Large is two sizes up. Anchor (5,4) covers (5,4)-(6,5), not the landing (7,4).
+    Fight through("thru", 16, 40, {}, 1, false, 10, Vec2i{5, 4});
     for (auto& k : CombatTestAccess::state(*through.c).combatants)
-        if (k.id == through.foe) k.size = rules5e::Size::Huge;   // Medium vs Huge is two sizes
+        if (k.id == through.foe) k.size = rules5e::Size::Large;
     REQUIRE(through.step({4, 5}).ok);
     REQUIRE(through.step({4, 4}).ok);
     auto yes = through.leap({7, 4});
@@ -1082,24 +1081,24 @@ TEST_CASE("phase 2 jump: a checked jump passes a hostile only when two sizes apa
     CHECK(through.c->pos(through.me) == Vec2i{7, 4});
 }
 
-TEST_CASE("phase 2 jump: the jumper cannot act while a jump is open over open air") {
+TEST_CASE("phase 2 jump: a one-tile step cannot land on open air") {
     Fight f("open", 16, 40, {{{5, 4}, tf::kOpenAir, false}, {{6, 4}, 0, true}});
     REQUIRE(f.step({4, 5}).ok);
     REQUIRE(f.step({4, 4}).ok);
-    REQUIRE(f.jump({5, 4}).ok);   // onto the hole, with another tile of jump left
-    CHECK(f.c->pos(f.me) == Vec2i{5, 4});
-    CHECK(f.c->state().budget.jump_leg == 1);
-    Command atk;
-    atk.request = {f.me, ActionKind::Attack, f.foe};
-    auto refused = f.c->submit(atk);
-    CHECK_FALSE(refused.ok);
-    CHECK(refused.error == "cannot act while jumping over open air");
+    auto onto = f.jump({5, 4});   // a Step is one complete jump; the hole is not a landing
+    CHECK(onto.error == "landing tile is not standable");
+    CHECK(f.c->pos(f.me) == Vec2i{4, 4});
+    CHECK(f.c->state().budget.movement_ft == 30);
     Command end;
     end.request = {f.me, ActionKind::EndTurn};
-    CHECK(f.c->submit(end).error == "landing tile is not standable");
-    auto out = f.jump({6, 4});
-    REQUIRE_MESSAGE(out.ok, out.error);
-    CHECK(f.c->pos(f.me) == Vec2i{6, 4});
+    CHECK(f.c->submit(end).ok);
+    Fight across("across", 16, 40, {{{5, 4}, tf::kOpenAir, false}, {{6, 4}, 0, true}});
+    REQUIRE(across.step({4, 5}).ok);
+    REQUIRE(across.step({4, 4}).ok);
+    auto hop = across.leap({6, 4});
+    REQUIRE_MESSAGE(hop.ok, hop.error);
+    CHECK(across.c->pos(across.me) == Vec2i{6, 4});
+    across.replay();
 }
 
 TEST_CASE("phase 2 jump: a high jump counts toward Deadly Leap for the height cleared") {
@@ -1154,4 +1153,147 @@ TEST_CASE("phase 2 jump: Step still refuses a non-adjacent destination") {
     REQUIRE_MESSAGE(far.ok, far.error);          // the jump command may name it
     Fight step("stp", 16, 30);
     CHECK(step.go({6, 4}, 1, 10).error == "step must be to an adjacent tile");
+}
+
+TEST_CASE("phase 2 jump: land first, and a refused jump commits nothing") {
+    // PA: a second jump after a difficult landing is refused. Replay rolls only the one landing.
+    Fight pa("pa", 20, 40, {{{5, 4}, tf::kDifficult}});
+    REQUIRE(pa.step({4, 5}).ok);
+    REQUIRE(pa.step({4, 4}).ok);
+    auto first = pa.jump({5, 4});
+    REQUIRE_MESSAGE(first.ok, first.error);
+    auto second = pa.leap({6, 4});
+    CHECK(second.error == "land first");
+    CHECK(pa.c->pos(pa.me) == Vec2i{5, 4});
+    pa.replay();
+
+    // PB: a wall on the named landing refuses the whole line. The difficult middle is never entered.
+    Fight pb("pb", 16, 40, {{{5, 4}, tf::kDifficult}, {{6, 4}, tf::kClimbable, false}});
+    REQUIRE(pb.step({4, 5}).ok);
+    REQUIRE(pb.step({4, 4}).ok);
+    const int left = pb.left();
+    auto wall = pb.leap({6, 4});
+    CHECK(wall.error == "tile not walkable");
+    CHECK(pb.c->pos(pb.me) == Vec2i{4, 4});
+    CHECK(pb.left() == left);
+    CHECK(last_check(*pb.c) == nullptr);
+    pb.replay();
+
+    // PB2: open air then a wall. The jumper is not left over the hole, and the turn can end.
+    Fight pb2("pb2", 16, 40, {{{5, 4}, tf::kOpenAir, false}, {{6, 4}, tf::kClimbable, false}});
+    REQUIRE(pb2.step({4, 5}).ok);
+    REQUIRE(pb2.step({4, 4}).ok);
+    auto hole = pb2.leap({6, 4});
+    CHECK(hole.error == "tile not walkable");
+    CHECK(pb2.c->pos(pb2.me) == Vec2i{4, 4});
+    Command end;
+    end.request = {pb2.me, ActionKind::EndTurn};
+    CHECK(pb2.c->submit(end).ok);
+    pb2.replay();
+
+    // PD: two lone Steps. The second is land first, so the difficult tile is a landing in live play and in replay.
+    Fight pd("pd", 16, 40, {{{5, 4}, tf::kDifficult}});
+    REQUIRE(pd.step({4, 5}).ok);
+    REQUIRE(pd.step({4, 4}).ok);
+    REQUIRE(pd.jump({5, 4}).ok);
+    CHECK(pd.jump({6, 4}).error == "land first");
+    CHECK(last_check(*pd.c) != nullptr);
+    pd.replay();
+}
+
+TEST_CASE("phase 2 jump: a one-tile step onto a lower chasm does not wedge the turn") {
+    std::vector<Cell> gap = {
+        {{4, 4}, 0, true, 4}, {{4, 5}, 0, true, 4},
+        {{5, 4}, tf::kOpenAir, false, 0}, {{6, 4}, tf::kOpenAir, false, 0},
+        {{7, 4}, 0, true, 4},
+    };
+    Fight f("pc", 16, 40, gap, 1, true);
+    REQUIRE(f.step({4, 5}).ok);
+    REQUIRE(f.step({4, 4}).ok);
+    const int left = f.left();
+    auto onto = f.jump({5, 4});
+    CHECK(onto.error == "landing tile is not standable");
+    CHECK(f.c->pos(f.me) == Vec2i{4, 4});
+    CHECK(f.left() == left);
+    CHECK_FALSE(f.body().has(rules5e::Condition::Prone));
+    Command end;
+    end.request = {f.me, ActionKind::EndTurn};
+    CHECK(f.c->submit(end).ok);
+    f.replay();
+}
+
+TEST_CASE("phase 2 jump: after landing, a flyer at altitude 0 over open air can end the turn") {
+    Fight f("n1", 16, 40, {{{6, 4}, tf::kOpenAir, false}});
+    REQUIRE(f.step({4, 5}).ok);
+    REQUIRE(f.step({4, 4}).ok);
+    REQUIRE(f.leap({5, 4}).ok);                 // landed; the leg is still the last request
+    f.body().fly_ft = 30;
+    auto fly = f.step({6, 4});
+    REQUIRE_MESSAGE(fly.ok, fly.error);
+    CHECK(f.c->pos(f.me) == Vec2i{6, 4});
+    CHECK(f.body().alt_ft == 0);
+    CHECK(f.c->state().budget.jump_leg == 0);   // the fly is not a jump, so the landed leg does not trap the turn
+    Command end;
+    end.request = {f.me, ActionKind::EndTurn};
+    auto done = f.c->submit(end);
+    CHECK_MESSAGE(done.ok, done.error);
+}
+
+TEST_CASE("phase 2 jump: a jump that stops on a reached tile replays as that landing") {
+    Json spike = load_json("tests/validate/fixtures/zones/spells/spike_growth.json");
+    spike["id"] = "test.spell.jump_spike";
+    spike["components"] = {{"v", true}, {"s", true}};
+    spike["effects"][0]["zone"]["size_ft"] = 5;
+    Json me = jumper("zoned", 20, 40);
+    me["hit_points"]["average"] = 1;
+    me["spellcasting"] = {{"ability", "int"}, {"caster_level", 3}, {"dc", 10}, {"slots", {{"2", 1}}},
+                          {"spells", Json::array({"test.spell.jump_spike"})}};
+    world::Chunk ch = arena("zoned", {}, false, Vec2i{28, 28});
+    ch.spawns.push_back({"test.monster.zoned", Vec2i{20, 20}, world::spawn_stable_id(ch.coord, 2), R"({"team":"a"})"});
+    ch.content_hash = world::compute_content_hash(ch);
+    ContentLibrary l;
+    REQUIRE_FALSE(l.add_spell(spike));
+    REQUIRE_FALSE(l.add(me, "monster"));
+    REQUIRE_FALSE(l.add(jumper("foe", 10, 30), "monster"));
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 1);
+    REQUIRE(c);
+    const CombatantId id = ch.spawns[0].stable_id;
+    for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != id; ++i) {
+        Command e;
+        e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+        REQUIRE(c->submit(e).ok);
+    }
+    Command cast;
+    cast.request = {id, ActionKind::CastSpell, id};
+    cast.request.spell_id = rules5e::spell_id_of("test.spell.jump_spike");
+    cast.request.spell_level = 2;
+    cast.request.targets = {id};
+    cast.request.has_zone_dest = true;
+    cast.request.zone_x = 5;
+    cast.request.zone_y = 4;
+    auto placed = c->submit(cast);
+    REQUIRE_MESSAGE(placed.ok, placed.error);
+    Command hop;
+    hop.kind = CommandKind::Jump;
+    hop.to = {6, 4};
+    hop.request.jump_kind = 1;
+    auto jumped = c->submit(hop);
+    if (jumped.status == StepStatus::NeedsDecision) jumped = c->settle(nullptr);
+    REQUIRE_MESSAGE(jumped.ok, jumped.error);
+    CHECK(c->pos(id) == Vec2i{5, 4});          // stopped on the reached middle tile
+    CHECK(rules5e::find(c->state(), id)->hp <= 0);
+    bool interrupted = false;
+    for (const auto& e : c->events())
+        interrupted = interrupted || (e.kind == SimEvent::Kind::Rules && e.rules.kind == EventKind::MoveInterrupted &&
+                                      e.rules.actor == id);
+    CHECK_FALSE(interrupted);
+    ecs::Registry r2;
+    std::string err;
+    auto again = eng::sim::replay(r2, ch, l, 1, c->log(), &err);
+    REQUIRE_MESSAGE(again, err);
+    CHECK(again->hash() == c->hash());
+    CHECK(again->log_hash() == c->log_hash());
+    CHECK(event_stream_hash(again->events()) == event_stream_hash(c->events()));
+    CHECK(again->pos(id) == Vec2i{5, 4});
 }
