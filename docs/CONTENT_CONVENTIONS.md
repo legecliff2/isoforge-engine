@@ -2547,7 +2547,7 @@ SRD 5.1 prints conditions inside some Multiattack actions. These multiattack opt
 
 **AI.** The built-in policy never sends a refused attack. When a condition refuses the next attack at the current target, it makes that attack at the first other hostile in reach that `legal_actions` lists (combatant order). With none, the turn ends. Example: the tyrannosaurus tail after the bite. While a `lead_required` lead can be used and the policy would start that option, it uses the lead (an area save aimed at the target that catches a hostile and no ally). Otherwise it makes a plain attack. The policy never uses an `in_place_of_one` alternate.
 
-`srd51.monster.grick`, `srd51.monster.tyrannosaurus_rex`, `srd51.monster.chimera`, `srd51.monster.wyvern` and `srd51.monster.nalfeshnee` author these keys. Tests are in `engine/core/sim/tests/multiattack_conditions_tests.cpp`. The ledger partial flags and counts are unchanged by this section. T&C reviews the flags after the merge.
+`srd51.monster.grick`, `srd51.monster.tyrannosaurus_rex`, `srd51.monster.chimera`, `srd51.monster.wyvern` and `srd51.monster.nalfeshnee` author these keys. Tests are in `engine/core/sim/tests/multiattack_conditions_tests.cpp`. The ledger partial flags and counts were unchanged by this section when it landed. T&C's post-merge ledger review (#540) then flipped the wyvern, nalfeshnee, tyrannosaurus rex, grick and chimera to complete (296/4/137 -> 296/4/132).
 
 ## 82. Jumping (SRD 5.1 Strength, long jump and high jump)
 
