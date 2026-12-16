@@ -848,7 +848,7 @@ Not a pack document and not a migrated content type. The C++ `SchemaRegistry` do
 | `seed` | integer 0 .. 2^64-1. The encounter RNG seed |
 | `pack` | pack id under `content/packs`. Archetypes resolve through that pack and its depends |
 | `board` | exactly one of `chunk` (pack-relative `chunk@` file, no `..`) or `map` (open 32×32 floor, optional `blocked` tiles that block move and sight) |
-| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`), optional `ablaze` (boolean). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams. `ablaze` true is copied into the spawn override and starts a creature with `ignited_illumination` ablaze (§80). Absent or false leaves it dark. A creature without that trait is `spawn overrides.ablaze needs ignited_illumination`. Old scenarios omit the key and load unchanged |
+| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`), optional `ablaze` (boolean). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams. `ablaze` true is copied into the spawn override and starts a creature with `ignited_illumination` ablaze (§82). Absent or false leaves it dark. A creature without that trait is `spawn overrides.ablaze needs ignited_illumination`. Old scenarios omit the key and load unchanged |
 | `surprise` | roster ids, or `{hiders: [{who, stealth}]}` (`stealth` is a Dexterity (Stealth) total, -32768..32767). An empty array surprises nobody |
 | `end_condition` | `teams` (a team with nobody conscious), `no_pc_conscious`, or `no_pc_or_no_opponent` |
 | `round_cap` | integer 1..10000 |
@@ -1939,7 +1939,7 @@ SRD 5.1 Shield Guardian, the Reactions entry only. Verified against 5e-bits/5e-d
 
 "When a creature makes an attack against the wearer of the guardian's amulet, the guardian grants a +2 bonus to the wearer's AC if the guardian is within 5 feet of the wearer."
 
-It is a reaction. The trigger is "makes an attack", before the attack roll is compared to AC. It is not "when the wearer is hit". The Shield spell is that later trigger (`BeingHit`), and its bonus is `reaction_ac_bonus` until the start of the caster's next turn. This reaction is not that spell. `being_hit` plus `ac_bonus` stays uncompiled.
+It is a reaction. The trigger is "makes an attack", before the attack roll is compared to AC. It is not "when the wearer is hit". The Shield spell is that later trigger (`BeingHit`), and its bonus is `reaction_ac_bonus` until the start of the caster's next turn. This reaction is not that spell. Parry is §80. A `being_hit` `ac_bonus` without `melee_only` and `requires_sight` stays uncompiled.
 
 ```json
 { "id": "shield", "name": "Shield", "window": { "kind": "ally_attacked" }, "effect": { "kind": "ac_bonus", "bonus": 2 } }
@@ -1949,7 +1949,7 @@ The window kind `ally_attacked` is the existing moment: an attack roll against t
 
 | key | rule | loader error |
 |---|---|---|
-| `window.kind` | `ally_attacked`. Any other window with `ac_bonus`, including `being_hit`, stays uncompiled | listed unsupported, as before |
+| `window.kind` | `ally_attacked`. A `being_hit` `ac_bonus` is Parry (§80) only when `melee_only` and `requires_sight` are both set. Any other window with `ac_bonus` stays uncompiled | listed unsupported, as before |
 | `effect.bonus` | 2. The sentence's bonus | `shield: bonus must be 2` |
 | bound trait | the creature has `bound` (`Combatant::bound.radius_ft` non-zero). monster@5 only. Not a character | `shield: needs the bound trait` / `shield reaction needs a monster@5 file` / `shield: only valid on monsters` |
 | one | a second Shield reaction | `shield: a creature has one shield` |
@@ -2202,7 +2202,7 @@ A possessor that is already in a form is refused, not deferred (D16). `begin_pos
 
 Deferred, not this section: D9 legendary host or possessor beyond the B10 guard (a linked creature is never `legendary_ready` and is not refilled); D10 player possessor and Magic Jar; Dispel Evil and Good, Hallow, and Magic Circle (reason 4 is reserved and never emitted); casting Polymorph on a possessed body; languages as knowledge; Incorporeal Movement and Ethereal Sight. A host is refused, not deferred, when a class feature's baked number does not match the printed statistic (`possessed: unsupported host: <feature>`).
 
-A stat-block spell (`is_spell` true), including a monster's innate or prepared spell, stays refused. SRD 5.1 does not say whether spellcasting printed on the stat block is the target's knowledge or one of its statistics. This section does not treat a spell as a statistic. A non-spell save action keeps the action's printed DC (`fixed_dc`), including the proficiency bonus already inside that number. The ghost's Intelligence, Wisdom, and Charisma are not substituted into that DC, and the proficiency bonus is not removed from it. The SRD does not say to recompute it. A possessed humanoid host's Etherealness, teleport, and leap are not gated. Those actions are not spells, so a cast is not refused for possession. SRD 5.1 does not say whether they are statistics the ghost uses. They are not approximated. The built-in AI does not choose them. A printed reaction the loader does not compile (Parry: `being_hit` and `ac_bonus`) stays uncompiled. It is not given another window.
+A stat-block spell (`is_spell` true), including a monster's innate or prepared spell, stays refused. SRD 5.1 does not say whether spellcasting printed on the stat block is the target's knowledge or one of its statistics. This section does not treat a spell as a statistic. A non-spell save action keeps the action's printed DC (`fixed_dc`), including the proficiency bonus already inside that number. The ghost's Intelligence, Wisdom, and Charisma are not substituted into that DC, and the proficiency bonus is not removed from it. The SRD does not say to recompute it. A possessed humanoid host's Etherealness, teleport, and leap are not gated. Those actions are not spells, so a cast is not refused for possession. SRD 5.1 does not say whether they are statistics the ghost uses. They are not approximated. The built-in AI does not choose them. A printed reaction the loader does not compile stays uncompiled. It is not given another window. Parry (§80) is compiled, so a possessed body that has it is still offered that reaction (Design N15).
 
 D3: `counts_as_incapacitated` is `is_incapacitated` or a possessed body. `can_act` stays on the real condition, so the possessor's Attack, Dash, and the other actions through the body still run. Dodge gives no benefit (the attack-roll disadvantage and the Dexterity-save advantage). Dodge, Grapple (`special` 1), and `grapple_instead` are refused with `incapacitated` and are not offered. An on-hit grapple a body attack starts is dropped at the next prune, because the grappler counts as incapacitated. An opportunity attack is not offered against the possessing ghost.
 
@@ -2410,7 +2410,7 @@ The built-in AI, when the grant is bound, submits it only against that creature 
 ]
 ```
 
-Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 296 authored and 4 deferred. Derived partials are 141.
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 296 authored and 4 deferred. Derived partials are 132.
 
 ## 78. Blood Frenzy (monster trait `blood_frenzy`)
 
@@ -2449,7 +2449,7 @@ Limitations (not approximated):
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
 * **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
-`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 296 authored and 4 deferred. Derived partials are 141: 147 after the Phase 1.3 flip 1, minus copper, bronze and gold dragon wyrmling and young copper, young bronze and young gold dragon (Phase 1.3 flip 2). Prior: 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2), plus octopus and giant rat (diseased) (SM1), plus remorhaz, tyrannosaurus rex, and behir (MN1), plus purple worm and dragon turtle (MNG), plus homunculus and assassin (MISC).
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 296 authored and 4 deferred. Derived partials are 132: 134 after the Phase 2.2 post-merge ledger review, minus grick and chimera (Rules ruling 6370577911). Prior: 134: 137 after the Parry ledger flip, minus wyvern, nalfeshnee, and tyrannosaurus rex (Phase 2.2 post-merge ledger review after #534). Prior: 137: 141 after the Phase 1.3 flip 2, minus noble, bandit captain, gladiator, and erinyes (Parry ledger flip after #533). Prior: 141: 147 after the Phase 1.3 flip 1, minus copper, bronze and gold dragon wyrmling and young copper, young bronze and young gold dragon (Phase 1.3 flip 2). Prior: 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2), plus octopus and giant rat (diseased) (SM1), plus remorhaz, tyrannosaurus rex, and behir (MN1), plus purple worm and dragon turtle (MNG), plus homunculus and assassin (MISC).
 
 ## 79. Echolocation (monster trait `echolocation`)
 
@@ -2481,7 +2481,7 @@ What the sentence fixes:
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
 * **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§80) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§82) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
 
 Limitations:
 
@@ -2489,7 +2489,67 @@ Limitations:
 
 `srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
 
-## 80. Creature lights (`emits_light`, trait `ignited_illumination`)
+## 80. Parry (monster reaction `being_hit` + `ac_bonus`)
+
+SRD 5.1 Parry, the Reactions entry. The six prints, quoted from the authored stat blocks (SRD 5.1, not the 2014 Monster Manual and not later errata):
+
+"The noble adds 2 to its AC against one melee attack that would hit it. To do so, the noble must see the attacker and be wielding a melee weapon." (p.401)
+
+"The captain adds 2 to its AC against one melee attack that would hit it. To do so, the captain must see the attacker and be wielding a melee weapon." (p.397)
+
+"The knight adds 2 to its AC against one melee attack that would hit it. To do so, the knight must see the attacker and be wielding a melee weapon." (p.400)
+
+"The gladiator adds 3 to its AC against one melee attack that would hit it. To do so, the gladiator must see the attacker and be wielding a melee weapon." (p.399)
+
+"The erinyes adds 4 to its AC against one melee attack that would hit it. To do so, the erinyes must see the attacker and be wielding a melee weapon."
+
+"The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon."
+
+```json
+{ "id": "parry", "name": "Parry", "window": { "kind": "being_hit", "melee_only": true, "requires_sight": true }, "effect": { "kind": "ac_bonus", "bonus": 2 } }
+```
+
+`bonus` is the stat block's own N (1..30). The noble, the bandit captain, and the knight are 2. The gladiator is 3. The erinyes is 4. The marilith is 5.
+
+| key | rule | loader |
+|---|---|---|
+| `window.kind` | `being_hit` | a `being_hit` entry that is not this shape stays unsupported |
+| `window.melee_only` | true. A ranged attack does not offer it | without it, the entry stays unsupported |
+| `window.requires_sight` | true. The reactor must see the attacker (`rules5e::sight`) | without it, the entry stays unsupported |
+| `effect.kind` | `ac_bonus` | other effects on `being_hit` stay unsupported |
+| `effect.bonus` | integer 1..30 | `parry: bonus must be an integer 1..30` |
+| monster | not a character | `parry: only valid on monsters` |
+
+What the sentences fix:
+
+* **Adds N to its AC against one melee attack that would hit it.** The window is `ReactionTrigger::BeingHit`, after the roll and before damage, only when the attack would hit. Taking it adds N to `AttackContext::self_ac_bonus` for that attack only. `evaluate_hit` reads it. A total that met AC and is now short of AC + N misses. A natural 20 still hits. The bonus is not `reaction_ac_bonus` and it does not last until the creature's next turn. It does not emit `AcBonus`. The Shield spell still does both of those.
+* **Must see the attacker.** `requires_sight`. Blinded, with no sense that still sees, does not offer it. An invisible attacker the reactor cannot see does not offer it. No sight hook: `sight()` reports that the reactor can see, the same as other `requires_sight` reactions.
+* **Must be wielding a melee weapon.** A non-ranged attack with `weapon_dice_base` > 0. That field is set when the action has a `weapon` key and is not a natural attack. A natural attack (the marilith's tail) does not count. A ranged weapon attack does not count. The v0 wield model has no separate hand. Clearing those attacks is not wielding a melee weapon.
+* **A reaction, one per round.** `reaction_used`, cleared at the start of the creature's turn. The loader sets `ReactionPolicy::Auto` for `BeingHit`. Auto spends the reaction only when option 0 would turn the hit into a miss. That is the existing BeingHit rule. A bonus that cannot change the hit is not spent.
+
+The render signal is the existing `ReactionTaken` event (the feed line "REACTS") and the existing `react` clip. No new clip id.
+
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. `kSimEventSchemaVersion` stays 14. No new hash tag. `ReactionEffectKind::SelfAc` is appended after `WearerAc` (value 6). `self_ac_bonus` is not stored and not hashed. Replay re-runs the attack. The Auto decision is not logged.
+
+`srd51.monster.noble`, `srd51.monster.bandit_captain`, `srd51.monster.knight`, `srd51.monster.gladiator`, `srd51.monster.erinyes`, and `srd51.monster.marilith` author this reaction. Knight Leadership stays description only. Marilith Reactive (a reaction on every turn) and the tail's automatic hit stay description only. The ledger partial marks and the partial count stayed until the Parry ledger flip (#539), which flipped noble, bandit captain, gladiator, and erinyes; knight and marilith stay partial. Counts in this file are unchanged.
+
+## 81. Multiattack conditions (Phase 2.2: `distinct_targets`, `after_hit_same_target`, `in_place_of_one`, `lead_in_place_of`, `lead_required`)
+
+SRD 5.1 prints conditions inside some Multiattack actions. These multiattack option keys (monster@5 only; a monster@4 file is a load error) make them rules legality: `step` refuses an Attack that breaks one, and `legal_actions` does not list it. They are static `AttackSequence` data. They are not hashed, and the per-turn progress (`TurnBudget::seq_targets`, `seq_n`, `seq_last_target`, `seq_last_hit`, `seq_alt_used`) is not hashed either: replay re-runs the attacks. No EventKind, ActionKind or sim-event tag is added. The shared check is `rules5e::multiattack_refusal`. None of these keys combines with `count_dice`, `free_rider` or `engulf_both_hits`.
+
+* **`distinct_targets: true`.** No two attacks of the option at the same creature. The option has 2 to 8 attacks. Tyrannosaurus rex: "It can't make both attacks against the same target." Refusal: `multiattack: these attacks can't be made against the same target`.
+* **`after_hit_same_target: [attack ids]`.** Each listed attack of the option, never the first, is legal only when the attack just before it in this Multiattack hit, and only against that creature. Grick: "If that attack hits, the grick can make one beak attack against the same target." A swing lost to a ward (Sanctuary with no alternate) counts as a miss at no creature. Refusal: `multiattack: only after the previous attack hits, and only against that target`.
+* **`in_place_of_one: {attack, while: "flying"}`.** That other attack action of the creature may fill any one slot of the option (one `AttackSequence::Alternate` per distinct slot, `while_flying` set; `one_alternate` on the sequence). It is legal only while the creature is flying: `alt_ft` > 0 with a fly speed and not prone, which is sim's `Combat::airborne` test. Only one slot per Multiattack. Not with `instead`. Wyvern: "While flying, it can use its claws in place of one other attack." Refusals: `multiattack: that attack replaces another only while flying`, `multiattack: only one attack can be replaced`.
+* **`lead_in_place_of: [a, b]`** (with `lead_action`, section 61). The lead save takes the place of one of the two attacks, each made once in the option. The armed copy drops the first and its other slot also accepts the dropped one. The plain option stays as authored. Chimera: "When its fire breath is available, it can use the breath in place of its bite or horns." The plain option is bite, horns, claws. Fire Breath arms horns (or bite), then claws. "Available" is the recharge row: an expended Fire Breath can't be used (`action has not recharged`). Not with `after_hit_same_target` or `lead_required`.
+* **`lead_required: true`** (with `lead_action`). While the lead action can be used, the plain option is refused (`multiattack: its lead action comes first while it can be used`). "Can be used" is the save action's own cast check (recharge row, possession, incapacitation, components) and the Change Shape own-actions list. Using the lead arms the attacks as in section 61. Once it is expended, the plain option is legal. Nalfeshnee: "The nalfeshnee uses Horror Nimbus if it can."
+
+**Order.** As for every declared option, the attacks follow the declared order (`multiattack_accepts`). A lead action comes first. This section does not change that.
+
+**AI.** The built-in policy never sends a refused attack. When a condition refuses the next attack at the current target, it makes that attack at the first other hostile in reach that `legal_actions` lists (combatant order). With none, the turn ends. Example: the tyrannosaurus tail after the bite. While a `lead_required` lead can be used and the policy would start that option, it uses the lead (an area save aimed at the target that catches a hostile and no ally). Otherwise it makes a plain attack. The policy never uses an `in_place_of_one` alternate.
+
+`srd51.monster.grick`, `srd51.monster.tyrannosaurus_rex`, `srd51.monster.chimera`, `srd51.monster.wyvern` and `srd51.monster.nalfeshnee` author these keys. Tests are in `engine/core/sim/tests/multiattack_conditions_tests.cpp`. The ledger partial flags and counts are unchanged by this section. T&C reviews the flags after the merge.
+
+## 82. Creature lights (`emits_light`, trait `ignited_illumination`)
 
 SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Monsters.json`):
 

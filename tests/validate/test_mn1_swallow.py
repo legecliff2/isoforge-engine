@@ -106,7 +106,7 @@ class Mn1Swallow(unittest.TestCase):
         self.assertIn("regurgitate all swallowed creatures", swallow["description"])
         self.assertIn("using 15 feet of movement", swallow["description"])
 
-    def test_tyrannosaurus_same_target_is_description_only(self):
+    def test_tyrannosaurus_same_target_is_distinct_targets(self):
         doc = load("tyrannosaurus_rex")
         self.assertEqual(doc["senses"], {"passive_perception": 14})
         self.assertNotIn("darkvision", doc["senses"])
@@ -114,9 +114,9 @@ class Mn1Swallow(unittest.TestCase):
         self.assertNotIn("damage_immunities", doc)
         self.assertNotIn("keen_senses", kinds(doc))
         multi = trait(doc, "multiattack")
-        self.assertEqual(multi["effect"]["options"], [{"id": "bite_tail", "attacks": ["bite", "tail"]}])
+        self.assertEqual(multi["effect"]["options"],
+                         [{"id": "bite_tail", "attacks": ["bite", "tail"], "distinct_targets": True}])   # Phase 2.2
         self.assertIn("can't make both attacks against the same target", multi["description"])
-        self.assertIn("no multiattack key", multi["description"])
         self.assertEqual(act(doc, "bite")["on_hit"], [{
             "kind": "grapple",
             "escape_dc": 17,

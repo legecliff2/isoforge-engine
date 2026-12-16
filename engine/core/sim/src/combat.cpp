@@ -3382,7 +3382,7 @@ uint64_t Combat::hash() const {
             }
         }
     }
-    // 0xEC (creature lights, CONTENT_CONVENTIONS §80): the magmin's ablaze bit. Folded only while some
+    // 0xEC (creature lights, CONTENT_CONVENTIONS §82): the magmin's ablaze bit. Folded only while some
     // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
     // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xED.
     {

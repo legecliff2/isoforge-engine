@@ -4,7 +4,7 @@
 // Medium or smaller). Fear Aura (no hostile-only aura filter), Reactive, Death Throes, Fire Aura, the balor whip pull,
 // the pit fiend innate list and poison clauses, Ethereal Stride, Confer Fire Resistance, and the magmin's
 // Death Burst and Touch ignite are description only. Nightmare Illumination is emits_light and magmin Ignited
-// Illumination is a bonus-action toggle (CONTENT_CONVENTIONS §80).
+// Illumination is a bonus-action toggle (CONTENT_CONVENTIONS §82).
 #include <doctest/doctest.h>
 
 #include <fstream>
