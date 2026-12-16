@@ -73,7 +73,12 @@
     {
       "id": "ignited_illumination",
       "name": "Ignited Illumination",
-      "description": "As a bonus action, the magmin can set itself ablaze or extinguish its flames. While ablaze, the magmin sheds bright light in a 10-foot radius and dim light for an additional 10 feet. (Descriptive only: no bonus action and no creature light source are authored for it (T&C ruling for DM2). a6212be writes '10 ft.'; SRD 5.1 prints '10 feet'. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "As a bonus action, the magmin can set itself ablaze or extinguish its flames. While ablaze, the magmin sheds bright light in a 10-foot radius and dim light for an additional 10 feet. (The bonus action is ignited_illumination. The magmin starts not ablaze unless spawn overrides.ablaze is true; a6212be does not print an initial state. Death Burst and the Touch ignite stay descriptive. a6212be writes '10 ft.' See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "effect": {
+        "kind": "ignited_illumination",
+        "bright_ft": 10,
+        "dim_ft": 10
+      }
     }
   ],
   "actions": [

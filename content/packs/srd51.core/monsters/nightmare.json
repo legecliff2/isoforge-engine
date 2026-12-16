@@ -49,6 +49,10 @@
     "xp": 700
   },
   "proficiency_bonus": 2,
+  "emits_light": {
+    "bright_ft": 10,
+    "dim_ft": 10
+  },
   "traits": [
     {
       "id": "confer_fire_resistance",
@@ -58,7 +62,7 @@
     {
       "id": "illumination",
       "name": "Illumination",
-      "description": "The nightmare sheds bright light in a 10-foot radius and dim light for an additional 10 feet. (Descriptive only: no creature light source is authored for it (T&C ruling for DM2). See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The nightmare sheds bright light in a 10-foot radius and dim light for an additional 10 feet. (emits_light bright 10, dim 10, always on. Confer Fire Resistance and Ethereal Stride stay descriptive. a6212be prints '10 feet'. See docs/SRD_MONSTERS_DEFERRED.md.)"
     }
   ],
   "actions": [

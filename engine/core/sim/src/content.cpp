@@ -3750,6 +3750,36 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
     }
     if (declared == 0 || declared >= 4)
         if (auto e = compile_resources(a, doc, schema_type == "character", c)) return *e;
+    // emits_light (CONTENT_CONVENTIONS §80). Optional on monster@5 and later. Absent means no always-on light.
+    // dim_ft is the extra ring past bright_ft. Azer and giant fire beetle already author this; reading it is approved.
+    if (auto el = doc.find("emits_light"); el != doc.end()) {
+        if (schema_type != "monster") return a.id + ": emits_light: only valid on monsters";
+        if (declared != 0 && declared < 5) return a.id + ": emits_light needs a monster@5 file";
+        if (!el->is_object()) return a.id + ": emits_light must be an object";
+        for (auto it = el->begin(); it != el->end(); ++it)
+            if (it.key() != "bright_ft" && it.key() != "dim_ft")
+                return a.id + ": emits_light: unknown key '" + it.key() + "'";
+        auto feet = [&](const char* key, uint16_t& out) -> std::optional<std::string> {
+            auto it = el->find(key);
+            if (it == el->end() || !it->is_number_integer())
+                return a.id + ": emits_light: " + std::string(key) + " must be a multiple of 5 in 0..120";
+            const int n = it->get<int>();
+            if (n < 0 || n > 120 || n % 5 != 0)
+                return a.id + ": emits_light: " + std::string(key) + " must be a multiple of 5 in 0..120";
+            out = uint16_t(n);
+            return std::nullopt;
+        };
+        uint16_t bright = 0, dim = 0;
+        if (auto e = feet("bright_ft", bright)) return *e;
+        if (auto e = feet("dim_ft", dim)) return *e;
+        if (int(bright) + int(dim) > 120)
+            return a.id + ": emits_light: bright_ft + dim_ft " + std::to_string(int(bright) + int(dim)) +
+                   " exceeds 120 (dim is additional)";
+        a.creature_light.always_on = true;
+        a.creature_light.bright_ft = bright;
+        a.creature_light.dim_ft = dim;
+        a.creature_light.preset = creature_light_preset(a.id);
+    }
     // Feature hooks (data-driven by effect.kind; see features.hpp).
     a.features = declared_features(doc);
     if (auto ap = doc.find("armor_proficiencies"); ap != doc.end() && ap->is_array()) {

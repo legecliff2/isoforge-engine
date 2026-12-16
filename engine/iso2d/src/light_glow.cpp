@@ -7,7 +7,11 @@ namespace eng::iso2d {
 
 GlowPalette::GlowPalette()
     // Matched in order against the preset's last segment (srd51.core.light.<name>): specific names first.
-    : GlowPalette({{"torch", {Color::rgba8(255, 170, 70, 170), 1.f, GlowFlicker::Torch}},
+    : GlowPalette({{"giant_fire_beetle", {Color::rgba8(255, 122, 60, 170), 1.f, GlowFlicker::Torch}},
+                   {"magmin", {Color::rgba8(255, 170, 70, 170), 1.f, GlowFlicker::Torch}},
+                   {"nightmare", {Color::rgba8(255, 170, 70, 170), 1.f, GlowFlicker::Torch}},
+                   {"azer", {Color::rgba8(255, 170, 70, 170), 1.f, GlowFlicker::Torch}},
+                   {"torch", {Color::rgba8(255, 170, 70, 170), 1.f, GlowFlicker::Torch}},
                    {"brazier", {Color::rgba8(255, 150, 60, 180), 1.f, GlowFlicker::Torch}},
                    {"lantern_hooded", {Color::rgba8(255, 210, 130, 160), 0.9f, GlowFlicker::None}},
                    {"lantern_bullseye", {Color::rgba8(255, 225, 160, 170), 1.f, GlowFlicker::None}},

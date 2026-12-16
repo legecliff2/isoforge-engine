@@ -73,6 +73,10 @@ struct AttachedLight {
     uint32_t spell_id = 0, caster_id = 0;
 };
 
+// Creature lights (emits_light and ignited_illumination). Indexed by combatant order.
+// Equipment light ids start at 1. Interim carried lights start at 0x40000000.
+inline constexpr uint32_t kCreatureLightIdBase = 0x20000000u;
+
 // §10 LightId: stable and unique across kinds. Static: chunk coord + index in the chunk's light list. Attached: the
 // sim-allocated id (index), tagged by kind so the two never collide. Ordered: Static before Attached, then fields.
 enum class LightKind : uint8_t { Static = 0, Attached = 1 };

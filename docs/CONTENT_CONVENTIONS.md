@@ -848,7 +848,7 @@ Not a pack document and not a migrated content type. The C++ `SchemaRegistry` do
 | `seed` | integer 0 .. 2^64-1. The encounter RNG seed |
 | `pack` | pack id under `content/packs`. Archetypes resolve through that pack and its depends |
 | `board` | exactly one of `chunk` (pack-relative `chunk@` file, no `..`) or `map` (open 32×32 floor, optional `blocked` tiles that block move and sight) |
-| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams |
+| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`), optional `ablaze` (boolean). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams. `ablaze` true is copied into the spawn override and starts a creature with `ignited_illumination` ablaze (§80). Absent or false leaves it dark. A creature without that trait is `spawn overrides.ablaze needs ignited_illumination`. Old scenarios omit the key and load unchanged |
 | `surprise` | roster ids, or `{hiders: [{who, stealth}]}` (`stealth` is a Dexterity (Stealth) total, -32768..32767). An empty array surprises nobody |
 | `end_condition` | `teams` (a team with nobody conscious), `no_pc_conscious`, or `no_pc_or_no_opponent` |
 | `round_cap` | integer 1..10000 |
@@ -2481,10 +2481,41 @@ What the sentence fixes:
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
 * **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Content is static, so no golden or pin moves.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§80) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
 
 Limitations:
 
 * **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list).
 
 `srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
+
+## 80. Creature lights (`emits_light`, trait `ignited_illumination`)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Monsters.json`):
+
+> Magmin, Ignited Illumination: "As a bonus action, the magmin can set itself ablaze or extinguish its flames. While ablaze, the magmin sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+> Nightmare, Illumination: "The nightmare sheds bright light in a 10-foot radius and dim light for an additional 10 feet."
+> Azer, Illumination: "The azer sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+> Giant Fire Beetle, Illumination: "The beetle sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+
+`dim_ft` is the extra distance past the bright radius, so 10 and 10 reach 20 ft. Distance is Chebyshev tiles times 5 ft, the same rule as a torch. The light is not magical and does not illuminate a Darkness zone.
+
+`emits_light` `{bright_ft, dim_ft}` is the existing optional monster@5–@7 key. The loader reads it. Absent means no always-on light. `srd51.monster.nightmare` authors 10/10. Azer and giant fire beetle already authored 10/10; they shed that light when a combat has a light driver. That is the printed trait. Combats with no driver are unchanged, and the light is not hashed.
+
+`ignited_illumination` `{bright_ft, dim_ft}` is a trait effect, not an `emits_light` toggle flag. It is a bonus action through the existing `UseFeature` (`FeatureSpec::cost` 2). Each use flips the spawn's ablaze bit and emits `FeatureUsed`. No new `ActionKind` and no new `EventKind`. Refused when the bonus action is spent, it is not the creature's turn, or the creature is incapacitated. Monster@5 or later, monsters only. Carrying it together with `emits_light` is a load error. A second declaration with the same radii adds nothing.
+
+The magmin starts **not ablaze**. a6212be does not print an initial state. A scenario or chunk spawn may set `overrides.ablaze` true (optional boolean). Absent or false leaves it dark. Old scenarios and old chunks omit the key and load unchanged. `scenario@1` copies an optional actor `ablaze` into that override only when true.
+
+The flame goes out on death and when the creature is removed. It stays lit while the magmin is unconscious. Death clears the bit on the committed step that observes `dead`. Unconscious does not.
+
+`Combat::hash` tag **0xEC** folds only while some combatant with this trait is ablaze: a u32 count, then those ids in `combatants` order. A fight that never lights a magmin hashes as before. Always-on `emits_light` is static and claims no tag. `log_hash` is unchanged: the toggle is the existing `UseFeature` feature id. Replay runs the same flip and the same death clear. Next free is **0xED**. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. The new kind is optional, so a file that omits it loads as before.
+
+The light id is `kCreatureLightIdBase` (`0x20000000`) plus the combatant's index, so it does not collide with equipment ids (from 1) or interim carried lights (from `0x40000000`). The source sits on `carrier_centre`. The driver appends one source per living carrier (not dead, not gone). Rules sight and fog of war both read that frame. No game-side producer is required.
+
+The preset is presentation only. Named ids: `magmin`, `nightmare`, `azer`, `giant_fire_beetle`. Magmin, nightmare and azer use the torch glow `rgba8(255, 170, 70)`. Giant fire beetle uses `#FF7A3C` (`rgba8(255, 122, 60)`), same alpha and torch flicker. Any other id, including a missing one, is the torch preset `srd51.core.light.torch`.
+
+The built-in AI does not toggle the flame.
+
+Deferred, not this section: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura (monster zones), the warlock invocation Devil's Sight (a different sentence), and light by height (lighting stays 2D; a flying nightmare lights the tile under it). Ledger rows are not flipped here.
+
+Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`.

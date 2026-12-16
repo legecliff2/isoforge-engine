@@ -215,7 +215,28 @@ struct Archetype {
     std::vector<EquipmentEntry> equipment;   // equipment[] in array order (priced materials; Combat copies it per combatant)
     // Presentation only (Engine Core M0). Not folded into Combat::hash or log_hash.
     CreatureVisual visual;
+    // Creature light (CONTENT_CONVENTIONS §80). Static content, not hashed. always_on is emits_light.
+    // toggle is ignited_illumination; the ablaze bit lives on the spawn and is hashed as 0xEC only while set.
+    // preset is a presentation key. Radius comes from the stat block, not from the preset.
+    struct CreatureLight {
+        uint16_t bright_ft = 0;
+        uint16_t dim_ft = 0;
+        bool always_on = false;
+        bool toggle = false;
+        uint32_t feature_id = 0;
+        std::string preset;
+    };
+    CreatureLight creature_light;
 };
+
+// Named creature-light presets (Art Director). Anything else, including a missing id, is the torch glow.
+inline std::string creature_light_preset(std::string_view content_id) {
+    const auto dot = content_id.rfind('.');
+    const std::string_view last = dot == std::string_view::npos ? content_id : content_id.substr(dot + 1);
+    if (last == "magmin" || last == "nightmare" || last == "azer" || last == "giant_fire_beetle")
+        return std::string(last);
+    return "srd51.core.light.torch";
+}
 
 // R-G12 summons (VERSION_BUMP_BATCH 7.2r, SUMMONS_TRANSFORMS.md D1): which creatures a Summon spell may bring.
 // ActionRequest::summon_archetypes are indices into `archetypes` (content ids). Table:
