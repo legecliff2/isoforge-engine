@@ -3599,6 +3599,7 @@ void clear_turn_owner(EncounterState& s, Combatant& who, std::vector<Event>& ev)
 }
 
 void start_turn(EncounterState& s, std::vector<Event>& ev) {
+    s.runup_broken = false;   // a forced move last turn must not eat this turn's first step
     Combatant& c = *find_mut(s, s.order[s.turn_index].id);
     // B10: a linked body or possessor is never refilled. No SRD humanoid has legendary actions (D9).
     if (c.la_max > 0 && c.la_cur < c.la_max && c.possessing == 0 && c.possessed_by == 0) {   // legendary actions refill only here, and only when something was spent
@@ -6933,8 +6934,11 @@ StepResult step_impl(EncounterState& s, Ctx& ctx, const ActionRequest& req) {
         return r;
     }
     // Phase 2: an action, a bonus action, or standing up by the jumper breaks a running start.
-    // A Move updates the run-up itself. EndTurn replaces the budget. A reaction does not reach here.
-    if (own_turn && req.kind != ActionKind::Move && req.kind != ActionKind::EndTurn) {
+    // A Move updates the run-up itself. EndTurn replaces the budget. Heal, AbilityCheck and
+    // EndConcentration are not own_turn. GazeResponse and AppearanceResponse are turn-start
+    // answers, not actions. A reaction does not reach here.
+    if (own_turn && req.kind != ActionKind::Move && req.kind != ActionKind::EndTurn &&
+        req.kind != ActionKind::GazeResponse && req.kind != ActionKind::AppearanceResponse) {
         s.budget.runup_ft = 0;
         s.budget.jump_leg = 0;
         s.budget.jump_leg_ft = 0;
@@ -7164,7 +7168,12 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             b.jump_leg_ft = uint16_t((jump_cont ? b.jump_leg_ft : 0) + req.jump_ft);
             b.runup_ft = 0;   // the jump consumes the run-up; later tiles of this jump keep jump_leg
         } else if (req.jump_kind != 0) {
-            b.runup_ft = 0;   // forced movement broke the leg; the next jump starts over
+            // The break already forced this step to be standing. Record that standing leg so the
+            // next tile of the same jump accumulates, instead of starting another fresh 5 ft.
+            b.jump_leg = req.jump_kind;
+            b.jump_leg_running = false;
+            b.jump_leg_ft = req.jump_ft;
+            b.runup_ft = 0;
         } else if (req.move_mode == 0 && req.alt_to == 0 && req.jump_ft == 0 && !a.has(Condition::Prone) &&
                    req.move_tiles > 0) {
             b.runup_ft = uint16_t(std::min(65535, int(b.runup_ft) + 5 * int(req.move_tiles)));

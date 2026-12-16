@@ -106,6 +106,15 @@ struct Fight {
     SubmitResult step(Vec2i to) { return go(to); }
     SubmitResult jump(Vec2i to) { return go(to, 1, 5); }
     SubmitResult high(uint16_t feet) { return go(c->pos(me), 2, feet); }
+    // One command naming the landing. A high jump passes the current tile and the feet.
+    SubmitResult leap(Vec2i to, uint8_t kind = 1, uint16_t feet = 0) {
+        Command s;
+        s.kind = CommandKind::Jump;
+        s.to = to;
+        s.request.jump_kind = kind;
+        s.request.jump_ft = feet;
+        return c->submit(s);
+    }
     int left() const { return c->state().budget.movement_ft; }
     uint16_t runup() const { return c->state().budget.runup_ft; }
     rules5e::Combatant& body() {
@@ -730,4 +739,419 @@ TEST_CASE("phase 2 jump: invariants stay byte-identical") {
     end.request = {rules5e::current_actor(plain_fight->state()), ActionKind::EndTurn};
     REQUIRE(plain_fight->submit(end).ok);
     pinned(plain_fight->hash());
+}
+
+// Recover take-off and landing the way R&P does: a run of jump Moved events, the tile before the
+// first TileMoved of the run, and the last TileMoved. No new tag.
+struct HopSpan { Vec2i takeoff{}; Vec2i landing{}; bool found = false; };
+HopSpan recover_hop(const Combat& c, CombatantId id, Vec2i spawn) {
+    HopSpan hop;
+    Vec2i at = spawn;
+    bool in = false;
+    for (const auto& e : c.events()) {
+        if (e.kind == SimEvent::Kind::Rules && e.rules.kind == EventKind::Moved && e.rules.actor == id &&
+            e.rules.reaction_depth == 0) {
+            if ((e.rules.c & kMovedJump) != 0) {
+                if (!in) { hop.takeoff = at; hop.found = true; in = true; }
+            } else if (in) {
+                break;
+            }
+        }
+        if (e.kind == SimEvent::Kind::TileMoved && e.actor == id) {
+            at = e.tile;
+            if (in) hop.landing = e.tile;
+        }
+    }
+    if (hop.found && hop.landing == Vec2i{}) hop.landing = hop.takeoff;   // high jump: no TileMoved
+    return hop;
+}
+
+TEST_CASE("phase 2 jump: a flyer at altitude 0 over open air can end its turn") {
+    Fight f("fly", 10, 30, {{{5, 4}, tf::kOpenAir, false}});
+    f.body().fly_ft = 30;
+    auto onto = f.step({5, 4});
+    REQUIRE_MESSAGE(onto.ok, onto.error);
+    CHECK(f.c->pos(f.me) == Vec2i{5, 4});
+    CHECK(f.body().alt_ft == 0);
+    CHECK(f.c->state().budget.jump_leg == 0);
+    Command end;
+    end.request = {f.me, ActionKind::EndTurn};
+    auto done = f.c->submit(end);
+    CHECK_MESSAGE(done.ok, done.error);
+}
+
+TEST_CASE("phase 2 jump: a checked long jump cannot cross a climbable wall") {
+    Fight wall("wall", 16, 30, {{{5, 4}, tf::kClimbable, false}});
+    CHECK(wall.jump({5, 4}).error == "tile not walkable");
+    CHECK(wall.leap({5, 4}).error == "tile not walkable");
+    auto legacy = wall.go({5, 4}, 0, 5);   // jump_kind 0 still uses enterable, which includes climbable
+    CHECK(legacy.error != "tile not walkable");
+    CHECK(legacy.ok);
+}
+
+TEST_CASE("phase 2 jump: Heal, AbilityCheck and turn-start answers keep the run-up") {
+    auto still = [](Fight& f) {
+        CHECK(f.runup() >= 10);
+        REQUIRE(f.jump({5, 4}).ok);
+        REQUIRE(f.jump({6, 4}).ok);   // Str 10 running is 10 ft; a broken run-up stops at 5
+    };
+    Fight heal("heal", 10, 30);
+    REQUIRE(heal.step({5, 4}).ok);
+    REQUIRE(heal.step({4, 4}).ok);
+    Command h;
+    h.request = {heal.me, ActionKind::Heal, heal.me};
+    h.request.amount = 1;
+    REQUIRE(heal.c->submit(h).ok);
+    still(heal);
+
+    Fight check("chk", 10, 30);
+    REQUIRE(check.step({5, 4}).ok);
+    REQUIRE(check.step({4, 4}).ok);
+    Command ac;
+    ac.request = {check.me, ActionKind::AbilityCheck};
+    ac.request.skill = rules5e::Skill::Acrobatics;
+    ac.request.dc = 10;
+    REQUIRE(check.c->submit(ac).ok);
+    still(check);
+
+    Fight gaze("gaze", 10, 30);
+    REQUIRE(gaze.step({5, 4}).ok);
+    REQUIRE(gaze.step({4, 4}).ok);
+    CombatTestAccess::state(*gaze.c).budget.gaze_pending = true;
+    Command gz;
+    gz.request = {gaze.me, ActionKind::GazeResponse};
+    REQUIRE(gaze.c->submit(gz).ok);
+    still(gaze);
+
+    Fight look("look", 10, 30);
+    REQUIRE(look.step({5, 4}).ok);
+    REQUIRE(look.step({4, 4}).ok);
+    CombatTestAccess::state(*look.c).budget.appearance_pending = true;
+    Command ap;
+    ap.request = {look.me, ActionKind::AppearanceResponse};
+    REQUIRE(look.c->submit(ap).ok);
+    still(look);
+}
+
+TEST_CASE("phase 2 jump: forced movement breaks the run-up") {
+    bool broke = false;
+    Json foe = jumper("shover", 18, 30);
+    foe["$schema"] = "monster@5";   // on_hit riders load at monster@4 and later
+    foe["actions"][0]["to_hit"] = 19;
+    foe["actions"][0]["on_hit"] = Json::array({{{"kind", "forced_move"}, {"mode", "push"}, {"feet", 5}}});
+    Json me = jumper("pushed", 10, 30);
+    me["armor_class"]["value"] = 5;
+    for (uint64_t seed = 1; seed < 30 && !broke; ++seed) {
+        world::Chunk ch = arena("pushed", {}, false, std::nullopt);
+        ch.spawns.push_back({"test.monster.shover", Vec2i{5, 4}, world::spawn_stable_id(ch.coord, 1), R"({"team":"b"})"});
+        ch.content_hash = world::compute_content_hash(ch);
+        ContentLibrary l;
+        REQUIRE_FALSE(l.add(me, "monster"));
+        REQUIRE_FALSE(l.add(foe, "monster"));
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, l, seed);
+        REQUIRE(c);
+        const CombatantId id = ch.spawns[0].stable_id;
+        for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != id; ++i) {
+            Command e;
+            e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+            REQUIRE(c->submit(e).ok);
+        }
+        Command w;
+        w.kind = CommandKind::Step;
+        w.to = {4, 5};   // still adjacent to (5,4)
+        REQUIRE(c->submit(w).ok);
+        w.to = {4, 6};   // leaves reach
+        auto leave = c->submit(w);
+        if (leave.status == StepStatus::NeedsDecision)
+            leave = c->settle([](const Combat&, const NeedsDecision& nd) {
+                return ReactionDecision{nd.window_seq, true, 0};
+            });
+        REQUIRE(leave.ok);
+        bool pushed = false;
+        for (const auto& e : c->events())
+            pushed = pushed || (e.kind == SimEvent::Kind::Rules && e.rules.kind == EventKind::Moved &&
+                                e.rules.actor == id && (e.rules.c & kMovedForced) != 0);
+        if (!pushed) continue;
+        const int runup_before = c->state().budget.runup_ft;
+        const int leg_before = c->state().budget.jump_leg;
+        const Vec2i at = c->pos(id);
+        Command j;
+        j.kind = CommandKind::Jump;
+        j.to = {at.x + 2, at.y};   // 10 ft, past the standing limit
+        j.request.jump_kind = 1;
+        auto hop = c->submit(j);
+        if (hop.status == StepStatus::NeedsDecision) hop = c->settle(nullptr);   // decline the attack; the limit is the question
+        CHECK(runup_before < 10);
+        CHECK(leg_before == 0);
+        CHECK(hop.error == "jump exceeds long jump distance");
+        broke = true;
+    }
+    REQUIRE(broke);
+}
+
+TEST_CASE("phase 2 jump: a drag of the turn body breaks the run-up") {
+    Json me = jumper("dragged", 10, 30);
+    Json beast = jumper("dragger", 16, 30);
+    beast["$schema"] = "monster@7";
+    beast["legendary_actions_per_round"] = 3;   // one stride must not close the window and advance the turn
+    beast["legendary_actions"] = Json::array({
+        {{"id", "stride"}, {"name", "Stride"}, {"description", "Move."}, {"cost", 1},
+         {"use", {{"move", "speed"}}}},
+    });
+    world::Chunk ch = arena("dragged", {}, false, std::nullopt);
+    ch.spawns.push_back({"test.monster.dragger", Vec2i{12, 12}, world::spawn_stable_id(ch.coord, 1), R"({"team":"b"})"});
+    ch.content_hash = world::compute_content_hash(ch);
+    ContentLibrary l;
+    REQUIRE_FALSE(l.add(me, "monster"));
+    REQUIRE_FALSE(l.add(beast, "monster"));
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 1);
+    REQUIRE(c);
+    const CombatantId id = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
+    for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != id; ++i) {
+        Command e;
+        e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+        REQUIRE(c->submit(e).ok);
+    }
+    Command w;
+    w.kind = CommandKind::Step;
+    w.to = {5, 4};
+    auto first = c->submit(w);
+    REQUIRE_MESSAGE(first.ok, first.error);
+    w.to = {4, 4};
+    auto back = c->submit(w);
+    REQUIRE_MESSAGE(back.ok, back.error);
+    CHECK(c->state().budget.runup_ft == 10);
+    std::vector<rules5e::Event> gev;
+    REQUIRE(rules5e::apply_sourced_condition(CombatTestAccess::state(*c), foe, id, rules5e::Condition::Grappled, 10, gev));
+    Command end;
+    end.request = {id, ActionKind::EndTurn};
+    auto closed = c->submit(end);
+    REQUIRE_MESSAGE(closed.ok, closed.error);
+    REQUIRE(c->state().legendary_window.candidate == foe);
+    CHECK(c->state().budget.runup_ft == 10);   // the window has not replaced the budget yet
+    Command stride;
+    stride.request = {foe, ActionKind::LegendaryAction};
+    stride.request.feature_id = 1;
+    stride.to = {12, 13};
+    auto moved = c->submit(stride);
+    REQUIRE_MESSAGE(moved.ok, moved.error);
+    bool dragged = false;
+    for (const auto& e : c->events())
+        dragged = dragged || (e.kind == SimEvent::Kind::Rules && e.rules.kind == EventKind::Moved &&
+                              e.rules.actor == id && (e.rules.c & kMovedDrag) != 0);
+    CHECK(dragged);
+    CHECK(rules5e::current_actor(c->state()) == id);   // the window is still this turn
+    CHECK(c->state().budget.runup_ft == 0);
+    CHECK(c->state().runup_broken);
+}
+
+TEST_CASE("phase 2 jump: a chunk@3 chasm lower than the edge is crossed without falling") {
+    std::vector<Cell> gap = {
+        {{4, 4}, 0, true, 4}, {{4, 5}, 0, true, 4},
+        {{5, 4}, tf::kOpenAir, false, 0}, {{6, 4}, tf::kOpenAir, false, 0},
+        {{7, 4}, 0, true, 4},
+    };
+    Fight f("chasm", 16, 40, gap, 1, true);
+    REQUIRE(f.step({4, 5}).ok);
+    REQUIRE(f.step({4, 4}).ok);   // 10 ft along the ledge, back on the take-off
+    CHECK(f.runup() == 10);
+    const std::size_t n = f.c->events().size();
+    auto hop = f.leap({7, 4});
+    REQUIRE_MESSAGE(hop.ok, hop.error);
+    CHECK(f.c->pos(f.me) == Vec2i{7, 4});
+    CHECK_FALSE(f.body().has(rules5e::Condition::Prone));
+    for (std::size_t i = n; i < f.c->events().size(); ++i) {
+        const auto& e = f.c->events()[i];
+        const bool fell = e.kind == SimEvent::Kind::AltitudeChanged && e.rules.b == kAltFall;
+        CHECK_FALSE(fell);
+    }
+    auto span = recover_hop(*f.c, f.me, {4, 4});
+    CHECK(span.found);
+    CHECK(span.takeoff == Vec2i{4, 4});
+    CHECK(span.landing == Vec2i{7, 4});
+    f.replay();
+}
+
+TEST_CASE("phase 2 jump: the landing check rolls only on the landing tile") {
+    std::vector<Cell> ground = {
+        {{5, 4}, tf::kDifficult, true}, {{6, 4}, tf::kDifficult, true}, {{7, 4}, 0, true},
+    };
+    Fight clear("mid", 16, 40, ground);
+    REQUIRE(clear.step({4, 5}).ok);
+    REQUIRE(clear.step({4, 4}).ok);
+    auto hop = clear.leap({7, 4});
+    REQUIRE_MESSAGE(hop.ok, hop.error);
+    CHECK(clear.c->pos(clear.me) == Vec2i{7, 4});
+    CHECK(last_check(*clear.c) == nullptr);   // difficult middles, normal landing: no roll
+
+    std::vector<Cell> land = {
+        {{5, 4}, 0, true}, {{6, 4}, 0, true}, {{7, 4}, tf::kDifficult, true},
+    };
+    int rolls = 0;
+    Fight hard("land", 16, 40, land, 1, false, 10);
+    REQUIRE(hard.step({4, 5}).ok);
+    REQUIRE(hard.step({4, 4}).ok);
+    auto landed = hard.leap({7, 4});
+    REQUIRE_MESSAGE(landed.ok, landed.error);
+    for (const auto& e : hard.c->events())
+        if (e.kind == SimEvent::Kind::Rules && e.rules.kind == EventKind::CheckRolled) ++rolls;
+    CHECK(rolls == 1);
+    hard.replay();
+}
+
+TEST_CASE("phase 2 jump: an opportunity attack that downs the jumper over a lower chasm falls, and the turn can end") {
+    std::vector<Cell> gap = {
+        {{4, 4}, 0, true, 4}, {{4, 3}, 0, true, 4},
+        {{5, 4}, tf::kOpenAir, false, 0}, {{6, 4}, tf::kOpenAir, false, 0},
+        {{7, 4}, 0, true, 4},
+        {{6, 5}, 0, true, 0},
+    };
+    bool fell = false;
+    Json who = jumper("down", 16, 40);
+    Json opp = jumper("foe", 10, 30);
+    for (uint64_t seed = 1; seed < 40 && !fell; ++seed) {
+        // A second ally keeps the encounter open after the jumper is dropped, so EndTurn is still a request.
+        world::Chunk ch = arena("down", gap, true, Vec2i{6, 5});
+        ch.spawns.push_back({"test.monster.down", Vec2i{20, 20}, world::spawn_stable_id(ch.coord, 2), R"({"team":"a"})"});
+        ch.content_hash = world::compute_content_hash(ch);
+        ContentLibrary l;
+        REQUIRE_FALSE(l.add(who, "monster"));
+        REQUIRE_FALSE(l.add(opp, "monster"));
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, l, seed);
+        REQUIRE(c);
+        const CombatantId id = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
+        for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != id; ++i) {
+            Command e;
+            e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+            REQUIRE(c->submit(e).ok);
+        }
+        for (auto& k : CombatTestAccess::state(*c).combatants) {
+            if (k.id == id) { k.hp = 1; k.ac = 5; }
+            if (k.id == foe && !k.attacks.empty()) k.attacks[0].to_hit = 19;
+        }
+        Command w;
+        w.kind = CommandKind::Step;
+        w.to = {4, 3};
+        REQUIRE(c->submit(w).ok);
+        w.to = {4, 4};
+        REQUIRE(c->submit(w).ok);
+        Command hop;
+        hop.kind = CommandKind::Jump;
+        hop.to = {7, 4};
+        hop.request.jump_kind = 1;
+        auto res = c->submit(hop);
+        if (res.status == StepStatus::NeedsDecision)
+            res = c->settle([](const Combat&, const NeedsDecision& nd) {
+                return ReactionDecision{nd.window_seq, true, 0};
+            });
+        if (!res.ok) continue;
+        const auto* body = rules5e::find(c->state(), id);
+        if (!body || body->hp > 0) continue;
+        bool drop = false;
+        for (const auto& e : c->events())
+            drop = drop || (e.kind == SimEvent::Kind::AltitudeChanged && e.actor == id && e.rules.b == kAltFall);
+        if (!drop) continue;
+        CHECK(c->state().budget.jump_leg == 0);
+        Command end;
+        end.request = {id, ActionKind::EndTurn};
+        auto done = c->submit(end);
+        CHECK_MESSAGE(done.ok, done.error);
+        fell = true;
+    }
+    REQUIRE(fell);
+}
+
+TEST_CASE("phase 2 jump: a checked jump passes a hostile only when two sizes apart") {
+    Fight blocked("blk", 16, 40, {}, 1, false, 10, Vec2i{5, 4});
+    REQUIRE(blocked.step({4, 5}).ok);
+    REQUIRE(blocked.step({4, 4}).ok);
+    auto no = blocked.leap({7, 4});
+    CHECK(no.error == "tile occupied");
+    CHECK(blocked.c->pos(blocked.me) == Vec2i{4, 4});
+
+    Fight through("thru", 16, 40, {}, 1, false, 10, Vec2i{6, 4});
+    for (auto& k : CombatTestAccess::state(*through.c).combatants)
+        if (k.id == through.foe) k.size = rules5e::Size::Huge;   // Medium vs Huge is two sizes
+    REQUIRE(through.step({4, 5}).ok);
+    REQUIRE(through.step({4, 4}).ok);
+    auto yes = through.leap({7, 4});
+    REQUIRE_MESSAGE(yes.ok, yes.error);
+    CHECK(through.c->pos(through.me) == Vec2i{7, 4});
+}
+
+TEST_CASE("phase 2 jump: the jumper cannot act while a jump is open over open air") {
+    Fight f("open", 16, 40, {{{5, 4}, tf::kOpenAir, false}, {{6, 4}, 0, true}});
+    REQUIRE(f.step({4, 5}).ok);
+    REQUIRE(f.step({4, 4}).ok);
+    REQUIRE(f.jump({5, 4}).ok);   // onto the hole, with another tile of jump left
+    CHECK(f.c->pos(f.me) == Vec2i{5, 4});
+    CHECK(f.c->state().budget.jump_leg == 1);
+    Command atk;
+    atk.request = {f.me, ActionKind::Attack, f.foe};
+    auto refused = f.c->submit(atk);
+    CHECK_FALSE(refused.ok);
+    CHECK(refused.error == "cannot act while jumping over open air");
+    Command end;
+    end.request = {f.me, ActionKind::EndTurn};
+    CHECK(f.c->submit(end).error == "landing tile is not standable");
+    auto out = f.jump({6, 4});
+    REQUIRE_MESSAGE(out.ok, out.error);
+    CHECK(f.c->pos(f.me) == Vec2i{6, 4});
+}
+
+TEST_CASE("phase 2 jump: a high jump counts toward Deadly Leap for the height cleared") {
+    Json m = jumper("leaper", 10, 40);
+    m["traits"] = Json::array({{{"id", "leap"}, {"name", "Standing Leap"}, {"description", "15 ft."},
+                                {"leap", {{"long_ft", 30}, {"high_ft", 15}, {"needs_run", false}}}}});
+    m["actions"].push_back({{"id", "deadly_leap"}, {"name", "Deadly Leap"}, {"kind", "deadly_leap"}, {"jump_ft", 15},
+                            {"save", {{"ability", "str"}, {"dc", 10}}}, {"save_alt", "dex"}, {"push_ft", 5},
+                            {"damage", Json::array({{{"dice", "1d4"}, {"type", "bludgeoning"}}})}});
+    world::Chunk ch = arena("leaper", {}, false, Vec2i{5, 4});
+    ContentLibrary l;
+    REQUIRE_FALSE(l.add(m, "monster"));
+    REQUIRE_FALSE(l.add(jumper("foe", 10, 30), "monster"));
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 1);
+    REQUIRE(c);
+    const CombatantId id = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
+    for (int i = 0; i < 8 && rules5e::current_actor(c->state()) != id; ++i) {
+        Command e;
+        e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+        REQUIRE(c->submit(e).ok);
+    }
+    Command hi;
+    hi.kind = CommandKind::Jump;
+    hi.to = c->pos(id);
+    hi.request.jump_kind = 2;
+    hi.request.jump_ft = 10;   // under the 15 ft trait, so only 10 counts
+    REQUIRE(c->submit(hi).ok);
+    CHECK(c->state().budget.jumped_ft == 10);
+    Command over = hi;
+    over.request.jump_ft = 20;
+    auto too = c->submit(over);
+    CHECK(too.error == "jump exceeds high jump distance");
+    CHECK(c->state().budget.jumped_ft == 10);
+    Command rest = hi;
+    rest.request.jump_ft = 5;   // 10 + 5 = 15, the gate
+    auto more = c->submit(rest);
+    REQUIRE_MESSAGE(more.ok, more.error);
+    CHECK(c->state().budget.jumped_ft == 15);
+    Command cast;
+    cast.request = {id, ActionKind::CastSpell, foe};
+    cast.request.spell_id = rules5e::spell_id_of("test.monster.leaper#deadly_leap");
+    cast.request.targets = {foe};
+    auto leap = c->submit(cast);
+    if (!leap.ok) CHECK(leap.error != "has not jumped far enough");
+    else c->settle(nullptr);
+}
+
+TEST_CASE("phase 2 jump: Step still refuses a non-adjacent destination") {
+    Fight f("adj", 20, 30);   // standing long jump is 10 ft, two tiles
+    auto far = f.leap({6, 4});
+    REQUIRE_MESSAGE(far.ok, far.error);          // the jump command may name it
+    Fight step("stp", 16, 30);
+    CHECK(step.go({6, 4}, 1, 10).error == "step must be to an adjacent tile");
 }
