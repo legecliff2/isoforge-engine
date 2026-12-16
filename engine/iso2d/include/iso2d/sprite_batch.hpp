@@ -36,6 +36,15 @@ struct Camera {
     Vec2f screen_to_world(Vec2f s) const { return {s.x / zoom + position.x, s.y / zoom + position.y}; }
 };
 
+// One submitted sprite after prepare(), in submission order (not sorted order).
+struct PlacedSprite {
+    SortKey key;
+    Vec2f top_left{};
+    float w = 0.f, h = 0.f;
+    Color tint{};
+    render::TextureId texture{};
+};
+
 // Collects sprites, depth-sorts them, and emits one draw per run of equal texture.
 // Never drops a sprite: `max_sprites` is the size of one vertex page. When a frame holds more, prepare()
 // allocates extra pages and submit() flushes the globally sorted sequence page by page (a texture run that
@@ -49,13 +58,14 @@ public:
     SpriteBatch& operator=(const SpriteBatch&) = delete;
 
     void begin();
-    // Projects `iso_pos` and sorts by it (depth = iso_x + iso_y).
-    void draw(const Sprite&, Vec2f iso_pos, int32_t layer, uint32_t sort_key, int32_t z = 0);
-    // Projects `draw_iso`. Depth is `sort_iso.x + sort_iso.y`, so the sprite can sit on one
-    // point and sort as another. The same point for both is identical to the one-position draw,
-    // including a 1x1 token. Altitude is not a parameter: a later flying term subtracts height
-    // in tiles inside make_sort_key, without moving `draw_iso`.
-    void draw(const Sprite&, Vec2f draw_iso, Vec2f sort_iso, int32_t layer, uint32_t sort_key, int32_t z = 0);
+    // Projects `iso_pos` and sorts by it. `height_tiles` is subtracted inside make_sort_key.
+    void draw(const Sprite&, Vec2f iso_pos, int32_t layer, uint32_t sort_key, int32_t z = 0, float height_tiles = 0.f);
+    // Projects `draw_iso`. Depth is sort_iso.x + sort_iso.y - height_tiles, so the sprite can
+    // sit on one point and sort as another. The same point for both, with height_tiles 0, is
+    // identical to the one-position draw, including a 1x1 token. height_tiles does not move
+    // `draw_iso`; the pixel lift is the sprite anchor (altitude.hpp).
+    void draw(const Sprite&, Vec2f draw_iso, Vec2f sort_iso, int32_t layer, uint32_t sort_key, int32_t z = 0,
+              float height_tiles = 0.f);
     // Places the sprite's anchor at a pixel position (no iso projection), e.g. for UI drawn
     // with an identity camera. Sort key = (layer, px.y, z, sort_key).
     void draw_px(const Sprite&, Vec2f px, int32_t layer, uint32_t sort_key, int32_t z = 0);
@@ -71,6 +81,8 @@ public:
     uint64_t split_frames() const { return split_frames_; }            // prepare() calls that needed >1 page
     // Draw order after prepare(): indices into submission order (for tests/debug).
     const std::vector<uint32_t>& order() const { return order_; }
+    // Submission order after prepare(). Tests read the lift from top_left.
+    std::vector<PlacedSprite> placed() const;
 
 private:
     struct Item { Sprite sprite; Vec2f iso; SortKey key; bool px = false; };

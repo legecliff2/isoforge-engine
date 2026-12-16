@@ -23,15 +23,14 @@ struct IsoProjection {
 };
 
 // Depth sort key = (layer, depth, z, entity_id): deterministic, total order (§5.1).
-// `depth` is the sort sample's iso_x + iso_y. The sample does not have to be the point the
-// sprite is projected from; SpriteBatch::draw takes those positions separately.
-// Absolute height is not applied. One approach under consideration, not a commitment, is to
-// subtract height in tiles from `depth` inside make_sort_key, so a flying actor would sort
-// further back without moving the sprite and without a fifth component. The altitude design
-// is not settled. `z` stays the stack on one sample (floor, body, outline), not altitude.
+// `depth` is the sort sample's iso_x + iso_y, minus `height_tiles` for an airborne sample.
+// That subtraction is the flying term: the actor sorts further back, the projected point does
+// not move, and there is no fifth component. `z` stays the stack on one sample (floor, body,
+// outline), not altitude. The pixel lift is altitude.hpp, applied by the caller to the sprite
+// anchor. height_tiles 0 is the old key.
 struct SortKey {
     int32_t  layer = 0;
-    float    depth = 0.f;   // iso_x + iso_y of the sort sample
+    float    depth = 0.f;   // iso_x + iso_y of the sort sample, minus height_tiles
     int32_t  z = 0;
     uint32_t entity_id = 0;
 
@@ -41,8 +40,9 @@ struct SortKey {
 };
 
 // `sort_iso` is the depth sample, not necessarily the projected anchor.
-inline SortKey make_sort_key(Vec2f sort_iso, int32_t layer, int32_t z, uint32_t entity_id) {
-    return {layer, sort_iso.x + sort_iso.y, z, entity_id};
+// `height_tiles` is altitude above the sample's floor, in tiles. 0 leaves depth = iso_x + iso_y.
+inline SortKey make_sort_key(Vec2f sort_iso, int32_t layer, int32_t z, uint32_t entity_id, float height_tiles = 0.f) {
+    return {layer, sort_iso.x + sort_iso.y - height_tiles, z, entity_id};
 }
 
 } // namespace eng::iso2d

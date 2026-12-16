@@ -10,8 +10,8 @@
 //
 // Tile set: Combat::area_preview(caster, SpellDef, aim). That call is the body of
 // fill_area_tiles in aoe_preview.cpp — one call, no second copy of the geometry. Origin is the
-// caster's live footprint. Altitude fade is out of scope; the overlay is 2D. Aim rejections
-// stay in `note` from area_targets (the same strings area_preview would report).
+// caster's live footprint. Phase 1.2c altitude is out of scope: aim tiles stay on the floor.
+// Aim rejections stay in `note` from area_targets (the same strings area_preview would report).
 #include <cstdint>
 #include <vector>
 

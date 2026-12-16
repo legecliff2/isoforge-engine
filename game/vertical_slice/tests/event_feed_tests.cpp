@@ -158,7 +158,7 @@ TEST_CASE("unknown event kinds are skipped (above kLastRulesEventKind, future si
         evs.push_back(rules(EventKind(k), 1, 2, 1, 2, 3));   // past the last rules kind this schema surfaces
     evs.push_back(rules(EventKind(250), 1));
     SimEvent future;
-    future.kind = SimEvent::Kind(7);
+    future.kind = SimEvent::Kind(8);   // past AltitudeChanged (7)
     future.actor = 2;
     future.tile = {0, 0};
     evs.push_back(future);
@@ -172,6 +172,25 @@ TEST_CASE("unknown event kinds are skipped (above kLastRulesEventKind, future si
     CHECK(st.log[0] == "GOBLIN DIES!");
     CHECK(slice::known_rules_kind(sim::kLastRulesEventKind));
     CHECK_FALSE(slice::known_rules_kind(EventKind(uint32_t(sim::kLastRulesEventKind) + 1)));
+}
+
+TEST_CASE("AltitudeChanged is consumed and does not count as unknown") {
+    SimEvent e;
+    e.kind = SimEvent::Kind::AltitudeChanged;
+    e.actor = 2;
+    e.tile = {4, 4};
+    e.rules.a = int32_t(uint16_t(int16_t(20)));
+    e.rules.b = sim::kAltMove;
+    FeedState st;
+    slice::apply_events(std::span<const SimEvent>(&e, 1), st, nm);
+    CHECK(st.skipped_unknown == 0);
+    CHECK(st.altitude[2] == 20);
+    CHECK(st.log.empty());
+    CHECK(st.tiles.find(2) == st.tiles.end());   // a vertical change does not retile
+    e.rules.a = int32_t(uint16_t(int16_t(-10)));
+    slice::apply_events(std::span<const SimEvent>(&e, 1), st, nm);
+    CHECK(st.altitude[2] == -10);
+    CHECK(st.skipped_unknown == 0);
 }
 
 TEST_CASE("feeding a real fight's stream reproduces the sim's final tiles") {

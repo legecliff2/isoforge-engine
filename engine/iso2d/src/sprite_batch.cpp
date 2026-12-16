@@ -55,12 +55,30 @@ void SpriteBatch::begin() {
     runs_.clear();
 }
 
-void SpriteBatch::draw(const Sprite& s, Vec2f iso_pos, int32_t layer, uint32_t sort_key, int32_t z) {
-    draw(s, iso_pos, iso_pos, layer, sort_key, z);
+void SpriteBatch::draw(const Sprite& s, Vec2f iso_pos, int32_t layer, uint32_t sort_key, int32_t z, float height_tiles) {
+    draw(s, iso_pos, iso_pos, layer, sort_key, z, height_tiles);
 }
 
-void SpriteBatch::draw(const Sprite& s, Vec2f draw_iso, Vec2f sort_iso, int32_t layer, uint32_t sort_key, int32_t z) {
-    items_.push_back({s, draw_iso, make_sort_key(sort_iso, layer, z, sort_key)});
+void SpriteBatch::draw(const Sprite& s, Vec2f draw_iso, Vec2f sort_iso, int32_t layer, uint32_t sort_key, int32_t z,
+                       float height_tiles) {
+    items_.push_back({s, draw_iso, make_sort_key(sort_iso, layer, z, sort_key, height_tiles)});
+}
+
+std::vector<PlacedSprite> SpriteBatch::placed() const {
+    std::vector<PlacedSprite> out;
+    out.reserve(items_.size());
+    for (const Item& it : items_) {
+        const Vec2f p = it.px ? it.iso : proj_.to_screen(it.iso.x, it.iso.y);
+        PlacedSprite s;
+        s.key = it.key;
+        s.top_left = {p.x - it.sprite.anchor_x, p.y - it.sprite.anchor_y};
+        s.w = it.sprite.w;
+        s.h = it.sprite.h;
+        s.tint = it.sprite.tint;
+        s.texture = it.sprite.texture;
+        out.push_back(s);
+    }
+    return out;
 }
 
 void SpriteBatch::draw_px(const Sprite& s, Vec2f px, int32_t layer, uint32_t sort_key, int32_t z) {

@@ -6,7 +6,8 @@
 //  - TileMoved is applied to its own actor whenever it arrives: a readied Move moves the
 //    readier during another creature's turn, and since v3 TileMoved comes after all rules
 //    events of the request rather than right after its Moved;
-//  - unknown SimEvent::Kind and rules5e::EventKind values (e.g. spells 35-38 from #23) are skipped.
+//  - unknown SimEvent::Kind and rules5e::EventKind values are skipped. AltitudeChanged is
+//    recorded (feet above the floor) and is not a log line.
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -23,6 +24,7 @@ namespace slice {
 struct FeedState {
     std::map<uint32_t, eng::Vec2i> tiles;   // last committed tile per combatant
     std::map<uint32_t, Facing> facing;      // last move or aim; absent = SouthEast in the view
+    std::map<uint32_t, int> altitude;       // last AltitudeChanged alt_ft (feet above the floor)
     std::vector<std::string> log;           // newest last, capped
     uint32_t skipped_unknown = 0;
     uint32_t tile_moves = 0;
