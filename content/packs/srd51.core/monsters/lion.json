@@ -68,7 +68,11 @@
     {
       "id": "running_leap",
       "name": "Running Leap",
-      "description": "With a 10-foot running start, the lion can long jump up to 25 ft."
+      "description": "With a 10-foot running start, the lion can long jump up to 25 ft.",
+      "leap": {
+        "long_ft": 25,
+        "needs_run": true
+      }
     }
   ],
   "actions": [

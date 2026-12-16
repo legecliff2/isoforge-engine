@@ -3179,6 +3179,27 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 const std::string id = t.value("id", "");
                 if (id == "flyby") c.flyby = true;
                 if (id == "air_form" || id == "water_form") c.enter_hostile_space = true;
+                // Phase 2: optional leap on the trait, the then_fly pattern (no schema bump). Older files omit it.
+                if (auto lp = t.find("leap"); lp != t.end()) {
+                    if (!lp->is_object()) return a.id + ": leap must be an object";
+                    if (c.leap.long_ft != 0 || c.leap.high_ft != 0) return a.id + ": leap: one trait";
+                    auto feet = [&](const char* key) -> std::optional<int> {
+                        if (!lp->contains(key)) return 0;
+                        if (!(*lp)[key].is_number_integer()) return std::nullopt;
+                        return (*lp)[key].get<int>();
+                    };
+                    const auto lo = feet("long_ft");
+                    const auto hi = feet("high_ft");
+                    if (!lo || !hi) return a.id + ": leap distances must be integers";
+                    auto ok_ft = [](int v) { return v >= 0 && v <= 120 && v % 5 == 0; };
+                    if (!ok_ft(*lo) || !ok_ft(*hi)) return a.id + ": leap distances must be 0..120, a multiple of 5";
+                    if (*lo == 0 && *hi == 0) return a.id + ": leap needs long_ft or high_ft";
+                    if (lp->contains("needs_run") && !(*lp)["needs_run"].is_boolean())
+                        return a.id + ": leap needs_run must be a boolean";
+                    c.leap.long_ft = uint8_t(*lo);
+                    c.leap.high_ft = uint8_t(*hi);
+                    c.leap.needs_run = lp->value("needs_run", false);
+                }
             }
     if (auto ch = doc.find("challenge"); ch != doc.end() && ch->is_object())
         if (auto rt = ch->find("rating"); rt != ch->end())
