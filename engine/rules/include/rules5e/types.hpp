@@ -412,8 +412,10 @@ struct Trigger {
 
 // A mechanical reaction compiled from content (row 11): offered in the Damaged / AllyAttacked windows of its owner.
 // WearerAc (appended, CONTENT_CONVENTIONS §54): AllyAttacked, +ac_bonus to the bound wearer for this attack only.
+// SelfAc (appended, CONTENT_CONVENTIONS §80): BeingHit, +ac_bonus to the reactor for the triggering melee attack only.
+// Not a new EventKind, ActionKind, hash tag, or fold. The numeric values of the earlier kinds stay put.
 enum class ReactionEffectKind : uint8_t { ReduceDamage, ImposeDisadvantage, Retaliate, Attack, SubtractRoll /* R-G7, AttackRolled */,
-                                          WearerAc };
+                                          WearerAc, SelfAc };
 struct Reaction {
     uint32_t id = 0;                         // spell_id_of("<archetype>#<reaction id>")
     ReactionTrigger window = ReactionTrigger::Damaged;   // Damaged or AllyAttacked
