@@ -600,6 +600,10 @@ class MonsterTable(unittest.TestCase):
                          {"kind": "keen_senses", "senses": ["smell"]})
         self.assertNotIn("effect", {t["id"]: t for t in load("giant-frog")["traits"]}["amphibious"])
         self.assertNotIn("effect", {t["id"]: t for t in load("giant-frog")["traits"]}["standing_leap"])
+        self.assertEqual({t["id"]: t for t in load("giant-frog")["traits"]}["standing_leap"]["leap"],
+                         {"long_ft": 20, "high_ft": 10, "needs_run": False})
+        self.assertEqual({t["id"]: t for t in load("giant-toad")["traits"]}["standing_leap"]["leap"],
+                         {"long_ft": 20, "high_ft": 10, "needs_run": False})
         # Flying Snake: automatic poison is a second damage component, not a save (SRD: no save)
         fsb = load("flying-snake")["actions"][0]
         self.assertEqual(fsb["damage"], [{"flat": 1, "type": "piercing"}, {"dice": "3d4", "type": "poison"}])
@@ -1266,6 +1270,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual([t["effect"] for t in load("lion")["traits"] if "effect" in t],
                          [{"kind": "keen_senses", "senses": ["smell"]}, {"kind": "pack_tactics"}])
         self.assertNotIn("effect", trait("lion", "running_leap"))
+        self.assertEqual(trait("lion", "running_leap")["leap"], {"long_ft": 25, "needs_run": True})
         self.assertNotIn("darkvision", load("lion")["senses"])
         self.assertNotIn("pack_tactics", {t["id"] for t in load("tiger")["traits"]})
         self.assertEqual(load("tiger")["senses"]["darkvision"], 60)
@@ -3852,8 +3857,8 @@ class MonsterTable(unittest.TestCase):
 
     def test_bulette(self):
         # Deadly Leap is the deadly_leap action (CONTENT_CONVENTIONS §38). The packets are the
-        # SRD 5.1 print (a6212be): 3d6+4 bludgeoning and 3d6+4 slashing. Standing Leap stays
-        # description only. The built-in AI does not leap. Burrow is the speed entry.
+        # SRD 5.1 print (a6212be): 3d6+4 bludgeoning and 3d6+4 slashing. Standing Leap is the
+        # leap distances (CONTENT_CONVENTIONS §82). The built-in AI does not leap. Burrow is the speed entry.
         b = load("bulette")
         self.assertEqual((b["$schema"], b["derive"], b["id"]),
                          ("monster@5", True, "srd51.monster.bulette"))
@@ -3881,7 +3886,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(traits["standing_leap"]["name"], "Standing Leap")
         self.assertIn("30 ft.", traits["standing_leap"]["description"])
         self.assertIn("15 ft.", traits["standing_leap"]["description"])
-        self.assertIn("Descriptive only", traits["standing_leap"]["description"])
+        self.assertEqual(traits["standing_leap"]["leap"], {"long_ft": 30, "high_ft": 15, "needs_run": False})
         acts = {a["id"]: a for a in b["actions"]}
         bite, leap = acts["bite"], acts["deadly_leap"]
         self.assertEqual(bite["kind"], "melee_weapon_attack")
