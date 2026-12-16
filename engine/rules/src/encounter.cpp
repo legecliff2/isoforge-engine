@@ -1657,17 +1657,49 @@ bool evaluate_hit(const D20Roll& roll, const Combatant& t, const AttackContext& 
 bool spell_cast_window(EncounterState& s, Ctx& ctx, Combatant& caster, uint32_t spell_id, uint8_t level,
                        CombatantId target, std::vector<Event>& ev);
 
+// A melee weapon the creature is wielding (CONTENT_CONVENTIONS §80). The v0 model has no separate hand:
+// a non-ranged attack compiled from a weapon key sets weapon_dice_base. A natural attack stays at 0.
+// A ranged weapon attack does not count. Not hashed.
+bool wields_melee_weapon(const Combatant& c) {
+    for (const Attack& at : c.attacks)
+        if (!at.ranged && at.weapon_dice_base > 0) return true;
+    return false;
+}
+
+// Parry (CONTENT_CONVENTIONS §80). Offered on a BeingHit that is an attack roll, not a targeted spell
+// (Magic Missile: attack_natural 0). One AcBonus option per SelfAc row. The bonus is this attack only.
+std::vector<ReactionOption> self_ac_options(const EncounterState& s, const Combatant& r, const ReactionWindow& w) {
+    std::vector<ReactionOption> out;
+    if (w.attack_natural == 0 || !wields_melee_weapon(r)) return out;
+    for (const Reaction& rx : r.reactions) {
+        if (rx.kind != ReactionEffectKind::SelfAc || rx.window != ReactionTrigger::BeingHit) continue;
+        if ((rx.melee_only && w.ranged) || (rx.ranged_only && !w.ranged)) continue;
+        if (rx.requires_sight && (w.trigger_actor == 0 || !sight(s, r.id, w.trigger_actor).can_see)) continue;
+        ReactionOption o{};
+        o.kind = ReactionOptionKind::AcBonus;
+        o.ac_bonus = rx.ac_bonus;
+        o.option_id = rx.id;
+        o.uses_reaction = true;
+        out.push_back(o);
+    }
+    return out;
+}
+
 // BeingHit window for `t` (attack hit, or a spell such as Magic Missile with w.spell_id set).
 // Returns true if `t` reacted. SpellBook AcBonus options (Shield) spend a slot and are spells
 // themselves (a nested SpellCast window when chaining is allowed); hook options just apply.
+// `one_attack_ac`, when set, receives a Parry bonus (SelfAc). That bonus is not written to
+// reaction_ac_bonus and does not emit AcBonus. The caller adds it to AttackContext::self_ac_bonus.
 bool being_hit_window(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const ReactionWindow& w,
-                      std::vector<Event>& ev, const std::function<bool(const ReactionOption&)>& auto_ok) {
+                      std::vector<Event>& ev, const std::function<bool(const ReactionOption&)>& auto_ok,
+                      int8_t* one_attack_ac = nullptr) {
     if (!may_open(s, w) || !may_react(s, t, w.trigger) || !in_range(s, w, t)) return false;
     auto opts = spell_reaction_options(s, t, w, SpellEffectKind::AcBonus);
     if (s.hooks.being_hit_options) {
         auto extra = s.hooks.being_hit_options(s, w, t);
         opts.insert(opts.end(), extra.begin(), extra.end());
     }
+    if (auto extra = self_ac_options(s, t, w); !extra.empty()) opts.insert(opts.end(), extra.begin(), extra.end());
     if (opts.empty()) return false;
     ++s.next_window_seq;
     emit(ev, EventKind::ReactionWindowOpened, a.id, t.id, int32_t(w.trigger), int32_t(w.seq));
@@ -1676,6 +1708,11 @@ bool being_hit_window(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, c
     const ReactionOption o = opts[d.option];
     if (o.uses_reaction) t.reaction_used = true;
     if (o.kind != ReactionOptionKind::AcBonus) return true;
+    for (const Reaction& rx : t.reactions) {
+        if (rx.id != o.option_id || rx.kind != ReactionEffectKind::SelfAc) continue;
+        if (one_attack_ac) *one_attack_ac = o.ac_bonus;   // §80: this attack only. No AcBonus event.
+        return true;
+    }
     const SpellDef* def = o.slot_level > 0 ? spell_def(s, o.option_id) : nullptr;
     if (def) {
         spend_slot(t, o.slot_level);
@@ -2135,6 +2172,8 @@ std::vector<ReactionOption> reaction_options(const EncounterState& s, const Comb
             o.kind = ReactionOptionKind::SubtractRoll; o.dice = rx.dice; break;
         case ReactionEffectKind::WearerAc:
             continue;   // §54: wearer_shield_window offers it. The disadvantage poll does not.
+        case ReactionEffectKind::SelfAc:
+            continue;   // §80: being_hit_window offers it. Not this poll.
         }
         out.push_back(o);
     }
@@ -2938,12 +2977,17 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
         w.target = t.id; w.attack_total = roll.total; w.attack_natural = roll.natural;
         w.target_ac = int16_t(attack_target_ac(t, actx));
         w.spell_id = spell_id;
+        w.ranged = atk.ranged;   // §80: Parry is melee_only. A ranged attack does not offer it.
         // Auto only spends the reaction when option 0 would turn the hit into a miss.
         auto would_miss = [&](const ReactionOption& o) {
             return o.kind == ReactionOptionKind::AcBonus && roll.natural != 20 &&
                    roll.total < int(w.target_ac) + o.ac_bonus;
         };
-        if (being_hit_window(s, ctx, a, t, w, ev, would_miss)) hit = evaluate_hit(roll, t, actx, crit, crit_min);
+        int8_t parry_ac = 0;
+        if (being_hit_window(s, ctx, a, t, w, ev, would_miss, &parry_ac)) {
+            if (parry_ac != 0) actx.self_ac_bonus = parry_ac;   // this attack only; reaction_ac_bonus stays
+            hit = evaluate_hit(roll, t, actx, crit, crit_min);
+        }
     }
     if (hit && within_5ft && (t.has(Condition::Paralyzed) || t.has(Condition::Unconscious))) crit = true;
     std::optional<DamagePiece> smite_piece;   // 7.2zh: extra dice of the oldest pending weapon smite, crit doubles them
@@ -5751,6 +5795,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
                 s.budget.sequence_pos = 0;
                 s.budget.attacks_remaining = uint8_t(a.multiattacks[k].attacks.size());
                 s.budget.loading_fired = 0;
+                reset_multiattack_progress(s.budget);   // Phase 2.2: the lead action is not one of its attacks
                 break;
             }
     StepResult out{true, {}, {}};
@@ -6532,6 +6577,14 @@ StepResult appearance_response(EncounterState& s, Combatant& a, const ActionRequ
     }
     check_end(s, out.events);
     return out;
+}
+
+// Phase 2.2: one attack of a declared multiattack was made at `target` (0 = lost to a ward) and hit or missed.
+void note_multiattack_swing(TurnBudget& b, CombatantId target, bool hit) {
+    if (b.seq_n < b.seq_targets.size()) b.seq_targets[b.seq_n] = target;
+    if (b.seq_n < 255) ++b.seq_n;
+    b.seq_last_target = target;
+    b.seq_last_hit = hit && target != 0;
 }
 
 // B7: one swing of a multiattack that carries engulf_both. A miss, or a hit on a different creature, spoils the engulf.
@@ -7540,6 +7593,13 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             ward_alt = find_mut(s, req.ward_alternate);
         }
         uint32_t pending_pool = 0; uint16_t pending_cost = 0;
+        // Phase 2.2: a declared multiattack's conditions, at the request's target and at a ward alternate it names.
+        bool seq_swing = false;
+        auto seq_condition = [&](uint8_t sequence, bool starting) -> std::string_view {
+            std::string_view why = multiattack_refusal(s, a, sequence, req.attack_index, t->id, starting);
+            if (why.empty() && ward_alt) why = multiattack_refusal(s, a, sequence, req.attack_index, ward_alt->id, starting);
+            return why;
+        };
         if (bopt) {
             if (bonus_continue) {
                 if (--b.bonus_remaining == 0) b.bonus_option = 0;
@@ -7563,6 +7623,9 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             const int next = multiattack_next(a.multiattacks, b.sequence, b.sequence_pos);
             if (next < 0 || !multiattack_accepts(a.multiattacks[std::size_t(b.sequence - 1)], uint8_t(next), req.attack_index))
                 return fail("attack out of multiattack sequence");
+            if (const auto why = seq_condition(b.sequence, false); !why.empty()) return fail(why);   // Phase 2.2
+            if (req.attack_index != uint8_t(next)) b.seq_alt_used = true;
+            seq_swing = true;
             const auto& seq = a.multiattacks[std::size_t(b.sequence - 1)];
             const uint32_t rider = seq.free_rider;   // B3b: arm after the last attack
             ++b.sequence_pos;
@@ -7579,8 +7642,12 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             for (uint8_t i : seq) if (i >= a.attacks.size()) return fail("bad multiattack");
             if (!multiattack_accepts(a.multiattacks[std::size_t(req.multiattack - 1)], seq[0], req.attack_index))
                 return fail("attack out of multiattack sequence");
+            if (const auto why = seq_condition(req.multiattack, true); !why.empty()) return fail(why);   // Phase 2.2
             if (!spend_action(b, a, req.kind, false)) return fail("no action available");
             b.loading_fired = 0;
+            reset_multiattack_progress(b);
+            b.seq_alt_used = req.attack_index != seq[0];
+            seq_swing = true;
             std::size_t n = seq.size();
             if (const DiceExpr cd = a.multiattacks[std::size_t(req.multiattack - 1)].count_dice; cd.count > 0)
                 n = std::size_t(std::clamp(roll_dice(s.rng, cd), 1, 255));   // "makes 1d4 ... attacks"
@@ -7607,6 +7674,7 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             emit(out.events, EventKind::ResourceSpent, a.id, 0, int32_t(pending_pool), pending_cost, find_pool(s, a.id, pending_pool)->cur);
         if (warded && !ward_save(s, a, ward_index(s, *t, a.id), out.events)) {   // 7.2zd: a new target, or the attack is lost
             if (!ward_alt) {
+                if (seq_swing) note_multiattack_swing(s.budget, 0, false);   // Phase 2.2: made at no creature
                 note_engulf_swing(s.budget, t->id, false);   // B7: the swing was lost
                 finish_engulf_both(s, ctx, a, out.events);
                 check_end(s, out.events); return out;
@@ -7623,6 +7691,7 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         ctx.bonus_attack_id = 0;
         ctx.grapple_instead = false;
         ctx.charge_ft = 0;
+        if (seq_swing) note_multiattack_swing(s.budget, t->id, hit);   // Phase 2.2
         note_engulf_swing(s.budget, engulf_target, hit);   // B7
         finish_engulf_both(s, ctx, a, out.events);
         check_end(s, out.events);
@@ -7909,6 +7978,41 @@ void append_spell_targets(std::vector<ActionRequest>& out, const EncounterState&
 }
 } // namespace
 
+std::string_view multiattack_refusal(const EncounterState& s, const Combatant& a, uint8_t sequence, uint8_t requested,
+                                     CombatantId target, bool starting) {
+    if (sequence == 0 || sequence > a.multiattacks.size()) return {};
+    const AttackSequence& m = a.multiattacks[std::size_t(sequence - 1)];
+    const TurnBudget& b = s.budget;
+    if (!starting && b.sequence != sequence) return {};
+    const std::size_t pos = starting ? 0 : b.sequence_pos;
+    const int slot = starting ? (m.attacks.empty() ? -1 : int(m.attacks[0])) : multiattack_next(a.multiattacks, sequence, b.sequence_pos);
+    if (slot >= 0 && requested != uint8_t(slot)) {   // an alternate fills the slot
+        const AttackSequence::Alternate* alt = nullptr;
+        for (const auto& p : m.alternates)
+            if (p.slot == uint8_t(slot) && p.instead == requested) { alt = &p; break; }
+        if (alt) {
+            // SRD 5.1 wyvern "While flying": aloft on a fly speed, as sim's Combat::airborne (a prone flyer has fallen).
+            if (alt->while_flying && !(a.alt_ft > 0 && a.fly_speed() > 0 && !a.has(Condition::Prone)))
+                return "multiattack: that attack replaces another only while flying";
+            if (m.one_alternate && !starting && b.seq_alt_used) return "multiattack: only one attack can be replaced";
+        }
+    }
+    if (pos < 32 && (m.hit_gate >> pos & 1u))   // grick: "If that attack hits ... against the same target"
+        if (starting || b.seq_n == 0 || !b.seq_last_hit || b.seq_last_target != target)
+            return "multiattack: only after the previous attack hits, and only against that target";
+    if (m.distinct_targets && !starting)   // tyrannosaurus rex: "It can't make both attacks against the same target."
+        for (std::size_t i = 0; i < b.seq_n && i < b.seq_targets.size(); ++i)
+            if (b.seq_targets[i] == target) return "multiattack: these attacks can't be made against the same target";
+    if (starting && m.lead_required != 0 && m.after_action == 0) {   // nalfeshnee: "uses Horror Nimbus if it can"
+        const SpellDef* d = spell_def(s, m.lead_required);
+        const bool form_blocked =
+            std::find(a.form_blocked_features.begin(), a.form_blocked_features.end(), m.lead_required) != a.form_blocked_features.end();
+        if (d && !form_blocked && spell_cast_resource_refusal(s, a, *d, false, 0).empty())
+            return "multiattack: its lead action comes first while it can be used";
+    }
+    return {};
+}
+
 std::vector<ActionRequest> legal_actions(const EncounterState& s) {
     std::vector<ActionRequest> out;
     if (s.ended || s.order.empty()) return out;
@@ -8025,17 +8129,18 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
                 if (attack_locked(s, a.id, idx, t.id)) return false;
                 return true;
             };
-            auto offer = [&](uint8_t idx, uint8_t multi) {
+            auto offer = [&](uint8_t idx, uint8_t multi, bool starting) {
                 if (!row_ok(idx)) return;
+                if (!multiattack_refusal(s, a, multi, idx, t.id, starting).empty()) return;   // Phase 2.2
                 ActionRequest r{a.id, ActionKind::Attack, t.id, idx};
                 r.multiattack = multi;
                 push_attack(r);
             };
             if (const int next = multiattack_next(a.multiattacks, b.sequence, b.sequence_pos); next >= 0) {   // multiattack in progress: the next slot, or its alternate
                 const auto& seq = a.multiattacks[std::size_t(b.sequence - 1)];
-                offer(uint8_t(next), b.sequence);
+                offer(uint8_t(next), b.sequence, false);
                 for (const auto& alt : seq.alternates)
-                    if (alt.slot == uint8_t(next)) offer(alt.instead, b.sequence);
+                    if (alt.slot == uint8_t(next)) offer(alt.instead, b.sequence, false);
                 continue;
             }
             for (uint8_t i = 0; i < a.attacks.size(); ++i) {
@@ -8048,9 +8153,9 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
                 for (std::size_t k = 0; k < a.multiattacks.size(); ++k) {
                     const auto& seq = a.multiattacks[k];
                     if (seq.attacks.empty() || seq.after_action != 0) continue;
-                    offer(seq.attacks[0], uint8_t(k + 1));
+                    offer(seq.attacks[0], uint8_t(k + 1), true);
                     for (const auto& alt : seq.alternates)
-                        if (alt.slot == seq.attacks[0]) offer(alt.instead, uint8_t(k + 1));
+                        if (alt.slot == seq.attacks[0]) offer(alt.instead, uint8_t(k + 1), true);
                 }
         }
     }

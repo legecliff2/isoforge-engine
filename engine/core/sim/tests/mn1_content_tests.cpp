@@ -2,7 +2,7 @@
 // Behir Constrict is the grapple rider (escape DC 16, restrains, max_grapples 1, max_size large) and the attack's
 // target_max_size is large. Swallow is the §62 bite variant (acid, capacity, regurgitate, exit_ft). Lightning Breath
 // is the recharge save_effect line. Remorhaz Heated Body is description only (no aura, no on-hit-by row). The
-// tyrannosaurus Multiattack is bite then tail; the same-target ban has no key. No Keen trait is printed.
+// tyrannosaurus Multiattack is bite then tail with distinct_targets (Phase 2.2, the same-target ban). No Keen trait is printed.
 #include <doctest/doctest.h>
 
 #include <fstream>
@@ -205,7 +205,7 @@ TEST_CASE("MN1 remorhaz: exclusive bite, unlimited swallow, heated body is not a
     CHECK(heated["description"].get<std::string>().find("Descriptive only") != std::string::npos);
 }
 
-TEST_CASE("MN1 tyrannosaurus rex: bite grapple, tail, and no same-target key") {
+TEST_CASE("MN1 tyrannosaurus rex: bite grapple, tail, and the same-target ban") {
     auto lib = library();
     const auto* a = lib.find(kRex);
     REQUIRE(a);
@@ -226,6 +226,7 @@ TEST_CASE("MN1 tyrannosaurus rex: bite grapple, tail, and no same-target key") {
     CHECK(std::vector<uint8_t>(c.multiattacks[0].attacks.begin(), c.multiattacks[0].attacks.end()) ==
           std::vector<uint8_t>{uint8_t(bite), uint8_t(tail)});
     CHECK(c.multiattacks[0].alternates.empty());
+    CHECK(c.multiattacks[0].distinct_targets);   // Phase 2.2: multiattack_conditions_tests.cpp plays it
     REQUIRE(a->grapple_on_hit.count(uint8_t(bite)) == 1);
     const auto& g = a->grapple_on_hit.at(uint8_t(bite));
     CHECK(g.escape_dc == 17);
@@ -238,5 +239,5 @@ TEST_CASE("MN1 tyrannosaurus rex: bite grapple, tail, and no same-target key") {
     CHECK_FALSE(trait_kind(doc, "keen_senses"));
     const auto& multi = doc["traits"][0];
     CHECK(multi["description"].get<std::string>().find("can't make both attacks against the same target") != std::string::npos);
-    CHECK(multi["description"].get<std::string>().find("no multiattack key") != std::string::npos);
+    CHECK(multi["effect"]["options"][0]["distinct_targets"] == true);
 }
