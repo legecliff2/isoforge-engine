@@ -143,7 +143,7 @@ class LedgerTests(unittest.TestCase):
             self.assertNotIn(mid, partial_ids)
         for mid in ("srd51.monster.gold_dragon_wyrmling", "srd51.monster.young_gold_dragon"):   # Phase 1.3 flip 2: Weakening Breath is mechanical (#530); Amphibious stays descriptive as on the complete black and green wyrmling rows
             self.assertNotIn(mid, partial_ids)
-        for mid in ("srd51.monster.adult_copper_dragon", "srd51.monster.adult_bronze_dragon", "srd51.monster.adult_gold_dragon"):   # Phase 1.3 flip 2: stay partial (lair and regional effects, Frightful Presence limit, Change Shape hold)
+        for mid in ("srd51.monster.adult_copper_dragon", "srd51.monster.adult_bronze_dragon", "srd51.monster.adult_gold_dragon"):   # Phase 1.3 flip 2: stay partial (lair and regional effects, Frightful Presence limit, Change Shape hold (bronze, gold); adult copper prints no Change Shape))
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.young_blue_dragon", "srd51.monster.young_green_dragon",
                     "srd51.monster.young_red_dragon",
