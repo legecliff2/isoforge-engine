@@ -412,3 +412,65 @@ TEST_CASE("legendary vertical move: the lift and shadow appear and the sim diges
     CHECK(session->view().frame_ms == 0);
     for (const ActorView& a : live.actors) CHECK(a.alt_ft == 0);
 }
+
+TEST_CASE("altitude tween: an actor that leaves the view is dropped, and a return snaps") {
+    render::NullDevice dev;
+    dev.set_hash_uploads(true);
+    SliceView view(dev, SLICE_EMPTY_EQUIP_KIT);
+
+    ViewModel vm = scene(0, 1, 0, true);
+    const Shot ground = render_shot(view, dev, vm);
+    const iso2d::PlacedSprite* body0 = find_body(ground.world, 7);
+    REQUIRE(body0);
+
+    vm.actors[0].alt_ft = 40;
+    vm.frame_ms = 0;
+    const Shot rising = render_shot(view, dev, vm);
+    const iso2d::PlacedSprite* body_r = find_body(rising.world, 7);
+    REQUIRE(body_r);
+    CHECK(body_r->top_left.y == doctest::Approx(body0->top_left.y));   // the rise has just started
+
+    ViewModel gone = scene(0, 1, 0, false);
+    gone.actors[0].id = 8;
+    gone.actors[0].name = "STAYER";
+    gone.frame_ms = 0;
+    render_shot(view, dev, gone);   // actor 7 is absent, so its tween is dropped
+
+    ViewModel back = scene(40, 1, 0, true);
+    back.frame_ms = 0;
+    const Shot snapped = render_shot(view, dev, back);
+    const iso2d::PlacedSprite* body_b = find_body(snapped.world, 7);
+    REQUIRE(body_b);
+    CHECK(body0->top_left.y - body_b->top_left.y == doctest::Approx(float(iso2d::altitude_lift_px(40))));
+
+    render::NullDevice fresh_dev;
+    fresh_dev.set_hash_uploads(true);
+    SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT);
+    CHECK(render_shot(fresh, fresh_dev, back).hash == snapped.hash);
+
+    // A neighbour leaving does not reset an actor who stayed. Halfway is still halfway.
+    render::NullDevice dev2;
+    dev2.set_hash_uploads(true);
+    SliceView stay(dev2, SLICE_EMPTY_EQUIP_KIT);
+    ViewModel both = scene(0, 1, 0, true);
+    ActorView other = both.actors[0];
+    other.id = 9;
+    other.name = "OTHER";
+    other.current = false;
+    other.tile = {8, 6};
+    other.alt_ft = 20;
+    both.actors.push_back(other);
+    both.frame_ms = 0;
+    render_shot(stay, dev2, both);
+    both.actors[0].alt_ft = 40;
+    both.frame_ms = 0;
+    const Shot start = render_shot(stay, dev2, both);
+    const iso2d::PlacedSprite* stay_start = find_body(start.world, 7);
+    REQUIRE(stay_start);
+    both.actors.pop_back();
+    both.frame_ms = iso2d::kAltTweenMs / 2;
+    const Shot mid = render_shot(stay, dev2, both);
+    const iso2d::PlacedSprite* stay_mid = find_body(mid.world, 7);
+    REQUIRE(stay_mid);
+    CHECK(stay_start->top_left.y - stay_mid->top_left.y == doctest::Approx(float(iso2d::altitude_lift_px(20))));
+}

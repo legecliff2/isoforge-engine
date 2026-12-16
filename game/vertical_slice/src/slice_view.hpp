@@ -61,7 +61,8 @@ private:
 
     void sync_lights(const LightView&);
     // Feet shown this frame. The first time an actor is seen, the altitude snaps. A later
-    // change tweens on ViewModel::frame_ms. Presentation only.
+    // change tweens on ViewModel::frame_ms. An actor that leaves the view drops its tween,
+    // so the next time that actor is seen the altitude snaps. Presentation only.
     int advance_altitude(const ActorView& actor, uint32_t frame_ms);
 
     struct AltTween {

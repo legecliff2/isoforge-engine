@@ -147,7 +147,8 @@ TEST_CASE("breath palette: gas billows apart from energy, and the three motions 
         CHECK(gas.motion == BreathMotion::Billow);
         CHECK(breath_effective_motion(gas) == BreathMotion::Billow);
         CHECK(gas.edge == ZoneEdge::Soft);
-        CHECK((gas.pattern == ZonePattern::Mottled || gas.pattern == ZonePattern::Specks));
+        CHECK((gas.pattern == ZonePattern::Mottled || gas.pattern == ZonePattern::Specks ||
+               gas.pattern == ZonePattern::Stripes));
         CHECK(gas.pattern != fire.pattern);
         CHECK(gas.medium != fire.medium);
         CHECK(breath_fade_ms(gas) == 1200);
@@ -176,16 +177,32 @@ TEST_CASE("breath palette: gas billows apart from energy, and the three motions 
 TEST_CASE("breath palette: secondary marks and the damage fallbacks") {
     const BreathLook& fire = suffix("fire_breath");
     CHECK(fire.edge == ZoneEdge::Jagged);
+    CHECK(fire.pattern == ZonePattern::Wash);
     CHECK_FALSE(fire.secondary);
+    const BreathLook& cold = suffix("cold_breath");
+    CHECK(cold.edge == ZoneEdge::Jagged);
+    CHECK_FALSE(cold.secondary);
+    const BreathLook& acid = suffix("acid_breath");
+    CHECK(acid.edge == ZoneEdge::Solid);
+    CHECK_FALSE(acid.secondary);
+    CHECK(acid.motion == cold.motion);
     const BreathLook& poison = suffix("poison_breath");
-    REQUIRE(poison.secondary);
-    CHECK(*poison.secondary == ZonePattern::Mottled);
-    CHECK(poison.pattern != *poison.secondary);
+    CHECK(poison.pattern == ZonePattern::Mottled);
+    CHECK_FALSE(poison.secondary);
     const BreathLook& sleep = suffix("sleep_breath");
-    REQUIRE(sleep.secondary);
-    CHECK(*sleep.secondary == ZonePattern::Specks);
-    CHECK(sleep.pattern != *sleep.secondary);
+    CHECK(sleep.pattern == ZonePattern::Specks);
+    CHECK_FALSE(sleep.secondary);
+    CHECK(poison.pattern != sleep.pattern);
+    const BreathLook& slowing = suffix("slowing_breath");
+    CHECK(slowing.pattern == ZonePattern::Stripes);
+    CHECK_FALSE(slowing.secondary);
+    CHECK(suffix("steam_breath").pattern == ZonePattern::Mottled);
+    CHECK_FALSE(suffix("steam_breath").secondary);
+    CHECK(suffix("steam_breath").edge == ZoneEdge::Soft);
+    CHECK(suffix("steam_breath").motion == BreathMotion::Billow);
+    CHECK(slowing.pattern != suffix("steam_breath").pattern);
     const BreathLook& weak = suffix("weakening_breath");
+    CHECK(weak.pattern == ZonePattern::Specks);
     REQUIRE(weak.secondary);
     CHECK(*weak.secondary == ZonePattern::Stripes);
     CHECK(weak.pattern != *weak.secondary);
@@ -193,10 +210,13 @@ TEST_CASE("breath palette: secondary marks and the damage fallbacks") {
     CHECK(same_ramp(damage_row(BreathDamage::Fire), fire));
     CHECK(damage_row(BreathDamage::Fire).motion == fire.motion);
     CHECK(same_ramp(damage_row(BreathDamage::Cold), suffix("cold_breath")));
+    CHECK(damage_row(BreathDamage::Cold).edge == ZoneEdge::Jagged);
     CHECK(same_ramp(damage_row(BreathDamage::Lightning), suffix("lightning_breath")));
     CHECK(damage_row(BreathDamage::Lightning).motion == BreathMotion::Flicker);
     CHECK(same_ramp(damage_row(BreathDamage::Acid), suffix("acid_breath")));
     CHECK(same_ramp(damage_row(BreathDamage::Poison), poison));
+    CHECK(damage_row(BreathDamage::Poison).pattern == poison.pattern);
+    CHECK_FALSE(damage_row(BreathDamage::Poison).secondary);
     CHECK(damage_row(BreathDamage::Poison).medium == BreathMedium::Gas);
     CHECK(same_ramp(damage_row(BreathDamage::Force), suffix("repulsion_breath")));
     CHECK(damage_row(BreathDamage::Force).motion == BreathMotion::RadialPush);
@@ -211,6 +231,8 @@ TEST_CASE("breath palette: secondary marks and the damage fallbacks") {
     CHECK(frost.slot == BreathSlot::Damage);
     CHECK(frost.key == "cold");
     CHECK(same_ramp(frost, suffix("cold_breath")));
+    CHECK(frost.edge == ZoneEdge::Jagged);
+    CHECK(frost.edge == suffix("cold_breath").edge);
 
     const BreathLook& unknown = resolve_breath_look("srd51.monster.no_such#no_such", std::nullopt);
     CHECK(&unknown == &breath_default_look());

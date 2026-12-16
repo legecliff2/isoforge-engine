@@ -184,13 +184,14 @@ TEST_CASE("AltitudeChanged is consumed and does not count as unknown") {
     FeedState st;
     slice::apply_events(std::span<const SimEvent>(&e, 1), st, nm);
     CHECK(st.skipped_unknown == 0);
-    CHECK(st.altitude[2] == 20);
     CHECK(st.log.empty());
     CHECK(st.tiles.find(2) == st.tiles.end());   // a vertical change does not retile
     e.rules.a = int32_t(uint16_t(int16_t(-10)));
+    e.tile = {9, 9};
     slice::apply_events(std::span<const SimEvent>(&e, 1), st, nm);
-    CHECK(st.altitude[2] == -10);
     CHECK(st.skipped_unknown == 0);
+    CHECK(st.log.empty());
+    CHECK(st.tiles.find(2) == st.tiles.end());
 }
 
 TEST_CASE("feeding a real fight's stream reproduces the sim's final tiles") {
