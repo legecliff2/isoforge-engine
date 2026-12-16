@@ -384,10 +384,10 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 | Branding Smite | Done (7.2zh) | `weapon_smite` (first effect only): weapon-attack hit only, extra damage, reveal + dim light on the target for the remaining duration. `Combat::hash` 0xD4. |
 | Calm Emotions | Done (7.2zj) | Cha save, sphere 20, humanoid, `suppress_conditions` charmed and frightened. Indifference toward chosen hostiles and a voluntary failed save stay deferred. |
 | Darkness | NEW | `Zone` (point sphere 15 ft, `kZoneMagicalDarkness` flag) in rules (R-G11 PR 2, 7.2m); vision, dispelling light (R-G13) and cast on an object (R-G12) still open. |
-| Enhance Ability | NEW (wiring) | Rules done (#89): AbilityCheck advantage scoped to one ability; the temp-HP / carrying options are not modelled (R-G3). |
+| Enhance Ability | NEW (wiring) | Phase 2.3 rules landed (CONTENT_CONVENTIONS.md §83; specimen in tests/validate/fixtures/phase2_3): the chosen ability, Bear's Endurance temp HP (lost when the spell ends), Cat's Grace fall guard. Bull's Strength carrying capacity and a per-target choice deferred. Pack pending (T&C). |
 | Enlarge/Reduce | NEW | Size/damage change (R-G3, T&C-G12, T&C-G14). |
 | Flame Blade | Done (7.2zh) | `summon_weapon.held`: free hand, action attacks, no `move_ft`, no spellcasting modifier, `upcast_every` 2, light bright 10 / dim 10. State rides in 0xAF. |
-| Flaming Sphere | NEW | Object/zone (R-G11/R-G12). |
+| Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Pack pending (T&C). |
 | Gust of Wind | NEW | Line + push (R-G9, R-G10). |
 | Heat Metal | Done (7.2zh) | `sustained_damage` + `CastSpell sustain` (R-G15, 7.2g, `log_hash` 0xB8) and the held-object rider: CON save, drop or disadvantage while the metal object is still in contact. Absent material falls back to the category rule (any weapon, armor, or shield counts as metal); only an explicit wood, leather, hide, cloth, or rope removes it as a target. `Combat::hash` 0xD5. `equip_item` on the cast names the object (hand instance, or armor def id). |
 | Hold Person | DATA | Shipped (`save` WIS, paralyzed, repeat end_of_turn, humanoid, upcast targets). |
@@ -418,7 +418,7 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 | Beacon of Hope | Done (7.2zi) | Advantage on Wisdom saves and death saves; healing dice are the maximum. Any number of creatures (`targets.count` 255). |
 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). |
 | Blink | NEW | Phasing (R-G9). |
-| Call Lightning | NEW | Zone + repeating action (R-G11). |
+| Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no engine state for the cloud's position, so a bolt's point can't be limited to under it. |
 | Animate Dead (controlling the undead in an encounter) | NEW (wiring) | R-G12 rules PR 2 (7.2r): the 1-minute cast happens before the encounter (sim); `Summon` (Group initiative per cast, D2; bonus-action command for any or all; Dodge when uncommanded; does not vanish: drops as a monster). Lasting control past the encounter is out of scope (Q15). |
 | Conjure Animals | NEW (wiring) | R-G12 rules PR 2 (7.2r): `Summon`, the caster picks the creatures (D1, `summon_choice_ok` CR band), one initiative group (D2), verbal commands (free), Dodge when uncommanded (D4), vanish at 0 HP, end with concentration (D10) and at encounter end (D15). Sim: placement, 0xAF / 0xBC. |
 | Counterspell | DATA | Shipped (`counter`). |
@@ -433,12 +433,12 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 | Mass Healing Word | DATA | `heal` with `targets {count 6}`, bonus action, range 60. |
 | Protection from Energy | NEW (wiring) | Rules done (#89): `Resistance` modifier for one chosen damage type, concentration (R-G3). |
 | Revivify | NEW (wiring) | Rules done (R-G15): `SpellEffectKind::Revive` within 10 rounds of death (`Combatant::died_round`), 1 HP. Loader and sim done (EC #120): `revive {within_rounds?}`; sim refuses a revival into an occupied space. Material done (EC, priced materials): a caster with `{"item": "srd51.item.diamond", "value_gp": 300}` (or more) in `equipment[]` casts it and the diamond is consumed from combat-local state. |
-| Sleet Storm | NEW | Zone (R-G11). |
+| Sleet Storm | NEW | Phase 2.3 specimen (§83): existing zone mechanics. Dousing flames and the in-area concentration save deferred. Pack pending (T&C). |
 | Slow | NEW (wiring) | Marker `ModStat::Slow` + AC / Dex-save -2 and half-speed modifiers; no reactions, action or bonus action, one attack; end-of-turn repeat save (`ModifierSpec::repeat_save`) (small leftovers, VERSION_BUMP_BATCH 7.2j). The somatic-spell delay (d20 >= 11 or next turn) is not modelled. |
 | Spirit Guardians | NEW (wiring) | `Zone` anchored on the caster (aura, 15 ft, halved-speed flag): Enter / StartTurn once per turn (D2), Wis save, 3d8 radiant half, +1d8 per slot above 3, excluded creatures from the cast (`zone_excluded`), never the caster (R-G11, 7.2l). Evil caster's necrotic: `has_evil_damage_type` + `Combatant::evil` (PR 2). Sim: aura geometry, Q8 changes, halved-speed cost. Sim done (zones sim PR): geometry / `zone_contains`, membership lists, `legal_zone_tiles` destination checks, terrain overlays, 0xAB / 0xB7. |
 | Stinking Cloud | NEW (wiring) | `Zone` (R-G11 PR 2, 7.2m): StartTurn row, completely within, Con save or lose the action that turn (`loses_action`, `TurnBudget::action_lost`; movement and bonus action remain, D9); poison-immune / poisoned-immune / `no_breath` creatures succeed automatically. Wind OOS (D8). |
-| Vampiric Touch | NEW | Attack damage DATA; heal half and repeat action need R-G2/R-G3. |
-| Wind Wall | NEW | Zone (R-G11). |
+| Vampiric Touch | NEW | Phase 2.3 rules landed (§83): the repeat attack with an action, and healing half the necrotic damage dealt. Pack pending (T&C). |
+| Wind Wall | NEW | Deferred whole in Phase 2.3 (§83): no wall zones in the sim; projectile deflection and flyer and gas blocking not modelled. |
 
 ## 9. Monsters: stat blocks, traits and actions (CR 0 - ~5)
 

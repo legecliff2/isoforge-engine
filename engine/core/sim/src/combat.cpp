@@ -3656,6 +3656,7 @@ std::vector<Vec2i> Combat::legal_zone_tiles(CombatantId actor, const rules5e::Sp
             const Vec2i t{x, y};
             if (!grid_.in_bounds(t) || rect_distance(cs.p, cs.n, t, 1) > r) continue;
             if (!los_spots(cs, Spot{t, 1})) continue;
+            if (def.zone.unoccupied && occupant_at(t, 0)) continue;   // Phase 2.3 Flaming Sphere: an unoccupied space
             out.push_back(t);
         }
     return out;

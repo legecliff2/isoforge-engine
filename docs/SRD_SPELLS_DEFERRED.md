@@ -264,12 +264,12 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Continual Flame | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Darkvision | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Detect Thoughts | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
-| 2 | Enhance Ability | NEW | Per-cast ability choice has no spell@1 key; temp-HP / carrying options not modelled. | R-G3, R-G14 (B2, C8) |
+| 2 | Enhance Ability | NEW | Phase 2.3 rules landed (CONTENT_CONVENTIONS.md §83; specimen in tests/validate/fixtures/phase2_3): the chosen ability, Bear's Endurance temp HP (lost when the spell ends), Cat's Grace fall guard. Bull's Strength carrying capacity and a per-target choice deferred. Pack pending (T&C). | R-G3, R-G14 (B2, C8) |
 | 2 | Enlarge/Reduce | NEW | Size/damage change (R-G3, T&C-G12, T&C-G14). | R-G3, T&C-G12, T&C-G14 (B2) |
 | 2 | Enthrall | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Find Steed | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Find Traps | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
-| 2 | Flaming Sphere | NEW | Object/zone (R-G11/R-G12). | R-G11, R-G12 (C4, C5) |
+| 2 | Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Pack pending (T&C). | R-G11, R-G12 (C4, C5) |
 | 2 | Gentle Repose | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Gust of Wind | NEW | Line + push (R-G9, R-G10). | R-G9, R-G10 (C2, C3) |
 | 2 | Knock | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
@@ -286,7 +286,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Animate Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). | R-G2, R-G3 (B1, B2) |
 | 3 | Blink | NEW | Phasing (R-G9). | R-G9 (C2) |
-| 3 | Call Lightning | NEW | Zone + repeating action (R-G11). | R-G11 (C4) |
+| 3 | Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no engine state for the cloud's position, so a bolt's point can't be limited to under it. | R-G11 (C4) |
 | 3 | Clairvoyance | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Conjure Animals | NEW | Summons rules (R-G12 PR 2) exist, but spell@1 has no summon key yet. | R-G12 (C5) |
 | 3 | Create Food and Water | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
@@ -301,15 +301,15 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Plant Growth | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Remove Curse | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Sending | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Sleet Storm | NEW | Zone (R-G11). | R-G11 (C4) |
+| 3 | Sleet Storm | NEW | Phase 2.3 specimen (§83): existing zone mechanics. Dousing flames and the in-area concentration save deferred. Pack pending (T&C). | R-G11 (C4) |
 | 3 | Speak with Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Speak with Plants | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Tiny Hut | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Tongues | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Vampiric Touch | NEW | Attack damage DATA; heal half and repeat action need R-G2/R-G3. | R-G2, R-G3 (B1, B2) |
+| 3 | Vampiric Touch | NEW | Phase 2.3 rules landed (§83): the repeat attack with an action, and healing half the necrotic damage dealt. Pack pending (T&C). | R-G2, R-G3 (B1, B2) |
 | 3 | Water Breathing | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Water Walk | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Wind Wall | NEW | Zone (R-G11). | R-G11 (C4) |
+| 3 | Wind Wall | NEW | Deferred whole in Phase 2.3 (§83): no wall zones in the sim; projectile deflection and flyer and gas blocking not modelled. | R-G11 (C4) |
 
 ## 7.2zj level 4–5 (not packed)
 

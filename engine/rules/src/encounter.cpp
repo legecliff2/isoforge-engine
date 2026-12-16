@@ -124,11 +124,22 @@ void remove_modifier(EncounterState& s, std::size_t i, int reason, std::vector<E
     s.modifiers.erase(s.modifiers.begin() + std::ptrdiff_t(i));
     emit(ev, EventKind::ModifierExpired, m.caster, m.target, int32_t(m.spec.id), reason);
     if (m.spec.stat == ModStat::Resistance) refresh_mod_cache(s);
+    if (m.spec.stat == ModStat::TempHp && m.spec.lost_on_end && reason != 2)   // Phase 2.3 Enhance Ability: lost when the spell ends
+        if (Combatant* t = find_mut(s, m.target)) t->temp_hp = 0;
     if (m.spec.stat == ModStat::Haste && reason != 2) {   // Haste ended: lethargy (none while another Haste still holds)
         const bool still = std::any_of(s.modifiers.begin(), s.modifiers.end(), [&](const ActiveModifier& o) {
             return o.target == m.target && o.spec.stat == ModStat::Haste; });
         Combatant* t = find_mut(s, m.target);
         if (!still && t && !t->dead) t->lethargy = 1;
+    }
+}
+
+// Phase 2.3: a new temporary hit point pool replaced a lost_on_end pool (any but keep_id's): that spell has no pool left to take.
+static void drop_replaced_temp_hp(EncounterState& s, CombatantId target, uint32_t keep_id, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.modifiers.size();) {
+        const ActiveModifier& m = s.modifiers[i];
+        if (m.target == target && m.spec.stat == ModStat::TempHp && m.spec.lost_on_end && m.spec.id != keep_id) remove_modifier(s, i, 2, ev);
+        else ++i;
     }
 }
 
@@ -1850,7 +1861,10 @@ bool run_event_triggers(EncounterState& s, Combatant& owner, Combatant& subject,
                 const int amt = std::max(0, rolled);
                 if (amt <= 0) break;
                 if (e.kind == RiderKind::TempHp) {   // temporary HP never stack: keep the larger pool
-                    if (amt > owner.temp_hp && !owner.no_regain_hp) owner.temp_hp = int16_t(amt);
+                    if (amt > owner.temp_hp && !owner.no_regain_hp) {
+                        owner.temp_hp = int16_t(amt);
+                        if (!s.modifiers.empty()) drop_replaced_temp_hp(s, owner.id, 0, ev);   // Phase 2.3
+                    }
                 } else {
                     auto h = heal_hp(s, owner, int16_t(amt));
                     commit_healing(owner, h);
@@ -2576,6 +2590,9 @@ void land_fall(EncounterState& s, CombatantId id, int fell_ft, std::vector<Event
     if (record) s.landed.push_back({id, uint16_t(std::clamp(fell_ft, 0, 0xFFFF))});
     const int dice = std::min(fell_ft / 10, 20);
     if (c->dead || dice <= 0) return;
+    if (!s.modifiers.empty() && !is_incapacitated(*c))   // Phase 2.3 Enhance Ability (Cat's Grace): no damage, so not prone
+        for (const auto& m : s.modifiers)
+            if (!m.possession_held && m.target == id && m.spec.fall_guard_ft != 0 && fell_ft <= int(m.spec.fall_guard_ft)) return;
     const int rolled = roll_dice(s.rng, DiceExpr{uint8_t(dice), 6, 0});
     const DamageApplied d = apply_damage(*c, int16_t(rolled), DamageType::Bludgeoning, 0);
     damage_creature(s, *c, d, false, ev, nullptr, nullptr);
@@ -3060,6 +3077,15 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
             for (auto& p : parts) p.amount = int16_t(halve_piece(p.amount));
             note_typed(parts);
             damage_creature(s, t, zone_apply_damage_parts(s, t, parts, atk.qualifiers), crit, ev, &tsrc, &ctx);
+        }
+        if (atk.heal_half_typed && !a.dead) {   // Phase 2.3 Vampiric Touch: half the necrotic damage dealt, rounded down
+            const int lost = drain_before - (int(t.hp) + int(t.temp_hp));
+            const int amt = std::min(lost, typed_dealt) / 2;
+            if (amt > 0) {
+                auto h = heal_hp(s, a, int16_t(amt));
+                commit_healing(a, h);
+                emit(ev, EventKind::Healed, a.id, a.id, h.healed, h.hp_after, h.from_zero);
+            }
         }
         if (atk.drain_max_hp && !t.dead) {
             const int lost = drain_before - (int(t.hp) + int(t.temp_hp));
@@ -3629,11 +3655,14 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
             if (e.target == c.id && e.timed.kind == Expiry::StartOfTargetNextTurn) gone.push_back({e.spell_id, {e.caster, e.target}});
         if (!gone.empty()) expire_effects(s, gone, ev);
     }
+    uint32_t regranted = 0;   // Phase 2.3: the Heroism row whose pool replaced the one before it
     for (const auto& m : s.modifiers)   // Heroism: temp hp again at the start of each turn
         if (!m.possession_held && m.target == c.id && m.spec.stat == ModStat::TempHp && m.spec.per_turn && !c.dead && !c.no_regain_hp && m.spec.bonus > c.temp_hp) {
             c.temp_hp = m.spec.bonus;
+            regranted = m.spec.id;
             emit(ev, EventKind::ModifierApplied, m.caster, c.id, int32_t(m.spec.id), int32_t(m.spec.stat), m.spec.bonus);
         }
+    if (regranted != 0) drop_replaced_temp_hp(s, c.id, regranted, ev);
     bool zone_downed = false;   // R-G11: dropped to 0 HP by a zone this turn start: no death save until its next turn
     bool action_lost = false;   // R-G11 PR 2: a StartTurn row took this turn's action (Stinking Cloud); kept over the budget reset
     if (!s.zones.empty()) {
@@ -4187,6 +4216,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         Attack atk{def.content_id, int8_t(spell_attack_bonus(a, def)), scaled_dice(def, lvl, a.caster_level),
                    def.damage_type, uint8_t(std::min<int>(def.range_ft, 255)), !def.melee, false};
         atk.qualifiers = def.magical ? kAttackMagical : 0;   // spell damage is magical (bypasses "nonmagical" resistance)
+        if (def.heal_caster_half) { atk.drain_damage_type = int8_t(def.damage_type); atk.heal_half_typed = true; }   // Phase 2.3
         const int beams = scaled_beams(def, lvl, a.caster_level);
         for (int i = 0; i < beams; ++i) {   // one attack roll per beam: one target, or one per beam
             Combatant* t = T.size() == 1 ? T[0] : T[std::size_t(i)];
@@ -4657,6 +4687,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         // 7.2zc: a marked row follows the spell's one target (cast_spell_impl checked it); a chosen ability is the cast's
         const CombatantId marked = m.mark_scope != 0 && !T.empty() ? T[0]->id : 0;
         if (m.chosen_ability && ctx.mark_ability >= 1 && ctx.mark_ability <= 6) { m.ability = Ability(ctx.mark_ability - 1); m.has_ability = true; }
+        if (m.fall_guard_ft != 0 && !(m.has_ability && m.ability == m.fall_guard_ability)) m.fall_guard_ft = 0;   // Phase 2.3 Cat's Grace
         std::vector<Combatant*> to = T;
         if (m.applies_to == ModAppliesTo::Self) to = {&a};
         else if (m.applies_to == ModAppliesTo::AlliesWithin30 && s.hooks.area_targets) {
@@ -4944,13 +4975,16 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         const TempHpSpec& th = def.temp_hp;
         const int above = std::max(0, int(lvl) - int(def.level));
         bool applied = false;
+        // Phase 2.3 Enhance Ability (Bear's Endurance): only when the cast chose that ability
+        const bool gated = th.only_if_chosen && ctx.mark_ability != uint8_t(int(th.chosen) + 1);
         for (Combatant* t : T) {
-            if (t->dead) continue;
+            if (t->dead || gated) continue;
             int amt = th.dice.count > 0 ? roll_dice(s.rng, th.dice) : int(th.dice.bonus);
             amt += int(th.per_slot_above) * above;
             if (th.ability) amt += modifier(a.abilities, a.spellcasting_ability);
             ModifierSpec m; m.id = def.id; m.source = def.id; m.stat = ModStat::TempHp; m.applies_to = ModAppliesTo::Target;
             m.bonus = int16_t(std::clamp(amt, 0, 32767)); m.per_turn = th.per_turn; m.concentration = def.concentration;
+            m.lost_on_end = th.lost_on_end;   // Phase 2.3
             (void)apply_modifier(s, a.id, t->id, m, ev);
             if (th.immune_conditions != 0) {
                 ActiveSpellEffect x{def.id, a.id, t->id, Condition::Paralyzed, Ability::Wis, 0, RepeatSave::None, def.concentration,
@@ -5375,7 +5409,16 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         check_end(s, out.events);
         return out;
     }
-    if (req.sustain) {   // R-G15: Heat Metal's repeat damage with a bonus action, no slot, no SpellCast window
+    uint8_t repeat_lvl = 0;   // Phase 2.3 repeat (Vampiric Touch): the spell's attack again, as an action, while concentrating
+    const bool repeat = req.sustain && def.repeat_action;
+    if (repeat) {
+        if (req.innate || req.metamagic != 0 || !req.spared.empty()) return fail("repeat: not a cast");
+        for (const auto& x : s.effects)
+            if (x.spell_id == def.id && x.caster == a.id && x.target == a.id && x.no_condition && x.damage_when == 0) repeat_lvl = x.slot_level;
+        if (a.concentration_spell != def.id || repeat_lvl == 0) return fail("repeat: not concentrating on that spell");
+        if (req.spell_level != 0 && req.spell_level != repeat_lvl) return fail("repeat: the slot level is the cast's");
+    }
+    if (req.sustain && !repeat) {   // R-G15: Heat Metal's repeat damage with a bonus action, no slot, no SpellCast window
         Combatant* t = find_mut(s, req.target);
         if (!t || t->dead) return fail("bad target");
         const uint32_t now = (uint32_t(s.round) << 16) | s.turn_index;
@@ -5401,8 +5444,9 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         check_end(s, out.events);
         return out;
     }
-    const uint8_t lvl = req.spell_level;
-    if (const std::string_view why = spell_cast_resource_refusal(s, a, def, req.innate, lvl); !why.empty()) return fail(why);
+    const uint8_t lvl = repeat ? repeat_lvl : req.spell_level;
+    if (!repeat)   // Phase 2.3: a repeat is not a cast (no slot, no components)
+        if (const std::string_view why = spell_cast_resource_refusal(s, a, def, req.innate, lvl); !why.empty()) return fail(why);
     InnateSpell* inn = nullptr;
     if (req.innate)
         for (auto& is : a.innate) if (is.spell_id == def.id) inn = &is;
@@ -5735,7 +5779,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
     if (inn) {   // one use; "Recharge N-6" is a single use
         if (inn->recharge_min > 0) inn->uses_left = 0;
         else if (inn->uses_max > 0) --inn->uses_left;
-    } else spend_slot(a, lvl);
+    } else if (!repeat) spend_slot(a, lvl);   // Phase 2.3: a repeat spends no slot
     // An innate block with its own ability casts with that ability for this resolution.
     struct AbilitySwap {
         Combatant& c; Ability saved; bool on;
@@ -5754,20 +5798,20 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
                 break;
             }
     StepResult out{true, {}, {}};
-    if (def.concentration && a.concentration_spell != 0) end_concentration(s, a.id, out.events);
-    if (def.is_spell) emit(out.events, EventKind::SpellCast, a.id, ids[0], int32_t(def.id), lvl);
-    else emit(out.events, EventKind::ActionUsed, a.id, ids.empty() ? CombatantId(0) : ids[0], int32_t(def.id), 0, def.usage_kind);   // not a spell: no SpellCast window
+    if (!repeat && def.concentration && a.concentration_spell != 0) end_concentration(s, a.id, out.events);
+    if (def.is_spell && !repeat) emit(out.events, EventKind::SpellCast, a.id, ids[0], int32_t(def.id), lvl);
+    else if (!repeat) emit(out.events, EventKind::ActionUsed, a.id, ids.empty() ? CombatantId(0) : ids[0], int32_t(def.id), 0, def.usage_kind);   // not a spell: no SpellCast window
     if (def.usage_kind == 3 && spend_pool(s, a.id, def.pool_id, pcost))
         emit(out.events, EventKind::ResourceSpent, a.id, 0, int32_t(def.pool_id), pcost, find_pool(s, a.id, def.pool_id)->cur);
     if (meta_cost > 0 && spend_pool(s, a.id, a.sorcery_pool, uint16_t(meta_cost)))   // R-G14: sorcery points for Metamagic
         emit(out.events, EventKind::ResourceSpent, a.id, 0, int32_t(a.sorcery_pool), meta_cost, find_pool(s, a.id, a.sorcery_pool)->cur);
-    const auto ends_keys = def.is_spell ? ends_on_keys(s, a.id, kEndsOnCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zc
-    const auto harm_keys = def.is_spell ? ends_on_keys(s, a.id, kEndsOnHarmfulCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zd
+    const auto ends_keys = def.is_spell && !repeat ? ends_on_keys(s, a.id, kEndsOnCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zc
+    const auto harm_keys = def.is_spell && !repeat ? ends_on_keys(s, a.id, kEndsOnHarmfulCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zd
     // 7.2zg Slow: a slowed caster of a 1-action spell rolls a d20 (PRNG, only then); on 11+ the spell doesn't take effect
     // (FeatureTriggered{caster, caster, Slow's spell id, d20, 1}). v1: the slot and action are spent and the spell is lost; the
     // SRD's completion on the next turn is deferred.
     bool slow_lost = false;
-    if (def.is_spell && def.casting_time == CastingTime::Action && !s.modifiers.empty() && has_marker(s, a.id, ModStat::Slow)) {
+    if (def.is_spell && !repeat && def.casting_time == CastingTime::Action && !s.modifiers.empty() && has_marker(s, a.id, ModStat::Slow)) {
         uint32_t src = 0;
         for (const auto& m : s.modifiers) if (m.target == a.id && m.spec.stat == ModStat::Slow) { src = m.spec.source; break; }
         // Slowing Breath reuses this marker. The d20 is the Slow spell's clause; the printed breath does not have it.
@@ -5780,7 +5824,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
             emit(out.events, EventKind::FeatureTriggered, a.id, a.id, int32_t(src), d20, int32_t(slow_lost));
         }
     }
-    bool countered = slow_lost || (def.is_spell && spell_cast_window(s, ctx, a, def.id, lvl, ids[0], out.events));
+    bool countered = slow_lost || (def.is_spell && !repeat && spell_cast_window(s, ctx, a, def.id, lvl, ids[0], out.events));
     bool harmful = false;
     if (!countered && !warded_at.empty()) {   // 7.2zd: each ward save in target order; a failure retargets once, else that target is lost
         std::vector<Combatant*> kept;
@@ -5823,6 +5867,13 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         defer_forced(s, ctx, out.events);   // R-G9: placeholders after every save and damage of the spell, before SpellResolved
     }
     emit(out.events, countered ? EventKind::SpellCountered : EventKind::SpellResolved, a.id, ids.empty() ? CombatantId(0) : ids[0], int32_t(def.id), lvl);
+    if (def.repeat_action && !repeat && !countered && !a.dead) {   // Phase 2.3: the spell lasts on the caster for its later attacks
+        ActiveSpellEffect x{def.id, a.id, a.id, Condition::Paralyzed, Ability::Wis, 0, RepeatSave::None, def.concentration,
+                            effect_timed(s, def, a.id, a.id), lvl, false};
+        x.no_condition = true;
+        s.effects.push_back(x);
+        if (def.concentration) a.concentration_spell = def.id;
+    }
     if (!ends_keys.empty()) end_on_own_action(s, a.id, kEndsOnCast, out.events, &ends_keys);   // 7.2zc: after the spell is cast
     if (harmful && !harm_keys.empty()) end_on_own_action(s, a.id, kEndsOnHarmfulCast, out.events, &harm_keys);   // 7.2zd Sanctuary
     check_end(s, out.events);
@@ -8508,9 +8559,14 @@ bool apply_modifier(EncounterState& s, CombatantId caster, CombatantId target, c
     if (!t) return false;
     const int32_t magnitude = modifier_magnitude(spec);
     if (spec.stat == ModStat::TempHp) {   // granted at once; the larger pool is kept; no record
-        if (spec.bonus > t->temp_hp && !t->no_regain_hp) t->temp_hp = spec.bonus;   // EC swarm: no temp HP
+        const bool granted = spec.bonus > t->temp_hp && !t->no_regain_hp;   // EC swarm: no temp HP
+        if (granted) {
+            t->temp_hp = spec.bonus;
+            if (!s.modifiers.empty()) drop_replaced_temp_hp(s, target, spec.id, ev);   // Phase 2.3
+        }
         emit(ev, EventKind::ModifierApplied, caster, target, int32_t(spec.id), int32_t(spec.stat), magnitude);
-        if (!spec.per_turn) return true;   // Heroism keeps a record and grants again each turn
+        // Heroism keeps a record and grants again each turn; Phase 2.3 lost_on_end keeps one for the pool it granted
+        if (!spec.per_turn && !(spec.lost_on_end && granted)) return true;
     }
     if (!spec.stack) {
         for (std::size_t i = 0; i < s.modifiers.size();) {

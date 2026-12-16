@@ -2488,3 +2488,42 @@ Limitations:
 * **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list).
 
 `srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
+
+
+## 83. Phase 2.3 spell mechanics (`repeat`, `heal_caster`, `if_chosen_ability`, `lost_on_end`, `chosen_fall_guard`, zone `unoccupied`)
+
+The section number is provisional: other open branches use §80 and §81, so the Producer merge gate may renumber this one.
+
+Phase 2.3 adds the spell@1 keys below for the SRD 5.1 spells Vampiric Touch, Enhance Ability and Flaming Sphere, and a content-only specimen for Sleet Storm. The specimens are in `tests/validate/fixtures/phase2_3`. Tools & Content packs them into `srd51.core` after merge, so the counts in `docs/SRD_SPELLS_DEFERRED.md` do not move in this change. Call Lightning and Wind Wall stay deferred (see the end of this section).
+
+| key | where | rule | loader / validator error |
+|---|---|---|---|
+| `repeat: {action: action}` | spell | Vampiric Touch: "Until the spell ends, you can make the attack again on each of your turns as an action." Concentration spells whose first effect is a `spell_attack` only. | `repeat needs a concentration spell`; `repeat needs a spell_attack as the first effect` |
+| `heal_caster: half_damage` | `spell_attack` (first effect) | "you regain hit points equal to half the amount of necrotic damage dealt": half, rounded down, of the damage of the spell's damage type the target took after immunity, resistance and vulnerability, capped at the hit points (and temporary hit points) it lost. | `effects[N]: heal_caster is only allowed on the first effect` |
+| `if_chosen_ability: <ability>` | `temp_hp` | Granted only when the cast's chosen ability (`ActionRequest::mark_ability`) is this ability (Bear's Endurance: `con`). | `effect if_chosen_ability needs an apply_modifier with modifier ability chosen` |
+| `lost_on_end: true` | `temp_hp` | "which are lost when the spell ends". | `effect lost_on_end needs a concentration spell` |
+| `chosen_fall_guard: {ability, max_ft}` | `apply_modifier` with `modifier.ability: chosen` | Cat's Grace: "The target also doesn't take damage from falling 20 feet or less if it isn't incapacitated." Kept on the applied row only when the chosen ability is `ability`. | `effect chosen_fall_guard needs modifier ability chosen` |
+| `zone.unoccupied: true` | zone | Flaming Sphere: "in an unoccupied space of your choice within range". | `zone: unoccupied needs anchor point` |
+
+**Chosen ability without a mark.** Before Phase 2.3 a `modifier.ability: chosen` row needed `scope: {target: marked}` (§ on the generic mark, 7.2zc). That error now applies only when the spell has a marked row: in an unmarked spell (Enhance Ability) the ability is the cast's own choice, made once for the cast, and every target gets it. The existing case `tests/validate/cases/mark_chosen_without_scope` still fails with the same wording.
+
+**Repeat (rules).** The cast leaves a `no_condition` `ActiveSpellEffect` on the caster with the spell's duration and slot level. It holds the concentration, so concentration ending (a new concentration spell, a failed Constitution save, incapacitation) ends the spell. A later `CastSpell` request with `sustain` and the target makes the attack again. It spends the action and no slot, at the cast's slot level (`spell_level` 0 or that level), with no components, no `SpellCast` event or reaction window and no Slow d20, because it is not casting a spell. Ward saves (Sanctuary) still apply, and the attack still ends the attacker's Invisibility. It ends with `SpellResolved` as before. It is refused when the caster is not concentrating on the spell (`repeat: not concentrating on that spell`) and with metamagic or innate casting (`repeat: not a cast`). The request is already logged and hashed (`sustain`, the existing log byte). The AI does not use the repeat yet.
+
+**Range self with a melee spell attack.** "Make a melee spell attack against a creature within your reach" with range Self reaches like Touch (5 ft, `SpellDef::range_ft` 5). No other spell@1 document has range self with a `spell_attack`.
+
+**Temporary hit points lost at the end.** A `lost_on_end` grant that takes effect keeps an `ActiveModifier` TempHp row (the record Heroism already keeps). When that row ends for any reason except replacement, the target's temporary hit points drop to 0. Temporary hit points don't stack: when a larger pool from another source replaces this one, the row is removed (ModifierExpired reason 2), so the other source's pool is never taken. A grant smaller than the pool the creature already has does nothing and leaves no row.
+
+**Falling.** `land_fall` rolls no damage, and so leaves the creature standing, when a row on it has `fall_guard_ft` at least the distance fallen and the creature isn't incapacitated.
+
+**Unoccupied anchor.** Sim `legal_zone_tiles` drops tiles that a creature occupies when `zone.unoccupied` is set. Flaming Sphere is a 5-foot-diameter sphere (one tile). Its zone is the 5-foot radius around that tile, which is "within 5 feet of the sphere" for the end-of-turn save.
+
+No new `EventKind`, `ActionKind`, `Combat::hash` tag or `SIM_EVENTS` tag is claimed. `kSimEventSchemaVersion` stays 14. The new fields are static content and are not hashed. The holder effect and the TempHp record use the existing effect and modifier digests. Existing content sets none of the keys, so no golden or pin moves.
+
+Deferred, and not approximated:
+
+* **Vampiric Touch.** Nothing beyond the AI hand-off.
+* **Enhance Ability.** Bull's Strength's doubled carrying capacity has no engine model; the advantage on Strength checks is modelled. At higher levels, each target gets the same chosen ability: a different choice per target is not expressible (one `mark_ability` per cast).
+* **Flaming Sphere.** Moving the sphere with a bonus action (up to 30 feet, ramming a creature), the stop at barriers and the jump over pits, igniting unattended flammable objects, and the bright and dim light.
+* **Sleet Storm.** Dousing exposed flames in the area, and the concentration save for a creature concentrating in the area (the SRD does not say when it is made).
+* **Call Lightning** (whole spell). The cloud is a cylinder 10 feet tall and 60 feet in radius centred on a point within range, and each bolt (the cast's and every later one) must fall at a point under it. The engine has no state for the cloud's position, so the bolt's point can't be limited to the cloud without approximating. The stormy-weather control and +1d10, and the indoor failure, are deferred with it.
+* **Wind Wall** (whole spell). A free-shaped wall up to 50 feet long, with the deflection of projectiles, the blocking of small flyers and of gases, and the Strength save on its appearance along its length: the sim supports no wall zones yet.

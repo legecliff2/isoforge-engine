@@ -157,6 +157,10 @@ struct Attack {
     // C-D D7 / C-T T2: largest Size this attack may name (-1 = no extra cap).
     // Static content. Not hashed. The loader sets it from target_max_size (monster@5).
     int8_t target_max_size = -1;
+    // appended (Phase 2.3 Vampiric Touch, CONTENT_CONVENTIONS section 83): on a hit the attacker regains hit points equal to
+    // half (rounded down) of the damage of drain_damage_type the target took (after immunity / resistance / vulnerability,
+    // capped at the hit points it actually lost). Static content. Not hashed.
+    bool heal_half_typed = false;
 };
 inline constexpr int8_t kAttackAbilityFinesse = 6;
 inline constexpr int8_t kAttackAbilityNone = 7;
@@ -566,6 +570,15 @@ struct ModifierSpec {
     uint8_t resist_all = 0;
     uint16_t end_beyond_ft = 0;
     uint8_t end_caster_at_zero = 0;
+    // appended (Phase 2.3 Enhance Ability, CONTENT_CONVENTIONS section 83). Static content (spell@1): not hashed.
+    // lost_on_end: TempHp only: the row is kept as a record of the pool it granted, and when the row ends for any reason but
+    // replacement (ModifierExpired reason 2) the target's temporary hit points drop to 0. A larger pool from another source
+    // replaces the pool and removes the row (reason 2), so the other pool is never taken.
+    // fall_guard_ft: the owner takes no damage from falling this many feet or less while it isn't incapacitated. The applied
+    // row keeps it only when its chosen ability is fall_guard_ability (Cat's Grace: Dexterity, 20 ft).
+    bool lost_on_end = false;
+    uint8_t fall_guard_ft = 0;
+    Ability fall_guard_ability = Ability::Dex;
 };
 
 // Row R-G6: a bonus-action attack option (two-weapon fighting, Martial Arts, Flurry of Blows, Frenzy). Requested with
