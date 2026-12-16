@@ -2766,7 +2766,7 @@ class MonsterTable(unittest.TestCase):
 
     def test_cr6_batch_t(self):
         # CR 6 batch T on tip 79c91a79 (182/16). Young white dragon is green. Young brass,
-        # chimera and wyvern were honest partials when authored; the wyvern is complete since the Phase 2.2 post-merge ledger review, and the chimera stays partial. No new parks (186/16). Medusa stays as it was.
+        # chimera and wyvern were honest partials when authored; the wyvern and the chimera are complete since the Phase 2.2 post-merge ledger review (chimera under Rules ruling 6370577911). No new parks (186/16). Medusa stays as it was.
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
