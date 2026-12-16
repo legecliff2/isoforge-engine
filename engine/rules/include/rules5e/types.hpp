@@ -247,7 +247,7 @@ struct AttackSequence {
     struct Alternate { uint8_t slot = 0; uint8_t instead = 0; bool while_flying = false; };
     std::vector<Alternate> alternates{};
     // Phase 2.2 (SRD 5.1 Multiattack conditions; static, not hashed; legality, checked by rules for every Attack of the
-    // sequence and by legal_actions). See docs/CONTENT_CONVENTIONS.md section 80.
+    // sequence and by legal_actions). See docs/CONTENT_CONVENTIONS.md section 81.
     // distinct_targets: no two attacks of this sequence at the same creature (tyrannosaurus rex: "It can't make both
     // attacks against the same target.").
     bool distinct_targets = false;
@@ -428,8 +428,10 @@ struct Trigger {
 
 // A mechanical reaction compiled from content (row 11): offered in the Damaged / AllyAttacked windows of its owner.
 // WearerAc (appended, CONTENT_CONVENTIONS §54): AllyAttacked, +ac_bonus to the bound wearer for this attack only.
+// SelfAc (appended, CONTENT_CONVENTIONS §80): BeingHit, +ac_bonus to the reactor for the triggering melee attack only.
+// Not a new EventKind, ActionKind, hash tag, or fold. The numeric values of the earlier kinds stay put.
 enum class ReactionEffectKind : uint8_t { ReduceDamage, ImposeDisadvantage, Retaliate, Attack, SubtractRoll /* R-G7, AttackRolled */,
-                                          WearerAc };
+                                          WearerAc, SelfAc };
 struct Reaction {
     uint32_t id = 0;                         // spell_id_of("<archetype>#<reaction id>")
     ReactionTrigger window = ReactionTrigger::Damaged;   // Damaged or AllyAttacked

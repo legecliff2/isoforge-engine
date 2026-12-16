@@ -2126,9 +2126,11 @@ std::optional<std::string> compile_area_action(const std::string& arch_id, const
 // (synthetic Save or AutoHit SpellDef) and attack (attack_id -> attack index); window roll_attack (R-G7, AttackRolled) with
 // subtract_roll {dice} and an optional `usage: {kind: pool, pool, cost}` (Cutting Words). Shield Guardian Shield
 // (CONTENT_CONVENTIONS §54): ally_attacked + ac_bonus 2 on a monster@5 creature that has the bound trait, compiled as
-// WearerAc. Listed in unsupported_features and not compiled: every other window (being_hit / spell_cast / leaving_reach:
-// ac_bonus and the opportunity-attack path stay with the existing hooks and features; a leaving_reach `attack` is never a
-// second OA), effect kinds cast / ac_bonus on any window other than that Shield pair, any other `usage`,
+// WearerAc. Parry (CONTENT_CONVENTIONS §80): being_hit + ac_bonus with melee_only and requires_sight compiles as
+// SelfAc (this attack only). A being_hit ac_bonus without both of those stays uncompiled. Listed in
+// unsupported_features and not compiled: every other window (spell_cast / leaving_reach: the opportunity-attack
+// path stays with the existing hooks and features; a leaving_reach `attack` is never a second OA), effect kinds
+// cast / ac_bonus on any window other than Shield and that Parry shape, any other `usage`,
 // `source: ally_within_5ft` and `visible: false`.
 std::optional<std::string> compile_reactions(Archetype& a, const Json& doc, const RiderCtx& rc, rules5e::Combatant& c,
                                             uint32_t declared) {
@@ -2149,6 +2151,8 @@ std::optional<std::string> compile_reactions(Archetype& a, const Json& doc, cons
         if (wk == "damaged") x.window = rules5e::ReactionTrigger::Damaged;
         else if (wk == "ally_attacked") x.window = rules5e::ReactionTrigger::AllyAttacked;
         else if (wk == "roll_attack") x.window = rules5e::ReactionTrigger::AttackRolled;   // R-G7 (Cutting Words)
+        else if (wk == "being_hit" && ek == "ac_bonus" && w->value("melee_only", false) && w->value("requires_sight", false))
+            x.window = rules5e::ReactionTrigger::BeingHit;   // §80 Parry. Any other being_hit stays uncompiled.
         else { a.unsupported_features.push_back(rid + " (reaction window " + wk + ")"); continue; }
         const bool attack_rolled = x.window == rules5e::ReactionTrigger::AttackRolled;
         // R-G7: a subtract_roll reaction may spend from a resources[] pool (Cutting Words: bardic inspiration). Combat::create
@@ -2269,6 +2273,15 @@ std::optional<std::string> compile_reactions(Archetype& a, const Json& doc, cons
                 if (prev.kind == RE::WearerAc) return where + ": shield: a creature has one shield";
             x.kind = RE::WearerAc;
             x.ac_bonus = 2;
+        } else if (ek == "ac_bonus" && wk == "being_hit") {   // §80 Parry: this melee attack only
+            if (a.schema_type != "monster") return where + ": parry: only valid on monsters";
+            const auto bonus = ef->find("bonus");
+            if (bonus == ef->end() || !bonus->is_number_integer() || bonus->get<int>() < 1 || bonus->get<int>() > 30)
+                return where + ": parry: bonus must be an integer 1..30";
+            x.kind = RE::SelfAc;
+            x.ac_bonus = int8_t(bonus->get<int>());
+            // The built-in BeingHit Auto rule spends the reaction only when the bonus would turn the hit into a miss.
+            c.reaction_policy[std::size_t(rules5e::ReactionTrigger::BeingHit)] = rules5e::ReactionPolicy::Auto;
         } else { a.unsupported_features.push_back(rid + " (reaction effect " + ek + ")"); continue; }
         x.id = rules5e::spell_id_of(a.id + "#" + rid);
         if (auto [it, fresh] = ids.emplace(x.id, rid); !fresh) return where + ": id collides with reaction '" + it->second + "'";
@@ -3950,7 +3963,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 return a.id + ": multiattack option '" + m.id + "': instead: the alternate must be a variant_of that attack";
             c.multiattacks.back().alternates.push_back({slot, uint8_t(alt)});
         }
-        // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 80). Static; the rules check them per attack.
+        // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 81). Static; the rules check them per attack.
         auto& sq = c.multiattacks.back();
         sq.distinct_targets = m.distinct_targets;
         for (const auto& aid : m.after_hit_same_target)

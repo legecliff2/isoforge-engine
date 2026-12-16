@@ -61,7 +61,7 @@ class Dm1Demons(unittest.TestCase):
         self.assertEqual((nimbus["origin"], nimbus["area"]), ("self", {"shape": "sphere", "size_ft": 15}))
         self.assertEqual(nimbus["apply"], [
             {"condition": "frightened", "duration": {"kind": "rounds", "n": 10}, "repeat_save": "end_of_turn"}])
-        # Phase 2.2: "if it can" is lead_required (CONTENT_CONVENTIONS section 80)
+        # Phase 2.2: "if it can" is lead_required (CONTENT_CONVENTIONS section 81)
         self.assertIs(option["lead_required"], True)
         self.assertIn("while Horror Nimbus can be used, the plain bite and claws option is refused",
                       trait(doc, "multiattack")["description"])

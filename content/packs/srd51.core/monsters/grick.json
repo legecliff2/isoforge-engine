@@ -69,7 +69,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack",
-      "description": "The grick makes one attack with its tentacles. If that attack hits, the grick can make one beak attack against the same target. (after_hit_same_target beak, CONTENT_CONVENTIONS §80: the beak is legal only after the tentacles hit, and only against that creature.)",
+      "description": "The grick makes one attack with its tentacles. If that attack hits, the grick can make one beak attack against the same target. (after_hit_same_target beak, CONTENT_CONVENTIONS §81: the beak is legal only after the tentacles hit, and only against that creature.)",
       "effect": {
         "kind": "multiattack",
         "options": [

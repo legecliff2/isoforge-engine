@@ -1409,7 +1409,7 @@ uint64_t feature_uses_digest(const EncounterState&, uint64_t seed = 0xCBF29CE484
 // with no row is unlimited (the feature-use precedent).
 void register_action_use(EncounterState&, CombatantId actor, uint32_t spell_id, bool expended = false);
 const ActionUse* find_action_use(const EncounterState&, CombatantId actor, uint32_t spell_id);
-// Phase 2.2 (SRD 5.1 Multiattack conditions, docs/CONTENT_CONVENTIONS.md section 80): why the turn creature `actor` can't
+// Phase 2.2 (SRD 5.1 Multiattack conditions, docs/CONTENT_CONVENTIONS.md section 81): why the turn creature `actor` can't
 // make attack `requested` at `target` as the next attack of multiattack `sequence` (1 + index into Combatant::multiattacks),
 // or empty when the conditions allow it. starting = the request opens the sequence (otherwise the one in progress, per
 // EncounterState::budget). Checks hit_gate, distinct_targets, a while_flying alternate, one_alternate and lead_required.

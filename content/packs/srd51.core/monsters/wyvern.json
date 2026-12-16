@@ -52,7 +52,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack",
-      "description": "The wyvern makes two attacks: one with its bite and one with its stinger. While flying, it can use its claws in place of one other attack. (in_place_of_one claws while flying, CONTENT_CONVENTIONS §80: while the wyvern is aloft on its fly speed, claws may fill the bite or the stinger slot, once per Multiattack.)",
+      "description": "The wyvern makes two attacks: one with its bite and one with its stinger. While flying, it can use its claws in place of one other attack. (in_place_of_one claws while flying, CONTENT_CONVENTIONS §81: while the wyvern is aloft on its fly speed, claws may fill the bite or the stinger slot, once per Multiattack.)",
       "effect": {
         "kind": "multiattack",
         "options": [

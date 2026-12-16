@@ -154,7 +154,7 @@ struct Archetype {
     };
     struct InsteadPair { std::string slot; std::string alternate; };   // C-T T10: multiattack instead {slot attack id: variant id}
     struct MultiattackDecl { std::string id; std::vector<uint8_t> attacks; rules5e::DiceExpr count_dice{0, 0, 0}; std::string free_rider; std::optional<EngulfBothSpec> engulf_both_hits; std::string lead_action; std::vector<InsteadPair> instead;
-        // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 80): distinct_targets; after_hit_same_target
+        // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 81): distinct_targets; after_hit_same_target
         // attack ids; in_place_of_one {attack, while: flying}; lead_in_place_of (two attack ids the lead action replaces one
         // of); lead_required ("uses ... if it can").
         bool distinct_targets = false; std::vector<std::string> after_hit_same_target; std::string in_place_of_one;

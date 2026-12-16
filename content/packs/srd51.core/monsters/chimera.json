@@ -54,7 +54,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack",
-      "description": "The chimera makes three attacks: one with its bite, one with its horns, and one with its claws. When its fire breath is available, it can use the breath in place of its bite or horns. (lead_action fire_breath with lead_in_place_of bite and horns, CONTENT_CONVENTIONS §61 and §80: using Fire Breath while it is charged arms one of bite or horns, then claws, without spending another action. The plain option is bite, horns, and claws.)",
+      "description": "The chimera makes three attacks: one with its bite, one with its horns, and one with its claws. When its fire breath is available, it can use the breath in place of its bite or horns. (lead_action fire_breath with lead_in_place_of bite and horns, CONTENT_CONVENTIONS §61 and §81: using Fire Breath while it is charged arms one of bite or horns, then claws, without spending another action. The plain option is bite, horns, and claws.)",
       "effect": {
         "kind": "multiattack",
         "options": [

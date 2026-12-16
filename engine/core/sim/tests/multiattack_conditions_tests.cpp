@@ -1,4 +1,4 @@
-// Phase 2.2: SRD 5.1 Multiattack conditions as rules legality (docs/CONTENT_CONVENTIONS.md section 80), on the pack
+// Phase 2.2: SRD 5.1 Multiattack conditions as rules legality (docs/CONTENT_CONVENTIONS.md section 81), on the pack
 // stat blocks. grick: the beak only after a tentacles hit, at that creature. tyrannosaurus rex: bite and tail never at
 // the same creature. chimera: Fire Breath, while charged, in place of the bite or the horns. wyvern: claws in place of
 // one other attack, only while flying. nalfeshnee: Horror Nimbus first whenever it can be used. Each refused attack is

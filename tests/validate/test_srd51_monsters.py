@@ -1721,7 +1721,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("If that attack hits, the grick can make one beak attack against the same target.",
                       trait("grick", "multiattack")["description"])
         self.assertNotIn("when", json.dumps(trait("grick", "multiattack")["effect"]))
-        # Phase 2.2: the hit gate is a rules legality key (CONTENT_CONVENTIONS section 80)
+        # Phase 2.2: the hit gate is a rules legality key (CONTENT_CONVENTIONS section 81)
         self.assertEqual(trait("grick", "multiattack")["effect"]["options"][0]["after_hit_same_target"], ["beak"])
         self.assertEqual(act("grick", "tentacles")["natural"], {"dice": "2d6", "ability": "str"})
         self.assertEqual(act("grick", "beak")["natural"], {"dice": "1d6", "ability": "str"})
@@ -2868,7 +2868,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(chim["languages"], ["understands Draconic but can't speak"])
         self.assertEqual(opts("chimera"), {"bite_horns_claws": ["bite", "horns", "claws"]})
         self.assertIn("bite or horns", trait("chimera", "multiattack")["description"])
-        # Phase 2.2: Fire Breath in place of the bite or the horns is lead_action + lead_in_place_of (section 80)
+        # Phase 2.2: Fire Breath in place of the bite or the horns is lead_action + lead_in_place_of (section 81)
         chim_opt = trait("chimera", "multiattack")["effect"]["options"][0]
         self.assertEqual((chim_opt["lead_action"], chim_opt["lead_in_place_of"]), ("fire_breath", ["bite", "horns"]))
         self.assertNotIn("fire_breath", opts("chimera")["bite_horns_claws"])
@@ -2900,7 +2900,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(wyv["languages"], [])
         self.assertEqual(opts("wyvern"), {"bite_stinger": ["bite", "stinger"]})
         self.assertIn("While flying", trait("wyvern", "multiattack")["description"])
-        # Phase 2.2: the while-flying claws substitution is in_place_of_one (CONTENT_CONVENTIONS section 80)
+        # Phase 2.2: the while-flying claws substitution is in_place_of_one (CONTENT_CONVENTIONS section 81)
         self.assertEqual(trait("wyvern", "multiattack")["effect"]["options"][0]["in_place_of_one"],
                          {"attack": "claws", "while": "flying"})
         self.assertNotIn("claws", opts("wyvern")["bite_stinger"])
@@ -4935,7 +4935,7 @@ class MonsterTable(unittest.TestCase):
         # Honest partial. Hellish Weapons is magic_weapons plus the printed 3d8 poison
         # on every weapon line. Magic Resistance is live. The longbow poison is
         # until_cured (SRD: removed by the lesser restoration spell or similar magic).
-        # Parry stays uncompiled. No rope of entanglement. a6212be index erinyes.
+        # Parry is live (CONTENT_CONVENTIONS §80). No rope of entanglement. a6212be index erinyes.
         e = load("erinyes")
         self.assertEqual((e["$schema"], e["derive"], e["id"]),
                          ("monster@5", True, "srd51.monster.erinyes"))
@@ -7052,7 +7052,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(mar["reactions"], [{
             "id": "parry", "name": "Parry",
             "description": ("The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon. "
-                         "(Data only: the loader lists the being_hit ac_bonus reaction effect as unsupported, so this reaction does not fire. See docs/SRD_COMBAT_COVERAGE.md.)"),
+                         "(CONTENT_CONVENTIONS §80: this attack only. The longsword is the melee weapon. The tail is not.)"),
             "window": {"kind": "being_hit", "melee_only": True, "requires_sight": True},
             "effect": {"kind": "ac_bonus", "bonus": 5}}])
 

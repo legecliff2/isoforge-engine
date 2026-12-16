@@ -176,7 +176,7 @@ std::optional<std::string> apply_multiattack(Archetype& a, const FeatureDecl& f,
     // Batch 3 (Lich-approved): an option's `count_dice` ("1d4"; monster@5 only) names ONE attack made a rolled number
     // of times (SRD 5.1 violet fungus: "The violet fungus makes 1d4 Rotting Touch attacks.").
     // B7: engulf_both_hits on an option (Shambling Mound). Parsed here; content.cpp compiles the SpellDef.
-    // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 80): parsed into Cond, checked against the
+    // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 81): parsed into Cond, checked against the
     // option's attacks below and compiled in content.cpp.
     struct Cond { bool distinct = false; std::vector<std::string> after_hit; std::string in_place_of_one; std::vector<std::string> lead_in_place_of; bool lead_required = false; };
     struct Opt { std::string id; const Json* list; const Json* count; std::string rider; std::optional<Archetype::EngulfBothSpec> engulf; std::string lead; std::vector<Archetype::InsteadPair> instead; Cond cond; };
