@@ -310,7 +310,10 @@ TEST_CASE("creature lights: magmin starts dark, toggles, dies dark, stays lit wh
     CHECK(f.c->ignited(mag));
     CHECK_FALSE(f.c->state().budget.bonus_action);
     CHECK(f.c->state().budget.action);
-    const auto* src = light_of(f.c->creature_lights(), mag);
+    // creature_lights() returns by value. Keep the vector alive: a pointer into the temporary
+    // is dangling, and MSVC debug fills that heap with 0xDD (bright_ft read back as 56797).
+    const auto lights_on = f.c->creature_lights();
+    const auto* src = light_of(lights_on, mag);
     REQUIRE(src);
     CHECK(src->bright_ft == 10);
     CHECK(src->dim_ft == 10);
