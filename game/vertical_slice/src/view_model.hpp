@@ -46,6 +46,19 @@ struct EquipVisual {
 // Art authors 8 facings. M0 keeps these 4. SouthWest and NorthWest are the west mirror.
 enum class Facing : uint8_t { SouthEast, SouthWest, NorthEast, NorthWest };
 
+// One recovered jump, already landed in the sim. `path` is take-off, then each crossed
+// tile, then the landing. A high jump is that one tile. `arc_ft` is the visual peak
+// (a long jump uses the fixed altitude-scale arc; a high jump uses the logged feet).
+// `active` is set only while this hop is still the actor's latest logged request.
+// The renderer reads it and never writes the sim.
+struct JumpHopView {
+    bool active = false;
+    bool high = false;
+    int arc_ft = 0;
+    uint32_t stamp = 0;
+    std::vector<eng::Vec2i> path;
+};
+
 // SRD size category copied onto the view. The numeric order matches rules5e::Size and
 // sim::CreatureSize (Tiny 0 through Gargantuan 5). Presentation only; never written back into sim.
 enum class BodySize : uint8_t { Tiny, Small, Medium, Large, Huge, Gargantuan };
@@ -115,6 +128,8 @@ struct ActorView {
     // Feet above this creature's floor (Combatant::alt_ft). 0 is the ground. Negative is below
     // the floor (swim or burrow) and draws no lift. The renderer reads it and never writes it back.
     int alt_ft = 0;
+    // Latest jump hop, when it is still this actor's last logged request. Empty path: snap.
+    JumpHopView hop;
 };
 
 // Debug cover readout. Numeric values match rules5e::Cover so the session can copy
