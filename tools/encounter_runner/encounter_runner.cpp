@@ -38,6 +38,7 @@ struct Actor {
     std::string team;
     int x = 0;
     int y = 0;
+    bool ablaze = false;
 };
 
 const char* kUsage =
@@ -94,6 +95,11 @@ std::vector<Actor> read_actors(const eng::assets::Json& doc, const char* side, c
         a.x = need_int(*tile, "x", 0, 31);
         a.y = need_int(*tile, "y", 0, 31);
         a.team = row.contains("team") ? need_str(row, "team") : default_team;
+        if (row.contains("ablaze")) {
+            const auto az = row.find("ablaze");
+            if (az == row.end() || !az->is_boolean()) throw Fail(a.name + ".ablaze must be a boolean");
+            a.ablaze = az->get<bool>();
+        }
         out.push_back(std::move(a));
     }
     return out;
@@ -239,6 +245,7 @@ void place_roster(eng::world::Chunk& chunk, const std::vector<Actor>& actors,
         if (spawn.stable_id == 0) throw Fail("spawn stable_id 0 is reserved");
         eng::assets::Json overrides = eng::assets::Json::object();
         overrides["team"] = actor.team;
+        if (actor.ablaze) overrides["ablaze"] = true;   // absent stays not ablaze; old scenarios omit the key
         spawn.overrides_json = overrides.dump();
         roster.emplace_back(actor.name, spawn.stable_id);
         chunk.spawns.push_back(std::move(spawn));

@@ -176,7 +176,49 @@ std::optional<std::string> apply_multiattack(Archetype& a, const FeatureDecl& f,
     // Batch 3 (Lich-approved): an option's `count_dice` ("1d4"; monster@5 only) names ONE attack made a rolled number
     // of times (SRD 5.1 violet fungus: "The violet fungus makes 1d4 Rotting Touch attacks.").
     // B7: engulf_both_hits on an option (Shambling Mound). Parsed here; content.cpp compiles the SpellDef.
-    struct Opt { std::string id; const Json* list; const Json* count; std::string rider; std::optional<Archetype::EngulfBothSpec> engulf; std::string lead; std::vector<Archetype::InsteadPair> instead; };
+    // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 81): parsed into Cond, checked against the
+    // option's attacks below and compiled in content.cpp.
+    struct Cond { bool distinct = false; std::vector<std::string> after_hit; std::string in_place_of_one; std::vector<std::string> lead_in_place_of; bool lead_required = false; };
+    struct Opt { std::string id; const Json* list; const Json* count; std::string rider; std::optional<Archetype::EngulfBothSpec> engulf; std::string lead; std::vector<Archetype::InsteadPair> instead; Cond cond; };
+    auto take_conditions = [&](const Json& o, const std::string& where, Cond& c) -> std::optional<std::string> {
+        const bool any = o.contains("distinct_targets") || o.contains("after_hit_same_target") || o.contains("in_place_of_one") ||
+                         o.contains("lead_in_place_of") || o.contains("lead_required");
+        if (!any) return std::nullopt;
+        if (a.schema_type != "monster" || (ctx.declared_version != 0 && ctx.declared_version < 5))
+            return where + ": multiattack conditions need a monster@5 file";
+        if (auto it = o.find("distinct_targets"); it != o.end()) {
+            if (!it->is_boolean() || !it->get<bool>()) return where + ": distinct_targets must be true";
+            c.distinct = true;
+        }
+        auto id_list = [&](const char* key, std::vector<std::string>& out) -> std::optional<std::string> {
+            auto it = o.find(key);
+            if (it == o.end()) return std::nullopt;
+            if (!it->is_array() || it->empty()) return where + ": " + key + " must name attacks of this option";
+            for (const Json& n : *it) {
+                if (!n.is_string() || n.get<std::string>().empty()) return where + ": " + key + " must name attacks of this option";
+                out.push_back(n.get<std::string>());
+            }
+            return std::nullopt;
+        };
+        if (auto e = id_list("after_hit_same_target", c.after_hit)) return e;
+        if (auto e = id_list("lead_in_place_of", c.lead_in_place_of)) return e;
+        if (auto it = o.find("in_place_of_one"); it != o.end()) {
+            if (!it->is_object()) return where + ": in_place_of_one must be {attack, while}";
+            for (auto k = it->begin(); k != it->end(); ++k)
+                if (k.key() != "attack" && k.key() != "while") return where + ": in_place_of_one: unknown key '" + k.key() + "'";
+            const auto at = it->find("attack");
+            if (at == it->end() || !at->is_string() || at->get<std::string>().empty()) return where + ": in_place_of_one needs an attack";
+            const auto wh = it->find("while");
+            if (wh == it->end() || !wh->is_string() || wh->get<std::string>() != "flying")
+                return where + ": in_place_of_one while must be flying";
+            c.in_place_of_one = at->get<std::string>();
+        }
+        if (auto it = o.find("lead_required"); it != o.end()) {
+            if (!it->is_boolean() || !it->get<bool>()) return where + ": lead_required must be true";
+            c.lead_required = true;
+        }
+        return std::nullopt;
+    };
     std::vector<Opt> opts;
     auto count_of = [](const Json& o) -> const Json* { auto c = o.find("count_dice"); return c == o.end() ? nullptr : &*c; };
     auto take_rider = [](const Json& o) -> std::optional<std::string> {
@@ -255,7 +297,9 @@ std::optional<std::string> apply_multiattack(Archetype& a, const FeatureDecl& f,
             if (eerr) return *eerr;
             auto [ierr, instead] = take_instead(x, f.id + ": multiattack option '" + oid + "'");
             if (ierr) return *ierr;
-            opts.push_back({oid, &x["attacks"], count_of(x), *rider, spec, *lead, std::move(instead)});
+            Cond cond;
+            if (auto e = take_conditions(x, f.id + ": multiattack option '" + oid + "'", cond)) return *e;
+            opts.push_back({oid, &x["attacks"], count_of(x), *rider, spec, *lead, std::move(instead), std::move(cond)});
         }
     } else if (auto at = f.effect.find("attacks"); at != f.effect.end()) {
         auto rider = take_rider(f.effect);
@@ -266,11 +310,13 @@ std::optional<std::string> apply_multiattack(Archetype& a, const FeatureDecl& f,
         if (eerr) return *eerr;
         auto [ierr, instead] = take_instead(f.effect, f.id + ": multiattack option 'multiattack'");
         if (ierr) return *ierr;
-        opts.push_back({"multiattack", &*at, count_of(f.effect), *rider, spec, *lead, std::move(instead)});
+        Cond cond;
+        if (auto e = take_conditions(f.effect, f.id + ": multiattack option 'multiattack'", cond)) return *e;
+        opts.push_back({"multiattack", &*at, count_of(f.effect), *rider, spec, *lead, std::move(instead), std::move(cond)});
     } else {
         return f.id + ": multiattack needs options[] or attacks[]";
     }
-    for (const auto& [oid, list, count, rider, engulf, lead, instead] : opts) {
+    for (const auto& [oid, list, count, rider, engulf, lead, instead, cond] : opts) {
         if (oid.empty()) return f.id + ": multiattack option id is empty";
         for (const auto& d : a.multiattack_decls)
             if (d.id == oid) return f.id + ": duplicate multiattack option '" + oid + "'";
@@ -313,6 +359,47 @@ std::optional<std::string> apply_multiattack(Archetype& a, const FeatureDecl& f,
         }
         if (!lead.empty()) d.lead_action = lead;
         d.instead = instead;
+        // Phase 2.2: the conditions name this option's own attacks; ids resolve in content.cpp.
+        const std::string where = f.id + ": multiattack option '" + oid + "'";
+        const bool has_cond = cond.distinct || !cond.after_hit.empty() || !cond.in_place_of_one.empty() ||
+                              !cond.lead_in_place_of.empty() || cond.lead_required;
+        if (has_cond && (d.count_dice.count > 0 || !d.free_rider.empty() || d.engulf_both_hits))
+            return where + ": multiattack conditions take no count_dice, free_rider or engulf_both_hits";
+        auto in_option = [&](const std::string& aid) {
+            for (const Json& n : *list) if (n.is_string() && n.get<std::string>() == aid) return true;
+            return false;
+        };
+        if (cond.distinct && (d.attacks.size() < 2 || d.attacks.size() > 8))
+            return where + ": distinct_targets needs 2..8 attacks";
+        for (const auto& aid : cond.after_hit) {
+            if (!in_option(aid)) return where + ": after_hit_same_target names no attack of this option";
+            if ((*list)[0].get<std::string>() == aid) return where + ": after_hit_same_target can't gate the first attack";
+        }
+        if (!cond.in_place_of_one.empty()) {
+            if (in_option(cond.in_place_of_one)) return where + ": in_place_of_one names an attack of this option";
+            if (!instead.empty()) return where + ": in_place_of_one can't be combined with instead";
+            bool known = false;
+            for (const Json* act : ctx.attack_actions) known = known || act->value("id", "") == cond.in_place_of_one;
+            if (!known) return where + ": in_place_of_one names unknown attack action '" + cond.in_place_of_one + "'";
+        }
+        if ((!cond.lead_in_place_of.empty() || cond.lead_required) && lead.empty())
+            return where + ": lead_in_place_of and lead_required need a lead_action";
+        if (!cond.lead_in_place_of.empty()) {
+            if (cond.lead_required) return where + ": lead_in_place_of can't be combined with lead_required";
+            if (!cond.after_hit.empty()) return where + ": lead_in_place_of can't be combined with after_hit_same_target";
+            if (cond.lead_in_place_of.size() != 2 || cond.lead_in_place_of[0] == cond.lead_in_place_of[1])
+                return where + ": lead_in_place_of names two different attacks";
+            for (const auto& aid : cond.lead_in_place_of) {
+                int n = 0;
+                for (const Json& x : *list) n += x.is_string() && x.get<std::string>() == aid;
+                if (n != 1) return where + ": lead_in_place_of names attacks made once in this option";
+            }
+        }
+        d.distinct_targets = cond.distinct;
+        d.after_hit_same_target = cond.after_hit;
+        d.in_place_of_one = cond.in_place_of_one;
+        d.lead_in_place_of = cond.lead_in_place_of;
+        d.lead_required = cond.lead_required;
         a.multiattack_decls.push_back(std::move(d));
     }
     return std::nullopt;
@@ -1704,6 +1791,55 @@ std::optional<std::string> apply_echolocation(Archetype& a, const FeatureDecl& f
     return std::nullopt;
 }
 
+// ignited_illumination {bright_ft, dim_ft} (CONTENT_CONVENTIONS §84). A bonus action that flips the spawn's ablaze bit.
+// dim_ft is the extra distance past the bright radius. The magmin starts dark unless the spawn override says otherwise.
+// Refused together with emits_light. Monster@5 or later, monsters only. The radii are static; the bit is 0xEC.
+std::optional<std::string> apply_ignited_illumination(Archetype& a, const FeatureDecl& f, uint32_t fid, const FeatureBuildCtx& ctx) {
+    if (ctx.declared_version != 0 && ctx.declared_version < 5)
+        return f.id + ": ignited_illumination needs a monster@5 file";
+    if (a.schema_type != "monster") return f.id + ": ignited_illumination: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind" && it.key() != "bright_ft" && it.key() != "dim_ft")
+            return f.id + ": ignited_illumination: unknown key '" + it.key() + "'";
+    auto feet = [&](const char* key, uint16_t& out) -> std::optional<std::string> {
+        auto it = f.effect.find(key);
+        if (it == f.effect.end() || !it->is_number_integer())
+            return f.id + ": ignited_illumination: " + key + " must be a multiple of 5 in 0..120";
+        const int n = it->get<int>();
+        if (n < 0 || n > 120 || n % 5 != 0)
+            return f.id + ": ignited_illumination: " + key + " must be a multiple of 5 in 0..120";
+        out = uint16_t(n);
+        return std::nullopt;
+    };
+    uint16_t bright = 0, dim = 0;
+    if (auto e = feet("bright_ft", bright)) return e;
+    if (auto e = feet("dim_ft", dim)) return e;
+    if (int(bright) + int(dim) > 120)
+        return f.id + ": ignited_illumination: bright_ft + dim_ft " + std::to_string(int(bright) + int(dim)) +
+               " exceeds 120 (dim is additional)";
+    if (a.creature_light.always_on) return f.id + ": emits_light together with ignited_illumination";
+    if (a.creature_light.toggle) {
+        if (a.creature_light.bright_ft == bright && a.creature_light.dim_ft == dim) return std::nullopt;
+        return f.id + ": ignited_illumination: a creature has one ignited illumination";
+    }
+    ActiveFeature af;
+    af.feature_id = fid;
+    af.id = f.id;
+    af.kind = f.kind;
+    af.cost = FeatureCost::BonusAction;
+    af.uses = 0;
+    rules5e::FeatureSpec spec;
+    spec.cost = 2;   // bonus action, through the existing UseFeature cost path
+    a.feature_specs[fid] = spec;
+    a.active.push_back(std::move(af));
+    a.creature_light.toggle = true;
+    a.creature_light.bright_ft = bright;
+    a.creature_light.dim_ft = dim;
+    a.creature_light.feature_id = fid;
+    a.creature_light.preset = creature_light_preset(a.id);
+    return std::nullopt;
+}
+
 // horrific_appearance {radius_ft, save, immunity_hours} (CONTENT_CONVENTIONS §45). A feature aura (the ghast Stench
 // peer) whose StartTurn row is deferred for AppearanceResponse. Humanoid, sight, 1 minute frightened, end-of-turn
 // repeat at disadvantage in line of sight, immunity on success or when the effect ends, and avert-eyes are the kind.
@@ -1869,6 +2005,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("innate_invisibility", {apply_innate_invisibility});   // monster@5 (CONTENT_CONVENTIONS §44): gated in the hook
     r.add_hook("sunlight_sensitivity", {apply_sunlight_sensitivity});   // monster@5 (CONTENT_CONVENTIONS §73): gated in the hook
     r.add_hook("devils_sight", {apply_devils_sight});                   // monster@5 (CONTENT_CONVENTIONS §81): gated in the hook
+    r.add_hook("ignited_illumination", {apply_ignited_illumination});   // monster@5 (CONTENT_CONVENTIONS §84): gated in the hook
     r.add_hook("horrific_appearance", {apply_horrific_appearance});   // monster@5 (CONTENT_CONVENTIONS §45): gated in the hook
     r.add_hook("aura", {apply_aura});                       // monster@5 (batch 3 ghast Stench): gated in the hook
     r.add_hook("grant_die", {apply_grant_die});         // 7.2za Bardic Inspiration: gated in the hook

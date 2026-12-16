@@ -7,7 +7,7 @@
 //    readier during another creature's turn, and since v3 TileMoved comes after all rules
 //    events of the request rather than right after its Moved;
 //  - unknown SimEvent::Kind and rules5e::EventKind values are skipped. AltitudeChanged is
-//    recorded (feet above the floor) and is not a log line.
+//    consumed so it is not unknown: no log line, no retile. The view reads Combatant::alt_ft.
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -24,7 +24,6 @@ namespace slice {
 struct FeedState {
     std::map<uint32_t, eng::Vec2i> tiles;   // last committed tile per combatant
     std::map<uint32_t, Facing> facing;      // last move or aim; absent = SouthEast in the view
-    std::map<uint32_t, int> altitude;       // last AltitudeChanged alt_ft (feet above the floor)
     std::vector<std::string> log;           // newest last, capped
     uint32_t skipped_unknown = 0;
     uint32_t tile_moves = 0;

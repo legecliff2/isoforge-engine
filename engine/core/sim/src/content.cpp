@@ -2126,9 +2126,11 @@ std::optional<std::string> compile_area_action(const std::string& arch_id, const
 // (synthetic Save or AutoHit SpellDef) and attack (attack_id -> attack index); window roll_attack (R-G7, AttackRolled) with
 // subtract_roll {dice} and an optional `usage: {kind: pool, pool, cost}` (Cutting Words). Shield Guardian Shield
 // (CONTENT_CONVENTIONS §54): ally_attacked + ac_bonus 2 on a monster@5 creature that has the bound trait, compiled as
-// WearerAc. Listed in unsupported_features and not compiled: every other window (being_hit / spell_cast / leaving_reach:
-// ac_bonus and the opportunity-attack path stay with the existing hooks and features; a leaving_reach `attack` is never a
-// second OA), effect kinds cast / ac_bonus on any window other than that Shield pair, any other `usage`,
+// WearerAc. Parry (CONTENT_CONVENTIONS §80): being_hit + ac_bonus with melee_only and requires_sight compiles as
+// SelfAc (this attack only). A being_hit ac_bonus without both of those stays uncompiled. Listed in
+// unsupported_features and not compiled: every other window (spell_cast / leaving_reach: the opportunity-attack
+// path stays with the existing hooks and features; a leaving_reach `attack` is never a second OA), effect kinds
+// cast / ac_bonus on any window other than Shield and that Parry shape, any other `usage`,
 // `source: ally_within_5ft` and `visible: false`.
 std::optional<std::string> compile_reactions(Archetype& a, const Json& doc, const RiderCtx& rc, rules5e::Combatant& c,
                                             uint32_t declared) {
@@ -2149,6 +2151,8 @@ std::optional<std::string> compile_reactions(Archetype& a, const Json& doc, cons
         if (wk == "damaged") x.window = rules5e::ReactionTrigger::Damaged;
         else if (wk == "ally_attacked") x.window = rules5e::ReactionTrigger::AllyAttacked;
         else if (wk == "roll_attack") x.window = rules5e::ReactionTrigger::AttackRolled;   // R-G7 (Cutting Words)
+        else if (wk == "being_hit" && ek == "ac_bonus" && w->value("melee_only", false) && w->value("requires_sight", false))
+            x.window = rules5e::ReactionTrigger::BeingHit;   // §80 Parry. Any other being_hit stays uncompiled.
         else { a.unsupported_features.push_back(rid + " (reaction window " + wk + ")"); continue; }
         const bool attack_rolled = x.window == rules5e::ReactionTrigger::AttackRolled;
         // R-G7: a subtract_roll reaction may spend from a resources[] pool (Cutting Words: bardic inspiration). Combat::create
@@ -2269,6 +2273,15 @@ std::optional<std::string> compile_reactions(Archetype& a, const Json& doc, cons
                 if (prev.kind == RE::WearerAc) return where + ": shield: a creature has one shield";
             x.kind = RE::WearerAc;
             x.ac_bonus = 2;
+        } else if (ek == "ac_bonus" && wk == "being_hit") {   // §80 Parry: this melee attack only
+            if (a.schema_type != "monster") return where + ": parry: only valid on monsters";
+            const auto bonus = ef->find("bonus");
+            if (bonus == ef->end() || !bonus->is_number_integer() || bonus->get<int>() < 1 || bonus->get<int>() > 30)
+                return where + ": parry: bonus must be an integer 1..30";
+            x.kind = RE::SelfAc;
+            x.ac_bonus = int8_t(bonus->get<int>());
+            // The built-in BeingHit Auto rule spends the reaction only when the bonus would turn the hit into a miss.
+            c.reaction_policy[std::size_t(rules5e::ReactionTrigger::BeingHit)] = rules5e::ReactionPolicy::Auto;
         } else { a.unsupported_features.push_back(rid + " (reaction effect " + ek + ")"); continue; }
         x.id = rules5e::spell_id_of(a.id + "#" + rid);
         if (auto [it, fresh] = ids.emplace(x.id, rid); !fresh) return where + ": id collides with reaction '" + it->second + "'";
@@ -3166,6 +3179,27 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 const std::string id = t.value("id", "");
                 if (id == "flyby") c.flyby = true;
                 if (id == "air_form" || id == "water_form") c.enter_hostile_space = true;
+                // Phase 2: optional leap on the trait, the then_fly pattern (no schema bump). Older files omit it.
+                if (auto lp = t.find("leap"); lp != t.end()) {
+                    if (!lp->is_object()) return a.id + ": leap must be an object";
+                    if (c.leap.long_ft != 0 || c.leap.high_ft != 0) return a.id + ": leap: one trait";
+                    auto feet = [&](const char* key) -> std::optional<int> {
+                        if (!lp->contains(key)) return 0;
+                        if (!(*lp)[key].is_number_integer()) return std::nullopt;
+                        return (*lp)[key].get<int>();
+                    };
+                    const auto lo = feet("long_ft");
+                    const auto hi = feet("high_ft");
+                    if (!lo || !hi) return a.id + ": leap distances must be integers";
+                    auto ok_ft = [](int v) { return v >= 0 && v <= 120 && v % 5 == 0; };
+                    if (!ok_ft(*lo) || !ok_ft(*hi)) return a.id + ": leap distances must be 0..120, a multiple of 5";
+                    if (*lo == 0 && *hi == 0) return a.id + ": leap needs long_ft or high_ft";
+                    if (lp->contains("needs_run") && !(*lp)["needs_run"].is_boolean())
+                        return a.id + ": leap needs_run must be a boolean";
+                    c.leap.long_ft = uint8_t(*lo);
+                    c.leap.high_ft = uint8_t(*hi);
+                    c.leap.needs_run = lp->value("needs_run", false);
+                }
             }
     if (auto ch = doc.find("challenge"); ch != doc.end() && ch->is_object())
         if (auto rt = ch->find("rating"); rt != ch->end())
@@ -3750,6 +3784,36 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
     }
     if (declared == 0 || declared >= 4)
         if (auto e = compile_resources(a, doc, schema_type == "character", c)) return *e;
+    // emits_light (CONTENT_CONVENTIONS §84). Optional on monster@5 and later. Absent means no always-on light.
+    // dim_ft is the extra ring past bright_ft. Azer and giant fire beetle already author this; reading it is approved.
+    if (auto el = doc.find("emits_light"); el != doc.end()) {
+        if (schema_type != "monster") return a.id + ": emits_light: only valid on monsters";
+        if (declared != 0 && declared < 5) return a.id + ": emits_light needs a monster@5 file";
+        if (!el->is_object()) return a.id + ": emits_light must be an object";
+        for (auto it = el->begin(); it != el->end(); ++it)
+            if (it.key() != "bright_ft" && it.key() != "dim_ft")
+                return a.id + ": emits_light: unknown key '" + it.key() + "'";
+        auto feet = [&](const char* key, uint16_t& out) -> std::optional<std::string> {
+            auto it = el->find(key);
+            if (it == el->end() || !it->is_number_integer())
+                return a.id + ": emits_light: " + std::string(key) + " must be a multiple of 5 in 0..120";
+            const int n = it->get<int>();
+            if (n < 0 || n > 120 || n % 5 != 0)
+                return a.id + ": emits_light: " + std::string(key) + " must be a multiple of 5 in 0..120";
+            out = uint16_t(n);
+            return std::nullopt;
+        };
+        uint16_t bright = 0, dim = 0;
+        if (auto e = feet("bright_ft", bright)) return *e;
+        if (auto e = feet("dim_ft", dim)) return *e;
+        if (int(bright) + int(dim) > 120)
+            return a.id + ": emits_light: bright_ft + dim_ft " + std::to_string(int(bright) + int(dim)) +
+                   " exceeds 120 (dim is additional)";
+        a.creature_light.always_on = true;
+        a.creature_light.bright_ft = bright;
+        a.creature_light.dim_ft = dim;
+        a.creature_light.preset = creature_light_preset(a.id);
+    }
     // Feature hooks (data-driven by effect.kind; see features.hpp).
     a.features = declared_features(doc);
     if (auto ap = doc.find("armor_proficiencies"); ap != doc.end() && ap->is_array()) {
@@ -3949,6 +4013,27 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             if (alt < 0 || std::size_t(alt) >= attack_variant_of.size() || attack_variant_of[std::size_t(alt)] != p.slot)
                 return a.id + ": multiattack option '" + m.id + "': instead: the alternate must be a variant_of that attack";
             c.multiattacks.back().alternates.push_back({slot, uint8_t(alt)});
+        }
+        // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 81). Static; the rules check them per attack.
+        auto& sq = c.multiattacks.back();
+        sq.distinct_targets = m.distinct_targets;
+        for (const auto& aid : m.after_hit_same_target)
+            for (std::size_t p = 1; p < m.attacks.size(); ++p) {
+                if (m.attacks[p] >= c.attacks.size() || c.attacks[m.attacks[p]].id != aid) continue;
+                if (p >= 32) return a.id + ": multiattack option '" + m.id + "': after_hit_same_target past the 32nd attack";
+                sq.hit_gate |= uint32_t(1) << p;
+            }
+        if (!m.in_place_of_one.empty()) {
+            int alt = -1;
+            for (std::size_t i = 0; i < c.attacks.size(); ++i)
+                if (c.attacks[i].id == m.in_place_of_one) alt = int(i);
+            if (alt < 0 || alt > 255) return a.id + ": multiattack option '" + m.id + "': in_place_of_one names no attack";
+            for (std::size_t p = 0; p < m.attacks.size(); ++p) {
+                bool seen = false;
+                for (std::size_t q = 0; q < p; ++q) seen = seen || m.attacks[q] == m.attacks[p];
+                if (!seen) sq.alternates.push_back({m.attacks[p], uint8_t(alt), true});
+            }
+            sq.one_alternate = true;
         }
     }
     a.ai = assets::behavior_ai_script(doc);   // monster@2 / character@2
@@ -4178,6 +4263,22 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             seq.id = strings_.back();
             seq.attacks = c.multiattacks[i].attacks;
             seq.alternates = c.multiattacks[i].alternates;   // C-T T10: the FP-led copy keeps instead
+            seq.distinct_targets = c.multiattacks[i].distinct_targets;   // Phase 2.2: the copy keeps the conditions
+            seq.hit_gate = c.multiattacks[i].hit_gate;
+            seq.one_alternate = c.multiattacks[i].one_alternate;
+            if (!m.lead_in_place_of.empty()) {   // Phase 2.2 (chimera): the save takes the place of one of the two attacks
+                int first = -1, second = -1;
+                for (std::size_t p = 0; p < seq.attacks.size(); ++p) {
+                    const uint8_t ix = seq.attacks[p];
+                    if (ix < c.attacks.size() && c.attacks[ix].id == m.lead_in_place_of[0]) first = int(p);
+                    if (ix < c.attacks.size() && c.attacks[ix].id == m.lead_in_place_of[1]) second = int(p);
+                }
+                if (first < 0 || second < 0) return a.id + ": multiattack option '" + m.id + "': lead_in_place_of names no attack of this option";
+                const uint8_t gone = seq.attacks[std::size_t(first)], kept = seq.attacks[std::size_t(second)];
+                seq.attacks.erase(seq.attacks.begin() + first);
+                seq.alternates.push_back({kept, gone, false});
+            }
+            if (m.lead_required) c.multiattacks[i].lead_required = sa->spell_id;   // Phase 2.2 (nalfeshnee): "if it can"
             seq.after_action = sa->spell_id;
             c.multiattacks.push_back(std::move(seq));
         }

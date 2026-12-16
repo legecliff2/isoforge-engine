@@ -124,11 +124,22 @@ void remove_modifier(EncounterState& s, std::size_t i, int reason, std::vector<E
     s.modifiers.erase(s.modifiers.begin() + std::ptrdiff_t(i));
     emit(ev, EventKind::ModifierExpired, m.caster, m.target, int32_t(m.spec.id), reason);
     if (m.spec.stat == ModStat::Resistance) refresh_mod_cache(s);
+    if (m.spec.stat == ModStat::TempHp && m.spec.lost_on_end && reason != 2)   // Phase 2.3 Enhance Ability: lost when the spell ends
+        if (Combatant* t = find_mut(s, m.target)) t->temp_hp = 0;
     if (m.spec.stat == ModStat::Haste && reason != 2) {   // Haste ended: lethargy (none while another Haste still holds)
         const bool still = std::any_of(s.modifiers.begin(), s.modifiers.end(), [&](const ActiveModifier& o) {
             return o.target == m.target && o.spec.stat == ModStat::Haste; });
         Combatant* t = find_mut(s, m.target);
         if (!still && t && !t->dead) t->lethargy = 1;
+    }
+}
+
+// Phase 2.3: a new temporary hit point pool replaced a lost_on_end pool (any but keep_id's): that spell has no pool left to take.
+static void drop_replaced_temp_hp(EncounterState& s, CombatantId target, uint32_t keep_id, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.modifiers.size();) {
+        const ActiveModifier& m = s.modifiers[i];
+        if (m.target == target && m.spec.stat == ModStat::TempHp && m.spec.lost_on_end && m.spec.id != keep_id) remove_modifier(s, i, 2, ev);
+        else ++i;
     }
 }
 
@@ -1357,6 +1368,16 @@ void defer_forced(EncounterState& s, Ctx& ctx, std::vector<Event>& ev, int32_t s
         m.step_seq = uint32_t(ctx.forced_deferred.size());
         ctx.forced_deferred.push_back(Ctx::Deferred{m, flags, group});
         emit(ev, EventKind::Moved, m.mover, m.source, int32_t(m.feet), 0, flags);
+        // A forced move or teleport of the turn body breaks a running start. An opportunity attack that
+        // does not move the jumper does not. The Move handler applies this to its budget copy if the
+        // step has not committed yet; otherwise the live budget is already cleared here.
+        if (!s.order.empty() && m.mover == turn_body(s)) {
+            s.runup_broken = true;
+            s.budget.runup_ft = 0;
+            s.budget.jump_leg = 0;
+            s.budget.jump_leg_ft = 0;
+            s.budget.jump_leg_running = false;
+        }
     }
 }
 
@@ -1657,17 +1678,49 @@ bool evaluate_hit(const D20Roll& roll, const Combatant& t, const AttackContext& 
 bool spell_cast_window(EncounterState& s, Ctx& ctx, Combatant& caster, uint32_t spell_id, uint8_t level,
                        CombatantId target, std::vector<Event>& ev);
 
+// A melee weapon the creature is wielding (CONTENT_CONVENTIONS §80). The v0 model has no separate hand:
+// a non-ranged attack compiled from a weapon key sets weapon_dice_base. A natural attack stays at 0.
+// A ranged weapon attack does not count. Not hashed.
+bool wields_melee_weapon(const Combatant& c) {
+    for (const Attack& at : c.attacks)
+        if (!at.ranged && at.weapon_dice_base > 0) return true;
+    return false;
+}
+
+// Parry (CONTENT_CONVENTIONS §80). Offered on a BeingHit that is an attack roll, not a targeted spell
+// (Magic Missile: attack_natural 0). One AcBonus option per SelfAc row. The bonus is this attack only.
+std::vector<ReactionOption> self_ac_options(const EncounterState& s, const Combatant& r, const ReactionWindow& w) {
+    std::vector<ReactionOption> out;
+    if (w.attack_natural == 0 || !wields_melee_weapon(r)) return out;
+    for (const Reaction& rx : r.reactions) {
+        if (rx.kind != ReactionEffectKind::SelfAc || rx.window != ReactionTrigger::BeingHit) continue;
+        if ((rx.melee_only && w.ranged) || (rx.ranged_only && !w.ranged)) continue;
+        if (rx.requires_sight && (w.trigger_actor == 0 || !sight(s, r.id, w.trigger_actor).can_see)) continue;
+        ReactionOption o{};
+        o.kind = ReactionOptionKind::AcBonus;
+        o.ac_bonus = rx.ac_bonus;
+        o.option_id = rx.id;
+        o.uses_reaction = true;
+        out.push_back(o);
+    }
+    return out;
+}
+
 // BeingHit window for `t` (attack hit, or a spell such as Magic Missile with w.spell_id set).
 // Returns true if `t` reacted. SpellBook AcBonus options (Shield) spend a slot and are spells
 // themselves (a nested SpellCast window when chaining is allowed); hook options just apply.
+// `one_attack_ac`, when set, receives a Parry bonus (SelfAc). That bonus is not written to
+// reaction_ac_bonus and does not emit AcBonus. The caller adds it to AttackContext::self_ac_bonus.
 bool being_hit_window(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const ReactionWindow& w,
-                      std::vector<Event>& ev, const std::function<bool(const ReactionOption&)>& auto_ok) {
+                      std::vector<Event>& ev, const std::function<bool(const ReactionOption&)>& auto_ok,
+                      int8_t* one_attack_ac = nullptr) {
     if (!may_open(s, w) || !may_react(s, t, w.trigger) || !in_range(s, w, t)) return false;
     auto opts = spell_reaction_options(s, t, w, SpellEffectKind::AcBonus);
     if (s.hooks.being_hit_options) {
         auto extra = s.hooks.being_hit_options(s, w, t);
         opts.insert(opts.end(), extra.begin(), extra.end());
     }
+    if (auto extra = self_ac_options(s, t, w); !extra.empty()) opts.insert(opts.end(), extra.begin(), extra.end());
     if (opts.empty()) return false;
     ++s.next_window_seq;
     emit(ev, EventKind::ReactionWindowOpened, a.id, t.id, int32_t(w.trigger), int32_t(w.seq));
@@ -1676,6 +1729,11 @@ bool being_hit_window(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, c
     const ReactionOption o = opts[d.option];
     if (o.uses_reaction) t.reaction_used = true;
     if (o.kind != ReactionOptionKind::AcBonus) return true;
+    for (const Reaction& rx : t.reactions) {
+        if (rx.id != o.option_id || rx.kind != ReactionEffectKind::SelfAc) continue;
+        if (one_attack_ac) *one_attack_ac = o.ac_bonus;   // §80: this attack only. No AcBonus event.
+        return true;
+    }
     const SpellDef* def = o.slot_level > 0 ? spell_def(s, o.option_id) : nullptr;
     if (def) {
         spend_slot(t, o.slot_level);
@@ -1850,7 +1908,10 @@ bool run_event_triggers(EncounterState& s, Combatant& owner, Combatant& subject,
                 const int amt = std::max(0, rolled);
                 if (amt <= 0) break;
                 if (e.kind == RiderKind::TempHp) {   // temporary HP never stack: keep the larger pool
-                    if (amt > owner.temp_hp && !owner.no_regain_hp) owner.temp_hp = int16_t(amt);
+                    if (amt > owner.temp_hp && !owner.no_regain_hp) {
+                        owner.temp_hp = int16_t(amt);
+                        if (!s.modifiers.empty()) drop_replaced_temp_hp(s, owner.id, 0, ev);   // Phase 2.3
+                    }
                 } else {
                     auto h = heal_hp(s, owner, int16_t(amt));
                     commit_healing(owner, h);
@@ -2135,6 +2196,8 @@ std::vector<ReactionOption> reaction_options(const EncounterState& s, const Comb
             o.kind = ReactionOptionKind::SubtractRoll; o.dice = rx.dice; break;
         case ReactionEffectKind::WearerAc:
             continue;   // §54: wearer_shield_window offers it. The disadvantage poll does not.
+        case ReactionEffectKind::SelfAc:
+            continue;   // §80: being_hit_window offers it. Not this poll.
         }
         out.push_back(o);
     }
@@ -2576,6 +2639,9 @@ void land_fall(EncounterState& s, CombatantId id, int fell_ft, std::vector<Event
     if (record) s.landed.push_back({id, uint16_t(std::clamp(fell_ft, 0, 0xFFFF))});
     const int dice = std::min(fell_ft / 10, 20);
     if (c->dead || dice <= 0) return;
+    if (!s.modifiers.empty() && !is_incapacitated(*c))   // Phase 2.3 Enhance Ability (Cat's Grace): no damage, so not prone
+        for (const auto& m : s.modifiers)
+            if (!m.possession_held && m.target == id && m.spec.fall_guard_ft != 0 && fell_ft <= int(m.spec.fall_guard_ft)) return;
     const int rolled = roll_dice(s.rng, DiceExpr{uint8_t(dice), 6, 0});
     const DamageApplied d = apply_damage(*c, int16_t(rolled), DamageType::Bludgeoning, 0);
     damage_creature(s, *c, d, false, ev, nullptr, nullptr);
@@ -2938,12 +3004,17 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
         w.target = t.id; w.attack_total = roll.total; w.attack_natural = roll.natural;
         w.target_ac = int16_t(attack_target_ac(t, actx));
         w.spell_id = spell_id;
+        w.ranged = atk.ranged;   // §80: Parry is melee_only. A ranged attack does not offer it.
         // Auto only spends the reaction when option 0 would turn the hit into a miss.
         auto would_miss = [&](const ReactionOption& o) {
             return o.kind == ReactionOptionKind::AcBonus && roll.natural != 20 &&
                    roll.total < int(w.target_ac) + o.ac_bonus;
         };
-        if (being_hit_window(s, ctx, a, t, w, ev, would_miss)) hit = evaluate_hit(roll, t, actx, crit, crit_min);
+        int8_t parry_ac = 0;
+        if (being_hit_window(s, ctx, a, t, w, ev, would_miss, &parry_ac)) {
+            if (parry_ac != 0) actx.self_ac_bonus = parry_ac;   // this attack only; reaction_ac_bonus stays
+            hit = evaluate_hit(roll, t, actx, crit, crit_min);
+        }
     }
     if (hit && within_5ft && (t.has(Condition::Paralyzed) || t.has(Condition::Unconscious))) crit = true;
     std::optional<DamagePiece> smite_piece;   // 7.2zh: extra dice of the oldest pending weapon smite, crit doubles them
@@ -3026,6 +3097,7 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
                 modp.push_back({std::max(0, amt), m.spec.has_damage_type ? m.spec.damage_type : atk.type});
             }
         }
+        const std::size_t ev_before_damage = ev.size();   // Phase 2.3: the DamageDealt events of this hit
         const uint32_t tbit = bit(t.creature_type);   // 7.2y bonus_vs
         bool vs_any = (atk.vs_types & tbit) != 0;
         for (const DamagePart& p : atk.extra_damage) vs_any = vs_any || (p.vs_types & tbit) != 0;
@@ -3060,6 +3132,21 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
             for (auto& p : parts) p.amount = int16_t(halve_piece(p.amount));
             note_typed(parts);
             damage_creature(s, t, zone_apply_damage_parts(s, t, parts, atk.qualifiers), crit, ev, &tsrc, &ctx);
+        }
+        if (atk.heal_half_typed && !a.dead) {   // Phase 2.3 Vampiric Touch: half the necrotic damage dealt, rounded down
+            // The DamageDealt events on the target carry the damage after immunity / resistance / vulnerability and after a
+            // reduce-damage reaction (and a Bound transfer). SRD 5.1: no cap at the hit points the target had left.
+            int dealt = 0;
+            for (std::size_t i = ev_before_damage; i < ev.size(); ++i)
+                if (ev[i].kind == EventKind::DamageDealt && ev[i].target == t.id) dealt += int(ev[i].a);
+            // Other damage types in the same hit (riders) are not the spell's necrotic damage: bound by typed_dealt.
+            const int necrotic = std::min(std::max(0, dealt), typed_dealt);
+            const int amt = necrotic / 2;
+            if (amt > 0) {
+                auto h = heal_hp(s, a, int16_t(amt));
+                commit_healing(a, h);
+                emit(ev, EventKind::Healed, a.id, a.id, h.healed, h.hp_after, h.from_zero);
+            }
         }
         if (atk.drain_max_hp && !t.dead) {
             const int lost = drain_before - (int(t.hp) + int(t.temp_hp));
@@ -3589,6 +3676,7 @@ void clear_turn_owner(EncounterState& s, Combatant& who, std::vector<Event>& ev)
 }
 
 void start_turn(EncounterState& s, std::vector<Event>& ev) {
+    s.runup_broken = false;   // a forced move last turn must not eat this turn's first step
     Combatant& c = *find_mut(s, s.order[s.turn_index].id);
     // B10: a linked body or possessor is never refilled. No SRD humanoid has legendary actions (D9).
     if (c.la_max > 0 && c.la_cur < c.la_max && c.possessing == 0 && c.possessed_by == 0) {   // legendary actions refill only here, and only when something was spent
@@ -3629,11 +3717,14 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
             if (e.target == c.id && e.timed.kind == Expiry::StartOfTargetNextTurn) gone.push_back({e.spell_id, {e.caster, e.target}});
         if (!gone.empty()) expire_effects(s, gone, ev);
     }
+    uint32_t regranted = 0;   // Phase 2.3: the Heroism row whose pool replaced the one before it
     for (const auto& m : s.modifiers)   // Heroism: temp hp again at the start of each turn
         if (!m.possession_held && m.target == c.id && m.spec.stat == ModStat::TempHp && m.spec.per_turn && !c.dead && !c.no_regain_hp && m.spec.bonus > c.temp_hp) {
             c.temp_hp = m.spec.bonus;
+            regranted = m.spec.id;
             emit(ev, EventKind::ModifierApplied, m.caster, c.id, int32_t(m.spec.id), int32_t(m.spec.stat), m.spec.bonus);
         }
+    if (regranted != 0) drop_replaced_temp_hp(s, c.id, regranted, ev);
     bool zone_downed = false;   // R-G11: dropped to 0 HP by a zone this turn start: no death save until its next turn
     bool action_lost = false;   // R-G11 PR 2: a StartTurn row took this turn's action (Stinking Cloud); kept over the budget reset
     if (!s.zones.empty()) {
@@ -4187,6 +4278,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         Attack atk{def.content_id, int8_t(spell_attack_bonus(a, def)), scaled_dice(def, lvl, a.caster_level),
                    def.damage_type, uint8_t(std::min<int>(def.range_ft, 255)), !def.melee, false};
         atk.qualifiers = def.magical ? kAttackMagical : 0;   // spell damage is magical (bypasses "nonmagical" resistance)
+        if (def.heal_caster_half) { atk.drain_damage_type = int8_t(def.damage_type); atk.heal_half_typed = true; }   // Phase 2.3
         const int beams = scaled_beams(def, lvl, a.caster_level);
         for (int i = 0; i < beams; ++i) {   // one attack roll per beam: one target, or one per beam
             Combatant* t = T.size() == 1 ? T[0] : T[std::size_t(i)];
@@ -4657,6 +4749,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         // 7.2zc: a marked row follows the spell's one target (cast_spell_impl checked it); a chosen ability is the cast's
         const CombatantId marked = m.mark_scope != 0 && !T.empty() ? T[0]->id : 0;
         if (m.chosen_ability && ctx.mark_ability >= 1 && ctx.mark_ability <= 6) { m.ability = Ability(ctx.mark_ability - 1); m.has_ability = true; }
+        if (m.fall_guard_ft != 0 && !(m.has_ability && m.ability == m.fall_guard_ability)) m.fall_guard_ft = 0;   // Phase 2.3 Cat's Grace
         std::vector<Combatant*> to = T;
         if (m.applies_to == ModAppliesTo::Self) to = {&a};
         else if (m.applies_to == ModAppliesTo::AlliesWithin30 && s.hooks.area_targets) {
@@ -4944,13 +5037,16 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         const TempHpSpec& th = def.temp_hp;
         const int above = std::max(0, int(lvl) - int(def.level));
         bool applied = false;
+        // Phase 2.3 Enhance Ability (Bear's Endurance): only when the cast chose that ability
+        const bool gated = th.only_if_chosen && ctx.mark_ability != uint8_t(int(th.chosen) + 1);
         for (Combatant* t : T) {
-            if (t->dead) continue;
+            if (t->dead || gated) continue;
             int amt = th.dice.count > 0 ? roll_dice(s.rng, th.dice) : int(th.dice.bonus);
             amt += int(th.per_slot_above) * above;
             if (th.ability) amt += modifier(a.abilities, a.spellcasting_ability);
             ModifierSpec m; m.id = def.id; m.source = def.id; m.stat = ModStat::TempHp; m.applies_to = ModAppliesTo::Target;
             m.bonus = int16_t(std::clamp(amt, 0, 32767)); m.per_turn = th.per_turn; m.concentration = def.concentration;
+            m.lost_on_end = th.lost_on_end;   // Phase 2.3
             (void)apply_modifier(s, a.id, t->id, m, ev);
             if (th.immune_conditions != 0) {
                 ActiveSpellEffect x{def.id, a.id, t->id, Condition::Paralyzed, Ability::Wis, 0, RepeatSave::None, def.concentration,
@@ -5375,7 +5471,16 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         check_end(s, out.events);
         return out;
     }
-    if (req.sustain) {   // R-G15: Heat Metal's repeat damage with a bonus action, no slot, no SpellCast window
+    uint8_t repeat_lvl = 0;   // Phase 2.3 repeat (Vampiric Touch): the spell's attack again, as an action, while concentrating
+    const bool repeat = req.sustain && def.repeat_action;
+    if (repeat) {
+        if (req.innate || req.metamagic != 0 || !req.spared.empty()) return fail("repeat: not a cast");
+        for (const auto& x : s.effects)
+            if (x.spell_id == def.id && x.caster == a.id && x.target == a.id && x.no_condition && x.damage_when == 0) repeat_lvl = x.slot_level;
+        if (a.concentration_spell != def.id || repeat_lvl == 0) return fail("repeat: not concentrating on that spell");
+        if (req.spell_level != 0 && req.spell_level != repeat_lvl) return fail("repeat: the slot level is the cast's");
+    }
+    if (req.sustain && !repeat) {   // R-G15: Heat Metal's repeat damage with a bonus action, no slot, no SpellCast window
         Combatant* t = find_mut(s, req.target);
         if (!t || t->dead) return fail("bad target");
         const uint32_t now = (uint32_t(s.round) << 16) | s.turn_index;
@@ -5401,8 +5506,9 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         check_end(s, out.events);
         return out;
     }
-    const uint8_t lvl = req.spell_level;
-    if (const std::string_view why = spell_cast_resource_refusal(s, a, def, req.innate, lvl); !why.empty()) return fail(why);
+    const uint8_t lvl = repeat ? repeat_lvl : req.spell_level;
+    if (!repeat)   // Phase 2.3: a repeat is not a cast (no slot, no components)
+        if (const std::string_view why = spell_cast_resource_refusal(s, a, def, req.innate, lvl); !why.empty()) return fail(why);
     InnateSpell* inn = nullptr;
     if (req.innate)
         for (auto& is : a.innate) if (is.spell_id == def.id) inn = &is;
@@ -5735,7 +5841,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
     if (inn) {   // one use; "Recharge N-6" is a single use
         if (inn->recharge_min > 0) inn->uses_left = 0;
         else if (inn->uses_max > 0) --inn->uses_left;
-    } else spend_slot(a, lvl);
+    } else if (!repeat) spend_slot(a, lvl);   // Phase 2.3: a repeat spends no slot
     // An innate block with its own ability casts with that ability for this resolution.
     struct AbilitySwap {
         Combatant& c; Ability saved; bool on;
@@ -5751,23 +5857,24 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
                 s.budget.sequence_pos = 0;
                 s.budget.attacks_remaining = uint8_t(a.multiattacks[k].attacks.size());
                 s.budget.loading_fired = 0;
+                reset_multiattack_progress(s.budget);   // Phase 2.2: the lead action is not one of its attacks
                 break;
             }
     StepResult out{true, {}, {}};
-    if (def.concentration && a.concentration_spell != 0) end_concentration(s, a.id, out.events);
-    if (def.is_spell) emit(out.events, EventKind::SpellCast, a.id, ids[0], int32_t(def.id), lvl);
-    else emit(out.events, EventKind::ActionUsed, a.id, ids.empty() ? CombatantId(0) : ids[0], int32_t(def.id), 0, def.usage_kind);   // not a spell: no SpellCast window
+    if (!repeat && def.concentration && a.concentration_spell != 0) end_concentration(s, a.id, out.events);
+    if (def.is_spell && !repeat) emit(out.events, EventKind::SpellCast, a.id, ids[0], int32_t(def.id), lvl);
+    else if (!repeat) emit(out.events, EventKind::ActionUsed, a.id, ids.empty() ? CombatantId(0) : ids[0], int32_t(def.id), 0, def.usage_kind);   // not a spell: no SpellCast window
     if (def.usage_kind == 3 && spend_pool(s, a.id, def.pool_id, pcost))
         emit(out.events, EventKind::ResourceSpent, a.id, 0, int32_t(def.pool_id), pcost, find_pool(s, a.id, def.pool_id)->cur);
     if (meta_cost > 0 && spend_pool(s, a.id, a.sorcery_pool, uint16_t(meta_cost)))   // R-G14: sorcery points for Metamagic
         emit(out.events, EventKind::ResourceSpent, a.id, 0, int32_t(a.sorcery_pool), meta_cost, find_pool(s, a.id, a.sorcery_pool)->cur);
-    const auto ends_keys = def.is_spell ? ends_on_keys(s, a.id, kEndsOnCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zc
-    const auto harm_keys = def.is_spell ? ends_on_keys(s, a.id, kEndsOnHarmfulCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zd
+    const auto ends_keys = def.is_spell && !repeat ? ends_on_keys(s, a.id, kEndsOnCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zc
+    const auto harm_keys = def.is_spell && !repeat ? ends_on_keys(s, a.id, kEndsOnHarmfulCast) : std::vector<std::pair<uint32_t, CombatantId>>{};   // 7.2zd
     // 7.2zg Slow: a slowed caster of a 1-action spell rolls a d20 (PRNG, only then); on 11+ the spell doesn't take effect
     // (FeatureTriggered{caster, caster, Slow's spell id, d20, 1}). v1: the slot and action are spent and the spell is lost; the
     // SRD's completion on the next turn is deferred.
     bool slow_lost = false;
-    if (def.is_spell && def.casting_time == CastingTime::Action && !s.modifiers.empty() && has_marker(s, a.id, ModStat::Slow)) {
+    if (def.is_spell && !repeat && def.casting_time == CastingTime::Action && !s.modifiers.empty() && has_marker(s, a.id, ModStat::Slow)) {
         uint32_t src = 0;
         for (const auto& m : s.modifiers) if (m.target == a.id && m.spec.stat == ModStat::Slow) { src = m.spec.source; break; }
         // Slowing Breath reuses this marker. The d20 is the Slow spell's clause; the printed breath does not have it.
@@ -5780,7 +5887,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
             emit(out.events, EventKind::FeatureTriggered, a.id, a.id, int32_t(src), d20, int32_t(slow_lost));
         }
     }
-    bool countered = slow_lost || (def.is_spell && spell_cast_window(s, ctx, a, def.id, lvl, ids[0], out.events));
+    bool countered = slow_lost || (def.is_spell && !repeat && spell_cast_window(s, ctx, a, def.id, lvl, ids[0], out.events));
     bool harmful = false;
     if (!countered && !warded_at.empty()) {   // 7.2zd: each ward save in target order; a failure retargets once, else that target is lost
         std::vector<Combatant*> kept;
@@ -5823,6 +5930,13 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         defer_forced(s, ctx, out.events);   // R-G9: placeholders after every save and damage of the spell, before SpellResolved
     }
     emit(out.events, countered ? EventKind::SpellCountered : EventKind::SpellResolved, a.id, ids.empty() ? CombatantId(0) : ids[0], int32_t(def.id), lvl);
+    if (def.repeat_action && !repeat && !countered && !a.dead) {   // Phase 2.3: the spell lasts on the caster for its later attacks
+        ActiveSpellEffect x{def.id, a.id, a.id, Condition::Paralyzed, Ability::Wis, 0, RepeatSave::None, def.concentration,
+                            effect_timed(s, def, a.id, a.id), lvl, false};
+        x.no_condition = true;
+        s.effects.push_back(x);
+        if (def.concentration) a.concentration_spell = def.id;
+    }
     if (!ends_keys.empty()) end_on_own_action(s, a.id, kEndsOnCast, out.events, &ends_keys);   // 7.2zc: after the spell is cast
     if (harmful && !harm_keys.empty()) end_on_own_action(s, a.id, kEndsOnHarmfulCast, out.events, &harm_keys);   // 7.2zd Sanctuary
     check_end(s, out.events);
@@ -6534,6 +6648,14 @@ StepResult appearance_response(EncounterState& s, Combatant& a, const ActionRequ
     return out;
 }
 
+// Phase 2.2: one attack of a declared multiattack was made at `target` (0 = lost to a ward) and hit or missed.
+void note_multiattack_swing(TurnBudget& b, CombatantId target, bool hit) {
+    if (b.seq_n < b.seq_targets.size()) b.seq_targets[b.seq_n] = target;
+    if (b.seq_n < 255) ++b.seq_n;
+    b.seq_last_target = target;
+    b.seq_last_hit = hit && target != 0;
+}
+
 // B7: one swing of a multiattack that carries engulf_both. A miss, or a hit on a different creature, spoils the engulf.
 void note_engulf_swing(TurnBudget& b, CombatantId target, bool hit) {
     if (b.engulf_spell == 0) return;
@@ -6876,6 +6998,8 @@ StepResult step_impl(EncounterState& s, Ctx& ctx, const ActionRequest& req) {
                           req.kind != ActionKind::LegendaryAction;
     Combatant* a = own_turn ? find_mut(s, req.actor) : nullptr;
     if (req.jump_ft != 0 && req.kind != ActionKind::Move) return fail("jump_ft: Move only");   // B8: never an ignored flag
+    if (req.jump_kind > 2) return fail("bad jump_kind");
+    if (req.jump_kind != 0 && req.kind != ActionKind::Move) return fail("jump_kind: Move only");
     if ((req.forced_feet != 0 || req.teleport_feet != 0 || req.has_teleport_dest) && req.kind != ActionKind::CastSpell)
         return fail("forced_feet / teleport: CastSpell only");
     if ((req.has_zone_dest || req.zone_move != 0 || req.zone_move_ft != 0 || !req.zone_excluded.empty() || req.has_zone_end ||
@@ -6916,8 +7040,21 @@ StepResult step_impl(EncounterState& s, Ctx& ctx, const ActionRequest& req) {
     a = find_mut(s, req.actor);
     if (!r.ok) {
         s.budget = saved;
+        s.runup_broken = false;
         if (a) a->reckless_active = was_reckless;
         return r;
+    }
+    // Phase 2: an action, a bonus action, or standing up by the jumper breaks a running start.
+    // A Move updates the run-up itself. EndTurn replaces the budget. Heal, AbilityCheck and
+    // EndConcentration are not own_turn. GazeResponse and AppearanceResponse are turn-start
+    // answers, not actions. A reaction does not reach here.
+    if (own_turn && req.kind != ActionKind::Move && req.kind != ActionKind::EndTurn &&
+        req.kind != ActionKind::GazeResponse && req.kind != ActionKind::AppearanceResponse) {
+        s.budget.runup_ft = 0;
+        s.budget.jump_leg = 0;
+        s.budget.jump_leg_ft = 0;
+        s.budget.jump_leg_running = false;
+        s.runup_broken = false;
     }
     if (req.haste_action) {   // the extra action is spent; the creature's own action, surges and attack sequence are as before
         s.budget.action = saved.action; s.budget.extra_actions = saved.extra_actions;
@@ -7083,10 +7220,34 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         int cost = req.move_ft * (a.has(Condition::Prone) ? 2 : 1);   // crawling
         if (drags_grappled(s, a)) cost *= 2;                           // SRD: half speed while moving a grappled creature
         if (req.move_mode > 4) return fail("bad move_mode");
-        if (req.jump_ft != 0) {   // B8: feet of this step that are a jump. Not a speed. The cost stays move_ft.
+        // jump_kind 0 keeps the B8 label: feet of this step, not a speed, no Strength check.
+        // jump_kind 1 / 2 is a checked long / high jump. The cost is still move_ft (the feet cleared).
+        bool jump_cont = false, jump_running = false;
+        if (req.jump_kind == 0 && req.jump_ft != 0) {
             if (req.jump_ft % 5 != 0) return fail("jump_ft: a multiple of 5");
             if (req.move_tiles == 0 || req.jump_ft > uint16_t(5 * req.move_tiles)) return fail("jump_ft exceeds this step");
             if (a.has(Condition::Prone)) return fail("cannot jump while prone");
+        } else if (req.jump_kind != 0) {
+            if (a.has(Condition::Prone)) return fail("cannot jump while prone");
+            if (req.move_mode != 0) return fail("jump: on foot only");
+            if (req.alt_to != 0) return fail("jump does not change altitude");
+            if (req.jump_ft == 0 || req.jump_ft % 5 != 0) return fail("jump_ft: a multiple of 5");
+            if (req.jump_kind == 1) {
+                if (req.move_tiles == 0 || req.jump_ft > uint16_t(5 * req.move_tiles)) return fail("jump_ft exceeds this step");
+                if (req.move_ft != int(req.jump_ft)) return fail("jump costs the feet it clears");
+            } else {
+                if (req.move_tiles != 0) return fail("high jump stays on its tile");
+                if (req.move_ft != int(req.jump_ft)) return fail("high jump costs the feet it clears");
+            }
+            // Later tiles of one long jump share the leg the first tile opened.
+            // A high jump is one complete hop. It never continues a previous leg,
+            // so each hop is checked against its own limit and the movement left.
+            jump_cont = req.jump_kind == 1 && b.jump_leg == 1;
+            jump_running = jump_cont ? b.jump_leg_running : b.runup_ft >= 10;
+            const int raw = req.jump_kind == 1 ? long_jump_limit_ft(a, jump_running) : high_jump_limit_ft(a, jump_running);
+            const int used = jump_cont ? int(b.jump_leg_ft) : 0;
+            if (used + int(req.jump_ft) > jump_usable_ft(raw))
+                return fail(req.jump_kind == 1 ? "jump exceeds long jump distance" : "jump exceeds high jump distance");
         }
         if (req.move_mode != 0) {   // feat/move-modes: fly / swim / climb / burrow speed; the shared budget may go below 0
             const int allow = move_allowance(s, a, req.move_mode);
@@ -7096,18 +7257,53 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         } else if (cost > b.movement_ft) return fail("not enough movement");
         // Pause before leaving reach; opportunity attacks may stop the move.
         if (req.leaves_reach && !leaving_reach_window(s, ctx, a, req, out.events)) {
+            if (s.runup_broken) s.runup_broken = false;   // a shove already cleared the live run-up
             emit(out.events, EventKind::MoveInterrupted, a.id, 0, req.move_ft);
             check_end(s, out.events);
             return out;
+        }
+        const bool runup_broke = s.runup_broken;
+        s.runup_broken = false;
+        if (runup_broke) {
+            b.runup_ft = 0;
+            b.jump_leg = 0;
+            b.jump_leg_ft = 0;
+            b.jump_leg_running = false;
+            jump_cont = false;
+            jump_running = false;
         }
         b.movement_ft = int16_t(b.movement_ft - cost);
         b.moved_ft = uint16_t(b.moved_ft + 5 * req.move_tiles);   // only a completed move counts
         if (req.jump_ft != 0)   // B8: only a completed own-turn jump. An interrupted move returned above.
             b.jumped_ft = uint16_t(std::min(65535, int(b.jumped_ft) + int(req.jump_ft)));
+        if (req.jump_kind != 0 && !runup_broke) {
+            b.jump_leg = req.jump_kind;
+            b.jump_leg_running = jump_running;
+            b.jump_leg_ft = uint16_t((jump_cont ? b.jump_leg_ft : 0) + req.jump_ft);
+            b.runup_ft = 0;   // the jump consumes the run-up; later tiles of this jump keep jump_leg
+        } else if (req.jump_kind != 0) {
+            // The break already forced this step to be standing. Record that standing leg so the
+            // next tile of the same jump accumulates, instead of starting another fresh 5 ft.
+            b.jump_leg = req.jump_kind;
+            b.jump_leg_running = false;
+            b.jump_leg_ft = req.jump_ft;
+            b.runup_ft = 0;
+        } else if (req.move_mode == 0 && req.alt_to == 0 && req.jump_ft == 0 && !a.has(Condition::Prone) &&
+                   req.move_tiles > 0) {
+            b.runup_ft = uint16_t(std::min(65535, int(b.runup_ft) + 5 * int(req.move_tiles)));
+            b.jump_leg = 0;
+            b.jump_leg_ft = 0;
+            b.jump_leg_running = false;
+        } else {
+            b.runup_ft = 0;   // fly, swim, climb, burrow, crawl, a vertical move, or a legacy jump label
+            b.jump_leg = 0;
+            b.jump_leg_ft = 0;
+            b.jump_leg_running = false;
+        }
         if (req.squeeze == 1) a.squeezing = true;    // SRD Squeezing (sim fact)
         else if (req.squeeze == 2) a.squeezing = false;
         s.budget = b;
-        emit(out.events, EventKind::Moved, a.id, 0, req.move_ft, b.movement_ft);
+        emit(out.events, EventKind::Moved, a.id, 0, req.move_ft, b.movement_ft, req.jump_kind != 0 ? kMovedJump : 0);
         // Re-find: an opportunity attack on the way out can insert or drop an earlier effect.
         if (corpse) {
             corpse.reset();
@@ -7540,6 +7736,13 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             ward_alt = find_mut(s, req.ward_alternate);
         }
         uint32_t pending_pool = 0; uint16_t pending_cost = 0;
+        // Phase 2.2: a declared multiattack's conditions, at the request's target and at a ward alternate it names.
+        bool seq_swing = false;
+        auto seq_condition = [&](uint8_t sequence, bool starting) -> std::string_view {
+            std::string_view why = multiattack_refusal(s, a, sequence, req.attack_index, t->id, starting);
+            if (why.empty() && ward_alt) why = multiattack_refusal(s, a, sequence, req.attack_index, ward_alt->id, starting);
+            return why;
+        };
         if (bopt) {
             if (bonus_continue) {
                 if (--b.bonus_remaining == 0) b.bonus_option = 0;
@@ -7563,6 +7766,9 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             const int next = multiattack_next(a.multiattacks, b.sequence, b.sequence_pos);
             if (next < 0 || !multiattack_accepts(a.multiattacks[std::size_t(b.sequence - 1)], uint8_t(next), req.attack_index))
                 return fail("attack out of multiattack sequence");
+            if (const auto why = seq_condition(b.sequence, false); !why.empty()) return fail(why);   // Phase 2.2
+            if (req.attack_index != uint8_t(next)) b.seq_alt_used = true;
+            seq_swing = true;
             const auto& seq = a.multiattacks[std::size_t(b.sequence - 1)];
             const uint32_t rider = seq.free_rider;   // B3b: arm after the last attack
             ++b.sequence_pos;
@@ -7579,8 +7785,12 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             for (uint8_t i : seq) if (i >= a.attacks.size()) return fail("bad multiattack");
             if (!multiattack_accepts(a.multiattacks[std::size_t(req.multiattack - 1)], seq[0], req.attack_index))
                 return fail("attack out of multiattack sequence");
+            if (const auto why = seq_condition(req.multiattack, true); !why.empty()) return fail(why);   // Phase 2.2
             if (!spend_action(b, a, req.kind, false)) return fail("no action available");
             b.loading_fired = 0;
+            reset_multiattack_progress(b);
+            b.seq_alt_used = req.attack_index != seq[0];
+            seq_swing = true;
             std::size_t n = seq.size();
             if (const DiceExpr cd = a.multiattacks[std::size_t(req.multiattack - 1)].count_dice; cd.count > 0)
                 n = std::size_t(std::clamp(roll_dice(s.rng, cd), 1, 255));   // "makes 1d4 ... attacks"
@@ -7607,6 +7817,7 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             emit(out.events, EventKind::ResourceSpent, a.id, 0, int32_t(pending_pool), pending_cost, find_pool(s, a.id, pending_pool)->cur);
         if (warded && !ward_save(s, a, ward_index(s, *t, a.id), out.events)) {   // 7.2zd: a new target, or the attack is lost
             if (!ward_alt) {
+                if (seq_swing) note_multiattack_swing(s.budget, 0, false);   // Phase 2.2: made at no creature
                 note_engulf_swing(s.budget, t->id, false);   // B7: the swing was lost
                 finish_engulf_both(s, ctx, a, out.events);
                 check_end(s, out.events); return out;
@@ -7623,6 +7834,7 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         ctx.bonus_attack_id = 0;
         ctx.grapple_instead = false;
         ctx.charge_ft = 0;
+        if (seq_swing) note_multiattack_swing(s.budget, t->id, hit);   // Phase 2.2
         note_engulf_swing(s.budget, engulf_target, hit);   // B7
         finish_engulf_both(s, ctx, a, out.events);
         check_end(s, out.events);
@@ -7909,6 +8121,41 @@ void append_spell_targets(std::vector<ActionRequest>& out, const EncounterState&
 }
 } // namespace
 
+std::string_view multiattack_refusal(const EncounterState& s, const Combatant& a, uint8_t sequence, uint8_t requested,
+                                     CombatantId target, bool starting) {
+    if (sequence == 0 || sequence > a.multiattacks.size()) return {};
+    const AttackSequence& m = a.multiattacks[std::size_t(sequence - 1)];
+    const TurnBudget& b = s.budget;
+    if (!starting && b.sequence != sequence) return {};
+    const std::size_t pos = starting ? 0 : b.sequence_pos;
+    const int slot = starting ? (m.attacks.empty() ? -1 : int(m.attacks[0])) : multiattack_next(a.multiattacks, sequence, b.sequence_pos);
+    if (slot >= 0 && requested != uint8_t(slot)) {   // an alternate fills the slot
+        const AttackSequence::Alternate* alt = nullptr;
+        for (const auto& p : m.alternates)
+            if (p.slot == uint8_t(slot) && p.instead == requested) { alt = &p; break; }
+        if (alt) {
+            // SRD 5.1 wyvern "While flying": aloft on a fly speed, as sim's Combat::airborne (a prone flyer has fallen).
+            if (alt->while_flying && !(a.alt_ft > 0 && a.fly_speed() > 0 && !a.has(Condition::Prone)))
+                return "multiattack: that attack replaces another only while flying";
+            if (m.one_alternate && !starting && b.seq_alt_used) return "multiattack: only one attack can be replaced";
+        }
+    }
+    if (pos < 32 && (m.hit_gate >> pos & 1u))   // grick: "If that attack hits ... against the same target"
+        if (starting || b.seq_n == 0 || !b.seq_last_hit || b.seq_last_target != target)
+            return "multiattack: only after the previous attack hits, and only against that target";
+    if (m.distinct_targets && !starting)   // tyrannosaurus rex: "It can't make both attacks against the same target."
+        for (std::size_t i = 0; i < b.seq_n && i < b.seq_targets.size(); ++i)
+            if (b.seq_targets[i] == target) return "multiattack: these attacks can't be made against the same target";
+    if (starting && m.lead_required != 0 && m.after_action == 0) {   // nalfeshnee: "uses Horror Nimbus if it can"
+        const SpellDef* d = spell_def(s, m.lead_required);
+        const bool form_blocked =
+            std::find(a.form_blocked_features.begin(), a.form_blocked_features.end(), m.lead_required) != a.form_blocked_features.end();
+        if (d && !form_blocked && spell_cast_resource_refusal(s, a, *d, false, 0).empty())
+            return "multiattack: its lead action comes first while it can be used";
+    }
+    return {};
+}
+
 std::vector<ActionRequest> legal_actions(const EncounterState& s) {
     std::vector<ActionRequest> out;
     if (s.ended || s.order.empty()) return out;
@@ -8025,17 +8272,18 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
                 if (attack_locked(s, a.id, idx, t.id)) return false;
                 return true;
             };
-            auto offer = [&](uint8_t idx, uint8_t multi) {
+            auto offer = [&](uint8_t idx, uint8_t multi, bool starting) {
                 if (!row_ok(idx)) return;
+                if (!multiattack_refusal(s, a, multi, idx, t.id, starting).empty()) return;   // Phase 2.2
                 ActionRequest r{a.id, ActionKind::Attack, t.id, idx};
                 r.multiattack = multi;
                 push_attack(r);
             };
             if (const int next = multiattack_next(a.multiattacks, b.sequence, b.sequence_pos); next >= 0) {   // multiattack in progress: the next slot, or its alternate
                 const auto& seq = a.multiattacks[std::size_t(b.sequence - 1)];
-                offer(uint8_t(next), b.sequence);
+                offer(uint8_t(next), b.sequence, false);
                 for (const auto& alt : seq.alternates)
-                    if (alt.slot == uint8_t(next)) offer(alt.instead, b.sequence);
+                    if (alt.slot == uint8_t(next)) offer(alt.instead, b.sequence, false);
                 continue;
             }
             for (uint8_t i = 0; i < a.attacks.size(); ++i) {
@@ -8048,9 +8296,9 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
                 for (std::size_t k = 0; k < a.multiattacks.size(); ++k) {
                     const auto& seq = a.multiattacks[k];
                     if (seq.attacks.empty() || seq.after_action != 0) continue;
-                    offer(seq.attacks[0], uint8_t(k + 1));
+                    offer(seq.attacks[0], uint8_t(k + 1), true);
                     for (const auto& alt : seq.alternates)
-                        if (alt.slot == seq.attacks[0]) offer(alt.instead, uint8_t(k + 1));
+                        if (alt.slot == seq.attacks[0]) offer(alt.instead, uint8_t(k + 1), true);
                 }
         }
     }
@@ -8508,9 +8756,14 @@ bool apply_modifier(EncounterState& s, CombatantId caster, CombatantId target, c
     if (!t) return false;
     const int32_t magnitude = modifier_magnitude(spec);
     if (spec.stat == ModStat::TempHp) {   // granted at once; the larger pool is kept; no record
-        if (spec.bonus > t->temp_hp && !t->no_regain_hp) t->temp_hp = spec.bonus;   // EC swarm: no temp HP
+        const bool granted = spec.bonus > t->temp_hp && !t->no_regain_hp;   // EC swarm: no temp HP
+        if (granted) {
+            t->temp_hp = spec.bonus;
+            if (!s.modifiers.empty()) drop_replaced_temp_hp(s, target, spec.id, ev);   // Phase 2.3
+        }
         emit(ev, EventKind::ModifierApplied, caster, target, int32_t(spec.id), int32_t(spec.stat), magnitude);
-        if (!spec.per_turn) return true;   // Heroism keeps a record and grants again each turn
+        // Heroism keeps a record and grants again each turn; Phase 2.3 lost_on_end keeps one for the pool it granted
+        if (!spec.per_turn && !(spec.lost_on_end && granted)) return true;
     }
     if (!spec.stack) {
         for (std::size_t i = 0; i < s.modifiers.size();) {
@@ -9803,6 +10056,42 @@ int imbue_bonus(const WeaponImbueSpec& w, int slot) {   // 7.2zf Magic Weapon: b
 } // namespace rules5e
 
 namespace rules5e {
+// Phase 2 jumping. The standing half is effective_speed's exhaustion halving: s /= 2, which floors.
+int halved_speed_ft(int ft) {
+    if (ft <= 0) return 0;
+    Combatant c{};
+    c.speed_ft = uint8_t(std::min(ft, 255));
+    c.exhaustion_level = 2;
+    return effective_speed(c);
+}
+
+int long_jump_limit_ft(const Combatant& c, bool running_start) {
+    if (c.leap.long_ft > 0 && (running_start || !c.leap.needs_run)) return int(c.leap.long_ft);
+    int str = std::max(0, int(c.abilities[Ability::Str]));
+    if (!running_start) str = halved_speed_ft(str);
+    return str;
+}
+
+int high_jump_limit_ft(const Combatant& c, bool running_start) {
+    if (c.leap.high_ft > 0 && (running_start || !c.leap.needs_run)) return int(c.leap.high_ft);
+    int h = 3 + modifier(c.abilities, Ability::Str);
+    if (h < 0) h = 0;
+    if (!running_start) h = halved_speed_ft(h);
+    return h;
+}
+
+int jump_usable_ft(int limit_ft) { return limit_ft <= 0 ? 0 : (limit_ft / 5) * 5; }
+
+void jump_landing(EncounterState& s, CombatantId id, std::vector<Event>& out) {
+    Combatant* c = find_mut(s, id);
+    if (!c || c->dead) return;
+    const CheckResult rolled = roll_check(s, *c, Skill::Acrobatics, 10, RollMode::Normal, out);
+    if (!rolled.success && !c->has(Condition::Prone) && (c->condition_immunities & bit(Condition::Prone)) == 0) {
+        add_condition(*c, Condition::Prone);
+        emit(out, EventKind::ConditionAdded, c->id, 0, int32_t(Condition::Prone));
+    }
+}
+
 // ---- altitude PR4: falling and the Fly spell hook (SRD 5.1 Falling; docs/SRD_COMBAT_COVERAGE.md 11.8) ----
 void fall(EncounterState& s, CombatantId id, int fell_ft, std::vector<Event>& out) {
     if (!find(s, id) || fell_ft <= 0) return;

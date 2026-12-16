@@ -157,6 +157,10 @@ struct Attack {
     // C-D D7 / C-T T2: largest Size this attack may name (-1 = no extra cap).
     // Static content. Not hashed. The loader sets it from target_max_size (monster@5).
     int8_t target_max_size = -1;
+    // appended (Phase 2.3 Vampiric Touch, CONTENT_CONVENTIONS section 83): on a hit the attacker regains hit points equal to
+    // half (rounded down) of the damage of drain_damage_type dealt to the target (after immunity / resistance /
+    // vulnerability and a reduce-damage reaction), with no cap at the hit points the target had left. Static content. Not hashed.
+    bool heal_half_typed = false;
 };
 inline constexpr int8_t kAttackAbilityFinesse = 6;
 inline constexpr int8_t kAttackAbilityNone = 7;
@@ -242,8 +246,24 @@ struct AttackSequence {
     uint32_t engulf_both = 0;
     // C-T T10: a slot attack index may be replaced by `instead` (Swallow for the bite). Static. Not hashed.
     // The request's attack_index is already logged. A lead_action copy inherits the same pairs.
-    struct Alternate { uint8_t slot = 0; uint8_t instead = 0; };
+    // Phase 2.2 (appended): while_flying = the pair is legal only while the creature is flying (alt_ft > 0 with a fly speed,
+    // not prone; SRD 5.1 wyvern "While flying, it can use its claws in place of one other attack.").
+    struct Alternate { uint8_t slot = 0; uint8_t instead = 0; bool while_flying = false; };
     std::vector<Alternate> alternates{};
+    // Phase 2.2 (SRD 5.1 Multiattack conditions; static, not hashed; legality, checked by rules for every Attack of the
+    // sequence and by legal_actions). See docs/CONTENT_CONVENTIONS.md section 81.
+    // distinct_targets: no two attacks of this sequence at the same creature (tyrannosaurus rex: "It can't make both
+    // attacks against the same target.").
+    bool distinct_targets = false;
+    // hit_gate: bit p = the attack at position p is legal only when the attack at position p - 1 of this sequence hit,
+    // and only against that same creature (grick: "If that attack hits, the grick can make one beak attack against the
+    // same target."). Position 0 never carries the bit.
+    uint32_t hit_gate = 0;
+    // one_alternate: at most one alternate in this sequence ("in place of one other attack").
+    bool one_alternate = false;
+    // lead_required: SpellDef id of this plain option's lead_action when the print makes it mandatory (nalfeshnee: "uses
+    // Horror Nimbus if it can"). The plain option is refused while that action can be used; 0 = optional lead or none.
+    uint32_t lead_required = 0;
 };
 // The attack index the multiattack in progress requires next, or -1 (none in progress / sequence done).
 inline int multiattack_next(const std::vector<AttackSequence>& ms, uint8_t sequence, uint8_t pos) {
@@ -412,8 +432,10 @@ struct Trigger {
 
 // A mechanical reaction compiled from content (row 11): offered in the Damaged / AllyAttacked windows of its owner.
 // WearerAc (appended, CONTENT_CONVENTIONS §54): AllyAttacked, +ac_bonus to the bound wearer for this attack only.
+// SelfAc (appended, CONTENT_CONVENTIONS §80): BeingHit, +ac_bonus to the reactor for the triggering melee attack only.
+// Not a new EventKind, ActionKind, hash tag, or fold. The numeric values of the earlier kinds stay put.
 enum class ReactionEffectKind : uint8_t { ReduceDamage, ImposeDisadvantage, Retaliate, Attack, SubtractRoll /* R-G7, AttackRolled */,
-                                          WearerAc };
+                                          WearerAc, SelfAc };
 struct Reaction {
     uint32_t id = 0;                         // spell_id_of("<archetype>#<reaction id>")
     ReactionTrigger window = ReactionTrigger::Damaged;   // Damaged or AllyAttacked
@@ -566,6 +588,15 @@ struct ModifierSpec {
     uint8_t resist_all = 0;
     uint16_t end_beyond_ft = 0;
     uint8_t end_caster_at_zero = 0;
+    // appended (Phase 2.3 Enhance Ability, CONTENT_CONVENTIONS section 83). Static content (spell@1): not hashed.
+    // lost_on_end: TempHp only: the row is kept as a record of the pool it granted, and when the row ends for any reason but
+    // replacement (ModifierExpired reason 2) the target's temporary hit points drop to 0. A larger pool from another source
+    // replaces the pool and removes the row (reason 2), so the other pool is never taken.
+    // fall_guard_ft: the owner takes no damage from falling this many feet or less while it isn't incapacitated. The applied
+    // row keeps it only when its chosen ability is fall_guard_ability (Cat's Grace: Dexterity, 20 ft).
+    bool lost_on_end = false;
+    uint8_t fall_guard_ft = 0;
+    Ability fall_guard_ability = Ability::Dex;
 };
 
 // Row R-G6: a bonus-action attack option (two-weapon fighting, Martial Arts, Flurry of Blows, Frenzy). Requested with
@@ -1014,6 +1045,15 @@ struct Combatant {
     // (Turn Undead, Turn the Unholy), so CastSpell refuses it on the same list. Empty for monsters.
     // Content-derived. Not hashed.
     std::vector<uint32_t> possession_blocked_features{};
+    // Phase 2 jumping (CONTENT_CONVENTIONS §82). Static content, not hashed. A 0 distance does not
+    // replace the Strength rule. needs_run: the printed distances apply only with a running start
+    // (lion Running Leap). Otherwise they apply with or without one (Standing Leap).
+    struct Leap {
+        uint8_t long_ft = 0;
+        uint8_t high_ft = 0;
+        bool needs_run = false;
+    };
+    Leap leap{};
 };
 
 // SRD Etherealness: a creature cannot affect or be affected by anything on the other plane.

@@ -110,7 +110,7 @@ bit mask is gone with the index. No pack file has that many attacks.
 
 Versioning: no tag change, no migration. The reaction parts were already in the `@4` schemas (only check 9 rejected them), and the
 feature arms only constrain kinds that no file can have relied on (they were unknown kinds; no shipped pack or `tests/compat` file
-uses them, and both validate unchanged). No new hash byte. Next free stays **0xEC**.
+uses them, and both validate unchanged). No new hash byte. Next free stays **0xEC** (historical; 0xEC is now creature lights §84, next free 0xED).
 
 
 ## 4. R-G11 zones and auras: spell@1 effect kind `zone` (loader contract)
@@ -848,7 +848,7 @@ Not a pack document and not a migrated content type. The C++ `SchemaRegistry` do
 | `seed` | integer 0 .. 2^64-1. The encounter RNG seed |
 | `pack` | pack id under `content/packs`. Archetypes resolve through that pack and its depends |
 | `board` | exactly one of `chunk` (pack-relative `chunk@` file, no `..`) or `map` (open 32×32 floor, optional `blocked` tiles that block move and sight) |
-| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams |
+| `party`, `monsters` | at least one each. `id`, `archetype`, `tile` `{x,y}` in 0..31, optional `team` (default `party` / `monsters`), optional `ablaze` (boolean). Party archetypes are characters; monster archetypes are monsters. Ids and tiles are unique. At least two teams. `ablaze` true is copied into the spawn override and starts a creature with `ignited_illumination` ablaze (§84). Absent or false leaves it dark. A creature without that trait is `spawn overrides.ablaze needs ignited_illumination`. Old scenarios omit the key and load unchanged |
 | `surprise` | roster ids, or `{hiders: [{who, stealth}]}` (`stealth` is a Dexterity (Stealth) total, -32768..32767). An empty array surprises nobody |
 | `end_condition` | `teams` (a team with nobody conscious), `no_pc_conscious`, or `no_pc_or_no_opponent` |
 | `round_cap` | integer 1..10000 |
@@ -1050,7 +1050,7 @@ Grapple `max_size` is §5. Chuul's pincer is Large or smaller; an otyugh's tenta
 
 Chuul is authored (`srd51.monster.chuul`): pincer `max_size: large` and `max_grapples: 2`, Multiattack `pincer` ×2 with `free_rider: tentacles`. Amphibious and Sense Magic stay descriptive.
 
-**Legendary `use.attack` (C-D D7).** A legendary `use.attack` runs the own-turn target refusals, after the bad-or-dead check and before anything is spent: `plane_affect_refusal`, total cover (`target has total cover`), `charmed_by`, a hidden target with no guessed tile, `possession_attack_refusal`, `possession_target_refusal`, `target_gate_refusal` (including `grappled_by_self`), and `attack_locked`. `legal_actions` omits those rows. A creature warded by Sanctuary stays listed: the ward is a save, not a refusal. The attacker then makes that Wisdom save (`SavingThrowRolled`, c bit 2) against the caster's DC, before `do_attack`. Success attacks the warded creature. Failure with no `ward_alternate` loses the attack; `la_cur` still drops by the option's cost and `LegendaryActionUsed` is emitted. Failure with a legal `ward_alternate` attacks that creature. `ward_alternate` on an unwarded target, or naming a creature that is not in `ward_alternate_targets`, is refused and nothing is spent. The attack branch of `ward_alternate_targets` applies the same plane, possession, target-gate (including `target_max_size`), and `attack_locked` filters, so an own-turn Attack redirected by Sanctuary uses them too. Reach stays the sim check (`combat.cpp`, the same test as an own-turn melee attack). `grapple_instead` and the loadout and hands checks are not copied. `ward_alternate` already folds as 0xCD. No new hash tag and no new event. Next free stays **0xEC**.
+**Legendary `use.attack` (C-D D7).** A legendary `use.attack` runs the own-turn target refusals, after the bad-or-dead check and before anything is spent: `plane_affect_refusal`, total cover (`target has total cover`), `charmed_by`, a hidden target with no guessed tile, `possession_attack_refusal`, `possession_target_refusal`, `target_gate_refusal` (including `grappled_by_self`), and `attack_locked`. `legal_actions` omits those rows. A creature warded by Sanctuary stays listed: the ward is a save, not a refusal. The attacker then makes that Wisdom save (`SavingThrowRolled`, c bit 2) against the caster's DC, before `do_attack`. Success attacks the warded creature. Failure with no `ward_alternate` loses the attack; `la_cur` still drops by the option's cost and `LegendaryActionUsed` is emitted. Failure with a legal `ward_alternate` attacks that creature. `ward_alternate` on an unwarded target, or naming a creature that is not in `ward_alternate_targets`, is refused and nothing is spent. The attack branch of `ward_alternate_targets` applies the same plane, possession, target-gate (including `target_max_size`), and `attack_locked` filters, so an own-turn Attack redirected by Sanctuary uses them too. Reach stays the sim check (`combat.cpp`, the same test as an own-turn melee attack). `grapple_instead` and the loadout and hands checks are not copied. `ward_alternate` already folds as 0xCD. No new hash tag and no new event. Next free stays **0xEC** (historical; 0xEC is now creature lights §84, next free 0xED).
 
 Otyugh is authored (`srd51.monster.otyugh`): tentacle `max_size: medium`, `max_grapples: 2`, and `restrains` (escape DC 13). Tentacle Slam is its own action. `range_ft` 10 is the tentacle reach; the slam text names no separate distance, and the cast does not add a grappled creature the caller left out. Limited Telepathy stays descriptive.
 
@@ -1209,18 +1209,18 @@ It is its own action. It is not a Multiattack rider and not a `free_rider`. A mo
 
 The two packets are one roll each, shared by every target (`also_damage`, the Ice Storm peer: one save, not two). Half is integer division. A creature killed by the first packet does not take the second. Resistance, immunity, and vulnerability are the existing per-type mitigation. The damage is not magical. Prone on a failure is untracked, the Shove peer. Immunity to prone skips the condition. The damage still applies.
 
-`log_hash` tag **0xE4** folds `ActionRequest::jump_ft` on a Move, only when it is non-zero. `TurnBudget::jumped_ft` is not hashed. Replay re-runs the moves. Next free is **0xE5**.
+`log_hash` tag **0xE4** folds `ActionRequest::jump_ft` on a Move, only when it is non-zero. When `jump_kind` is non-zero the same tag also appends that byte (§82). A `jump_kind` of 0 keeps the u16-only payload. `TurnBudget::jumped_ft` is not hashed. Replay re-runs the moves. Next free is **0xE5**.
 
 Product calls:
 
-* **Jump distance.** A completed own-turn Move may set `jump_ft`: a multiple of 5, at most `5 * move_tiles` (the distance of the step, not its terrain cost). Those feet add to `jumped_ft`. They are not a second movement spend (`move_ft` is the cost). An interrupted move does not add them, the same place `moved_ft` is added. A prone creature cannot jump. A walk with `jump_ft` 0 does not qualify, including a walk of 15 feet or more. This is not the Charge / Pounce `moved_ft` proxy. Strength, a 10-foot running start, and high jump are not checked. The built-in pathing does not set `jump_ft`. A caller does.
+* **Jump distance.** A completed own-turn Move may set `jump_ft`: a multiple of 5, at most `5 * move_tiles` (the distance of the step, not its terrain cost). Those feet add to `jumped_ft`. They are not a second movement spend (`move_ft` is the cost). An interrupted move does not add them, the same place `moved_ft` is added. A prone creature cannot jump. A walk with `jump_ft` 0 does not qualify, including a walk of 15 feet or more. This is not the Charge / Pounce `moved_ft` proxy. Strength, a 10-foot running start, and high jump are not checked on a `jump_ft` label (`jump_kind` 0). A checked jump is `jump_kind` (§82). The built-in pathing does not set `jump_ft`. A caller does.
 * **Landing.** A Step with `jump_ft` greater than 0 may enter and end in another creature's space, including a hostile fewer than two sizes away. The occupied tile still costs as difficult terrain (the existing through-creature cost). The action does not move the token. Sim requires every named target's footprint to overlap the leaper's current footprint (`target is not in the landing space`). Rules does not see tiles: the named targets are the creatures in the space. The engine does not add a creature the caller left out. At most 8, the existing multi-target save cap. There is no size gate. Overlap is the space, so a Large leaper's footprint is the space. An ally may be named. `legal_actions` lists hostiles only, the existing save-action list, and only once `jumped_ft` meets the gate.
 * **Str or Dex.** At the roll, each target uses whichever of the two abilities has the higher `save_modifier` (ability modifier, plus proficiency when proficient in that save). A tie uses `save.ability` (Strength for the printed leap). The choice is not a request field and is not hashed. Cover's bonus and Evasion apply only when Dexterity is the one rolled (the existing Dexterity save rules). Legendary Resistance can turn a failure into a success (the existing rule). A caller cannot pick the lower bonus.
 * **Push.** A success queues the existing push (mode 1): straight away from the leaper's centre, coincident centres break toward +x, exactly `push_ft`, not "up to". That walk is the creature's choice of unoccupied space. There is no per-creature destination. If the hook moves 0 feet, the creature falls prone in the space unless it is immune to prone, and it still has the half damage. With no hook the push is reported as the full distance (the existing no-hook rule), so the blocked case is the sim.
 * **End of turn.** The existing refusal to end a turn in another creature's space still applies to the leaper. A failed save, or a push that cannot move, leaves that creature in the space, so EndTurn is refused while a step out exists. The leap does not grant a lasting exception. A creature that already has Air Form or Water Form (§39) may keep a hostile's space. The leap's push still needs an unoccupied tile, and that form does not make its own tile unoccupied.
 * **AI.** The built-in AI does not declare a jump and does not use this action.
 
-`srd51.monster.bulette` authors this action with those packets. Standing Leap's 30-foot long jump and 15-foot high jump, with or without a running start, stay description only. Burrow is the speed entry, not this key. The built-in AI does not leap. Counts are 204 authored and 6 deferred.
+`srd51.monster.bulette` authors this action with those packets. Standing Leap's 30-foot long jump and 15-foot high jump, with or without a running start, are the `leap` trait (§82). Burrow is the speed entry, not this key. The built-in AI does not leap. Counts are 204 authored and 6 deferred.
 
 ## 39. Air Form / Water Form (monster trait ids `air_form`, `water_form`)
 
@@ -1939,7 +1939,7 @@ SRD 5.1 Shield Guardian, the Reactions entry only. Verified against 5e-bits/5e-d
 
 "When a creature makes an attack against the wearer of the guardian's amulet, the guardian grants a +2 bonus to the wearer's AC if the guardian is within 5 feet of the wearer."
 
-It is a reaction. The trigger is "makes an attack", before the attack roll is compared to AC. It is not "when the wearer is hit". The Shield spell is that later trigger (`BeingHit`), and its bonus is `reaction_ac_bonus` until the start of the caster's next turn. This reaction is not that spell. `being_hit` plus `ac_bonus` stays uncompiled.
+It is a reaction. The trigger is "makes an attack", before the attack roll is compared to AC. It is not "when the wearer is hit". The Shield spell is that later trigger (`BeingHit`), and its bonus is `reaction_ac_bonus` until the start of the caster's next turn. This reaction is not that spell. Parry is §80. A `being_hit` `ac_bonus` without `melee_only` and `requires_sight` stays uncompiled.
 
 ```json
 { "id": "shield", "name": "Shield", "window": { "kind": "ally_attacked" }, "effect": { "kind": "ac_bonus", "bonus": 2 } }
@@ -1949,7 +1949,7 @@ The window kind `ally_attacked` is the existing moment: an attack roll against t
 
 | key | rule | loader error |
 |---|---|---|
-| `window.kind` | `ally_attacked`. Any other window with `ac_bonus`, including `being_hit`, stays uncompiled | listed unsupported, as before |
+| `window.kind` | `ally_attacked`. A `being_hit` `ac_bonus` is Parry (§80) only when `melee_only` and `requires_sight` are both set. Any other window with `ac_bonus` stays uncompiled | listed unsupported, as before |
 | `effect.bonus` | 2. The sentence's bonus | `shield: bonus must be 2` |
 | bound trait | the creature has `bound` (`Combatant::bound.radius_ft` non-zero). monster@5 only. Not a character | `shield: needs the bound trait` / `shield reaction needs a monster@5 file` / `shield: only valid on monsters` |
 | one | a second Shield reaction | `shield: a creature has one shield` |
@@ -2080,7 +2080,7 @@ Legendary Resistance is unchanged: a failed save still spends `Combatant::legend
 
 A legendary `use.attack` uses the target refusals in §33, including the Sanctuary ward. A legendary `effect` of kind `save_effect` may apply untimed prone (§61). Wing Attack's optional flight is `then_fly` (§57, §61).
 
-`Combat::hash` tag **0xE8** folds the live pool and the open window while some creature has `la_max > 0`, and appends a Polymorph-suspended pool (saved `la_max`, `la_cur`, option identity, and `legendary_pool`) only when `la_suspended` is set. That flag is set only when the creature had a pool, an option, or Legendary Resistance, so a Polymorph with none of those emits no 0xE8. `log_hash` tag **0xE9** folds a `LegendaryAction` creature-target list only. §58 claims 0xEA while a Moonbeam form lock is set. §59 claims 0xEB while a possession link exists. Next free is **0xEC**. Initiative count 20, lair loses ties, is an engine convention (lair-hooks contract v0.1), not SRD 5.1 text. monster@7 carries no lair key.
+`Combat::hash` tag **0xE8** folds the live pool and the open window while some creature has `la_max > 0`, and appends a Polymorph-suspended pool (saved `la_max`, `la_cur`, option identity, and `legendary_pool`) only when `la_suspended` is set. That flag is set only when the creature had a pool, an option, or Legendary Resistance, so a Polymorph with none of those emits no 0xE8. `log_hash` tag **0xE9** folds a `LegendaryAction` creature-target list only. §58 claims 0xEA while a Moonbeam form lock is set. §59 claims 0xEB while a possession link exists. 0xEC is creature lights (§84). Next free is **0xED**. Initiative count 20, lair loses ties, is an engine convention (lair-hooks contract v0.1), not SRD 5.1 text. monster@7 carries no lair key.
 
 ## 58. Shapechanger forms (live)
 
@@ -2202,7 +2202,7 @@ A possessor that is already in a form is refused, not deferred (D16). `begin_pos
 
 Deferred, not this section: D9 legendary host or possessor beyond the B10 guard (a linked creature is never `legendary_ready` and is not refilled); D10 player possessor and Magic Jar; Dispel Evil and Good, Hallow, and Magic Circle (reason 4 is reserved and never emitted); casting Polymorph on a possessed body; languages as knowledge; Incorporeal Movement and Ethereal Sight. A host is refused, not deferred, when a class feature's baked number does not match the printed statistic (`possessed: unsupported host: <feature>`).
 
-A stat-block spell (`is_spell` true), including a monster's innate or prepared spell, stays refused. SRD 5.1 does not say whether spellcasting printed on the stat block is the target's knowledge or one of its statistics. This section does not treat a spell as a statistic. A non-spell save action keeps the action's printed DC (`fixed_dc`), including the proficiency bonus already inside that number. The ghost's Intelligence, Wisdom, and Charisma are not substituted into that DC, and the proficiency bonus is not removed from it. The SRD does not say to recompute it. A possessed humanoid host's Etherealness, teleport, and leap are not gated. Those actions are not spells, so a cast is not refused for possession. SRD 5.1 does not say whether they are statistics the ghost uses. They are not approximated. The built-in AI does not choose them. A printed reaction the loader does not compile (Parry: `being_hit` and `ac_bonus`) stays uncompiled. It is not given another window.
+A stat-block spell (`is_spell` true), including a monster's innate or prepared spell, stays refused. SRD 5.1 does not say whether spellcasting printed on the stat block is the target's knowledge or one of its statistics. This section does not treat a spell as a statistic. A non-spell save action keeps the action's printed DC (`fixed_dc`), including the proficiency bonus already inside that number. The ghost's Intelligence, Wisdom, and Charisma are not substituted into that DC, and the proficiency bonus is not removed from it. The SRD does not say to recompute it. A possessed humanoid host's Etherealness, teleport, and leap are not gated. Those actions are not spells, so a cast is not refused for possession. SRD 5.1 does not say whether they are statistics the ghost uses. They are not approximated. The built-in AI does not choose them. A printed reaction the loader does not compile stays uncompiled. It is not given another window. Parry (§80) is compiled, so a possessed body that has it is still offered that reaction (Design N15).
 
 D3: `counts_as_incapacitated` is `is_incapacitated` or a possessed body. `can_act` stays on the real condition, so the possessor's Attack, Dash, and the other actions through the body still run. Dodge gives no benefit (the attack-roll disadvantage and the Dexterity-save advantage). Dodge, Grapple (`special` 1), and `grapple_instead` are refused with `incapacitated` and are not offered. An on-hit grapple a body attack starts is dropped at the next prune, because the grappler counts as incapacitated. An opportunity attack is not offered against the possessing ghost.
 
@@ -2410,7 +2410,7 @@ The built-in AI, when the grant is bound, submits it only against that creature 
 ]
 ```
 
-Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 296 authored and 4 deferred. Derived partials are 141.
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 296 authored and 4 deferred. Derived partials are 128.
 
 ## 78. Blood Frenzy (monster trait `blood_frenzy`)
 
@@ -2449,7 +2449,7 @@ Limitations (not approximated):
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
 * **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
-`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 296 authored and 4 deferred. Derived partials are 141: 147 after the Phase 1.3 flip 1, minus copper, bronze and gold dragon wyrmling and young copper, young bronze and young gold dragon (Phase 1.3 flip 2). Prior: 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2), plus octopus and giant rat (diseased) (SM1), plus remorhaz, tyrannosaurus rex, and behir (MN1), plus purple worm and dragon turtle (MNG), plus homunculus and assassin (MISC).
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 296 authored and 4 deferred. Derived partials are 128: 132 after the Phase 2.2 post-merge ledger review, minus giant toad, giant frog, lion and bulette (post-jump ledger review after #536, Rules' ruling on the jumping ledger as relayed by Producer). Prior: 132: 134 after the Phase 2.2 post-merge ledger review, minus grick and chimera (Rules ruling 6370577911). Prior: 134: 137 after the Parry ledger flip, minus wyvern, nalfeshnee, and tyrannosaurus rex (Phase 2.2 post-merge ledger review after #534). Prior: 137: 141 after the Phase 1.3 flip 2, minus noble, bandit captain, gladiator, and erinyes (Parry ledger flip after #533). Prior: 141: 147 after the Phase 1.3 flip 1, minus copper, bronze and gold dragon wyrmling and young copper, young bronze and young gold dragon (Phase 1.3 flip 2). Prior: 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2), plus octopus and giant rat (diseased) (SM1), plus remorhaz, tyrannosaurus rex, and behir (MN1), plus purple worm and dragon turtle (MNG), plus homunculus and assassin (MISC).
 
 ## 79. Echolocation (monster trait `echolocation`)
 
@@ -2481,13 +2481,183 @@ What the sentence fixes:
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
 * **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEC**. Content is static, so no golden or pin moves.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§84) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
 
 Limitations:
 
 * **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list).
 
 `srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
+
+## 80. Parry (monster reaction `being_hit` + `ac_bonus`)
+
+SRD 5.1 Parry, the Reactions entry. The six prints, quoted from the authored stat blocks (SRD 5.1, not the 2014 Monster Manual and not later errata):
+
+"The noble adds 2 to its AC against one melee attack that would hit it. To do so, the noble must see the attacker and be wielding a melee weapon." (p.401)
+
+"The captain adds 2 to its AC against one melee attack that would hit it. To do so, the captain must see the attacker and be wielding a melee weapon." (p.397)
+
+"The knight adds 2 to its AC against one melee attack that would hit it. To do so, the knight must see the attacker and be wielding a melee weapon." (p.400)
+
+"The gladiator adds 3 to its AC against one melee attack that would hit it. To do so, the gladiator must see the attacker and be wielding a melee weapon." (p.399)
+
+"The erinyes adds 4 to its AC against one melee attack that would hit it. To do so, the erinyes must see the attacker and be wielding a melee weapon."
+
+"The marilith adds 5 to its AC against one melee attack that would hit it. To do so, the marilith must see the attacker and be wielding a melee weapon."
+
+```json
+{ "id": "parry", "name": "Parry", "window": { "kind": "being_hit", "melee_only": true, "requires_sight": true }, "effect": { "kind": "ac_bonus", "bonus": 2 } }
+```
+
+`bonus` is the stat block's own N (1..30). The noble, the bandit captain, and the knight are 2. The gladiator is 3. The erinyes is 4. The marilith is 5.
+
+| key | rule | loader |
+|---|---|---|
+| `window.kind` | `being_hit` | a `being_hit` entry that is not this shape stays unsupported |
+| `window.melee_only` | true. A ranged attack does not offer it | without it, the entry stays unsupported |
+| `window.requires_sight` | true. The reactor must see the attacker (`rules5e::sight`) | without it, the entry stays unsupported |
+| `effect.kind` | `ac_bonus` | other effects on `being_hit` stay unsupported |
+| `effect.bonus` | integer 1..30 | `parry: bonus must be an integer 1..30` |
+| monster | not a character | `parry: only valid on monsters` |
+
+What the sentences fix:
+
+* **Adds N to its AC against one melee attack that would hit it.** The window is `ReactionTrigger::BeingHit`, after the roll and before damage, only when the attack would hit. Taking it adds N to `AttackContext::self_ac_bonus` for that attack only. `evaluate_hit` reads it. A total that met AC and is now short of AC + N misses. A natural 20 still hits. The bonus is not `reaction_ac_bonus` and it does not last until the creature's next turn. It does not emit `AcBonus`. The Shield spell still does both of those.
+* **Must see the attacker.** `requires_sight`. Blinded, with no sense that still sees, does not offer it. An invisible attacker the reactor cannot see does not offer it. No sight hook: `sight()` reports that the reactor can see, the same as other `requires_sight` reactions.
+* **Must be wielding a melee weapon.** A non-ranged attack with `weapon_dice_base` > 0. That field is set when the action has a `weapon` key and is not a natural attack. A natural attack (the marilith's tail) does not count. A ranged weapon attack does not count. The v0 wield model has no separate hand. Clearing those attacks is not wielding a melee weapon.
+* **A reaction, one per round.** `reaction_used`, cleared at the start of the creature's turn. The loader sets `ReactionPolicy::Auto` for `BeingHit`. Auto spends the reaction only when option 0 would turn the hit into a miss. That is the existing BeingHit rule. A bonus that cannot change the hit is not spent.
+
+The render signal is the existing `ReactionTaken` event (the feed line "REACTS") and the existing `react` clip. No new clip id.
+
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. `kSimEventSchemaVersion` stays 14. No new hash tag. `ReactionEffectKind::SelfAc` is appended after `WearerAc` (value 6). `self_ac_bonus` is not stored and not hashed. Replay re-runs the attack. The Auto decision is not logged.
+
+`srd51.monster.noble`, `srd51.monster.bandit_captain`, `srd51.monster.knight`, `srd51.monster.gladiator`, `srd51.monster.erinyes`, and `srd51.monster.marilith` author this reaction. Knight Leadership stays description only. Marilith Reactive (a reaction on every turn) and the tail's automatic hit stay description only. The ledger partial marks and the partial count stayed until the Parry ledger flip (#539), which flipped noble, bandit captain, gladiator, and erinyes; knight and marilith stay partial. Counts in this file are unchanged.
+
+## 81. Multiattack conditions (Phase 2.2: `distinct_targets`, `after_hit_same_target`, `in_place_of_one`, `lead_in_place_of`, `lead_required`)
+
+SRD 5.1 prints conditions inside some Multiattack actions. These multiattack option keys (monster@5 only; a monster@4 file is a load error) make them rules legality: `step` refuses an Attack that breaks one, and `legal_actions` does not list it. They are static `AttackSequence` data. They are not hashed, and the per-turn progress (`TurnBudget::seq_targets`, `seq_n`, `seq_last_target`, `seq_last_hit`, `seq_alt_used`) is not hashed either: replay re-runs the attacks. No EventKind, ActionKind or sim-event tag is added. The shared check is `rules5e::multiattack_refusal`. None of these keys combines with `count_dice`, `free_rider` or `engulf_both_hits`.
+
+* **`distinct_targets: true`.** No two attacks of the option at the same creature. The option has 2 to 8 attacks. Tyrannosaurus rex: "It can't make both attacks against the same target." Refusal: `multiattack: these attacks can't be made against the same target`.
+* **`after_hit_same_target: [attack ids]`.** Each listed attack of the option, never the first, is legal only when the attack just before it in this Multiattack hit, and only against that creature. Grick: "If that attack hits, the grick can make one beak attack against the same target." A swing lost to a ward (Sanctuary with no alternate) counts as a miss at no creature. Refusal: `multiattack: only after the previous attack hits, and only against that target`.
+* **`in_place_of_one: {attack, while: "flying"}`.** That other attack action of the creature may fill any one slot of the option (one `AttackSequence::Alternate` per distinct slot, `while_flying` set; `one_alternate` on the sequence). It is legal only while the creature is flying: `alt_ft` > 0 with a fly speed and not prone, which is sim's `Combat::airborne` test. Only one slot per Multiattack. Not with `instead`. Wyvern: "While flying, it can use its claws in place of one other attack." Refusals: `multiattack: that attack replaces another only while flying`, `multiattack: only one attack can be replaced`.
+* **`lead_in_place_of: [a, b]`** (with `lead_action`, section 61). The lead save takes the place of one of the two attacks, each made once in the option. The armed copy drops the first and its other slot also accepts the dropped one. The plain option stays as authored. Chimera: "When its fire breath is available, it can use the breath in place of its bite or horns." The plain option is bite, horns, claws. Fire Breath arms horns (or bite), then claws. "Available" is the recharge row: an expended Fire Breath can't be used (`action has not recharged`). Not with `after_hit_same_target` or `lead_required`.
+* **`lead_required: true`** (with `lead_action`). While the lead action can be used, the plain option is refused (`multiattack: its lead action comes first while it can be used`). "Can be used" is the save action's own cast check (recharge row, possession, incapacitation, components) and the Change Shape own-actions list. Using the lead arms the attacks as in section 61. Once it is expended, the plain option is legal. Nalfeshnee: "The nalfeshnee uses Horror Nimbus if it can."
+
+**Order.** As for every declared option, the attacks follow the declared order (`multiattack_accepts`). A lead action comes first. This section does not change that.
+
+**AI.** The built-in policy never sends a refused attack. When a condition refuses the next attack at the current target, it makes that attack at the first other hostile in reach that `legal_actions` lists (combatant order). With none, the turn ends. Example: the tyrannosaurus tail after the bite. While a `lead_required` lead can be used and the policy would start that option, it uses the lead (an area save aimed at the target that catches a hostile and no ally). Otherwise it makes a plain attack. The policy never uses an `in_place_of_one` alternate.
+
+`srd51.monster.grick`, `srd51.monster.tyrannosaurus_rex`, `srd51.monster.chimera`, `srd51.monster.wyvern` and `srd51.monster.nalfeshnee` author these keys. Tests are in `engine/core/sim/tests/multiattack_conditions_tests.cpp`. The ledger partial flags and counts were unchanged by this section when it landed. T&C's post-merge ledger review (#540) then flipped the wyvern, nalfeshnee, tyrannosaurus rex, grick and chimera to complete (296/4/137 -> 296/4/132).
+
+## 82. Jumping (SRD 5.1 Strength, long jump and high jump)
+
+A Move may set `ActionRequest::jump_kind`: 0 none, 1 long jump, 2 high jump. `jump_kind` 0 with `jump_ft` is the B8 label (§38) and is unchanged. The caller does not send a running start. The engine derives it.
+
+**Same turn.** The SRD says "if you move at least 10 feet on foot immediately before the jump." The engine reads that as this turn. `TurnBudget::runup_ft` is reset with the turn budget, so feet from an earlier turn do not count. `EncounterState::runup_broken` is cleared at the start of the turn as well.
+
+**Running start.** At least 10 feet of the creature's own walking, on foot, immediately before the jump. A checked jump locks that answer for the rest of the jump. These break it: an action or a bonus action by the jumper (Attack, CastSpell, Dash, Disengage, Dodge, Help, Hide, Ready, UseFeature, StandUp, and the other turn actions); standing up; fly, swim, climb, burrow, crawl, a vertical move, or a `jump_ft` label; forced movement, teleport, or drag of the jumper. Heal, AbilityCheck, EndConcentration, GazeResponse and AppearanceResponse do not break it. A reaction or an opportunity attack against the jumper does not break it when the jumper is not moved. Jump tiles do not count as the run-up for a later jump.
+
+**Limits.** Long jump: Strength score with a running start, otherwise half. High jump: 3 + Strength modifier with a running start, otherwise half. The half is `halved_speed_ft`, which is `effective_speed`'s exhaustion halving (`s /= 2`). That divides in integers, so it floors. The score is the effective Strength. Usable distance is then the last whole 5 foot tile (`jump_usable_ft`): Strength 17 standing is 8 feet, which clears 5 feet. That cutoff is an engine grid limit. Movement cost is the feet cleared (tiles × 5). Difficult terrain under the path adds nothing. A jump over the limit or over the movement left is refused. A prone creature cannot jump.
+
+**Long jump.** `CommandKind::Jump` names the landing tile. A `jump_kind` 1 Step is the same jump for one adjacent tile: its landing must be standable, its altitude is measured from its take-off, and it is not a tile of a longer per-step jump. Any other Step stays adjacent-only. The engine checks the whole line before it moves anyone: each tile is walkable or open air, hostile passage is the size rule, the landing is standable, the step-up is from the take-off to the landing, the distance and the movement are enough, and a frightened jumper does not end a tile closer to the source. A refused jump moves nobody and spends nothing. The command then walks the straight 8-way line one tile at a time through `do_step`. There is no second movement or altitude path. Opportunity attacks and zones apply as for a walk. The command is not logged and not hashed: each tile is an ordinary Move, and 0xE4 is unchanged.
+
+The named tile is the landing. The DC 10 Dexterity (Acrobatics) check runs only there, and only when that tile is difficult. A middle tile the jump continues past never rolls. If the jumper reaches a tile and the jump stops there (downed, with no interrupt), that tile is the landing for the check and for altitude, in live play and on replay.
+
+**Land first.** This is an engine limit of the no-new-tag contract, not an SRD rule. SRD 5.1 does not forbid a second long jump. With no new tag and no logged jump command, replay and the renderer take a run of `jump_kind` 1 Moves as one jump, so a second long jump with nothing between them would land the check and the altitude on the wrong tile. After a completed long-jump landing, another long jump is refused (`land first`) while that jump's leg is still open. Heal, AbilityCheck, EndConcentration, GazeResponse and AppearanceResponse are logged, and they do not count as doing something else: they leave the leg open, so the next long jump is still refused and does not inherit the first jump's running start or the feet it already used. The lock lifts when the leg closes. That is a walk on foot, an action or a bonus action, a non-jump move (fly, swim, climb, burrow, crawl, a vertical move, or a `jump_ft` label), a forced move, teleport, or drag of the jumper, or the turn ending and replacing the budget. It applies to a second `Jump` and to a `jump_kind` 1 Step. The refusal is at the start of the jump, before any tile, so a refused jump moves nobody and spends nothing. The later tiles of the jump already underway still share that one leg. It is how one jump stays one run in the log without a new tag. A jump that stops early on a reached tile is that landing.
+
+A middle tile may be open air, and only open air among non-walkable tiles. A climbable wall is refused (`tile not walkable`). A middle open-air tile does not fall, including on a chunk@3 map whose gap is lower than the edge. Altitude is settled on the landing: the walk step-up (5 feet) is measured from the take-off ground to the landing ground, and a drop on the landing uses `step_altitude` and the existing fall. A jump fall that leaves the jumper on open air at altitude 0 closes the jump, so the turn can end.
+
+A checked jump uses the normal hostile-space rule on middle and landing tiles: it passes through a hostile only when that creature is at least two sizes larger or smaller. The Deadly Leap landing exception (§38) stays on `jump_kind` 0.
+
+**Open air.** While a checked jump is still open and the jumper is on open air at altitude 0, the jumper cannot act and cannot end the turn (`cannot act while jumping over open air`, `landing tile is not standable`). A flyer at altitude 0 who is not mid-jump can end the turn. Engine reading: if an interruption leaves the jumper over open air (downed, incapacitated, or the move stopped), the jumper falls through `step_altitude` from the take-off ground, the jump closes, and the jumper can end the turn.
+
+**High jump.** `CommandKind::Jump` with `to` the current tile, or a Step to that tile. Each high jump is its own complete hop. It does not continue a previous hop's leg, so a second high jump is checked against its own high-jump limit (running or standing, from the run-up rules) and the movement left. It spends the usable feet and writes no `alt_ft`. No `AltitudeChanged`. The feet added to `TurnBudget::jumped_ft` are the height actually cleared, already capped by that hop's own limit and the movement left (an over-limit or over-movement request is refused and adds nothing). The turn total still feeds the bulette Deadly Leap gate. A `jump_kind` 0 label is unchanged. The Moved flag is the render hop.
+
+**Leap.** Optional `leap` on a trait: `{long_ft, high_ft, needs_run}`. Added in place (monster schema unchanged, event schema 14). A set distance replaces the Strength limit. `needs_run` false applies it with or without a running start. `needs_run` true applies it only to that running jump; the other jumps stay on Strength. Omitted distance means Strength. Authored from 5e-database `a6212be`: bulette Standing Leap 30 / 15, `needs_run` false; giant toad 20 / 10, `needs_run` false; giant frog 20 / 10, `needs_run` false (the file was already authored); lion Running Leap long 25, `needs_run` true. The frog (10 / 5) is not authored.
+
+**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§84). Next free is **0xED**.
+
+**Rendering.** R&P recovers the hop from the existing stream. A run is the maximal sequence of depth-0 `Moved` events for one actor with bit3 set, and another logged request by that actor ends it. Dodge is such a request: it emits no `Moved`, and a renderer that keeps only `Moved` events would otherwise join the jump before it to the jump after it. Take-off is the actor's tile before the first `TileMoved` of that run (the tile occupied when the first jump `Moved` was logged; the previous log `to` for that actor, or the spawn tile). Landing is the tile of the last `TileMoved` of the run, which is also the `to` of the last jump Move in the log. A high jump logs no `TileMoved`; take-off and landing are that same tile. Intermediate tiles are the crossed path. A second long jump cannot start while the leg is open (`land first`), so one run is one jump.
+
+**Deferred.**
+
+* Arm reach (half the creature's height). The engine has no creature height.
+* The GM-option obstacle check (DC 10 Strength (Athletics), "otherwise you hit it" is undefined, and no low-obstacle tile exists).
+* The GM-option higher jump (Strength (Athletics) to jump higher).
+* A high jump onto a ledge. The hop does not change altitude, and the height is often not a multiple of 5 feet.
+* Spells and class features that change jump distance (Jump, Step of the Wind, Second-Story Work, and the rest).
+* AI use of jumps. The built-in policy does not set `jump_kind`.
+* A second long jump with no walk or action in between. `land first` refuses it. That is the engine limit above, not an SRD rule.
+
+## 83. Phase 2.3 spell mechanics (`repeat`, `heal_caster`, `if_chosen_ability`, `lost_on_end`, `chosen_fall_guard`, zone `unoccupied`)
+
+Main 9b098c23 (#540) uses §80 (Parry) and §81 (Multiattack conditions) and does not use §83, so this section stays §83.
+
+Phase 2.3 adds the spell@1 keys below for the SRD 5.1 spells Vampiric Touch, Enhance Ability and Flaming Sphere, and a content-only specimen for Sleet Storm. The specimens are in `tests/validate/fixtures/phase2_3`. Tools & Content packs them into `srd51.core` after merge, so the counts in `docs/SRD_SPELLS_DEFERRED.md` do not move in this change. Call Lightning and Wind Wall stay deferred (see the end of this section).
+
+| key | where | rule | loader / validator error |
+|---|---|---|---|
+| `repeat: {action: action}` | spell | Vampiric Touch: "Until the spell ends, you can make the attack again on each of your turns as an action." Concentration spells whose first effect is a `spell_attack` only. | `repeat needs a concentration spell`; `repeat needs a spell_attack as the first effect` |
+| `heal_caster: half_damage` | `spell_attack` (first effect) | "you regain hit points equal to half the amount of necrotic damage dealt": half, rounded down, of the damage of the spell's damage type actually dealt: after immunity, resistance and vulnerability and after a reduce-damage reaction (Uncanny Dodge, Deflect Missiles) or a Bound transfer. There is no cap at the hit points (or temporary hit points) the target had left: a target at 3 hit points hit for 12 necrotic heals the caster 6. The heal goes through `heal_hp` / `commit_healing`: it stops at the caster's hit point maximum, and `NoHealing` (Chill Touch) and `no_regain_hp` block it. | `effects[N]: heal_caster is only allowed on the first effect` |
+| `if_chosen_ability: <ability>` | `temp_hp` | Granted only when the cast's chosen ability (`ActionRequest::mark_ability`) is this ability (Bear's Endurance: `con`). | `effect if_chosen_ability needs an apply_modifier with modifier ability chosen` |
+| `lost_on_end: true` | `temp_hp` | "which are lost when the spell ends". | `effect lost_on_end needs a concentration spell` |
+| `chosen_fall_guard: {ability, max_ft}` | `apply_modifier` with `modifier.ability: chosen` | Cat's Grace: "The target also doesn't take damage from falling 20 feet or less if it isn't incapacitated." Kept on the applied row only when the chosen ability is `ability`. | `effect chosen_fall_guard needs modifier ability chosen` |
+| `zone.unoccupied: true` | zone | Flaming Sphere: "in an unoccupied space of your choice within range". | `zone: unoccupied needs anchor point` |
+
+**Chosen ability without a mark.** Before Phase 2.3 a `modifier.ability: chosen` row needed `scope: {target: marked}` (§ on the generic mark, 7.2zc). That error now applies only when the spell has a marked row: in an unmarked spell (Enhance Ability) the ability is the cast's own choice, made once for the cast, and every target gets it. The existing case `tests/validate/cases/mark_chosen_without_scope` still fails with the same wording.
+
+**Repeat (rules).** The cast leaves a `no_condition` `ActiveSpellEffect` on the caster with the spell's duration and slot level. It holds the concentration, so concentration ending (a new concentration spell, a failed Constitution save, incapacitation) ends the spell. A later `CastSpell` request with `sustain` and the target makes the attack again. It spends the action and no slot, at the cast's slot level (`spell_level` 0 or that level), with no components, no `SpellCast` event or reaction window and no Slow d20, because it is not casting a spell. Ward saves (Sanctuary) still apply, and the attack still ends the attacker's Invisibility. It ends with `SpellResolved` as before. It is refused when the caster is not concentrating on the spell (`repeat: not concentrating on that spell`) and with metamagic or innate casting (`repeat: not a cast`). The request is already logged and hashed (`sustain`, the existing log byte). The AI does not use the repeat yet.
+
+**Range self with a melee spell attack.** "Make a melee spell attack against a creature within your reach" with range Self reaches like Touch (5 ft, `SpellDef::range_ft` 5). No other spell@1 document has range self with a `spell_attack`.
+
+**Temporary hit points lost at the end.** A `lost_on_end` grant that takes effect keeps an `ActiveModifier` TempHp row (the record Heroism already keeps). When that row ends for any reason except replacement, the target's temporary hit points drop to 0. Temporary hit points don't stack: when a larger pool from another source replaces this one, the row is removed (ModifierExpired reason 2), so the other source's pool is never taken. A grant smaller than the pool the creature already has does nothing and leaves no row.
+
+**Falling.** `land_fall` rolls no damage, and so leaves the creature standing, when a row on it has `fall_guard_ft` at least the distance fallen and the creature isn't incapacitated.
+
+**Unoccupied anchor.** Sim `legal_zone_tiles` drops tiles that a creature occupies when `zone.unoccupied` is set. Flaming Sphere is a 5-foot-diameter sphere (one tile). Its zone is the 5-foot radius around that tile, which is "within 5 feet of the sphere" for the end-of-turn save.
+
+No new `EventKind`, `ActionKind`, `Combat::hash` tag or `SIM_EVENTS` tag is claimed. `kSimEventSchemaVersion` stays 14. The new fields are static content and are not hashed. The holder effect and the TempHp record use the existing effect and modifier digests. Existing content sets none of the keys, so no golden or pin moves.
+
+Deferred, and not approximated:
+
+* **Vampiric Touch.** Nothing beyond the AI hand-off.
+* **Enhance Ability.** Bull's Strength's doubled carrying capacity has no engine model; the advantage on Strength checks is modelled. At higher levels, each target gets the same chosen ability: a different choice per target is not expressible (one `mark_ability` per cast).
+* **Flaming Sphere.** Moving the sphere with a bonus action (up to 30 feet, ramming a creature), the stop at barriers and the jump over pits, igniting unattended flammable objects, and the bright and dim light.
+* **Sleet Storm.** Dousing exposed flames in the area, and the concentration save for a creature concentrating in the area (the SRD does not say when it is made).
+* **Call Lightning** (whole spell). SRD 5.1: the storm cloud is a cylinder 10 feet tall with a 60-foot radius, "centered on a point you can see 100 feet directly above you". SRD 5.1: "When you cast the spell, choose a point you can see within range." Exact modelling needs two things the engine lacks: (1) "The spell fails if you can't see a point in the air where the storm cloud could appear (for example, if you are in a room that can't accommodate the cloud)": there is no ceiling-height or open-air data; (2) "outdoors in stormy conditions" (control of the existing storm and +1d10 damage): there is no weather model. Treating every cast as outdoors, clear and with room for the cloud would approximate the spell.
+* **Wind Wall** (whole spell). SRD 5.1: a wall up to 50 feet long, 15 feet high and 1 foot thick, "in any way you choose so long as it makes one continuous path along the ground"; a Strength save (3d8 bludgeoning, half on a success) for each creature in its area when it appears; it keeps fog, smoke and other gases at bay, Small or smaller flying creatures or objects can't pass through it, loose lightweight materials are flung upward, ordinary arrows, bolts and projectiles aimed at targets behind it automatically miss (boulders and siege projectiles are unaffected), and creatures in gaseous form can't pass through it. The zone shape is only a straight line, the sim refuses wall zones ("zone: walls and rings are not supported by sim yet"), and the projectile, flyer and gas rules have no hook in attacks, movement or zones.
+
+
+## 84. Creature lights (`emits_light`, trait `ignited_illumination`)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Monsters.json`):
+
+> Magmin, Ignited Illumination: "As a bonus action, the magmin can set itself ablaze or extinguish its flames. While ablaze, the magmin sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+> Nightmare, Illumination: "The nightmare sheds bright light in a 10-foot radius and dim light for an additional 10 feet."
+> Azer, Illumination: "The azer sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+> Giant Fire Beetle, Illumination: "The beetle sheds bright light in a 10-foot radius and dim light for an additional 10 ft."
+
+`dim_ft` is the extra distance past the bright radius, so 10 and 10 reach 20 ft. Distance is Chebyshev tiles times 5 ft, the same rule as a torch. The light is not magical and does not illuminate a Darkness zone.
+
+`emits_light` `{bright_ft, dim_ft}` is the existing optional monster@5–@7 key. The loader reads it. Absent means no always-on light. `srd51.monster.nightmare` authors 10/10. Azer and giant fire beetle already authored 10/10; they shed that light when a combat has a light driver. That is the printed trait. Combats with no driver are unchanged, and the light is not hashed.
+
+`ignited_illumination` `{bright_ft, dim_ft}` is a trait effect, not an `emits_light` toggle flag. It is a bonus action through the existing `UseFeature` (`FeatureSpec::cost` 2). Each use flips the spawn's ablaze bit and emits `FeatureUsed`. No new `ActionKind` and no new `EventKind`. Refused when the bonus action is spent, it is not the creature's turn, or the creature is incapacitated. Monster@5 or later, monsters only. Carrying it together with `emits_light` is a load error. A second declaration with the same radii adds nothing.
+
+The magmin starts **not ablaze**. a6212be does not print an initial state. A scenario or chunk spawn may set `overrides.ablaze` true (optional boolean). Absent or false leaves it dark. Old scenarios and old chunks omit the key and load unchanged. `scenario@1` copies an optional actor `ablaze` into that override only when true.
+
+The flame goes out on death and when the creature is removed. It stays lit while the magmin is unconscious. Death clears the bit on the committed step that observes `dead`. Unconscious does not.
+
+`Combat::hash` tag **0xEC** folds only while some combatant with this trait is ablaze: a u32 count, then those ids in `combatants` order. A fight that never lights a magmin hashes as before. Always-on `emits_light` is static and claims no tag. `log_hash` is unchanged: the toggle is the existing `UseFeature` feature id. Replay runs the same flip and the same death clear. Next free is **0xED**. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. The new kind is optional, so a file that omits it loads as before.
+
+The light id is `kCreatureLightIdBase` (`0x20000000`) plus the combatant's index, so it does not collide with equipment ids (from 1) or interim carried lights (from `0x40000000`). The source sits on `carrier_centre`. The driver appends one source per living carrier (not dead, not gone). Rules sight and fog of war both read that frame. No game-side producer is required.
+
+The preset is presentation only. Named ids: `magmin`, `nightmare`, `azer`, `giant_fire_beetle`. Magmin, nightmare and azer use the torch glow `rgba8(255, 170, 70)`. Giant fire beetle uses `#FF7A3C` (`rgba8(255, 122, 60)`), same alpha and torch flicker. Any other id, including a missing one, is the torch preset `srd51.core.light.torch`.
+
+The built-in AI does not toggle the flame.
+
+Deferred, not this section: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura (monster zones), the warlock invocation Devil's Sight (a different sentence), and light by height (lighting stays 2D; a flying nightmare lights the tile under it). Ledger rows are not flipped here.
+
+Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`.
 
 ## 81. Devil's Sight (monster@5 trait `devils_sight`)
 

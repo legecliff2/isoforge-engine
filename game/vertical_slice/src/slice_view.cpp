@@ -5,6 +5,7 @@
 #include "equip_visuals.hpp"
 #include "footprint_visuals.hpp"
 #include "iso2d/altitude.hpp"
+#include "iso2d/jump_hop.hpp"
 #include "iso2d/zone_look.hpp"
 #include "assets/clip_registry.hpp"
 #include "presentation/equip_art.hpp"
@@ -349,7 +350,8 @@ struct SliceView::StandinCache {
         if (a.dead) clip = "death";
         const bool moved = tile_moved(a);
         if (commit) pending_tiles[a.id] = a.tile;
-        if (clip == "idle" && moved) clip = "walk";
+        // A hop is not a walk. The tile already reads as the landing; the body arcs there.
+        if (clip == "idle" && moved && !a.hop.active) clip = "walk";
         const std::optional<std::string> resolved = reg->resolve(clip);
         if (!resolved) return std::nullopt;
         const presentation::StandinPose pose = bin->kit.pose(facing_name(a.facing), *resolved, t);
@@ -550,6 +552,29 @@ int SliceView::advance_altitude(const ActorView& actor, uint32_t frame_ms) {
     return iso2d::altitude_displayed_ft(tween->from_ft, tween->to_ft, elapsed(tween->start_ms));
 }
 
+SliceView::HopFrame SliceView::advance_hop(const ActorView& actor, uint32_t frame_ms) {
+    HopFrame f;
+    f.x = float(actor.tile.x);
+    f.y = float(actor.tile.y);
+    if (!actor.hop.active || actor.hop.path.empty()) return f;
+    HopTween* tween = nullptr;
+    for (HopTween& t : hop_tween_)
+        if (t.id == actor.id) { tween = &t; break; }
+    if (!tween) {
+        hop_tween_.push_back({actor.id, actor.hop.stamp, frame_ms});
+        tween = &hop_tween_.back();
+    } else if (tween->stamp != actor.hop.stamp) {
+        tween->stamp = actor.hop.stamp;
+        tween->start_ms = frame_ms;
+    }
+    const uint32_t elapsed = frame_ms >= tween->start_ms ? frame_ms - tween->start_ms : iso2d::kAltTweenMs;
+    const iso2d::JumpHopSample s = iso2d::jump_hop_sample(actor.hop.path, actor.hop.arc_ft, elapsed);
+    f.x = s.tile_x;
+    f.y = s.tile_y;
+    f.lift_ft = s.lift_ft;
+    return f;
+}
+
 Vec2i SliceView::tile_at_screen(Vec2f screen_px, const iso2d::Camera& cam) const {
     // tile_center_px(tx, ty) is to_screen(tx + 0.5, ty + 0.5). Floor of that iso point is the tile.
     const Vec2f world = cam.screen_to_world(screen_px);
@@ -675,15 +700,27 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             }
         }
     }
-    // Feet shown this frame. The tween starts when alt_ft changes (the snapshot after
-    // AltitudeChanged). First sight snaps, so a creature already aloft does not rise from 0.
+    // Feet shown this frame. The tween starts when alt_ft changes. First sight snaps, so a
+    // creature already aloft does not rise from 0. Drop a tween whose actor left the view.
+    std::erase_if(alt_tween_, [&](const AltTween& t) {
+        for (const ActorView& a : vm.actors)
+            if (a.id == t.id) return false;
+        return true;
+    });
     std::vector<int> shown_ft;
     shown_ft.reserve(vm.actors.size());
     for (const ActorView& a : vm.actors) shown_ft.push_back(advance_altitude(a, vm.frame_ms));
+    // Hop sample for this frame. Inactive (an ordinary move) is the actor's tile and 0 ft,
+    // so the draws below match a snap. A jump's shadow follows this ground point.
+    std::vector<HopFrame> hop_at;
+    hop_at.reserve(vm.actors.size());
+    for (const ActorView& a : vm.actors) hop_at.push_back(advance_hop(a, vm.frame_ms));
     // Ground shadow: one floor diamond per footprint tile, above the floor and the zone overlay
-    // (same depth slot, submitted after them) and under layer-1 tokens. None at altitude 0.
-    // It uses the tile's elevation lift. The token's own draw does not, so on a raised tile the
-    // shadow sits on the floor while the sprite's extra lift is only the altitude above that draw.
+    // (same depth slot, submitted after them) and under layer-1 tokens. None at altitude 0
+    // and none at the ends of a hop. It uses the tile's elevation lift. The token's own draw
+    // does not, so on a raised tile the shadow sits on the floor while the sprite's extra lift
+    // is only the altitude (plus the hop arc) above that draw. During a hop the diamonds slide
+    // along the logged path; they are not lifted with the body.
     {
         auto floor_elev = [&](Vec2i t) {
             const TileView* found = nullptr;
@@ -695,19 +732,22 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         };
         for (size_t ai = 0; ai < vm.actors.size(); ++ai) {
             const ActorView& a = vm.actors[ai];
-            if (shown_ft[ai] <= 0 || !visible(a)) continue;
+            const int shadow_ft = shown_ft[ai] + hop_at[ai].lift_ft;
+            if (shadow_ft <= 0 || !visible(a)) continue;
             const int n = footprint_side(a.footprint);
             for (int y = 0; y < n; ++y)
                 for (int x = 0; x < n; ++x) {
-                    const Vec2i t{a.tile.x + x, a.tile.y + y};
+                    const float hx = hop_at[ai].x + float(x);
+                    const float hy = hop_at[ai].y + float(y);
+                    const Vec2i t{int(std::floor(hx)), int(std::floor(hy))};
                     const float floor_lift = float(floor_elev(t) * kElevPx);
                     const iso2d::AltitudeShadowSprite shadow =
-                        iso2d::altitude_shadow_sprite(shown_ft[ai], float(kTileW), float(kTileH), floor_lift);
+                        iso2d::altitude_shadow_sprite(shadow_ft, float(kTileW), float(kTileH), floor_lift);
                     if (!shadow.draw) continue;
                     iso2d::Sprite s{tex_->floor, shadow.w, shadow.h, shadow.anchor_x, shadow.anchor_y};
                     s.tint = {0.04f, 0.05f, 0.07f, shadow.alpha};
-                    const Vec2f iso{float(t.x), float(t.y)};
-                    world_.draw(s, iso, iso2d::kZoneOverlayLayer, iso2d::zone_overlay_key(t.x, t.y), iso2d::kZoneOverlayZ);
+                    world_.draw(s, {hx, hy}, iso2d::kZoneOverlayLayer, iso2d::zone_overlay_key(t.x, t.y),
+                                iso2d::kZoneOverlayZ);
                 }
         }
     }
@@ -724,9 +764,11 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         glows_from(L, palette_, glows);
         std::vector<iso2d::GlowAnchor>& anchors = anchors_;
         anchors.clear();
-        for (const ActorView& a : vm.actors) {
+        for (size_t ai = 0; ai < vm.actors.size(); ++ai) {
+            const ActorView& a = vm.actors[ai];
             const FootprintGeom fp = footprint_geom(a.tile, a.footprint, float(kTileW), float(kTileH));
-            anchors.push_back({a.id, fp.centre_iso});   // side 1: the anchor tile, as before
+            const Vec2f off{hop_at[ai].x - float(a.tile.x), hop_at[ai].y - float(a.tile.y)};
+            anchors.push_back({a.id, {fp.centre_iso.x + off.x, fp.centre_iso.y + off.y}});   // side 1: the anchor tile, as before
         }
         iso2d::follow_anchors(glows, anchors);
         for (const iso2d::GlowSource& gs : glows) {
@@ -742,10 +784,12 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             // own front floors (same layer) do not cover them. Side 1: bias 0, iso is the tile.
             Vec2f glow_iso = gs.tile;
             if (gs.anchor == iso2d::GlowAnchorKind::Entity)
-                for (const ActorView& a : vm.actors)
-                    if (a.id == gs.anchor_id) {
+                for (size_t ai = 0; ai < vm.actors.size(); ++ai)
+                    if (vm.actors[ai].id == gs.anchor_id) {
+                        const ActorView& a = vm.actors[ai];
                         const FootprintGeom fp = footprint_geom(a.tile, a.footprint, float(kTileW), float(kTileH));
-                        glow_iso = fp.sort_iso;
+                        const Vec2f off{hop_at[ai].x - float(a.tile.x), hop_at[ai].y - float(a.tile.y)};
+                        glow_iso = {fp.sort_iso.x + off.x, fp.sort_iso.y + off.y};
                         g.anchor_y += fp.centre_anchor_y;
                         break;
                     }
@@ -759,13 +803,19 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         // Ground rings sort there too. The volume sorts at centre_iso (the 1x1 reference).
         // Side 1: the two points are the tile and the slide is 0, so the draw matches before.
         // Altitude subtracts height_tiles inside make_sort_key and adds lift to the body anchor.
-        // The selection ring, the base ring, and the unseen-target mark stay on the ground.
+        // A hop adds its own arc on top of that, through the same px-per-foot scale, and slides
+        // the ground point along the logged path. The selection ring, the base ring, and the
+        // unseen-target mark stay on that ground point. An ordinary move has no hop, so iso is
+        // the tile and the lift is altitude only.
         const int shown = shown_ft[ai];
-        const float lift = float(iso2d::altitude_lift_px(shown));
-        const float height_tiles = iso2d::altitude_sort_tiles(shown);
+        const int hop_ft = hop_at[ai].lift_ft;
+        const float lift = float(iso2d::altitude_lift_px(shown) + iso2d::altitude_lift_px(hop_ft));
+        const float height_tiles = iso2d::altitude_sort_tiles(shown) + iso2d::altitude_sort_tiles(hop_ft);
         const FootprintGeom fp = footprint_geom(a.tile, a.footprint, float(kTileW), float(kTileH));
-        const Vec2f iso = fp.sort_iso;
-        const Vec2f actor_sort = actor_sort_iso(fp);
+        const Vec2f hop_off{hop_at[ai].x - float(a.tile.x), hop_at[ai].y - float(a.tile.y)};
+        const Vec2f iso{fp.sort_iso.x + hop_off.x, fp.sort_iso.y + hop_off.y};
+        const Vec2f centre = actor_sort_iso(fp);
+        const Vec2f actor_sort{centre.x + hop_off.x, centre.y + hop_off.y};
         auto footprint_ring = [&](Color c, int32_t layer, int32_t z, Vec2f sort) {
             iso2d::Sprite r{tex_->ring, fp.ring_w, fp.ring_h, fp.ring_anchor_x, fp.ring_anchor_y};
             r.tint = c;
@@ -819,7 +869,9 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         // Pawn feet at the footprint centre; drawn on the wall layer so walls in front occlude it.
         // A stand-in uses its feet pivot instead, and keeps the construction palette (light tint only).
         iso2d::Fog af;
-        const Color at = tint(fp.centre_tile, &af);
+        const Vec2i lit{int(std::lround(hop_at[ai].x)) + (fp.centre_tile.x - a.tile.x),
+                        int(std::lround(hop_at[ai].y)) + (fp.centre_tile.y - a.tile.y)};
+        const Color at = tint(lit, &af);
         Color lit_by = af == iso2d::Fog::Visible ? at : iso2d::light_tint(0, iso2d::Fog::Visible);
         if (L.present) lit_by = mul(lit_by, {1.6f, 1.6f, 1.6f, 1.f});   // tokens stay readable in dim light
         if (a.invisible && !a.dead) lit_by.a *= 0.38f;   // ghost equipment with the body
@@ -885,8 +937,10 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         if (!visible(a)) continue;
         const FootprintGeom fp = footprint_geom(a.tile, a.footprint, float(kTileW), float(kTileH));
         const LabelBodyAnchor la = standins_->label_anchor(a, float(kPawnH), fp.pawn_scale);
-        Vec2f head_w = footprint_head_px(tile_center_px(fp.centre_iso.x, fp.centre_iso.y), la.body_h, la.scale);
-        head_w.y -= float(iso2d::altitude_lift_px(shown_ft[ai]));   // name and bar follow the sprite
+        const Vec2f hop_off{hop_at[ai].x - float(a.tile.x), hop_at[ai].y - float(a.tile.y)};
+        Vec2f head_w = footprint_head_px(tile_center_px(fp.centre_iso.x + hop_off.x, fp.centre_iso.y + hop_off.y),
+                                         la.body_h, la.scale);
+        head_w.y -= float(iso2d::altitude_lift_px(shown_ft[ai]) + iso2d::altitude_lift_px(hop_at[ai].lift_ft));
         const Vec2f head = cam.world_to_screen(head_w);
         const float bw = 40.f * fp.pawn_scale, bh = 5.f;   // bar stays footprint-wide
         const Vec2f bp{head.x - bw / 2.f, head.y - 12.f};

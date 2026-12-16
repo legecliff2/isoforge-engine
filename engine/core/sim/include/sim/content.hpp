@@ -153,7 +153,12 @@ struct Archetype {
         rules5e::DamageType damage_type = rules5e::DamageType::Bludgeoning;
     };
     struct InsteadPair { std::string slot; std::string alternate; };   // C-T T10: multiattack instead {slot attack id: variant id}
-    struct MultiattackDecl { std::string id; std::vector<uint8_t> attacks; rules5e::DiceExpr count_dice{0, 0, 0}; std::string free_rider; std::optional<EngulfBothSpec> engulf_both_hits; std::string lead_action; std::vector<InsteadPair> instead; };   // count_dice: batch 3; free_rider: B3b action id; engulf_both_hits: B7; lead_action: C-D D6 save_effect id; instead: C-T T10
+    struct MultiattackDecl { std::string id; std::vector<uint8_t> attacks; rules5e::DiceExpr count_dice{0, 0, 0}; std::string free_rider; std::optional<EngulfBothSpec> engulf_both_hits; std::string lead_action; std::vector<InsteadPair> instead;
+        // Phase 2.2 (SRD 5.1 Multiattack conditions, CONTENT_CONVENTIONS section 81): distinct_targets; after_hit_same_target
+        // attack ids; in_place_of_one {attack, while: flying}; lead_in_place_of (two attack ids the lead action replaces one
+        // of); lead_required ("uses ... if it can").
+        bool distinct_targets = false; std::vector<std::string> after_hit_same_target; std::string in_place_of_one;
+        std::vector<std::string> lead_in_place_of; bool lead_required = false; };   // count_dice: batch 3; free_rider: B3b action id; engulf_both_hits: B7; lead_action: C-D D6 save_effect id; instead: C-T T10
     std::vector<MultiattackDecl> multiattack_decls;
     std::optional<std::string> ai;        // behavior.ai (monster@2 / character@2), pack-relative
     // Script id of behavior.ai, resolved within the archetype's own pack: "pack_id:path".
@@ -215,7 +220,28 @@ struct Archetype {
     std::vector<EquipmentEntry> equipment;   // equipment[] in array order (priced materials; Combat copies it per combatant)
     // Presentation only (Engine Core M0). Not folded into Combat::hash or log_hash.
     CreatureVisual visual;
+    // Creature light (CONTENT_CONVENTIONS §84). Static content, not hashed. always_on is emits_light.
+    // toggle is ignited_illumination; the ablaze bit lives on the spawn and is hashed as 0xEC only while set.
+    // preset is a presentation key. Radius comes from the stat block, not from the preset.
+    struct CreatureLight {
+        uint16_t bright_ft = 0;
+        uint16_t dim_ft = 0;
+        bool always_on = false;
+        bool toggle = false;
+        uint32_t feature_id = 0;
+        std::string preset;
+    };
+    CreatureLight creature_light;
 };
+
+// Named creature-light presets (Art Director). Anything else, including a missing id, is the torch glow.
+inline std::string creature_light_preset(std::string_view content_id) {
+    const auto dot = content_id.rfind('.');
+    const std::string_view last = dot == std::string_view::npos ? content_id : content_id.substr(dot + 1);
+    if (last == "magmin" || last == "nightmare" || last == "azer" || last == "giant_fire_beetle")
+        return std::string(last);
+    return "srd51.core.light.torch";
+}
 
 // R-G12 summons (VERSION_BUMP_BATCH 7.2r, SUMMONS_TRANSFORMS.md D1): which creatures a Summon spell may bring.
 // ActionRequest::summon_archetypes are indices into `archetypes` (content ids). Table:

@@ -80,8 +80,8 @@ REACTION_EFFECT = {("ac_bonus",): (S({"kind", "bonus"}), S()),
 # spell@1 R-G11 zones (docs/CONTENT_CONVENTIONS.md section 4).
 _ZOPT = {"flags", "move", "chooses_excluded", "needs_conscious_owner", "triggers",
          "aura_modifier", "aura_bonus_ability", "aura_immunity", "aura_allies_only"}   # + R-G11 PR 2 D7 aura keys (4.6)
-ZONE = {("sphere", "cube"): (S({"shape", "size_ft", "anchor"}), S(_ZOPT | {"upcast_size_ft"})),
-        ("cylinder",): (S({"shape", "size_ft", "height_ft", "anchor"}), S(_ZOPT | {"upcast_size_ft"})),
+ZONE = {("sphere", "cube"): (S({"shape", "size_ft", "anchor"}), S(_ZOPT | {"upcast_size_ft", "unoccupied"})),   # Phase 2.3 unoccupied
+        ("cylinder",): (S({"shape", "size_ft", "height_ft", "anchor"}), S(_ZOPT | {"upcast_size_ft", "unoccupied"})),
         ("line",): (S({"shape", "length_ft", "height_ft", "anchor"}), S(_ZOPT | {"ring_size_ft", "sided", "side_ft"}))}
 ZONE_EFFECT = {("save",): (S({"kind", "ability"}), S({"damage", "on_success", "condition", "description"})),   # damage or condition
                ("damage",): (S({"kind", "damage"}), S({"condition", "description"})),

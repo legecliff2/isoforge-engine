@@ -72,11 +72,13 @@ BreathLook from(BreathSlot slot, std::string_view key, std::optional<BreathDamag
     return look;
 }
 
-// Energy rims are Solid except fire, whose colour-blind cue is a Jagged edge (ZoneEdge,
-// not a ZonePattern). Gases are Soft. Wash is the stepped core/mid/edge fill. A gas
-// fill is Mottled or Specks, and a named secondary is a second mark on top of that.
-// Poison's fill is Specks so the Mottled secondary actually draws; sleep's fill is
-// Mottled so the Specks secondary draws; weakening's fill is Specks under Stripes.
+// Cold's rim is Jagged (frost shards). Acid keeps a Solid rim. Fire stays Jagged.
+// Lightning and repulsion stay Solid. Gases are Soft. Wash is the stepped core/mid/edge
+// fill. Poison is a Mottled fill with no second mark. Sleep is a Specks fill with no
+// second mark. Slowing's fill is Stripes (sluggish bands). Steam stays a Mottled soft
+// billow. Weakening stays Specks under Stripes: under Machado 2009 deuteranopia at
+// severity 1.0 the CIEDE2000 of the core / mid / edge pairs is 10.488 / 28.725 / 38.109,
+// all above the 5.0 threshold for reading alike.
 const Spec kFire{BreathMedium::Energy,
                  Color::rgba8(255, 224, 138),
                  Color::rgba8(255, 158, 58),
@@ -97,7 +99,7 @@ const Spec kCold{BreathMedium::Energy,
                  0.80f,
                  ZonePattern::Wash,
                  std::nullopt,
-                 ZoneEdge::Solid,
+                 ZoneEdge::Jagged,
                  BreathMotion::SweepOut,
                  kEnergyBurstMs,
                  kEnergyFadeMs};
@@ -131,8 +133,8 @@ const Spec kPoison{BreathMedium::Gas,
                    Color::rgba8(58, 104, 16),
                    0.45f,
                    0.75f,
-                   ZonePattern::Specks,
                    ZonePattern::Mottled,
+                   std::nullopt,
                    ZoneEdge::Soft,
                    BreathMotion::Billow,
                    kGasBurstMs,
@@ -144,8 +146,8 @@ const Spec kSleep{BreathMedium::Gas,
                   Color::rgba8(205, 185, 150),
                   0.40f,
                   0.70f,
-                  ZonePattern::Mottled,
                   ZonePattern::Specks,
+                  std::nullopt,
                   ZoneEdge::Soft,
                   BreathMotion::Billow,
                   kGasBurstMs,
@@ -168,7 +170,7 @@ const Spec kSlowing{BreathMedium::Gas,
                     Color::rgba8(106, 62, 30),
                     0.50f,
                     0.80f,
-                    ZonePattern::Mottled,
+                    ZonePattern::Stripes,
                     std::nullopt,
                     ZoneEdge::Soft,
                     BreathMotion::Billow,

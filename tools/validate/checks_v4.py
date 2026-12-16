@@ -112,7 +112,7 @@ _MONSTER_AT5_KEYS = frozenset({"derive", "equipment", "natural_armor", "ac_adjus
                                "proficiency_bonus_reason", "emits_light", "passive_perception_reason"})
 # monster@5-local trait kinds (Rules decision on #247: no common@3): weapon_extra_dice (Brute), closed arm in monster@5 $defs.
 MONSTER_AT5_ACTION_KINDS = frozenset({"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch"})   # teleport: batch 3 blink dog; area_effect: monster area loader; pull: B5 Reel; deadly_leap: B8; whirlwind: B10; whelm: B11; etherealness: B19; illusory_appearance: visible figure §52; invisible_passage: §53; healing_touch: §56
-MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity", "devils_sight"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50), sunlight_sensitivity (§73), devils_sight (§81)
+MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity", "devils_sight", "ignited_illumination"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50), sunlight_sensitivity (§73), devils_sight (§81), ignited_illumination (§84)
 _CHARACTER_AT5_KEYS = frozenset({"derive", "weapon_proficiencies", "armor_proficiencies"})
 for _typ, _extra in (("monster", _MONSTER_AT5_KEYS), ("character", _CHARACTER_AT5_KEYS)):
     _r4 = TAG_TABLE[f"{_typ}@4"]
@@ -1966,6 +1966,49 @@ def check_devils_sight(doc: dict, tag: str) -> tuple[list[str], list[str]]:
     return errs, warns
 
 
+IGNITED_ILLUMINATION_KEYS = frozenset({"kind", "bright_ft", "dim_ft"})
+
+
+def _light_feet(eff: dict, key: str) -> str | None:
+    n = eff.get(key)
+    if not is_int(n) or n < 0 or n > 120 or n % 5 != 0:
+        return f"{key} must be a multiple of 5 in 0..120"
+    return None
+
+
+def check_ignited_illumination(doc: dict, tag: str) -> tuple[list[str], list[str]]:
+    """Ignited Illumination (CONTENT_CONVENTIONS §84). Bonus action, radii only. Not together with emits_light.
+    dim_ft is the extra distance past bright_ft. A second declaration with the same radii adds nothing."""
+    errs: list[str] = []
+    warns: list[str] = []
+    seen = False
+    for path, _owner, eff in live_effects(doc):
+        if eff.get("kind") != "ignited_illumination":
+            continue
+        did = f"{path}: {doc.get('id', '?')}"
+        if tag not in MONSTER_SINCE_5:
+            errs.append(f"{did}: ignited_illumination needs a monster@5 file")
+            continue
+        extra = sorted(k for k in eff if k not in IGNITED_ILLUMINATION_KEYS)
+        if extra:
+            errs.append(f"{did}: ignited_illumination: unknown key '{extra[0]}'")
+            continue
+        bad = _light_feet(eff, "bright_ft") or _light_feet(eff, "dim_ft")
+        if bad:
+            errs.append(f"{did}: ignited_illumination: {bad}")
+            continue
+        if eff["bright_ft"] + eff["dim_ft"] > 120:
+            errs.append(f"{did}: ignited_illumination: bright_ft + dim_ft {eff['bright_ft'] + eff['dim_ft']} exceeds 120 (dim is additional)")
+            continue
+        if doc.get("emits_light") is not None:
+            errs.append(f"{did}: emits_light together with ignited_illumination")
+        if seen:
+            warns.append(f"{path}: duplicate ignited_illumination; a second declaration adds nothing")
+        else:
+            seen = True
+    return errs, warns
+
+
 BLOOD_FRENZY_KEYS = frozenset({"kind"})
 
 
@@ -3052,6 +3095,8 @@ def check_spell_gaps(doc: dict) -> list[str]:
     errs: list[str] = []
     effs = [e for e in (doc.get("effects") or []) if isinstance(e, dict)]
     marked = False
+    any_marked = any(e.get("kind") == "apply_modifier" and isinstance(e.get("scope"), dict) and e["scope"].get("target") == "marked"
+                     for e in effs)
     for i, e in enumerate(effs):
         pre = f"effects[{i}]: " if i > 0 else ""
         if e.get("kind") != "apply_modifier":
@@ -3064,7 +3109,9 @@ def check_spell_gaps(doc: dict) -> list[str]:
             errs.append(f"{pre}effect modifier ability chosen: ability_check modifiers only")
             continue
         has_scope = isinstance(e.get("scope"), dict) and e["scope"].get("target") == "marked"
-        if chosen and not has_scope:
+        # Phase 2.3 (Enhance Ability): an unmarked spell's chosen ability is the cast's own choice; in a marked spell the
+        # chosen row must follow the mark too.
+        if chosen and not has_scope and any_marked:
             errs.append(f"{pre}effect modifier ability chosen needs scope target marked")
             continue
         if not has_scope:
@@ -3090,6 +3137,44 @@ def check_spell_gaps(doc: dict) -> list[str]:
             errs.append("move_mark needs a concentration spell")
         elif not marked:
             errs.append("move_mark needs an apply_modifier with scope target marked")
+    return errs
+
+
+def check_spell_phase2_3(doc: dict) -> list[str]:
+    """Phase 2.3 spell@1 cross-field rules (rules5e_content spell_loader.cpp, same wording and order; docs/CONTENT_CONVENTIONS.md
+    section 83): repeat (Vampiric Touch), heal_caster (Vampiric Touch), temp_hp if_chosen_ability / lost_on_end
+    and apply_modifier chosen_fall_guard (Enhance Ability). Zone unoccupied (Flaming Sphere) is in validate_packs.check_spell_zone."""
+    errs: list[str] = []
+    effs = [e for e in (doc.get("effects") or []) if isinstance(e, dict)]
+    if not effs:
+        return errs
+    du = doc.get("duration") if isinstance(doc.get("duration"), dict) else {}
+    conc = du.get("concentration") is True
+    for i, e in enumerate(effs[1:], 1):
+        if "heal_caster" in e:
+            errs.append(f"effects[{i}]: heal_caster is only allowed on the first effect")
+            return errs
+    chosen = any(e.get("kind") == "apply_modifier" and isinstance(e.get("modifier"), dict) and e["modifier"].get("ability") == "chosen"
+                 for e in effs)
+    for i, e in enumerate(effs):   # the loader's per-effect parse, in effect order
+        pre = f"effects[{i}]: " if i > 0 else ""
+        if e.get("kind") == "temp_hp" and e.get("lost_on_end") is True and not conc:
+            errs.append(f"{pre}effect lost_on_end needs a concentration spell")
+            return errs
+        if "chosen_fall_guard" in e and not (isinstance(e.get("modifier"), dict) and e["modifier"].get("ability") == "chosen"):
+            errs.append(f"{pre}effect chosen_fall_guard needs modifier ability chosen")
+            return errs
+    for i, e in enumerate(effs):   # then the loader's cross-field block
+        pre = f"effects[{i}]: " if i > 0 else ""
+        if e.get("kind") == "temp_hp" and "if_chosen_ability" in e and not chosen:
+            errs.append(f"{pre}effect if_chosen_ability needs an apply_modifier with modifier ability chosen")
+            return errs
+    if "repeat" in doc:
+        first = effs[0]
+        if not conc:
+            errs.append("repeat needs a concentration spell")
+        elif first.get("kind") != "spell_attack":
+            errs.append("repeat needs a spell_attack as the first effect")
     return errs
 
 

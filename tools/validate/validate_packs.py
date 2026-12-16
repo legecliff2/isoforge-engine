@@ -458,6 +458,7 @@ def check_spell(doc, errs, ctx):
     errs += c4.check_spell_batch_zh(doc)   # 7.2zh
     errs += c4.check_spell_batch_zi(doc)   # 7.2zi
     errs += c4.check_spell_batch_zj(doc)   # 7.2zj
+    errs += c4.check_spell_phase2_3(doc)   # Phase 2.3
     eff = effs[0]   # the first effect carries targeting, scaling and the reaction/duration rules
     if len(effs) > 1 and any(e["kind"] in REACTION_EFFECT_TRIGGER for e in effs):
         errs.append("effects: ac_bonus and counter reactions cannot be combined with other effects")
@@ -551,6 +552,8 @@ def check_spell_zone(doc, errs):
         errs.append("zone: anchor creature (an aura on the caster) needs range self")
     if "move" in z and z["anchor"] != "point":
         errs.append("zone: move needs anchor point")
+    if z.get("unoccupied") is True and z["anchor"] != "point":   # Phase 2.3 Flaming Sphere
+        errs.append("zone: unoccupied needs anchor point")
     flags = z.get("flags", [])
     if "light_obscured" in flags and "heavy_obscured" in flags:
         errs.append("zone: flags light_obscured and heavy_obscured are exclusive")
@@ -758,6 +761,9 @@ def effect_findings(rel: str, doc: dict, tag: str, registry: Registry, on_disk: 
         ds_errs, ds_warns = c4.check_devils_sight(doc, tag)   # Devil's Sight (CONTENT_CONVENTIONS §81)
         errs += [f"{rel}: {m}" for m in ds_errs]
         warns += [f"{rel}: {m}" for m in ds_warns]
+        ig_errs, ig_warns = c4.check_ignited_illumination(doc, tag)   # Ignited Illumination (CONTENT_CONVENTIONS §84)
+        errs += [f"{rel}: {m}" for m in ig_errs]
+        warns += [f"{rel}: {m}" for m in ig_warns]
         ha_errs, ha_warns = c4.check_horrific_appearance(doc, tag)   # Horrific Appearance (CONTENT_CONVENTIONS §45, monster@5 only)
         dg_errs, dg_warns = c4.check_death_glare(doc, tag)   # Death Glare (CONTENT_CONVENTIONS §46, monster@5 save_effect)
         ch_errs, ch_warns = c4.check_charm_command(doc, tag)   # Charm (CONTENT_CONVENTIONS §47, monster@5 save_effect)

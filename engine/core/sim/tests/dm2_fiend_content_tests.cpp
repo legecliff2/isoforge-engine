@@ -2,8 +2,9 @@
 // Magic Resistance is save_advantage {magical: true}, the qualified resistances are damage_mitigation, marilith and balor
 // Teleport is the teleport kind, and the marilith's Tail is the grapple rider (escape DC 19, restrains, exclusive,
 // Medium or smaller). Fear Aura (no hostile-only aura filter), Reactive, Death Throes, Fire Aura, the balor whip pull,
-// the pit fiend innate list and poison clauses, Ethereal Stride, Confer Fire Resistance, Illumination, and the magmin's
-// Death Burst and ignite are description only: none of them compiles to a row.
+// the pit fiend innate list and poison clauses, Ethereal Stride, Confer Fire Resistance, and the magmin's
+// Death Burst and Touch ignite are description only. Nightmare Illumination is emits_light and magmin Ignited
+// Illumination is a bonus-action toggle (CONTENT_CONVENTIONS §84).
 #include <doctest/doctest.h>
 
 #include <fstream>

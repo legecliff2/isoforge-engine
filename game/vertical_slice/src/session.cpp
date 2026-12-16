@@ -4,6 +4,7 @@
 #include "breath_feed.hpp"
 #include "debug_cover.hpp"
 #include "event_feed.hpp"
+#include "jump_recover.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -757,6 +758,13 @@ ViewModel Session::view() const {
         // Empty sight_facts (before the first submit, or a Combat that never installed it) is Sight{}:
         // everyone sees everyone. Do not call install_hooks from here — that would write sim state.
         const uint32_t eye = c.state().hooks.sight_facts ? camera_viewer(c, m.fog_team) : 0;
+        std::vector<HopOrigin> origins;
+        if (m.chunk) {
+            origins.reserve(m.chunk->spawns.size());
+            for (const world::EntitySpawn& sp : m.chunk->spawns)
+                origins.push_back({sp.stable_id, sp.tile});
+        }
+        const std::vector<RecoveredJump> jumps = recover_jump_hops(c.events(), c.log(), origins);
         for (const rules5e::Combatant& cb : c.state().combatants) {
             ActorView a;
             a.id = cb.id;
@@ -770,6 +778,8 @@ ViewModel Session::view() const {
             // the view keeps no event-driven size. The anchor above is the min tile.
             a.footprint = c.footprint_size(cb.id);
             a.alt_ft = int(cb.alt_ft);   // feet above the floor; the renderer never writes this back
+            for (const RecoveredJump& j : jumps)
+                if (j.actor == cb.id && j.hop.active) { a.hop = j.hop; break; }
             a.hp = cb.hp; a.hp_max = cb.hp_max; a.team = cb.team;
             a.current = cb.id == cur;
             a.dead = cb.dead;

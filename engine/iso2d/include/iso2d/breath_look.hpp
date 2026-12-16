@@ -8,9 +8,9 @@
 //   2. action id after '#' ("sleep_breath", "fire_breath", ...)
 //   3. damage type
 //   4. the neutral default
-// Metallic breaths are still kind "special" and have no area, so they emit nothing. The
-// suffix step is already here so a later rules change does not need a renderer edit.
-// PR B fills breath_look_rows() with the palette. This header and the resolver stay put.
+// breath_look_rows() holds the shipped palette. A cone or a line whose action suffix or
+// damage type is in that table emits that look, including the brass and silver cones.
+// An id with no matching row uses the grey default.
 //
 // Draw bursts at layer 0, z = 5 (fill) and z = 6 (rim, spine, pattern marks): above zones
 // (z = 1), the area-spell preview (z = 2..4) and the unseen marker (z = 4); below glows
@@ -41,8 +41,8 @@ enum class BreathMedium : uint8_t { Energy, Gas, Force };
 // RadialPush: a force ring. Gas with SweepOut still billows; Force with SweepOut still pushes.
 enum class BreathMotion : uint8_t { SweepOut, Flicker, Billow, RadialPush };
 
-// Which row a BreathLook is. PR B sets this per entry. The resolver does not care about order
-// inside one slot; the first matching row in the span wins.
+// Which row a BreathLook is. Each entry in the shipped table sets this. The resolver does not
+// care about order inside one slot; the first matching row in the span wins.
 enum class BreathSlot : uint8_t { ContentId, ActionSuffix, Damage, Default };
 
 struct BreathLook {
@@ -77,10 +77,10 @@ constexpr bool breath_id_ends_with_breath(std::string_view content_id) noexcept 
     return action.size() >= kTail.size() && action.substr(action.size() - kTail.size()) == kTail;
 }
 
-// Rows PR B owns. Empty in this PR. A reference returned from a row is valid while the span is.
+// Shipped palette. A reference returned from a row is valid while the span is.
 std::span<const BreathLook> breath_look_rows() noexcept;
 
-// Neutral placeholder. Unknown ids, and every breath until PR B adds a row, land here.
+// Neutral placeholder. An unknown id, or a breath with no suffix row and no damage row, lands here.
 const BreathLook& breath_default_look() noexcept;
 
 // `rows` is searched, then breath_default_look() when that span has no Default row.

@@ -76,6 +76,20 @@ TEST_CASE("glow: built-in palette resolves the srd51.core.light.* preset ids") {
         CHECK(differs(p.style_for(id, false)));
     }
     CHECK(p.style_for("srd51.core.light.torch", false).flicker == GlowFlicker::Torch);
+    const GlowStyle torch = p.style_for("srd51.core.light.torch", false);
+    for (const char* id : {"magmin", "nightmare", "azer"}) {
+        const GlowStyle s = p.style_for(id, false);
+        CHECK(s.color.r == doctest::Approx(torch.color.r));
+        CHECK(s.color.g == doctest::Approx(torch.color.g));
+        CHECK(s.color.b == doctest::Approx(torch.color.b));
+        CHECK(s.flicker == GlowFlicker::Torch);
+    }
+    const GlowStyle beetle = p.style_for("giant_fire_beetle", false);
+    const Color beetle_rgb = Color::rgba8(255, 122, 60, 170);
+    CHECK(beetle.color.r == doctest::Approx(beetle_rgb.r));
+    CHECK(beetle.color.g == doctest::Approx(beetle_rgb.g));
+    CHECK(beetle.color.b == doctest::Approx(beetle_rgb.b));
+    CHECK(beetle.flicker == GlowFlicker::Torch);
     CHECK(p.style_for("srd51.core.light.candle", false).intensity == doctest::Approx(0.6f));
     CHECK(p.style_for("srd51.core.light.lamp", false).intensity == doctest::Approx(0.75f));
     // specific lantern entries win over the generic "lantern"
