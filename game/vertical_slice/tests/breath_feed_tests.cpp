@@ -343,6 +343,24 @@ TEST_CASE("breath feed: cone tiles, aim fallback, a spell with no area, and the 
     CHECK(none.live.empty());
     CHECK(gold.hash() == gold_hash);
 
+    // A spell id with no SpellDef is skipped the same way: the aim is present, and nothing is drawn.
+    const uint32_t missing_spell = rules5e::spell_id_of(gold_arch + "#no_such_breath");
+    CHECK_FALSE(gold.spell_def(missing_spell));
+    sim::SimEvent missing[2];
+    missing[0].kind = sim::SimEvent::Kind::Rules;
+    missing[0].rules.kind = rules5e::EventKind::ActionUsed;
+    missing[0].rules.actor = gold_id;
+    missing[0].rules.a = int32_t(missing_spell);
+    missing[0].rules.b = 0;
+    missing[1].kind = sim::SimEvent::Kind::SpellTarget;
+    missing[1].actor = gold_id;
+    missing[1].rules.a = int32_t(missing_spell);
+    missing[1].tile = gold.pos(id_of(gold, fighter_arch));
+    BreathFeedState gone;
+    breath_note_committed(gone, gold, std::span<const sim::SimEvent>(missing, 2), {});
+    CHECK(gone.live.empty());
+    CHECK(gold.hash() == gold_hash);
+
     std::string session_err;
     auto session = Session::open({{SLICE_PACK_ROOT}, {SLICE_PACK}, 1, true}, &session_err);
     REQUIRE_MESSAGE(session, session_err);

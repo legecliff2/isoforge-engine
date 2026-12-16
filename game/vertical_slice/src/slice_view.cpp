@@ -700,8 +700,13 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             }
         }
     }
-    // Feet shown this frame. The tween starts when alt_ft changes (the snapshot after
-    // AltitudeChanged). First sight snaps, so a creature already aloft does not rise from 0.
+    // Feet shown this frame. The tween starts when alt_ft changes. First sight snaps, so a
+    // creature already aloft does not rise from 0. Drop a tween whose actor left the view.
+    std::erase_if(alt_tween_, [&](const AltTween& t) {
+        for (const ActorView& a : vm.actors)
+            if (a.id == t.id) return false;
+        return true;
+    });
     std::vector<int> shown_ft;
     shown_ft.reserve(vm.actors.size());
     for (const ActorView& a : vm.actors) shown_ft.push_back(advance_altitude(a, vm.frame_ms));
