@@ -8620,6 +8620,13 @@ uint64_t zones_digest(const EncounterState& s, uint64_t h) {
         u32(e.zone_id); u32(e.spell_id); u32(e.caster); u32(e.target); byte(uint8_t(e.condition)); u32(uint32_t(uint16_t(e.dc)));
     }
     byte(uint8_t(s.budget.action_lost));   // PR 2: Stinking Cloud took this turn's action (the budget is not hashed otherwise)
+    // §86. 0xF2 is a sub-byte of this digest, not a Combat::hash registry tag. It is emitted only when
+    // some live zone has a non-zero anchor_n, then one anchor_n byte per zone in zone order. A fight
+    // whose zones are all anchor_n 0 (Fog Cloud, Darkness, Web) omits it, so those digests stay put.
+    if (std::any_of(s.zones.begin(), s.zones.end(), [](const ActiveZone& z) { return z.anchor_n != 0; })) {
+        byte(0xF2);
+        for (const auto& z : s.zones) byte(z.anchor_n);
+    }
     return h;
 }
 

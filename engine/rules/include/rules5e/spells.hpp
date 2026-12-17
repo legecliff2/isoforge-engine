@@ -363,8 +363,8 @@ struct ZoneSpec {
     bool unoccupied = false;
     // appended (CONTENT_CONVENTIONS §86). Point sphere or cylinder only. The zone stays where it was
     // released. ActiveZone::anchor_n is the footprint side at the cast; coverage is measured from that
-    // rectangle. Default false: a point zone is still one tile. Static. Not hashed (Engine Core folds
-    // anchor_n as a 0xF2 sub-byte of 0xAB when that zone exists).
+    // rectangle. Default false: a point zone is still one tile. Static. Not hashed. The live
+    // ActiveZone::anchor_n folds as sub-byte 0xF2 inside zones_digest (0xAB) when it is non-zero.
     bool footprint_fixed = false;
 };
 

@@ -6,10 +6,20 @@
 
 #include "sample_set.hpp"
 #include "sim/combat.hpp"
+#include "sim/content.hpp"
 #include "sim/driver.hpp"
 #include "sim/light_driver.hpp"
 #include "sim/rest.hpp"
 #include "world/chunk_codec.hpp"
+
+namespace eng::sim {
+struct CombatTestAccess {
+    static rules5e::EncounterState& state(Combat& c) { return c.state_; }
+    static std::vector<LogEntry>& log(Combat& c) { return c.log_; }
+    static std::vector<Combat::MaterialUse>& materials(Combat& c) { return c.materials_used_; }
+    static std::shared_ptr<const rules5e::SpellBook>& spells(Combat& c) { return c.spells_; }
+};
+}  // namespace eng::sim
 
 using namespace eng;
 using namespace eng::sim;
@@ -222,6 +232,17 @@ TEST_CASE("create_zone loader accepts ink and darkness and rejects bad files") {
     err = add(fixed_self);
     REQUIRE(err);
     CHECK(err->find("footprint_fixed needs a point") != std::string::npos);
+    Json fixed_cube = ok;
+    fixed_cube["zone"]["shape"] = "cube";
+    err = add(fixed_cube);
+    REQUIRE(err);
+    CHECK(err->find("footprint_fixed needs a point") != std::string::npos);
+    Json fixed_cylinder = ok;
+    fixed_cylinder["zone"]["shape"] = "cylinder";
+    fixed_cylinder["zone"]["anchor"] = "self";
+    err = add(fixed_cylinder);
+    REQUIRE(err);
+    CHECK(err->find("footprint_fixed needs a point") != std::string::npos);
     Json flags = ok;
     flags["zone"]["flags"] = Json::array({"light_obscured", "heavy_obscured"});
     err = add(flags);
@@ -383,12 +404,41 @@ TEST_CASE("giant octopus ink is measured from the 2x2 footprint and does not mov
     CHECK_FALSE(has_tile(tiles, {5, 10}));
     CHECK(has_tile(tiles, {15, 11}));   // 4 tiles past the right edge of the 2x2
     CHECK_FALSE(has_tile(tiles, {16, 11}));
+    CHECK(has_tile(tiles, {10, 6}));    // 4 tiles past the top edge
+    CHECK_FALSE(has_tile(tiles, {10, 5}));
+    CHECK(has_tile(tiles, {11, 15}));   // 4 tiles past the bottom edge
+    CHECK_FALSE(has_tile(tiles, {11, 16}));
+    int covered = 0;
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 32; ++x)
+            if (f.c->zone_covers(z, {x, y})) ++covered;
+    CHECK(covered == 10 * 10);          // x and y each run 6..15 inclusive
     Command step;
     step.kind = CommandKind::Step;
     step.to = {11, 10};
     REQUIRE(f.settle(f.c->submit(step)).ok);
     CHECK(f.c->pos(who) == Vec2i{11, 10});
     CHECK(f.c->zone_tiles(f.c->state().zones[0]) == tiles);
+
+    for (auto& k : CombatTestAccess::state(*f.c).combatants)
+        if (k.id == who) k.size = rules5e::Size::Huge;   // Enlarge: Large 2x2 grows to Huge 3x3
+    CHECK(f.c->footprint_size(who) == 3);
+    CHECK(f.c->state().zones[0].anchor_n == 2);
+    CHECK(f.c->state().zones[0].anchor_x == 10);
+    CHECK(f.c->state().zones[0].anchor_y == 10);
+    CHECK(f.c->zone_tiles(f.c->state().zones[0]) == tiles);
+    const uint64_t before_grow_move = f.c->hash();
+    Command again;
+    again.kind = CommandKind::Step;
+    again.to = {12, 10};
+    REQUIRE(f.settle(f.c->submit(again)).ok);
+    CHECK(f.c->pos(who) == Vec2i{12, 10});
+    CHECK(f.c->footprint_size(who) == 3);
+    CHECK(f.c->state().zones[0].anchor_n == 2);
+    CHECK(f.c->state().zones[0].anchor_x == 10);
+    CHECK(f.c->state().zones[0].anchor_y == 10);
+    CHECK(f.c->zone_tiles(f.c->state().zones[0]) == tiles);
+    CHECK(f.c->hash() != before_grow_move);   // the creature moved; the cloud's anchor_n did not
 }
 
 TEST_CASE("sight: ink and darkness with a light driver, blindsight, and no driver") {
