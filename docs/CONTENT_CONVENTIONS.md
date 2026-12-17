@@ -2689,4 +2689,37 @@ What the sentence does:
 
 The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
 
-Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height.
+Deferred: will-o'-wisp variable illumination, fire elemental illumination, the warlock invocation, and light by height. Darkmantle Darkness Aura is §86.
+
+## 86. Monster zones and clouds (`create_zone`)
+
+SRD 5.1 text from 5e-database commit `a6212be`, quoted in the action `description`:
+
+> Octopus, Ink Cloud (Recharges after a Short or Long Rest): "A 5-foot-radius cloud of ink extends all around the octopus if it is underwater. The area is heavily obscured for 1 minute, although a significant current can disperse the ink. After releasing the ink, the octopus can use the Dash action as a bonus action."
+> Giant Octopus, Ink Cloud: the same sentence with a 20-foot radius. The giant octopus is Large (2x2).
+> Darkmantle, Darkness Aura (1/Day): "A 15-foot radius of magical darkness extends out from the darkmantle, moves with it, and spreads around corners. The darkness lasts as long as the darkmantle maintains concentration, up to 10 minutes (as if concentrating on a spell). Darkvision can't penetrate this darkness, and no natural light can illuminate it. If any of the darkness overlaps with an area of light created by a spell of 2nd level or lower, the spell creating the light is dispelled."
+
+`create_zone` is an action kind on monster@5, monster@6, and monster@7. `kMonsterSchemaVersion` stays 7. A file that omits the kind loads as before. It compiles to one synthetic Zone `SpellDef` (`is_spell` false, so no `SpellCast` window and not Counterspellable). `id` is `spell_id_of("<monster id>#<action id>")`.
+
+| key | rule |
+|---|---|
+| `zone.shape` | `sphere`, `cylinder`, or `cube`. `line` is refused. |
+| `zone.size_ft` | 5..65530, a multiple of 5. |
+| `zone.anchor` | `point` stays where it was released. `self` is a creature anchor and moves with the user. |
+| `zone.flags` | The existing zone flags. `light_obscured` and `heavy_obscured` together are refused. |
+| `zone.footprint_fixed` | Optional. Only a point sphere or cylinder. The cast snapshots the footprint. Coverage is that rectangle plus `size_ft` past every edge. A 20-foot cloud on a 2x2 reaches 4 tiles past every edge. The zone does not follow a later move. |
+| `duration_rounds` | The zone lasts this many rounds. Exclusive with `concentration`. |
+| `concentration.max_rounds` | The user concentrates, and the zone also ends after this many rounds. Exclusive with `duration_rounds`. |
+| `usage` | The existing usage object. `per_rest` short is refilled by a long rest as well. |
+| `requires_water` | Refused with `not underwater` unless `EncounterHooks::underwater` is true. An empty hook is false, and nothing is spent. |
+| `then_bonus_dash` | After the zone resolves, Dash is a bonus action for the rest of that turn only. |
+
+Ink Cloud uses `footprint_fixed` and anchor `point`, not `self`. The octopus cloud is 5 feet and the giant octopus cloud is 20 feet, both `heavy_obscured` (4), 10 rounds, `per_rest` short, `requires_water`, `then_bonus_dash`. Darkness Aura is anchor `self`, flags `heavy_obscured` and `magical_darkness` (4|8), concentration up to 100 rounds, `per_day` 1. It is not `footprint_fixed`.
+
+`Combat::underwater` is true only when every footprint tile is Grid water and the feet are at or below the surface (absolute height 0 or less). Sim installs it on `EncounterHooks::underwater` next to `zone_contains`. `EncounterHooks::footprint_anchor` returns the min corner and the side. The cast writes `ActiveZone::anchor_x`, `anchor_y`, and `anchor_n` from that snapshot. `anchor_n` 0 remains a single tile, so fog and darkness spells are unchanged. Engine Core folds `anchor_n` later as a conditional 0xF2 sub-byte inside the 0xAB zones digest. This section does not write that sub-byte.
+
+`Combat::hash` tag **0xED** folds only while `TurnBudget::bonus_dash_grant` is set: a u32 count of 1, then the current actor. The next turn replaces the budget, so the grant is gone. A fight that never grants it hashes as before. `log_hash` is unchanged. No new `EventKind`. No new `ActionKind`. `kSimEventSchemaVersion` stays 14. Next free tag is **0xEE**.
+
+The built-in AI does not choose a `create_zone` action.
+
+Deferred, not this section: a significant current dispersing Ink Cloud; Darkness Aura dispelling a light spell of 2nd level or lower (`dispels_light` is not a sim flag); sight in a combat with no light driver (those fights stay Bright and clear, so a zone does not block sight there). Ledger rows are not flipped. Darkmantle stays partial for attach. The counts on `docs/SRD_MONSTERS_DEFERRED.md` stay 296 authored, 4 deferred, 128 partial.
