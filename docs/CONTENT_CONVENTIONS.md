@@ -2724,4 +2724,4 @@ Ink Cloud uses `footprint_fixed` and anchor `point`, not `self`. The octopus clo
 
 The built-in AI does not choose a `create_zone` action.
 
-Deferred, not this section: a significant current dispersing Ink Cloud; Darkness Aura dispelling a light spell of 2nd level or lower (`dispels_light` is not a sim flag); sight in a combat with no light driver (those fights stay Bright and clear, so a zone does not block sight there). Ledger rows are not flipped. Darkmantle stays partial for attach. The counts on `docs/SRD_MONSTERS_DEFERRED.md` stay 296 authored, 4 deferred, 128 partial.
+Deferred, not this section: a significant current dispersing Ink Cloud; Darkness Aura dispelling a light spell of 2nd level or lower (`dispels_light` is not a sim flag); sight in a combat with no light driver (those fights stay Bright and clear, so a zone does not block sight there). Ledger rows are not flipped. Darkmantle stays partial for attach. The counts on `docs/SRD_MONSTERS_DEFERRED.md` are 296 authored, 4 deferred, 126 partial.
