@@ -68,9 +68,12 @@ struct Fight {
     world::Chunk chunk;
     std::optional<sim::Combat> c;
     Fight(std::vector<std::pair<const char*, Vec2i>> spawns, Vec2i water_at, int water_n) {
+        chunk = {};
         chunk.coord = {0, 0, 0};
         chunk.origin = world::Chunk::Origin::Handcrafted;
         chunk.palette = {"", "floor"};
+        for (auto& layer : chunk.layers)
+            for (auto& cell : layer) cell = {};
         for (auto& cell : chunk.layers[0]) cell.tile = 1;
         if (water_n > 0) paint_water(chunk, water_at, water_n);
         for (std::size_t i = 0; i < spawns.size(); ++i) {
@@ -192,7 +195,8 @@ TEST_CASE("monster zones: a 5 ft ink cloud matches zone_tiles and stays put when
     CHECK(sprites_at(drawn[0], {10, 10}, true) == 2);
 
     const auto held = drawn[0].tiles;
-    REQUIRE(f.step({10, 11}).ok);
+    const auto stepped = f.step({10, 11});
+    REQUIRE_MESSAGE(stepped.ok, stepped.error);
     CHECK(f.c->pos(me) == Vec2i{10, 11});
     const auto after = overlay_of(*f.c);
     REQUIRE(after.size() == 1);
@@ -233,7 +237,8 @@ TEST_CASE("monster zones: a 20 ft cloud on a 2x2 footprint is 4 tiles past every
     CHECK(sprites_at(drawn[0], {10, 10}, true) == 2);
 
     const auto held = drawn[0].tiles;
-    REQUIRE(f.step({11, 10}).ok);
+    const auto stepped = f.step({11, 10});
+    REQUIRE_MESSAGE(stepped.ok, stepped.error);
     CHECK(f.c->pos(me) == Vec2i{11, 10});
     const auto after = overlay_of(*f.c);
     REQUIRE(after.size() == 1);
@@ -256,7 +261,8 @@ TEST_CASE("monster zones: Darkness Aura follows its anchor and clears on ZoneEnd
     CHECK(iso2d::zone_look_for(kAura)->kind == iso2d::ZoneKind::DarknessAura);
     CHECK(sprites_at(drawn[0], before.front(), true) == 3);
 
-    REQUIRE(f.step({9, 10}).ok);
+    const auto stepped = f.step({9, 10});
+    REQUIRE_MESSAGE(stepped.ok, stepped.error);
     CHECK(f.c->pos(me) == Vec2i{9, 10});
     const auto moved = sphere_from_footprint({9, 10}, 1, 3);
     const auto followed = overlay_of(*f.c);
