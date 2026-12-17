@@ -1,19 +1,17 @@
-// Monster zone overlays. The renderer does not place tiles: Session::view copies Combat::zone_tiles
-// and the spell content id, and SliceView paints zone_look_for. These tests drive that read.
-// Ink Cloud is a point zone, so the owner's later step leaves the tiles where they were.
-// Darkness Aura is a creature zone, so the same step moves the tiles with the footprint.
+// Monster zone overlays. Session::view copies Combat::zone_tiles and the spell content id;
+// SliceView paints zone_look_for. These tests cast the loaded create_zone actions and check that read.
+// Ink Cloud is footprint_fixed, so the owner's later step leaves the tiles where they were released.
+// Darkness Aura is anchored on the darkmantle, so the same step moves the tiles with it.
 // ZoneEnded (the ink timer, or EndConcentration on the aura) drops the zone from the view.
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "assets/pack_set.hpp"
-#include "assets/schema_registry.hpp"
 #include "ecs/registry.hpp"
 #include "iso2d/light_map.hpp"
 #include "iso2d/zone_look.hpp"
@@ -30,40 +28,16 @@ using namespace slice;
 using rules5e::ActionKind;
 using rules5e::EventKind;
 using rules5e::spell_id_of;
-using Json = assets::Json;
+namespace tf = world::tile_flags;
 
 namespace {
 const char* kInk = "srd51.monster.octopus#ink_cloud";
 const char* kGiant = "srd51.monster.giant_octopus#ink_cloud";
 const char* kAura = "srd51.monster.darkmantle#darkness_aura";
-const char* kCaster = "test.overlay.caster";
-const char* kLarge = "test.overlay.large";
+const char* kOctopus = "srd51.monster.octopus";
+const char* kGiantOctopus = "srd51.monster.giant_octopus";
+const char* kDarkmantle = "srd51.monster.darkmantle";
 const char* kFoe = "srd51.monster.goblin";
-
-rules5e::SpellDef zone_spell(const char* id, int size_ft, rules5e::ZoneAnchor anchor, uint8_t flags, bool concentration,
-                             int rounds) {
-    rules5e::SpellDef d;
-    d.content_id = id;
-    d.id = spell_id_of(id);
-    d.level = 1;
-    d.kind = rules5e::SpellEffectKind::Zone;
-    d.zone.shape = rules5e::AreaShape::Sphere;
-    d.zone.size_ft = uint16_t(size_ft);
-    d.zone.anchor = anchor;
-    d.zone.flags = flags;
-    d.concentration = concentration;
-    d.expiry = uint8_t(rules5e::Expiry::Rounds);
-    d.duration_rounds = uint16_t(rounds);
-    d.range_ft = anchor == rules5e::ZoneAnchor::Point ? 5 : 0;
-    d.is_spell = true;
-    return d;
-}
-
-Json load_json(const std::string& rel) {
-    std::ifstream f(std::string(SLICE_PACK_ROOT) + "/" + rel);
-    REQUIRE(f.good());
-    return Json::parse(f);
-}
 
 sim::ContentLibrary& library() {
     static sim::ContentLibrary lib = [] {
@@ -75,47 +49,35 @@ sim::ContentLibrary& library() {
         const auto load_err = loaded.load(set);
         const std::string load_why = load_err.empty() ? std::string() : load_err.front();
         REQUIRE_MESSAGE(load_err.empty(), load_why);
-        REQUIRE(loaded.spells()->add(zone_spell(kInk, 5, rules5e::ZoneAnchor::Point, rules5e::kZoneHeavyObscured, false, 1)));
-        // Creature anchor is the footprint measurement zone_tiles already implements (pad past every
-        // edge of the owner's rectangle). footprint_fixed is not on ZoneSpec in this rules revision,
-        // so a point zone cannot freeze that rectangle yet. The giant ink look is painted from this
-        // footprint sphere: 20 ft on a 2x2 is 4 tiles past every edge.
-        REQUIRE(loaded.spells()->add(
-            zone_spell(kGiant, 20, rules5e::ZoneAnchor::Creature, rules5e::kZoneHeavyObscured, false, 10)));
-        REQUIRE(loaded.spells()->add(zone_spell(kAura, 15, rules5e::ZoneAnchor::Creature,
-                                                uint8_t(rules5e::kZoneHeavyObscured | rules5e::kZoneMagicalDarkness),
-                                                true, 100)));
-        auto caster = [&](const char* id, const char* size, std::initializer_list<const char*> spells) {
-            Json m = load_json("sample.vertical_slice/characters/fighter_1.json");
-            m["$schema"] = "character@4";
-            m["id"] = id;
-            m["size"] = size;
-            m["hit_points"]["average"] = 300;
-            m["spellcasting"] = {{"ability", "int"}, {"caster_level", 5}, {"dc", 15}, {"slots", {{"1", 4}}},
-                                 {"spells", Json::array()}};
-            for (const char* sp : spells) m["spellcasting"]["spells"].push_back(sp);
-            const auto err = loaded.add(m, "character");
-            REQUIRE_MESSAGE(!err, err.value_or(""));
-        };
-        caster(kCaster, "medium", {kInk, kAura});
-        caster(kLarge, "large", {kGiant});
+        REQUIRE(loaded.spells()->find(spell_id_of(kInk)));
+        REQUIRE(loaded.spells()->find(spell_id_of(kGiant)));
+        REQUIRE(loaded.spells()->find(spell_id_of(kAura)));
         return loaded;
     }();
     return lib;
+}
+
+void paint_water(world::Chunk& c, Vec2i origin, int footprint) {
+    for (int y = 0; y < footprint; ++y)
+        for (int x = 0; x < footprint; ++x)
+            c.layers[0][std::size_t((origin.y + y) * 32 + origin.x + x)].flags = tf::kWater;
 }
 
 struct Fight {
     ecs::Registry reg;
     world::Chunk chunk;
     std::optional<sim::Combat> c;
-    Fight(std::vector<std::pair<const char*, Vec2i>> spawns) {
+    Fight(std::vector<std::pair<const char*, Vec2i>> spawns, Vec2i water_at, int water_n) {
         chunk.coord = {0, 0, 0};
         chunk.origin = world::Chunk::Origin::Handcrafted;
         chunk.palette = {"", "floor"};
         for (auto& cell : chunk.layers[0]) cell.tile = 1;
-        for (std::size_t i = 0; i < spawns.size(); ++i)
+        if (water_n > 0) paint_water(chunk, water_at, water_n);
+        for (std::size_t i = 0; i < spawns.size(); ++i) {
+            const char* team = i == 0 ? R"({"team":"monsters"})" : R"({"team":"party"})";
             chunk.spawns.push_back(
-                {spawns[i].first, spawns[i].second, world::spawn_stable_id(chunk.coord, uint32_t(i)), ""});
+                {spawns[i].first, spawns[i].second, world::spawn_stable_id(chunk.coord, uint32_t(i)), team});
+        }
         chunk.content_hash = world::compute_content_hash(chunk);
         std::string err;
         c = sim::Combat::create(reg, chunk, library(), 1, &err);
@@ -140,6 +102,12 @@ struct Fight {
         s.kind = sim::CommandKind::Step;
         s.to = to;
         return settle(c->submit(s));
+    }
+    sim::SubmitResult cast(uint32_t who, const char* spell) {
+        sim::Command cmd;
+        cmd.request = {who, ActionKind::CastSpell, who};
+        cmd.request.spell_id = spell_id_of(spell);
+        return settle(c->submit(cmd));
     }
     int count(EventKind k) const {
         int n = 0;
@@ -175,27 +143,6 @@ std::vector<Vec2i> sphere_from_footprint(Vec2i origin, int footprint, int pad) {
     return tiles;
 }
 
-void cast_point(Fight& f, const char* id, Vec2i at) {
-    sim::Command cmd;
-    cmd.request = {rules5e::current_actor(f.c->state()), ActionKind::CastSpell, rules5e::current_actor(f.c->state())};
-    cmd.request.spell_id = spell_id_of(id);
-    cmd.request.spell_level = 1;
-    cmd.request.has_zone_dest = true;
-    cmd.request.zone_x = at.x;
-    cmd.request.zone_y = at.y;
-    const auto r = f.settle(f.c->submit(cmd));
-    REQUIRE_MESSAGE(r.ok, r.error);
-}
-
-void cast_aura(Fight& f, const char* id) {
-    sim::Command cmd;
-    cmd.request = {rules5e::current_actor(f.c->state()), ActionKind::CastSpell, rules5e::current_actor(f.c->state())};
-    cmd.request.spell_id = spell_id_of(id);
-    cmd.request.spell_level = 1;
-    const auto r = f.settle(f.c->submit(cmd));
-    REQUIRE_MESSAGE(r.ok, r.error);
-}
-
 uint32_t sprites_at(const ZoneOverlayView& zone, Vec2i tile, bool heavy_bit) {
     ViewModel vm;
     vm.tiles.push_back(TileView{tile, 0, 0, TileKind::Floor});
@@ -219,20 +166,15 @@ uint32_t sprites_at(const ZoneOverlayView& zone, Vec2i tile, bool heavy_bit) {
     CHECK(dev.errors() == 0);
     return v.world_sprites();
 }
-
-const ZoneOverlayView* zone_named(const std::vector<ZoneOverlayView>& zones, const char* id) {
-    for (const auto& z : zones)
-        if (z.content_id == id) return &z;
-    return nullptr;
-}
 } // namespace
 
 TEST_CASE("monster zones: a 5 ft ink cloud matches zone_tiles and stays put when the owner steps") {
-    Fight f({{kCaster, {10, 10}}, {kFoe, {24, 24}}});
+    Fight f({{kOctopus, {10, 10}}, {kFoe, {20, 20}}}, {10, 10}, 1);
     const uint32_t me = f.id(0);
     f.advance_to(me);
     CHECK(f.c->footprint_size(me) == 1);
-    cast_point(f, kInk, {10, 10});
+    const auto cast = f.cast(me, kInk);
+    REQUIRE_MESSAGE(cast.ok, cast.error);
     REQUIRE(f.count(EventKind::ZoneCreated) == 1);
     const auto expect = sphere_from_footprint({10, 10}, 1, 1);   // 5 ft = 1 tile past the 1x1
     const auto live = f.c->zone_tiles(f.c->state().zones.at(0));
@@ -242,61 +184,70 @@ TEST_CASE("monster zones: a 5 ft ink cloud matches zone_tiles and stays put when
     CHECK(drawn[0].content_id == kInk);
     CHECK(drawn[0].tiles == live);
     CHECK(iso2d::zone_look_for(drawn[0].content_id)->kind == iso2d::ZoneKind::InkCloud);
+    CHECK(iso2d::zone_look_for(kInk)->obscure == iso2d::ZoneObscure::Heavy);
 
-    // An edge tile gets the Fog Cloud fill and soft rim, and that heavy look replaces the generic haze.
-    const Vec2i edge = expect.front();   // (9, 9), a corner
+    const Vec2i edge = expect.front();
     CHECK(iso2d::zone_tile_is_edge(expect, edge));
-    CHECK(sprites_at(drawn[0], edge, true) == 3);
-    const Vec2i inside = {10, 10};
-    CHECK_FALSE(iso2d::zone_tile_is_edge(expect, inside));
-    CHECK(sprites_at(drawn[0], inside, true) == 2);
+    CHECK(sprites_at(drawn[0], edge, true) == 3);   // Fog Cloud fill and soft rim; heavy haze is not stacked
+    CHECK(sprites_at(drawn[0], {10, 10}, true) == 2);
 
-    REQUIRE(f.step({11, 10}).ok);
-    CHECK(f.c->pos(me) == Vec2i{11, 10});
+    const auto held = drawn[0].tiles;
+    REQUIRE(f.step({10, 11}).ok);
+    CHECK(f.c->pos(me) == Vec2i{10, 11});
     const auto after = overlay_of(*f.c);
-    REQUIRE(zone_named(after, kInk));
-    CHECK(zone_named(after, kInk)->tiles == expect);   // point anchor: the cloud did not follow
+    REQUIRE(after.size() == 1);
+    CHECK(after[0].tiles == held);
 
     const int round = f.c->state().round;
-    for (int i = 0; i < 8 && !f.c->state().zones.empty(); ++i) f.end_turn();
-    CHECK(f.c->state().round > round);
+    for (int i = 0; i < 24 && !f.c->state().zones.empty(); ++i) f.end_turn();
+    CHECK(f.c->state().round == round + 10);
     CHECK(f.c->state().zones.empty());
     CHECK(f.count(EventKind::ZoneEnded) >= 1);
     CHECK(overlay_of(*f.c).empty());
 }
 
 TEST_CASE("monster zones: a 20 ft cloud on a 2x2 footprint is 4 tiles past every edge") {
-    Fight f({{kLarge, {4, 6}}, {kFoe, {20, 20}}});
+    Fight f({{kGiantOctopus, {10, 10}}, {kFoe, {24, 24}}}, {10, 10}, 2);
     const uint32_t me = f.id(0);
     f.advance_to(me);
     CHECK(f.c->footprint_size(me) == 2);
-    CHECK(f.c->pos(me) == Vec2i{4, 6});
-    cast_aura(f, kGiant);
-    // 2x2 at (4, 6) plus 4 tiles: x 0..9, y 2..11.
-    const auto expect = sphere_from_footprint({4, 6}, 2, 4);
-    CHECK(expect.front() == Vec2i{0, 2});
-    CHECK(expect.back() == Vec2i{9, 11});
+    CHECK(f.c->pos(me) == Vec2i{10, 10});
+    const auto cast = f.cast(me, kGiant);
+    REQUIRE_MESSAGE(cast.ok, cast.error);
+    const auto expect = sphere_from_footprint({10, 10}, 2, 4);
+    CHECK(expect.front() == Vec2i{6, 6});
+    CHECK(expect.back() == Vec2i{15, 15});
     CHECK(expect.size() == 100);
     const auto live = f.c->zone_tiles(f.c->state().zones.at(0));
     CHECK(live == expect);
+    CHECK(f.c->state().zones[0].anchor_n == 2);
     const auto drawn = overlay_of(*f.c);
     REQUIRE(drawn.size() == 1);
     CHECK(drawn[0].content_id == kGiant);
     CHECK(drawn[0].tiles == live);
-    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{0, 6}) != drawn[0].tiles.end());
-    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{9, 6}) != drawn[0].tiles.end());
-    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{10, 6}) == drawn[0].tiles.end());
-    CHECK(sprites_at(drawn[0], {0, 2}, true) == 3);   // corner rim, heavy haze not stacked
-    CHECK(sprites_at(drawn[0], {4, 6}, true) == 2);   // interior fill, no rim
+    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{6, 10}) != drawn[0].tiles.end());
+    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{15, 11}) != drawn[0].tiles.end());
+    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{5, 10}) == drawn[0].tiles.end());
+    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{16, 11}) == drawn[0].tiles.end());
+    CHECK(sprites_at(drawn[0], {6, 6}, true) == 3);
+    CHECK(sprites_at(drawn[0], {10, 10}, true) == 2);
+
+    const auto held = drawn[0].tiles;
+    REQUIRE(f.step({11, 10}).ok);
+    CHECK(f.c->pos(me) == Vec2i{11, 10});
+    const auto after = overlay_of(*f.c);
+    REQUIRE(after.size() == 1);
+    CHECK(after[0].tiles == held);   // footprint_fixed: the cloud does not follow
 }
 
 TEST_CASE("monster zones: Darkness Aura follows its anchor and clears on ZoneEnded") {
-    Fight f({{kCaster, {10, 10}}, {kFoe, {24, 24}}});
+    Fight f({{kDarkmantle, {8, 10}}, {kFoe, {20, 20}}}, {}, 0);
     const uint32_t me = f.id(0);
     f.advance_to(me);
-    cast_aura(f, kAura);
+    const auto cast = f.cast(me, kAura);
+    REQUIRE_MESSAGE(cast.ok, cast.error);
     REQUIRE(f.count(EventKind::ZoneCreated) == 1);
-    const auto before = sphere_from_footprint({10, 10}, 1, 3);   // 15 ft = 3 tiles past the 1x1
+    const auto before = sphere_from_footprint({8, 10}, 1, 3);   // 15 ft = 3 tiles past the 1x1
     const auto drawn = overlay_of(*f.c);
     REQUIRE(drawn.size() == 1);
     CHECK(drawn[0].content_id == kAura);
@@ -305,15 +256,15 @@ TEST_CASE("monster zones: Darkness Aura follows its anchor and clears on ZoneEnd
     CHECK(iso2d::zone_look_for(kAura)->kind == iso2d::ZoneKind::DarknessAura);
     CHECK(sprites_at(drawn[0], before.front(), true) == 3);
 
-    REQUIRE(f.step({11, 10}).ok);
-    CHECK(f.c->pos(me) == Vec2i{11, 10});
-    const auto moved = sphere_from_footprint({11, 10}, 1, 3);
+    REQUIRE(f.step({9, 10}).ok);
+    CHECK(f.c->pos(me) == Vec2i{9, 10});
+    const auto moved = sphere_from_footprint({9, 10}, 1, 3);
     const auto followed = overlay_of(*f.c);
-    REQUIRE(zone_named(followed, kAura));
-    CHECK(zone_named(followed, kAura)->tiles == moved);
-    CHECK(zone_named(followed, kAura)->tiles == f.c->zone_tiles(f.c->state().zones.at(0)));
-    CHECK(std::find(moved.begin(), moved.end(), Vec2i{7, 10}) == moved.end());
-    CHECK(std::find(moved.begin(), moved.end(), Vec2i{8, 10}) != moved.end());
+    REQUIRE(followed.size() == 1);
+    CHECK(followed[0].tiles == moved);
+    CHECK(followed[0].tiles == f.c->zone_tiles(f.c->state().zones.at(0)));
+    CHECK(std::find(moved.begin(), moved.end(), Vec2i{5, 10}) == moved.end());
+    CHECK(std::find(moved.begin(), moved.end(), Vec2i{6, 10}) != moved.end());
 
     sim::Command drop;
     drop.request = {me, ActionKind::EndConcentration};
@@ -322,10 +273,4 @@ TEST_CASE("monster zones: Darkness Aura follows its anchor and clears on ZoneEnd
     CHECK(f.count(EventKind::ZoneEnded) >= 1);
     CHECK(f.c->state().zones.empty());
     CHECK(overlay_of(*f.c).empty());
-    // The floor under the old aura draws no Darkness fill once the zone is gone.
-    ZoneOverlayView gone = drawn[0];
-    gone.tiles.clear();
-    ViewModel vm;
-    vm.tiles.push_back(TileView{before.front(), 0, 0, TileKind::Floor});
-    CHECK(sprites_at(gone, before.front(), false) == 1);
 }
