@@ -1940,7 +1940,8 @@
                     "area_effect",
                     "deadly_leap",
                     "whirlwind",
-                    "whelm"
+                    "whelm",
+                    "create_zone"
                   ]
                 }
               }

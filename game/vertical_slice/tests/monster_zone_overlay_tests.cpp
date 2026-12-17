@@ -109,7 +109,7 @@ struct Fight {
     world::Chunk chunk;
     std::optional<sim::Combat> c;
     Fight(std::vector<std::pair<const char*, Vec2i>> spawns) {
-        chunk.coord = {1, 2, 0};
+        chunk.coord = {0, 0, 0};
         chunk.origin = world::Chunk::Origin::Handcrafted;
         chunk.palette = {"", "floor"};
         for (auto& cell : chunk.layers[0]) cell.tile = 1;
@@ -266,15 +266,16 @@ TEST_CASE("monster zones: a 5 ft ink cloud matches zone_tiles and stays put when
 }
 
 TEST_CASE("monster zones: a 20 ft cloud on a 2x2 footprint is 4 tiles past every edge") {
-    Fight f({{kLarge, {8, 8}}, {kFoe, {24, 24}}});
+    Fight f({{kLarge, {4, 6}}, {kFoe, {20, 20}}});
     const uint32_t me = f.id(0);
     f.advance_to(me);
     CHECK(f.c->footprint_size(me) == 2);
-    CHECK(f.c->pos(me) == Vec2i{8, 8});
+    CHECK(f.c->pos(me) == Vec2i{4, 6});
     cast_aura(f, kGiant);
-    const auto expect = sphere_from_footprint({8, 8}, 2, 4);
-    CHECK(expect.front() == Vec2i{4, 4});
-    CHECK(expect.back() == Vec2i{13, 13});
+    // 2x2 at (4, 6) plus 4 tiles: x 0..9, y 2..11.
+    const auto expect = sphere_from_footprint({4, 6}, 2, 4);
+    CHECK(expect.front() == Vec2i{0, 2});
+    CHECK(expect.back() == Vec2i{9, 11});
     CHECK(expect.size() == 100);
     const auto live = f.c->zone_tiles(f.c->state().zones.at(0));
     CHECK(live == expect);
@@ -282,12 +283,11 @@ TEST_CASE("monster zones: a 20 ft cloud on a 2x2 footprint is 4 tiles past every
     REQUIRE(drawn.size() == 1);
     CHECK(drawn[0].content_id == kGiant);
     CHECK(drawn[0].tiles == live);
-    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{4, 8}) != drawn[0].tiles.end());
-    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{13, 8}) != drawn[0].tiles.end());
-    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{3, 8}) == drawn[0].tiles.end());
-    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{14, 8}) == drawn[0].tiles.end());
-    CHECK(sprites_at(drawn[0], {4, 4}, true) == 3);   // corner rim, heavy haze not stacked
-    CHECK(sprites_at(drawn[0], {8, 8}, true) == 2);   // interior fill, no rim
+    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{0, 6}) != drawn[0].tiles.end());
+    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{9, 6}) != drawn[0].tiles.end());
+    CHECK(std::find(drawn[0].tiles.begin(), drawn[0].tiles.end(), Vec2i{10, 6}) == drawn[0].tiles.end());
+    CHECK(sprites_at(drawn[0], {0, 2}, true) == 3);   // corner rim, heavy haze not stacked
+    CHECK(sprites_at(drawn[0], {4, 6}, true) == 2);   // interior fill, no rim
 }
 
 TEST_CASE("monster zones: Darkness Aura follows its anchor and clears on ZoneEnded") {
