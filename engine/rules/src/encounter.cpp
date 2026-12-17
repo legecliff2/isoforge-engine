@@ -9539,10 +9539,23 @@ Sight derive_sight(const Combatant& v, const SightFacts& f) {
     const auto within = [&](uint16_t r) { return r != 0 && f.distance_ft <= r; };
     const uint16_t blindsight_ft = v.blindsight_in_use_ft();   // Echolocation: no blindsight while Deafened (§79)
     Light l = f.subject.light;
-    if (within(v.darkvision_ft) && !f.subject.magical_darkness && l != Light::Bright) l = Light(uint8_t(l) - 1);
+    // Devil's Sight lifts only the magical-darkness block, and only inside darkvision range. The raised
+    // level is dim light: the creature can see, with disadvantage on sight-based Perception.
+    if (within(v.darkvision_ft) && (!f.subject.magical_darkness || v.devils_sight) && l != Light::Bright)
+        l = Light(uint8_t(l) - 1);
     out.light_at_subject = l;
     const Obscured from_light = l == Light::Dark ? Obscured::Heavy : l == Light::Dim ? Obscured::Light : Obscured::None;
-    out.obscured = std::max({from_light, f.subject.obscured, f.between});
+    // The Darkness spell sets heavy_obscured on the same tiles as magical_darkness. That heavy
+    // flag is the darkness, which darkvision (with Devil's Sight) already turns into dim light.
+    // Fog is heavy obscurement that is not magical darkness, on the subject or on the line, and
+    // it still blocks.
+    Obscured subject_obs = f.subject.obscured;
+    Obscured between = f.between;
+    if (v.devils_sight && within(v.darkvision_ft)) {
+        if (f.subject.magical_darkness && subject_obs == Obscured::Heavy) subject_obs = Obscured::None;
+        if (f.between_heavy_only_magical) between = Obscured::None;
+    }
+    out.obscured = std::max({from_light, subject_obs, between});
     const bool blind = v.has(Condition::Blinded);
     if (!blind && f.line_of_sight && out.obscured != Obscured::Heavy && !f.subject_invisible) out.sense = Sense::Sight;
     else if (!blind && f.line_of_sight && within(v.truesight_ft)) out.sense = Sense::Truesight;

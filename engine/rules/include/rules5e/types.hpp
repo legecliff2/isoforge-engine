@@ -872,6 +872,10 @@ struct Combatant {
     // blindsight while deafened". Static content (the `echolocation` trait kind), copied at spawn, not hashed. Only the
     // blindsight of a creature with this flag is gated; any other blindsight is untouched.
     bool echolocation = false;
+    // SRD Devil's Sight (CONTENT_CONVENTIONS §85). Static, not hashed. Magical darkness does not block this
+    // creature's darkvision. Inside that range it sees as in dim light (lightly obscured), not as if blinded
+    // and not as if the light were bright. Beyond darkvision the flag does nothing.
+    bool devils_sight = false;
     std::vector<SaveAdvantage> save_advantages;   // appended (7.2z, static content, not folded): Danger Sense
     // appended (7.2za, static content, not folded): Jack of All Trades. Bit 0: half the proficiency bonus (rounded down) on
     // ability checks without proficiency; bit 1: on initiative.

@@ -1766,6 +1766,18 @@ std::optional<std::string> apply_sunlight_sensitivity(Archetype& a, const Featur
     return std::nullopt;
 }
 
+// devils_sight {} (CONTENT_CONVENTIONS §85). Sets Combatant::devils_sight. Static, copied at spawn, not hashed.
+// Magical darkness does not block that creature's darkvision, and only within the darkvision range.
+std::optional<std::string> apply_devils_sight(Archetype& a, const FeatureDecl& f, uint32_t, const FeatureBuildCtx& ctx) {
+    if (ctx.declared_version != 0 && ctx.declared_version < 5) return f.id + ": devils_sight needs a monster@5 file";
+    if (a.schema_type != "monster") return f.id + ": devils_sight: only valid on monsters";
+    for (auto it = f.effect.begin(); it != f.effect.end(); ++it)
+        if (it.key() != "kind")
+            return f.id + ": devils_sight: unknown key '" + it.key() + "'";
+    a.base.devils_sight = true;
+    return std::nullopt;
+}
+
 // echolocation {} (CONTENT_CONVENTIONS §79; SRD 5.1 bat, giant bat, swarm of bats, darkmantle, killer whale): "The <creature> can't
 // use its blindsight while deafened." Sets Combatant::echolocation; rules5e derive_sight (and the sim's per-viewer senses) then
 // read the creature's blindsight as 0 while it has the Deafened condition. Open kind (live at @3 and above, like pack_tactics).
@@ -1992,6 +2004,7 @@ FeatureRegistry make_builtin() {
     r.add_hook("absorb", {apply_absorb});                   // monster@5 (CONTENT_CONVENTIONS §43): gated in the hook
     r.add_hook("innate_invisibility", {apply_innate_invisibility});   // monster@5 (CONTENT_CONVENTIONS §44): gated in the hook
     r.add_hook("sunlight_sensitivity", {apply_sunlight_sensitivity});   // monster@5 (CONTENT_CONVENTIONS §73): gated in the hook
+    r.add_hook("devils_sight", {apply_devils_sight});                   // monster@5 (CONTENT_CONVENTIONS §85): gated in the hook
     r.add_hook("ignited_illumination", {apply_ignited_illumination});   // monster@5 (CONTENT_CONVENTIONS §84): gated in the hook
     r.add_hook("horrific_appearance", {apply_horrific_appearance});   // monster@5 (CONTENT_CONVENTIONS §45): gated in the hook
     r.add_hook("aura", {apply_aura});                       // monster@5 (batch 3 ghast Stench): gated in the hook

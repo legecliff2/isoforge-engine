@@ -21,12 +21,13 @@ namespace eng::sim {
 // §6 senses in feet (0 = none). Sim's view of rules5e::Combatant::darkvision_ft ... truesight_ft; all zero = normal sight.
 struct SenseRanges {
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
+    bool devils_sight = false;   // magical darkness does not block darkvision (CONTENT_CONVENTIONS §85)
     bool operator==(const SenseRanges&) const = default;
 };
 SenseRanges senses_of(const rules5e::Combatant& c) noexcept;
 
 // §6 the light level a viewer perceives at a tile `dist_ft` away: darkvision within range raises Dim to Bright and Dark to
-// Dim, except in magical darkness (as rules5e::derive_sight).
+// Dim, except in magical darkness, unless the viewer has Devil's Sight (as rules5e::derive_sight).
 Light perceived_light(LightSample s, const SenseRanges& senses, int dist_ft) noexcept;
 
 struct Viewer {

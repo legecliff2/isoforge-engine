@@ -2658,3 +2658,35 @@ The built-in AI does not toggle the flame.
 Deferred, not this section: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura (monster zones), the warlock invocation Devil's Sight (a different sentence), and light by height (lighting stays 2D; a flying nightmare lights the tile under it). Ledger rows are not flipped here.
 
 Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`.
+
+## 85. Devil's Sight (monster@5 trait `devils_sight`)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Monsters.json`):
+
+> Barbed, bearded, bone, horned, and ice devils: "Magical darkness doesn't impede the devil's darkvision."
+> Lemure: "Magical darkness doesn't impede the lemure's darkvision."
+
+Every authored carrier also has darkvision 120 ft. The warlock invocation is a different sentence ("You can see normally in darkness, both magical and nonmagical, to a distance of 120 feet") and is not this trait.
+
+```json
+{ "id": "devils_sight", "name": "Devil's Sight", "effect": { "kind": "devils_sight" } }
+```
+
+| key | rule | loader error |
+|---|---|---|
+| (none) | `kind` only | `devils_sight: unknown key '...'` |
+
+Monster@5 or later, monsters only. A file that declared an older version, or a character, is refused. A second declaration adds nothing. The flag is `Combatant::devils_sight`. It is static, copied at spawn, and not hashed. No new `EventKind`. No new hash tag. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Creature lights (§84) claim **0xEC**. Next free is **0xED**.
+
+What the sentence does:
+
+* **Only magical darkness, only inside darkvision.** `derive_sight` and fog-of-war `perceived_light` skip the magical-darkness block when the viewer has the flag and the distance is within `darkvision_ft`. At 120 ft a devil sees. At 125 ft magical darkness blocks sight as usual.
+* **As in dim light.** Darkness raised by darkvision is dim light, which is lightly obscured. The creature can see. Sight-based Perception has disadvantage (`passive_sight_penalty` -5). It is not blindness, and it is not sight as in bright light.
+* **Mundane darkness is unchanged.** A devil and another creature with the same darkvision see mundane darkness the same way.
+* **Other blocks stay.** Fog stays a block. The Darkness spell also sets `heavy_obscured` on its tiles; that flag is the darkness, and Devil's Sight ignores it inside darkvision, on the subject tile and on a line whose every Heavy tile is magical darkness. A Heavy tile that is not magical darkness, including fog on the line, still blocks. A tile that is both magical darkness and a separate heavy zone cannot be told apart, so it is read as the darkness. No line of sight, the Blinded condition, and a creature with no darkvision are unchanged. The flag does not grant a new sense.
+
+`srd51.monster.barbed_devil`, `bearded_devil`, `bone_devil`, `horned_devil`, `ice_devil`, and `lemure` author the kind. Ledger rows are not flipped. Bone Devil and Lemure are the unlock candidates (BESTIARY_STALE_AUDIT §2.16 for the lemure's Hellish Rejuvenation). Flips belong to Rules and T&C.
+
+The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
+
+Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height.
