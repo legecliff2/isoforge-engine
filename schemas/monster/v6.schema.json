@@ -841,7 +841,8 @@
             "etherealness",
             "illusory_appearance",
             "invisible_passage",
-            "healing_touch"
+            "healing_touch",
+            "create_zone"
           ]
         },
         "dc": {
@@ -938,6 +939,66 @@
         },
         "usage": {
           "$ref": "../common/v2.schema.json#/$defs/usage"
+        },
+        "zone": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shape", "size_ft", "anchor", "flags"],
+          "description": "create_zone only (CONTENT_CONVENTIONS §86). Compiles to a synthetic Zone spell (is_spell false). anchor point stays where it was released. anchor self moves with the creature. footprint_fixed measures a point sphere or cylinder from the footprint at the cast.",
+          "properties": {
+            "shape": { "enum": ["sphere", "cylinder", "cube", "line"] },
+            "size_ft": { "type": "integer", "minimum": 5, "maximum": 65530, "multipleOf": 5 },
+            "anchor": { "enum": ["point", "self"] },
+            "flags": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": ["difficult", "light_obscured", "heavy_obscured", "magical_darkness", "silence", "halve_speed", "opaque"]
+              }
+            },
+            "footprint_fixed": {
+              "type": "boolean",
+              "description": "Point sphere or cylinder only. The zone stays on the footprint that released it. The radius is measured from that rectangle: size_ft past every edge."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": ["footprint_fixed"],
+                "properties": { "footprint_fixed": { "const": true } }
+              },
+              "then": {
+                "properties": {
+                  "anchor": { "const": "point" },
+                  "shape": { "enum": ["sphere", "cylinder"] }
+                }
+              }
+            }
+          ]
+        },
+        "duration_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "create_zone: the zone lasts this many rounds. Exclusive with concentration."
+        },
+        "concentration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_rounds"],
+          "description": "create_zone: the creature concentrates, up to max_rounds. Exclusive with duration_rounds.",
+          "properties": {
+            "max_rounds": { "type": "integer", "minimum": 1, "maximum": 65535 }
+          }
+        },
+        "requires_water": {
+          "type": "boolean",
+          "description": "create_zone: refused unless the creature is underwater."
+        },
+        "then_bonus_dash": {
+          "type": "boolean",
+          "description": "create_zone: after the zone resolves, Dash is a bonus action for the rest of that turn."
         },
         "magical": {
           "type": "boolean",
@@ -2208,6 +2269,34 @@
           "then": {
             "propertyNames": {
               "enum": ["id", "name", "kind", "description"]
+            }
+          }
+        },
+        {
+          "description": "create_zone (CONTENT_CONVENTIONS §86): a monster action that places a zone. Not a spell. anchor point stays put. anchor self moves with the creature. Exactly one of duration_rounds or concentration. footprint_fixed is a point sphere or cylinder measured from the footprint at the cast.",
+          "if": {
+            "required": ["kind"],
+            "properties": { "kind": { "const": "create_zone" } }
+          },
+          "then": {
+            "required": ["zone", "usage"],
+            "oneOf": [
+              { "required": ["duration_rounds"], "not": { "required": ["concentration"] } },
+              { "required": ["concentration"], "not": { "required": ["duration_rounds"] } }
+            ],
+            "propertyNames": {
+              "enum": ["id", "name", "kind", "description", "zone", "duration_rounds", "concentration", "usage", "requires_water", "then_bonus_dash"]
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                { "required": ["zone"] },
+                { "required": ["duration_rounds"] },
+                { "required": ["concentration"] },
+                { "required": ["requires_water"] },
+                { "required": ["then_bonus_dash"] }
+              ]
             }
           }
         }
