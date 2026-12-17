@@ -1288,6 +1288,14 @@ void Combat::install_hooks() {
         const rules5e::ActiveZone* z = rules5e::find_zone(st, zone_id);
         return z && rules5e::find(st, id) && zone_holds(*z, id, spot(id), completely);
     };
+    // §86. Empty hooks mean "not underwater" and "no footprint snapshot". Sim always installs both.
+    state_.hooks.underwater = [this](const rules5e::EncounterState&, CombatantId id) { return underwater(id); };
+    state_.hooks.footprint_anchor = [this](const rules5e::EncounterState&, CombatantId id) -> std::optional<rules5e::FootprintAnchor> {
+        if (!rules5e::find(state_, id)) return std::nullopt;
+        const Vec2i p = pos(id);
+        const int n = std::max(1, footprint_size(id));
+        return rules5e::FootprintAnchor{p.x, p.y, uint8_t(std::min(n, 255))};
+    };
     // R-G12 summons (7.2r, §3.3 / D1): the creature of option `idx` of a Summon spell (content only, pure), and the CR-band
     // count table. A spell without sim summon options summons nothing.
     state_.hooks.build_summon = [this](const rules5e::EncounterState&, const rules5e::Combatant&, const rules5e::SpellDef& def, uint8_t,
@@ -2589,6 +2597,10 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
         req.zone_move_ft = 0;
         if (const auto* zdef = spells_->find(req.spell_id); zdef->kind == rules5e::SpellEffectKind::Zone) {
             if (req.has_zone_end || req.zone_ring || req.zone_side != 0) { r.error = "zone: walls and rings are not supported by sim yet"; return r; }
+            if (zdef->zone.footprint_fixed && (req.has_zone_dest || req.zone_move != 0)) {
+                r.error = "footprint zone has no destination";
+                return r;
+            }
             if (req.zone_move != 0) {
                 const rules5e::ActiveZone* z = rules5e::find_zone(state_, req.zone_move);
                 if (!z || !z->has_anchor_tile) { r.error = "zone_move: no such point zone"; return r; }
@@ -2599,7 +2611,7 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
                     req.zone_move_ft = uint16_t(kFeetPerTile * std::max(std::abs(dest.x - z->anchor_x), std::abs(dest.y - z->anchor_y)));
                     req.zone_changes = zone_changes_for(actor, spot(actor), spot(actor), req.zone_move, &dest);
                 }
-            } else if (zdef->zone.anchor == rules5e::ZoneAnchor::Point && !req.sustain) {
+            } else if (zdef->zone.anchor == rules5e::ZoneAnchor::Point && !req.sustain && !zdef->zone.footprint_fixed) {
                 if (!req.has_zone_dest) { r.error = "zone: a point zone needs a destination (has_zone_dest)"; return r; }
                 const auto ok = legal_zone_tiles(actor, *zdef);
                 if (std::find(ok.begin(), ok.end(), Vec2i{req.zone_x, req.zone_y}) == ok.end()) { r.error = "zone: illegal destination"; return r; }
@@ -3732,6 +3744,14 @@ uint64_t Combat::hash() const {
             for (const auto& c : state_.combatants) if (ablaze_toggle(c)) h.u32(c.id);
         }
     }
+    // 0xED (CONTENT_CONVENTIONS §86): the rest-of-this-turn bonus Dash grant. Folded only while
+    // TurnBudget::bonus_dash_grant is set: u32 count 1, then the current actor. A fight that never
+    // grants it hashes as before. The next turn's budget clears it. Next free is 0xEE.
+    if (state_.budget.bonus_dash_grant) {
+        h.byte(0xED);
+        h.u32(1);
+        h.u32(rules5e::current_actor(state_));
+    }
     return h.value();
 }
 
@@ -3968,6 +3988,9 @@ bool Combat::zone_covers(const rules5e::ActiveZone& z, Vec2i tile, const Spot* o
     }
     if (!z.has_anchor_tile && !anchor_at) return false;
     const Vec2i a = anchor_at ? *anchor_at : Vec2i{z.anchor_x, z.anchor_y};
+    // §86: n >= 1 is the released footprint. Radius reaches `sz` tiles past every edge. n == 0 stays one tile.
+    if (z.anchor_n >= 1 && (shape == AreaShape::Sphere || shape == AreaShape::Cylinder))
+        return rect_distance(a, int(z.anchor_n), tile, 1) <= sz;
     if (shape == AreaShape::Sphere || shape == AreaShape::Cylinder) return std::max(std::abs(tile.x - a.x), std::abs(tile.y - a.y)) <= sz;
     if (shape == AreaShape::Cube) {
         const int lo = -((sz - 1) / 2), hi = sz / 2;
@@ -3994,7 +4017,13 @@ std::vector<Vec2i> Combat::zone_tiles(const rules5e::ActiveZone& z) const {
     } else {
         if (!z.has_anchor_tile) return tiles;
         const Vec2i a{z.anchor_x, z.anchor_y};
-        if (def->zone.shape == AreaShape::Sphere || def->zone.shape == AreaShape::Cylinder) {
+        if (z.anchor_n >= 1 && (def->zone.shape == AreaShape::Sphere || def->zone.shape == AreaShape::Cylinder)) {
+            const int n = int(z.anchor_n);
+            min_x = a.x - sz;
+            max_x = a.x + n - 1 + sz;
+            min_y = a.y - sz;
+            max_y = a.y + n - 1 + sz;
+        } else if (def->zone.shape == AreaShape::Sphere || def->zone.shape == AreaShape::Cylinder) {
             min_x = a.x - sz;
             max_x = a.x + sz;
             min_y = a.y - sz;
@@ -4111,6 +4140,17 @@ bool Combat::airborne(CombatantId id) const {
 bool Combat::burrowed(CombatantId id) const {
     const auto* c = rules5e::find(state_, id);
     return c && c->alt_ft < 0 && c->burrow_ft > 0 && !grid_.water(pos(id));
+}
+bool Combat::underwater(CombatantId id) const {
+    // Engine Core's rule: every footprint tile is water, and the feet are at or below the surface.
+    if (!rules5e::find(state_, id)) return false;
+    if (abs_height_ft(id) > 0) return false;
+    const int n = std::max(1, footprint_size(id));
+    const Vec2i a = pos(id);
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x)
+            if (!grid_.water({a.x + x, a.y + y})) return false;
+    return true;
 }
 bool Combat::on_climb_wall(Vec2i anchor, int fp) const {
     bool wall = false, floor = false;
