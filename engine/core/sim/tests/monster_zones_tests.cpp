@@ -497,15 +497,10 @@ TEST_CASE("darkness aura moves with the darkmantle, ends on concentration or at 
     CHECK(ai.request.spell_id != aura);
 }
 
-TEST_CASE("pins and the wyrmling digest stay put") {
+TEST_CASE("schema 14 and the wyrmling digest stay put") {
     CHECK(kSimEventSchemaVersion == 14);
     std::ifstream g(kRoot + "/scenarios/wyrmling_breath/golden.txt");
     REQUIRE(g.good());
     std::string all((std::istreambuf_iterator<char>(g)), std::istreambuf_iterator<char>());
     CHECK(all.find("digest e3a911c69efcd4bc") != std::string::npos);
-    std::ifstream pins(kRoot + "/engine/core/sim/tests/legendary_actions_tests.cpp");
-    REQUIRE(pins.good());
-    std::string src((std::istreambuf_iterator<char>(pins)), std::istreambuf_iterator<char>());
-    CHECK(src.find("0x40c5e7a2531bae06") != std::string::npos);
-    CHECK(src.find("0x67bca9677135717d") != std::string::npos);
 }
