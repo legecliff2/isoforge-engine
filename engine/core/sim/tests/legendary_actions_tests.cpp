@@ -1130,3 +1130,51 @@ TEST_CASE("legendary walk-only path hashes stay pinned") {
     CHECK(event_stream_hash(c->events()) == 0xbe39aaf00a82fb29ull);
     expect_replay(ch, l, 11, *c);
 }
+
+// 0xF2 is a gated sub-byte at the end of zones_digest. These fights have no zone with a non-zero
+// anchor_n, so the bytes match the pins from before that sub-byte existed. The two pin literals
+// live in this file: dragon_kit_tests.cpp scans engine/ and rejects them in any other .cpp, .hpp,
+// or .md. The wyrmling digest is checked at runtime by breath_feed_tests.cpp (outside that scan).
+// The slow-replay pin is checked at runtime by spell_batch_zg_tests.cpp; this case also requires
+// that file to still name it.
+TEST_CASE("0xF2 stays gated: pinned hashes, walk-only hashes, wyrmling, and slow replay") {
+    auto l = lib_with();
+    auto ch = arena({{"srd51.character.fighter_1", {7, 4}}, {"test.legendary.beast", {8, 4}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 11);
+    REQUIRE(c);
+    CHECK(c->hash() == 0x40c5e7a2531bae06ull);
+
+    ContentLibrary plain;
+    REQUIRE(plain.load(sample_set()).empty());
+    auto ch2 = arena({{"srd51.character.fighter_1", {4, 4}}, {"srd51.monster.goblin", {8, 4}}});
+    ecs::Registry reg2;
+    auto plain_fight = Combat::create(reg2, ch2, plain, 4);
+    REQUIRE(plain_fight);
+    REQUIRE(plain_fight->submit(end_turn(*plain_fight)).ok);
+    CHECK(plain_fight->hash() == 0x67bca9677135717dull);
+
+    ecs::Registry regw;
+    auto walk = Combat::create(regw, ch, l, 11);
+    REQUIRE(walk);
+    const auto beast = ch.spawns[1].stable_id;
+    offer(*walk, beast);
+    REQUIRE(walk->submit(stride_to(beast, {8, 5})).ok);
+    REQUIRE(walk->submit(stride_to(beast, {9, 5}, 4)).ok);
+    CHECK(walk->hash() == 0x7d07f41eb15cb93cull);
+    CHECK(walk->log_hash() == 0x56e20376f120e057ull);
+    CHECK(event_stream_hash(walk->events()) == 0xbe39aaf00a82fb29ull);
+
+    std::ifstream golden(std::string(ENGINE_SOURCE_ROOT) + "/scenarios/wyrmling_breath/golden.txt");
+    REQUIRE(golden.good());
+    std::string gold((std::istreambuf_iterator<char>(golden)), std::istreambuf_iterator<char>());
+    CHECK(gold.find("digest e3a911c69efcd4bc") != std::string::npos);
+    std::ifstream slow(std::string(ENGINE_SOURCE_ROOT) + "/engine/rules/tests/spell_batch_zg_tests.cpp");
+    REQUIRE(slow.good());
+    std::string slow_src((std::istreambuf_iterator<char>(slow)), std::istreambuf_iterator<char>());
+    CHECK(slow_src.find("0x2d92e256d65f9a70") != std::string::npos);
+    std::ifstream breath(std::string(ENGINE_SOURCE_ROOT) + "/game/vertical_slice/tests/breath_feed_tests.cpp");
+    REQUIRE(breath.good());
+    std::string breath_src((std::istreambuf_iterator<char>(breath)), std::istreambuf_iterator<char>());
+    CHECK(breath_src.find("0xe3a911c69efcd4bc") != std::string::npos);
+}

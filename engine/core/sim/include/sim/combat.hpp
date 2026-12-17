@@ -271,6 +271,10 @@ public:
     // chunk@2 maps, so abs == alt_ft there). A legendary vertical fly writes alt_ft through the same
     // AltitudeChanged (kAltMove) a Step fly does; this is the absolute height after that write.
     int abs_height_ft(CombatantId id) const;
+    // CONTENT_CONVENTIONS §86. Underwater only when every footprint tile is Grid water and the feet are
+    // at or below the surface (absolute height 0 or less). A dry tile, or feet above the surface, is not.
+    // Installed on EncounterHooks::underwater. An empty hook is the rules default and means false.
+    bool underwater(CombatantId id) const;
     // Airborne flyer: alt_ft > 0, a fly speed, not prone. It flies over terrain: difficult tiles and other creatures'
     // space cost nothing extra, obstacles lower than it and creatures it does not overlap vertically do not block.
     bool airborne(CombatantId id) const;

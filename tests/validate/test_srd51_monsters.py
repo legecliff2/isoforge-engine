@@ -162,7 +162,7 @@ DEVIATIONS = {
     "lizard": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index lizard (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +0 / 1 piercing: a flat attack, as rat. No traits. Verbatim grammar: none.",
     "weasel": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index weasel (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Bite prints +5 / 1 piercing: a flat attack with the printed to-hit. Keen Hearing and Smell is keen_senses (hearing, smell). Perception +3 and Stealth +5 are the printed skills (Dex +3, PB 2; Perception is proficient). a6212be's bite desc says 'one creature'; the SRD 5.1 print says 'one target' and the authored description follows the print. Verbatim grammar: none.",
     "spider": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index spider (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. passive Perception: a6212be lists 12; SRD 5.1 prints 10 (Wis 10 and no Perception skill), a wrong value, corrected to the print (the reduced fixture row carries no senses). Bite prints +4 / 1 piercing plus a DC 9 Constitution save or 2 (1d4) poison (no half on a success): the damage is flat 1 with an on_hit save_condition (on_success none). Spider Climb, Web Sense, and Web Walker are descriptive only (as giant-spider). Verbatim grammar: none.",
-    "octopus": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index octopus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Tentacles prints +4 / 1 bludgeoning plus a grapple (escape DC 10, exclusive); a flat attack with the printed to-hit and an on_hit grapple (no restrain: the octopus block prints no restrained clause, unlike giant-octopus). Ink Cloud is a description-only special action with no usage key (as giant-octopus; a6212be's 'recharge after rest' usage is not encoded). Hold Breath, Underwater Camouflage, and Water Breathing are descriptive only. a6212be lists Ink Cloud with attack_bonus 0; it is not an attack and the reduced row omits it. Verbatim grammar: none.",
+    "octopus": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index octopus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Tentacles prints +4 / 1 bludgeoning plus a grapple (escape DC 10, exclusive); a flat attack with the printed to-hit and an on_hit grapple (no restrain: the octopus block prints no restrained clause, unlike giant-octopus). Ink Cloud is create_zone (CONTENT_CONVENTIONS §86): a fixed 5-foot heavy_obscured sphere, per_rest short, requires_water, then_bonus_dash. Hold Breath, Underwater Camouflage, and Water Breathing are descriptive only. a6212be lists Ink Cloud with attack_bonus 0; it is not an attack and the reduced row omits it. Verbatim grammar: none.",
     "giant-rat-diseased": "The fixture row was absent. Appended at authoring (SM1) from 5e-database a6212be index giant-rat-diseased (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Variant of Giant Rat: the same statistics, traits (Keen Smell as keen_senses, Pack Tactics), CR 1/8 (25 XP), and the printed Bite +4 / 1d4+2 (Dex derives both, no override). a6212be prints the bite average as '3 (1d4 + 2)'; SRD 5.1 prints '4 (1d4 + 2)': a wrong number, corrected in the description (the dice and bonus are unchanged). The disease is description only: the print (Con DC 10, no hit point regain except by magical means, maximum -3 (1d6) every 24 hours, death at 0) is not the CONTENT_CONVENTIONS 36 schedule (poisoned, repeat saves, cure on success) and not mummy curse.no_regain_hp (which would also block magical healing). No on_hit, no curse, no save. Verbatim grammar: none.",
     "night-hag": "The fixture row was absent. Appended at authoring from 5e-database a6212be index night-hag (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold and fire: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as barbed devil). a6212be says 'nonmagical weapons that aren't silvered'; the SRD 5.1 line is 'Damage Resistances cold, fire; bludgeoning, piercing, and slashing from nonmagical attacks not made with silvered weapons.' Deception +7, Insight +6, Perception +6, and Stealth +6 are printed totals (each ability modifier + PB + 1). validate_packs.PRINTED_SKILL_TOTALS allowlists them (as priest Religion). Change Shape, Etherealness, and Nightmare Haunting are not attacks.",
     "erinyes": "The fixture row was absent (the index was not in the table). Appended at authoring from 5e-database a6212be index erinyes (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. damage_resistances lists cold: the qualified 'nonmagical weapons that aren't silvered' entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered, as wight). SRD 5.1 prints 'nonmagical attacks that aren't silvered'; the authored sentence follows the SRD. Longsword and Longbow each carry the printed extra 3d8 poison. Parry is not an attack. There is no rope of entanglement on this block.",
@@ -1064,8 +1064,9 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(load("swarm-of-wasps")["speed"], {"walk": 5, "fly": 30})
 
     def test_cr_half_batch_f(self):
-        # CR 1/2 batch F. Crocodile is the constrictor-snake grapple. Darkmantle attach and Darkness Aura stay text
-        # (no attach construct, no magical_darkness zone). Rust Metal / Antennae / Corrode Metal stay text: the
+        # CR 1/2 batch F. Crocodile is the constrictor-snake grapple. Darkmantle attach stays text
+        # (no attach construct). Darkness Aura is create_zone (§86); dispelling light spells of 2nd level or lower stays deferred.
+        # Rust Metal / Antennae / Corrode Metal stay text: the
         # manufactured_metal predicate is for when item degradation lands, and is not wired here.
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
@@ -1086,11 +1087,17 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(trait("darkmantle", "echolocation")["effect"], {"kind": "echolocation"})   # §79
         self.assertNotIn("effect", trait("darkmantle", "false_appearance"))
         aura = act("darkmantle", "darkness_aura")
-        self.assertEqual(aura["kind"], "special")
-        self.assertNotIn("effect", aura)
-        self.assertNotIn("usage", aura)
-        self.assertNotIn("area", aura)
-        self.assertEqual(set(aura), {"id", "name", "kind", "description"})
+        self.assertEqual(aura["kind"], "create_zone")
+        self.assertEqual(aura["name"], "Darkness Aura (1/Day)")
+        self.assertEqual(aura["zone"], {
+            "shape": "sphere", "size_ft": 15, "anchor": "self",
+            "flags": ["heavy_obscured", "magical_darkness"]})
+        self.assertEqual(aura["concentration"], {"max_rounds": 100})
+        self.assertEqual(aura["usage"], {"kind": "per_day", "uses": 1})
+        self.assertNotIn("duration_rounds", aura)
+        self.assertNotIn("footprint_fixed", aura["zone"])
+        self.assertIn("15-foot radius of magical darkness", aura["description"])
+        self.assertNotIn("Descriptive only", aura["description"])
         self.assertEqual(act("rust-monster", "bite")["natural"], {"dice": "1d8", "ability": "str"})
         self.assertEqual(act("rust-monster", "bite")["ability"], "str")
         self.assertEqual(act("rust-monster", "antennae")["kind"], "special")
@@ -1132,8 +1139,8 @@ class MonsterTable(unittest.TestCase):
                                                       "repeat_save": "end_of_turn"}]}])
 
     def test_cr1_batch_h(self):
-        # CR 1 batch H. Green attacks are data. Luring Song, Fey Charm, Ink Cloud, Enlarge, and Invisibility stay
-        # description-only specials: no lure, no save_effect charm, no zone, no enlarge, no invisibility.
+        # CR 1 batch H. Green attacks are data. Luring Song, Fey Charm, Enlarge, and Invisibility stay
+        # description-only specials. Giant octopus Ink Cloud is create_zone (§86).
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
 
@@ -1219,8 +1226,18 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("effect", trait("giant-octopus", "hold_breath"))
         self.assertNotIn("effect", trait("giant-octopus", "underwater_camouflage"))
         self.assertNotIn("effect", trait("giant-octopus", "water_breathing"))
-        plain_special(act("giant-octopus", "ink_cloud"))
-        self.assertNotIn("area", act("giant-octopus", "ink_cloud"))
+        ink = act("giant-octopus", "ink_cloud")
+        self.assertEqual(ink["kind"], "create_zone")
+        self.assertEqual(ink["zone"], {
+            "shape": "sphere", "size_ft": 20, "anchor": "point", "footprint_fixed": True,
+            "flags": ["heavy_obscured"]})
+        self.assertEqual(ink["duration_rounds"], 10)
+        self.assertEqual(ink["usage"], {"kind": "per_rest", "uses": 1, "rest": "short"})
+        self.assertTrue(ink["requires_water"])
+        self.assertTrue(ink["then_bonus_dash"])
+        self.assertNotIn("concentration", ink)
+        self.assertIn("20-foot-radius", ink["description"])
+        self.assertNotIn("Descriptive only", ink["description"])
         self.assertNotIn("save_effect", {a["kind"] for a in octo["actions"]})
 
         swarm = load("swarm-of-quippers")
@@ -5460,12 +5477,17 @@ class MonsterTable(unittest.TestCase):
         tent = flat_attack("octopus", "tentacles", 4, "bludgeoning")
         self.assertEqual(tent["on_hit"], [{"kind": "grapple", "escape_dc": 10, "exclusive": True}])
         ink = act("octopus", "ink_cloud")
-        self.assertEqual(ink["kind"], "special")
+        self.assertEqual(ink["kind"], "create_zone")
         self.assertEqual(ink["name"], "Ink Cloud (Recharges after a Short or Long Rest)")
-        for key in ("usage", "effect", "save_effect", "area_effect"):
-            self.assertNotIn(key, ink, key)
+        self.assertEqual(ink["zone"], {
+            "shape": "sphere", "size_ft": 5, "anchor": "point", "footprint_fixed": True,
+            "flags": ["heavy_obscured"]})
+        self.assertEqual(ink["duration_rounds"], 10)
+        self.assertEqual(ink["usage"], {"kind": "per_rest", "uses": 1, "rest": "short"})
+        self.assertTrue(ink["requires_water"])
+        self.assertTrue(ink["then_bonus_dash"])
         self.assertIn("5-foot-radius", ink["description"])
-        self.assertIn("Descriptive only", ink["description"])
+        self.assertNotIn("Descriptive only", ink["description"])
 
         gr, rat = load("giant-rat-diseased"), load("giant-rat")
         for key in ("size", "armor_class", "hit_points", "speed", "abilities", "senses", "challenge", "traits"):
