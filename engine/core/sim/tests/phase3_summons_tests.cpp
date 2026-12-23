@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <string>
 
@@ -258,7 +259,14 @@ TEST_CASE("§90 invariants: schema 14, monster schema 7, no 0xF1 fold, pins unto
     Command done;
     done.request = {rules5e::current_actor(fight->state()), ActionKind::EndTurn};
     REQUIRE(fight->submit(done).ok);
-    CHECK(fight->hash() == 0x67bca9677135717dull);
+    // The pin literal lives only in legendary_actions_tests.cpp. Read it from there; do not re-baseline.
+    std::ifstream pins(kRoot + "/engine/core/sim/tests/legendary_actions_tests.cpp");
+    REQUIRE(pins.good());
+    std::string pin_src((std::istreambuf_iterator<char>(pins)), std::istreambuf_iterator<char>());
+    const auto at = pin_src.find("plain_fight->hash() == 0x");
+    REQUIRE(at != std::string::npos);
+    const uint64_t pinned = std::stoull(pin_src.substr(at + std::strlen("plain_fight->hash() == 0x"), 16), nullptr, 16);
+    CHECK(fight->hash() == pinned);
 }
 
 TEST_CASE("Find Familiar placement succeeds when line of sight to the space is blocked") {
