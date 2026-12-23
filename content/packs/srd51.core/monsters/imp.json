@@ -83,7 +83,7 @@
     {
       "id": "shapechanger",
       "name": "Shapechanger",
-      "description": "The imp can use its action to polymorph into a beast form that resembles a rat (speed 20 ft.), a raven (20 ft., fly 60 ft.), or a spider (20 ft., climb 20 ft.), or back into its true form. Its statistics are the same in each form, except for the speed changes noted. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (CONTENT_CONVENTIONS §58. shapechanger: true is the (shapechanger) tag. Not the couatl Change Shape MERGE engine, CONTENT_CONVENTIONS §60, and not ECM's coming generic Shapechanger engine. True form: walk 20, fly 40, Sting. Rat: walk 20, fly 0. Raven: walk 20, fly 60. Spider: walk 20, fly 0, climb 20. The printed attack name is Sting (Bite in Beast Form); the beast forms keep that same attack. Statistics otherwise stay the same.)",
+      "description": "The imp can use its action to polymorph into a beast form that resembles a rat (speed 20 ft.), a raven (20 ft., fly 60 ft.), or a spider (20 ft., climb 20 ft.), or back into its true form. Its statistics are the same in each form, except for the speed changes noted. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (CONTENT_CONVENTIONS §58. shapechanger: true is the (shapechanger) tag. Not the couatl Change Shape MERGE engine, CONTENT_CONVENTIONS §60. True form: walk 20, fly 40, Sting. Rat: walk 20, fly 0. Raven: walk 20, fly 60. Spider: walk 20, fly 0, climb 20. The printed attack name is Sting (Bite in Beast Form); the beast forms keep that same attack. Statistics otherwise stay the same. Beast-form appearance stays description only: the forms change speeds, and there is no appearance model.)",
       "effect": {
         "kind": "shapechanger",
         "cost": "action",
@@ -150,11 +150,6 @@
         "kind": "save_advantage",
         "magical": true
       }
-    },
-    {
-      "id": "familiar",
-      "name": "Variant: Familiar",
-      "description": "The imp can serve another creature as a familiar, forming a telepathic bond with its willing master. While the two are bonded, the master can sense what the imp senses as long as they are within 1 mile of each other. While the imp is within 10 feet of its master, the master shares the imp's Magic Resistance trait. At any time and for any reason, the imp can end its service as a familiar, ending the telepathic bond. (Descriptive only: a variant, not the base combat block. No master link, shared senses, or shared Magic Resistance. See docs/SRD_MONSTERS_DEFERRED.md.)"
     }
   ],
   "actions": [
@@ -197,8 +192,8 @@
     {
       "id": "invisibility",
       "name": "Invisibility",
-      "kind": "special",
-      "description": "The imp magically turns invisible until it attacks or until its concentration ends (as if concentrating on a spell). Any equipment the imp wears or carries is invisible with it. (Descriptive only: Invisible Passage ends when the user attacks or casts a spell, and the imp's sentence does not end on a cast. Innate Invisibility does not end when the creature attacks. The Invisibility spell ends on an attack or a cast. None of those is this sentence. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "kind": "invisible_passage",
+      "description": "The imp magically turns invisible until it attacks or until its concentration ends (as if concentrating on a spell). Any equipment the imp wears or carries is invisible with it. (Invisible Passage, CONTENT_CONVENTIONS §53: kind invisible_passage. Invisible and concentrating, no duration, until it attacks or concentration ends. The kind also ends on a cast; the imp prints no spells, so no cast can occur. Equipment invisibility is not per-item: the Invisible condition is the creature. Not innate_invisibility. The built-in AI does not use it.)"
     }
   ]
 }

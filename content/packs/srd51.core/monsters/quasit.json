@@ -80,13 +80,13 @@
     {
       "id": "shapechanger",
       "name": "Shapechanger",
-      "description": "The quasit can use its action to polymorph into a beast form that resembles a bat (speed 10 ft. fly 40 ft.), a centipede (40 ft., climb 40 ft.), or a toad (40 ft., swim 40 ft.), or back into its true form. Its statistics are the same in each form, except for the speed changes noted. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (CONTENT_CONVENTIONS §58. shapechanger: true is the (shapechanger) tag. Not the couatl Change Shape MERGE engine, CONTENT_CONVENTIONS §60, and not ECM's coming generic Shapechanger engine. True form: walk 40, Claw. Bat: walk 10, fly 40. Centipede: walk 40, climb 40. Toad: walk 40, swim 40. The printed attack name is Claw (Bite in Beast Form); the beast forms keep that same attack. Statistics otherwise stay the same. a6212be prints extra spaces in \"true form .\" and \"transformed .\"; the authored sentence follows the SRD 5.1 print.)",
+      "description": "The quasit can use its action to polymorph into a beast form that resembles a bat (speed 10 ft. fly 40 ft.), a centipede (40 ft., climb 40 ft.), or a toad (40 ft., swim 40 ft.), or back into its true form. Its statistics are the same in each form, except for the speed changes noted. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (CONTENT_CONVENTIONS §58. shapechanger: true is the (shapechanger) tag. Not the couatl Change Shape MERGE engine, CONTENT_CONVENTIONS §60. True form: walk 40, Claws. Bat: walk 10, fly 40. Centipede: walk 40, climb 40. Toad: walk 40, swim 40. The printed attack name is Claws (Bite in Beast Form); the beast forms keep that same attack. Statistics otherwise stay the same. Beast-form appearance stays description only: the forms change speeds, and there is no appearance model.)",
       "effect": {
         "kind": "shapechanger",
         "cost": "action",
         "true_form": {
           "actions": [
-            "claw",
+            "claws",
             "scare",
             "invisibility"
           ]
@@ -100,7 +100,7 @@
               "fly": 40
             },
             "actions": [
-              "claw",
+              "claws",
               "scare",
               "invisibility"
             ]
@@ -113,7 +113,7 @@
               "climb": 40
             },
             "actions": [
-              "claw",
+              "claws",
               "scare",
               "invisibility"
             ]
@@ -126,7 +126,7 @@
               "swim": 40
             },
             "actions": [
-              "claw",
+              "claws",
               "scare",
               "invisibility"
             ]
@@ -142,17 +142,12 @@
         "kind": "save_advantage",
         "magical": true
       }
-    },
-    {
-      "id": "familiar",
-      "name": "Variant: Familiar",
-      "description": "The quasit can serve another creature as a familiar, forming a telepathic bond with its willing master. While the two are bonded, the master can sense what the quasit senses as long as they are within 1 mile of each other. While the quasit is within 10 feet of its master, the master shares the quasit's Magic Resistance trait. At any time and for any reason, the quasit can end its service as a familiar, ending the telepathic bond. (Descriptive only: a variant, not the base combat block. No master link, shared senses, or shared Magic Resistance. See docs/SRD_MONSTERS_DEFERRED.md.)"
     }
   ],
   "actions": [
     {
-      "id": "claw",
-      "name": "Claw (Bite in Beast Form)",
+      "id": "claws",
+      "name": "Claws (Bite in Beast Form)",
       "kind": "melee_weapon_attack",
       "natural": {
         "dice": "1d4",
@@ -161,7 +156,7 @@
       "ability": "dex",
       "attack_bonus": {
         "value": 4,
-        "reason": "SRD Quasit Claw prints +4; Dex 17 (+3) + PB 2 = +5 (approved: match the SRD print)"
+        "reason": "SRD 5.1 Quasit Claws prints +4; Dex 17 (+3) + PB 2 = +5 (approved: match the SRD print)"
       },
       "to_hit": 4,
       "reach": 5,
@@ -198,7 +193,7 @@
           ]
         }
       ],
-      "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) piercing damage, and the target must succeed on a DC 10 Constitution saving throw or take 5 (2d4) poison damage and become poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. (Printed +4; Dex 17 and PB 2 derive +5, so attack_bonus carries the print. Beast forms keep this attack; the printed name is Bite in Beast Form.)"
+      "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) piercing damage, and the target must succeed on a DC 10 Constitution saving throw or take 5 (2d4) poison damage and become poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. (Printed name Claws and printed +4; Dex 17 and PB 2 derive +5, so attack_bonus carries the print. a6212be names the attack Claw. Beast forms keep this attack; the printed name is Bite in Beast Form.)"
     },
     {
       "id": "scare",
@@ -224,13 +219,13 @@
         "kind": "per_day",
         "uses": 1
       },
-      "description": "One creature of the quasit's choice within 20 ft. of it must succeed on a DC 10 Wisdom saving throw or be frightened for 1 minute. The target can repeat the saving throw at the end of each of its turns, with disadvantage if the quasit is within line of sight, ending the effect on itself on a success. (save_effect: range 20, Wisdom DC 10, frightened 10 rounds, repeat_save end_of_turn, repeat_disadvantage_in_sight, usage per_day 1. The print does not say magical and does not grant 24-hour immunity.)"
+      "description": "One creature of the quasit's choice within 20 feet of it must succeed on a DC 10 Wisdom saving throw or be frightened for 1 minute. The target can repeat the saving throw at the end of each of its turns, with disadvantage if the quasit is within line of sight, ending the effect on itself on a success. (save_effect: range 20, Wisdom DC 10, frightened 10 rounds, repeat_save end_of_turn, repeat_disadvantage_in_sight, usage per_day 1. The print does not say magically, so magical stays off pending a Rules ruling. No 24-hour immunity is printed.)"
     },
     {
       "id": "invisibility",
       "name": "Invisibility",
       "kind": "special",
-      "description": "The quasit magically turns invisible until it attacks or uses Scare, or until its concentration ends (as if concentrating on a spell). Any equipment the quasit wears or carries is invisible with it. (Descriptive only: Invisible Passage ends when the user attacks or casts a spell, and the quasit's sentence ends on an attack or Scare, not on a cast. Innate Invisibility does not end when the creature attacks. The Invisibility spell ends on an attack or a cast. None of those is this sentence. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The quasit magically turns invisible until it attacks or uses Scare, or until its concentration ends (as if concentrating on a spell). Any equipment the quasit wears or carries is invisible with it. (Descriptive only: Invisible Passage ends on an attack or a cast, and does not end when the quasit uses Scare. Wiring it would leave the quasit invisible after Scare. Equipment invisibility is not per-item. See docs/SRD_MONSTERS_DEFERRED.md.)"
     }
   ]
 }
