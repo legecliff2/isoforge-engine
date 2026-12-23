@@ -252,9 +252,9 @@ TEST_CASE("breath palette: secondary marks and the damage fallbacks") {
 }
 
 TEST_CASE("breath palette: gas rows keep distinct fill, rim, and motion signatures") {
-    // Fill is the primary pattern plus the optional second mark. Poison and steam share
-    // Mottled / Soft / Billow and stay apart by colour. The poison damage row reuses
-    // the poison suffix look.
+    // Fill is the primary pattern plus the optional second mark. Exception: poison and
+    // steam share Mottled fill, Soft rim and Billow motion. They are separated by colour
+    // only, and PR #532 accepted that. The poison damage row reuses the poison suffix look.
     const auto rows = breath_look_rows();
     int gases = 0;
     for (std::size_t i = 0; i < rows.size(); ++i) {
