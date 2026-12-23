@@ -739,13 +739,13 @@ class ParkedEncounterSoftBlock(unittest.TestCase):
         self.assertIn("ok   scenarios/", out)
 
     def test_parked_warning_does_not_fail_and_playable_ids_do_not_warn(self):
-        mimic = {
-            "party": [{"archetype": "srd51.monster.mimic"}],
+        mage = {
+            "party": [{"archetype": "srd51.monster.mage"}],
             "monsters": [{"archetype": "srd51.monster.wolf"}],
         }
-        warns = vp.scenario_soft_block_warnings(mimic, self.book)
+        warns = vp.scenario_soft_block_warnings(mage, self.book)
         self.assertEqual(len(warns), 1)
-        self.assertIn("'srd51.monster.mimic'", warns[0])
+        self.assertIn("'srd51.monster.mage'", warns[0])
         self.assertIn("is Parked", warns[0])
         self.assertIn("soft-blocked from this playable encounter", warns[0])
         self.assertFalse(vp.scenario_failed([], warns))

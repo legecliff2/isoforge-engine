@@ -30,8 +30,6 @@ VALIDATOR = ROOT / "tools" / "validate" / "validate_packs.py"
 
 # Deferred table ids after shield guardian left Deferred (## Deferred (4)).
 PARKED_IDS = (
-    "srd51.monster.mimic",
-    "srd51.monster.doppelganger",
     "srd51.monster.unicorn",
     "srd51.monster.mage",
 )
@@ -267,10 +265,17 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(erinyes.name, "Erinyes")
         self.assertEqual(erinyes.path, ledger.DEFAULT_MONSTERS_DIR / "erinyes.json")
         self.assertNotIn("srd51.monster.erinyes", parked)
-        mimic = parked["srd51.monster.mimic"]
-        self.assertEqual(mimic.name, "Mimic")
-        self.assertIsNone(mimic.path)
-        self.assertFalse((ledger.DEFAULT_MONSTERS_DIR / "mimic.json").exists())
+        unicorn = parked["srd51.monster.unicorn"]   # mimic and doppelganger left Deferred when authored
+        self.assertEqual(unicorn.name, "Unicorn")
+        self.assertIsNone(unicorn.path)
+        self.assertFalse((ledger.DEFAULT_MONSTERS_DIR / "unicorn.json").exists())
+        for mid, name, stem in (("srd51.monster.mimic", "Mimic", "mimic.json"),
+                                ("srd51.monster.doppelganger", "Doppelganger", "doppelganger.json")):
+            row = by_id[mid]
+            self.assertTrue(row.partial, mid)   # Shapechanger (coming Shapechanger engine) and the other named gaps
+            self.assertEqual(row.name, name)
+            self.assertEqual(row.path, ledger.DEFAULT_MONSTERS_DIR / stem)
+            self.assertNotIn(mid, parked)
 
     def test_parked_ids_are_the_deferred_table(self):
         self.assertEqual(tuple(row.monster_id for row in self.book.parked), PARKED_IDS)
@@ -337,15 +342,15 @@ class SoftBlockTests(unittest.TestCase):
             doc = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(self._lines(doc), [], path.name)
 
-    def test_parked_mimic_is_soft_blocked_on_either_roster_side(self):
+    def test_parked_mage_is_soft_blocked_on_either_roster_side(self):
         doc = {
             "party": [
                 {"id": "fighter", "archetype": "srd51.character.fighter_1"},
-                {"id": "hidden", "archetype": "srd51.monster.mimic"},
+                {"id": "hidden", "archetype": "srd51.monster.mage"},
             ],
             "monsters": [
                 "not-an-actor",
-                {"id": "also", "archetype": "srd51.monster.mimic"},
+                {"id": "also", "archetype": "srd51.monster.mage"},
                 {"id": "blank"},
             ],
         }
@@ -354,9 +359,9 @@ class SoftBlockTests(unittest.TestCase):
         self.assertIn("party[1]", lines[0])
         self.assertIn("monsters[1]", lines[1])
         for line in lines:
-            self.assertIn("'srd51.monster.mimic'", line)
-            self.assertIn("Mimic", line)
-            self.assertIn("Shapechanger", line)
+            self.assertIn("'srd51.monster.mage'", line)
+            self.assertIn("Mage", line)
+            self.assertIn("Suggestion", line)
             self.assertIn("soft-blocked from this playable encounter", line)
             self.assertNotIn("stat block", line)
 

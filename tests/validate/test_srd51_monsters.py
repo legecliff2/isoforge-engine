@@ -22,7 +22,7 @@ CR = {"0": 0, "1/8": 0.125, "1/4": 0.25, "1/2": 0.5}
 # Authored in this batch (monster@4, converted to monster@5 with derive: true). The goblin stays monster@3 (not part of this batch).
 AUTHORED = sorted(TABLE)
 # Deferred (docs/SRD_MONSTERS_DEFERRED.md "Deferred", 296 authored / 4 deferred): batch 3 and tier-A triage (mimic and doppelganger; green hag left when the stat block was authored). Quipper left the deferred list (Blood Frenzy is `blood_frenzy`, CONTENT_CONVENTIONS §78, also on swarm of quippers; swim-only walk 0). Giant Crab left once max_grapples landed (Druid gap G). Constrictor Snake and Elk left in CR 0.25 batch B. Giant Frog left in batch A (Swallow pattern); it stays authored and is not restored from batch B's stale deferred row. Giant Goat, Giant Sea Horse and Warhorse left in CR 1/2 batch D. CR 1/2 batch E (ice mephit, dust mephit, magma mephit, cockatrice, sahuagin) is authored; Cockatrice petrify stays partial; Sahuagin stays partial only for Shark Telepathy and Limited Amphibiousness (Blood Frenzy is `blood_frenzy`, §78), not new deferred monsters. Crocodile and Rust Monster left in CR 1/2 batch F (explicit partials, not a silent re-defer). Lion and tiger left in CR 1 batch G. C-PG clears panther and tiger; lion was partial for Running Leap only (complete since the post-jump ledger review after #536). Giant eagle, giant vulture and hippogriff are authored in that batch; none of them has Flyby on the SRD block. Duergar left in CR 1 batch H (Enlarge, Invisibility, and Duergar Resilience stay partials on the authored monster). CR 2 batch I authored polar bear, giant boar, giant elk, rhinoceros, saber-toothed tiger and hunter shark; polar bear is complete; giant boar and rhinoceros are complete (Charge is `charged_straight`, CONTENT_CONVENTIONS §74). Giant elk stays partial for the untyped extra 2d6 only (Hooves is the prone gate, C-PG; Charge is `charged_straight`). Saber-toothed tiger clears (Pounce is `charged_straight` plus the prone-bound bonus bite, C-PG). Hunter shark is complete (Blood Frenzy is `blood_frenzy`, §78). CR 2 batch J authored centaur, griffon, pegasus, ankheg, giant constrictor snake and minotaur skeleton; Centaur Charge is pike on_hit only (not a melee on_event). Minotaur Skeleton's 10-foot push is the gore `on_hit` `forced_move` (`up_to`, `then_prone`) with `moved_at_least_ft` 10 and `charged_straight` 10 (CONTENT_CONVENTIONS §74). CR 2 batch K authored druid, priest, merrow and wererat (druid's four missing spells stay in the trait text only; priest Divine Eminence is text only and Religion +4 is the printed total; merrow Pull is text only; wererat is the humanoid form, with shapechange, bite and the curse as text). Sea hag is a new deferral. Mimic stays deferred. CR 2 batch L authored grick, swarm of poisonous snakes, gibbering mouther, will-o'-wisp and ochre jelly. Grick's beak-if-tentacles-hit gate is the Multiattack after_hit_same_target key (Phase 2.2). Gibbering Mouther Blinding Spittle is a point-origin sphere save_effect (recharge 5-6). Will-o'-wisp Consume Life, Ephemeral, Incorporeal Movement, Variable Illumination and Invisibility stay description only on the authored monster. Ochre Jelly Split stays a description-only trait. CR 3 batch M authored giant scorpion, minotaur, hell hound and winter wolf (no new deferrals). Minotaur has no Multiattack (one greataxe or one gore). CR 3 batch N authored manticore, werewolf and phase spider. Manticore Tail Spike Regrowth spike count is description only and the row stays green. Werewolf is the humanoid form (a6212be werewolf-human); hybrid/wolf AC 12, wolf speed 40, bite, claws and the lycanthropy curse stay description only. Phase spider Ethereal Jaunt stays description only (no Ethereal Plane). Stealth +6 is expertise (Dex +2 and 2×PB). CR 4 batch O authored black pudding, elephant and ettin. Black Pudding Corrosive Form contact acid, weapon and armor corrosion, and Split stay description only; condition immunities follow the SRD line (deafened) over a6212be. Elephant Stomp is a prone-gated action (C-PG). Ettin battleaxe and morningstar are naturals at the printed 2d8. Chuul and ghost are new deferrals. CR 4 batch P authored wereboar, weretiger, lamia and couatl. Wereboar and weretiger are the humanoid forms (a6212be wereboar-human / weretiger-human); hybrid and animal forms, tusks, bite, claws, lycanthropy and Charge/Pounce stay description only. Wereboar Relentless is live (damage_at_most 14, per_rest short) and keeps the SRD recharge name (a6212be omits it from the trait text, as giant boar). Lamia Innate Spellcasting and Intoxicating Touch stay description only (claws + dagger is the authored multiattack). Couatl Magic Weapons is {kind: magic_weapons}. Bite poisoned 24 hours (14400 rounds) is a save_condition; unconscious-while-poisoned and the wake action stay description only (no zero_hp.while). Constrict grapple restrains and is exclusive; the Medium-or-smaller gate stays in the text. Change Shape does not set shapechanger. Succubus is parked. CR 5 batch Q authored triceratops, giant crocodile and giant shark. Triceratops Stomp is a prone-gated action (C-PG). Giant crocodile Tail's not-grappled gate stays in the text. Giant shark Blood Frenzy is `blood_frenzy` (§78, as hunter shark). Troll, bulette and otyugh are new deferrals. CR 5 batch R authored earth elemental, fire elemental, salamander and xorn. Earth Glide and Siege Monster stay description only. Fire Form contact fire, Ignite, Illumination and Water Susceptibility stay description only (not emits_light). Salamander Heated Body and the tail's automatic hit stay description only; the spear is srd51.item.spear with weapon_dice_multiplier 2 and a printed extra 1d6 fire, and the tail grapple restrains and is exclusive. Xorn Earth Glide, Treasure Sense and Stone Camouflage stay descriptive and the row stays green. Xorn Claw is the printed 1d6 + 3. Air elemental and water elemental are parked. CR 5 batch S authored werebear and wraith. Werebear is the humanoid form (a6212be werebear-human); hybrid and bear forms, bite, claw, the lycanthropy curse, and Keen Smell stay description only. Wraith Create Specter stays a description-only special (no spawn construct). Gorgon, shambling mound, roper and unicorn are new deferrals. CR 6 batch T authored young white dragon, young brass dragon, chimera and wyvern (no new parks). Young white dragon is green (Ice Walk descriptive). Young brass Sleep Breath is a cone save_effect that shares Fire Breath's recharge (CONTENT_CONVENTIONS 29); the Unconscious prone and drop-held-items limit stays. Chimera's breath in place of bite or horns and wyvern's claws-while-flying substitution were description only on Multiattack when authored; claws is a standalone action. Since Phase 2.2 (#534) both are enforced by Multiattack condition keys (CONTENT_CONVENTIONS section 81). CR 6 batch U, merged onto Batch T (tip caab78fe, 186/16), authored mammoth and drider. Mammoth follows elephant / triceratops: Gore on_hit save_condition Str DC 18 with charged_straight 20, Stomp a prone-gated action (C-PG). Drider Multiattack is exactly four options (longsword x3, longsword x2 + bite, longbow x3, longbow x2 + bite; no mixed sword and bow). The two-handed longsword is the versatile action, not a fifth option. Innate Spellcasting (Wisdom DC 13), Sunlight Sensitivity, and the sleep clause stay description only. Perception +5 is proficiency; Stealth +9 is expertise. Invisible stalker and mage are new deferrals. CR 7 batch V, from tip 5ccd71cc (188/18), authored young black dragon and young copper dragon (Elf LOCK Option A, 190/18). Young black is green (Amphibious descriptive, black wyrmling; no partial flag). Young copper Slowing Breath and the shared recharge stay description only (young brass Sleep Breath; no mechanical Slow, no apply, no second recharge). Acid Breath is the mechanical save_effect line. No new parks. CR 7 batch W, merged onto Batch V (tip 1ed0dfa, 190/18), authored oni and parked shield guardian. Oni Multiattack is exactly two options (claw x2 or glaive x2; the SRD line is either/or, so the mixed glaive-and-claw option in a6212be action_options is not authored). Chain mail is srd51.item.chain_mail (AC 16). Glaive is srd51.item.glaive with weapon_dice_multiplier 2 (reach 10, +7 / 2d10+4). Claw is natural 1d8 Str (+7 / 1d8+4). Magic Weapons is {kind: magic_weapons}. Fly 30 is on speed. Arcana +5 and Perception +4 are proficiency; Deception +8 is expertise. Innate Spellcasting (Charisma DC 13), Change Shape, and Regeneration stay description only. Shield guardian is a new deferral (Bound and Spell Storing). Troll left the deferred list when regen content shipped (Phase B after the #383 loader): Keen Smell is keen_senses smell and Regeneration is regen amount 10 suppressed by acid and fire (test_troll_regen_content). Mimic, doppelganger, unicorn, and mage stay deferred. Shambling mound left Deferred when the stat block was authored (test_shambling_mound). Roper left Deferred when the stat block was authored (test_roper). Bulette left Deferred when the stat block was authored (test_bulette). Gorgon left Deferred in B4 (area save_effect escalates). Chuul left Deferred in B3b (tentacles free rider). Otyugh left Deferred when the stat block was authored (test_otyugh). Air elemental left Deferred when the stat block was authored (test_air_elemental): air_form, whirlwind, multiattack slam x2. The 1-inch gap stays description only. The built-in AI does not use Whirlwind. Water elemental stays deferred. Invisible stalker left Deferred when the stat block was authored (test_invisible_stalker): innate_invisibility, multiattack slam x2, slam natural 2d6 Str. Faultless Tracker stays description only (not innate_invisibility, and not a tracking mechanic). See Invisibility, Faerie Fire outlined, and Branding Smite reveal_invisible versus a permanent holder stay open. Built-in AI targeting is unchanged.  Whether Invisible needs a Combat::hash tag stays open. Sea hag left Deferred when the stat block was authored (test_sea_hag): horrific_appearance, Death Glare drop_to_zero, claws natural 2d6 Str. There is no Multiattack. Amphibious stays descriptive. Illusory Appearance stays description only (not a disguise mechanic, no Investigation DC, no sudden-revelation flag). Water elemental left Deferred when the stat block was authored (test_water_elemental): water_form, freeze, whelm, multiattack slam x2, slam natural 2d8 Str. The 1-inch gap stays description only. Unable to breathe unless it can breathe water stays unmodelled. An ally's DC 14 Strength check to pull a creature or object out stays unmodelled. The built-in AI does not use Whelm. Green hag left Deferred when the stat block was authored (test_green_hag): illusory_appearance dc 20, invisible_passage, claws natural 2d8 Str. There is no Multiattack. Amphibious stays descriptive. Innate Spellcasting stays description only (the three at-will spells are in the pack; a6212be prints no caster level, so there is no innate block and no fake slots). Mimicry stays description only (as raven; the DC 14 Wisdom (Insight) check is not a check). The equipment sentence and which magic tracks stay escalated. A start while a figure is up is refused and the action is not spent. Discernment persists. Body art stays the true form (Art HOLD; no art assets). The built-in AI does not use either action. No new hash tag. Succubus left Deferred when the stat block was authored (test_succubus): charm_command, drain_max_hp, claw natural 1d6 Dex. Shapechanger, Etherealness, and Telepathic Bond stay description only. Etherealness is not the ghost §51 action. No new hash tag. Ghost left Deferred when the stat block was authored (test_ghost): horrifying_visage, etherealness, withering touch printed +5 / 4d6+3. Possession is a live save_effect (CONTENT_CONVENTIONS §59, #441): Recharge 6, DC 13 Charisma, possess: true, 24-hour same_source immunity. Ethereal Sight and Incorporeal Movement stay description only. Greater restoration does not reverse aging. aged_years is not hashed. Deep Ethereal is not a plane. No new hash tag. Shield guardian left Deferred when the stat block was authored (test_shield_guardian): bound radius 60, Shield ally_attacked ac_bonus 2, regain amount 10, multiattack fist x2, fist natural 2d6 Str reach 5. Spell Storing stays description only (HOLD). Same plane, the telepathic call, and the distance and direction stay descriptive. No amulet item. No new hash tag. Insect swarm variants are authored as separate ids (swarm of beetles, centipedes, spiders, wasps): beetles burrow 5, wasps walk 5 and fly 30 with no climb, spiders add description-only Spider Climb / Web Sense / Web Walker, and the centipede drop-to-0 sentence stays description only (no on_hit, no zero_hp). They are not parked. No new hash tag. The devil batch authored azer, lemure, barbed devil, and bearded devil as honest partials (test_devil_batch). Heated Body, Hellish Rejuvenation, Barbed Hide, Hurl Flame's flammable-object clause, Steadfast, the beard's can't-regain clause, and Infernal Wound stay description only on those rows. Devil's Sight is descriptive only (no engine flag). Night hag is an honest partial (test_night_hag). Change Shape is live (CONTENT_CONVENTIONS §58, trait: false; the type line has no (shapechanger) tag). Innate Spellcasting, Night Hag Items, Etherealness, and Nightmare Haunting stay description only. Etherealness is kind special, not the ghost §51 action. The heartstone gate is unbuilt. No new hash tag. Erinyes was authored as an honest partial (test_erinyes); it is complete since the Parry ledger flip (#539), because Parry is live and no other gap remains. Hellish Weapons is {kind: magic_weapons} and the printed extra 3d8 poison is on every weapon line. Magic Resistance is save_advantage magical true. The qualified resistance is resistances.nonmagical_not_silvered; SRD 5.1 says nonmagical attacks that aren't silvered, and a6212be says weapons. Multiattack is every count mix of longsword and longbow, with the two-handed longsword as its own grip (swords then bows). The longbow's Con DC 14 poisoned rider is until_cured (the SRD sentence is "removed by the lesser restoration spell or similar magic"; no timer and no repeat save). Parry is being_hit and ac_bonus 4 and is compiled since #533 (CONTENT_CONVENTIONS §80). There is no rope of entanglement. No new hash tag. Next free stays 0xED. Mimic, doppelganger, unicorn, and mage stay deferred. L1 authors five adult chromatic dragons at monster@7. Wing Attack's flight is then_fly (Phase 1.2b). Lair actions and regional effects are not authored. L2 authors five adult metallic dragons at monster@7 (adult brass, adult copper, adult bronze, adult silver, and adult gold). Adult brass Sleep Breath and adult silver Paralyzing Breath share the damage breath's recharge. Slowing Breath, Repulsion Breath, and Weakening Breath stay kind special until later Phase 1.1 PRs. Change Shape on adult bronze, silver, and gold stays description only. Amphibious on adult bronze and adult gold stays description only. YD authors six young dragons. Young silver and young brass are monster@7 (Paralyzing Breath and Sleep Breath share the damage breath's recharge). Young bronze Repulsion Breath and young gold Weakening Breath stay kind special until later Phase 1.1 PRs. Young blue, young green, and young red are not partial. Change Shape is not printed on these young blocks. No new parks.
-DEFERRED: list[str] = ["doppelganger", "mage", "mimic", "unicorn"]   # docs/SRD_MONSTERS_DEFERRED.md: 296 / 4
+DEFERRED: list[str] = ["mage", "unicorn"]   # docs/SRD_MONSTERS_DEFERRED.md: 296 / 4
 # L1 adult chromatic dragons. monster@7. The other authored monsters stay monster@5.
 ADULT_CHROMATIC = {
     "adult-white-dragon",
@@ -198,6 +198,8 @@ DEVIATIONS = {
     "warhorse-skeleton": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index warhorse-skeleton (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. AC 13 'barding scraps' is ac_adjust +2 (10 + Dex 1 + 2), as skeleton 'armor scraps'. The print has no Trampling Charge.",
     "ogre-zombie": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index ogre-zombie (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Undead Fortitude is the zombie's on_event drop_to_zero set_hp effect verbatim. a6212be writes 'a DC of 5+the damage taken'; the description uses the PDF's '5 + the damage taken'. Morningstar is the item with weapon_dice_multiplier 2 (2d8 + 4), as ogre.",
     "homunculus": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index homunculus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. The Bite's fail-by-5 clause (instead poisoned for 1d10 minutes and unconscious) is description only: CONTENT_CONVENTIONS §26 also_on_fail_by is save_effect-only and adds rather than replaces, so the print does not fit it (engine limit; partial). Telepathic Bond is description only. The descriptions use the PDF wording.",
+    "mimic": "The fixture row was absent while deferred (tests asserted the index was not in the table). Appended at authoring from 5e-database a6212be index mimic (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Print vs DB: a6212be Shapechanger writes 'isn 't' with a stray space; the description uses the SRD 5.1 PDF wording 'isn't'. Shapechanger, Adhesive, Grappler and the Pseudopod adhesive clause are description only (Shapechanger and the object-form gate depend on the coming Shapechanger engine, ECM); False Appearance is descriptive. Partial.",
+    "doppelganger": "The fixture row was absent while deferred (tests asserted the index was not in the table). Appended at authoring from 5e-database a6212be index doppelganger (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Print vs DB: a6212be alignment is unaligned; SRD 5.1 p.279 prints neutral. The print wins. Surprise Attack is the bugbear target_surprised rider (3d6). Shapechanger (coming Shapechanger engine, ECM), Ambusher and Read Thoughts are description only. Partial.",
     "assassin": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index assassin (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Shortsword and Light Crossbow: a6212be lists the 7d6 poison as a second hit-damage entry; SRD 5.1 p.396 prints it as a Con DC 15 save for half, so the content carries it as a save_condition rider and the table match is the piercing component alone (ATTACK_DAMAGE_DB_PDF_GAP; the print wins). DC 15 is the print (print-vs-formula note, not errata: 8 + PB 3 + Con 2 derives 13). Sneak Attack: a6212be names it 'Sneak Attack (1/Turn)' and writes 'The assassin deals an extra 13 (4d6) damage' and 'within 5 ft.'; SRD 5.1 p.396 prints 'Sneak Attack.' with 'Once per turn, the assassin deals an extra 14 (4d6) damage' and 'within 5 feet', which the content uses (the dice are 4d6 either way). Assassinate is description only (no monster key for the first-turn advantage or the crit against a surprised creature; engine limit; partial). Evasion compiles as the evasion trait kind.",
     "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as a cone save_effect that shares that recharge (CONTENT_CONVENTIONS 29). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
     "flesh-golem": "Qualified immunity: SRD 5.1 prints 'bludgeoning, piercing, and slashing from nonmagical attacks that aren't adamantine'; a6212be says 'nonmagical weapons'. It is the damage_mitigation trait immunities.nonmagical_not_adamantine (werebear / couatl shape), not a damage_immunities string. Lightning Absorption is absorb by lightning beside the printed lightning immunity (shambling mound, CONTENT_CONVENTIONS 43).",
@@ -1573,7 +1575,6 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(trait("hunter-shark", "blood_frenzy")["effect"], {"kind": "blood_frenzy"})   # §78
         self.assertNotIn("effect", trait("hunter-shark", "water_breathing"))
         self.assertNotIn("pack_tactics", {t["id"] for t in shark["traits"]})
-        self.assertFalse((PACK / "monsters" / "mimic.json").exists())
 
     def test_cr2_batch_k(self):
         # CR 2 batch K. Druid spellcasting lists only pack-present spells; the trait text keeps the four
@@ -1695,7 +1696,6 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual((sword["to_hit"], sword["damage"]), (4, [{"dice": "1d6+2", "type": "piercing"}]))
         self.assertEqual((bow["to_hit"], bow["range"], bow["damage"]),
                          (4, [30, 120], [{"dice": "1d6+2", "type": "piercing"}]))
-        self.assertFalse((PACK / "monsters" / "mimic.json").exists())
 
     def test_cr2_batch_l(self):
         # CR 2 batch L. Grick's multiattack is unconditional; the hit-gate stays text. Swarm poison
@@ -1815,8 +1815,6 @@ class MonsterTable(unittest.TestCase):
             {"dice": "2d6+2", "type": "bludgeoning"},
             {"dice": "1d6", "type": "acid"},
         ])
-        self.assertFalse((PACK / "monsters" / "mimic.json").exists())
-        self.assertFalse((PACK / "monsters" / "doppelganger.json").exists())
     def test_cr3_batch_m(self):
         # CR 3 batch M. Giant scorpion is the giant-crab grapple (max_grapples 2, no restrain)
         # plus the scorpion / giant-spider poison rider (no zero_hp), with claw repeated in Multiattack.
@@ -1959,9 +1957,6 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(cold["damage"], [{"dice": "4d8", "type": "cold"}])
         self.assertEqual((cold["on_success"], cold["usage"]), ("half", {"kind": "recharge", "min": 5}))
 
-        for idx in ("mimic", "doppelganger"):
-            self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
-
     def test_cr3_batch_n(self):
         # CR 3 batch N. Manticore is green: Tail Spike Regrowth's 24-spike count is text only.
         # Werewolf is the humanoid form (wererat pattern). Phase spider Ethereal Jaunt is text only.
@@ -2087,8 +2082,6 @@ class MonsterTable(unittest.TestCase):
                 "duration": {"kind": "rounds", "n": 600},
             },
         }])
-        self.assertFalse((PACK / "monsters" / "mimic.json").exists())
-        self.assertFalse((PACK / "monsters" / "doppelganger.json").exists())
     def test_cr4_batch_o(self):
         # CR 4 batch O. Black Pudding is an honest partial (ochre jelly / gray ooze): Split, Amorphous,
         # Spider Climb, Corrosive Form contact acid, and armor/weapon corrosion stay description only.
@@ -2192,10 +2185,6 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("weapon", star)
         self.assertEqual((axe["to_hit"], axe["damage"]), (7, [{"dice": "2d8+5", "type": "slashing"}]))
         self.assertEqual((star["to_hit"], star["damage"]), (7, [{"dice": "2d8+5", "type": "piercing"}]))
-
-        for idx in ("mimic", "doppelganger"):
-            self.assertNotIn(idx, TABLE)
-            self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
     def test_cr4_batch_p(self):
         # CR 4 batch P. Wereboar and weretiger are the humanoid forms (wererat / werewolf pattern).
@@ -2388,7 +2377,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("D4(e)", shape["description"])
         self.assertNotIn("Descriptive only", shape["description"])
 
-        for idx in ("mimic", "doppelganger", "succubus-incubus"):
+        for idx in ("succubus-incubus",):
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
     def test_cr5_batch_q(self):
@@ -2496,10 +2485,6 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(sbite["natural"], {"dice": "3d10", "ability": "str"})
         self.assertNotIn("attack_bonus", sbite)
         self.assertEqual((sbite["to_hit"], sbite["damage"]), (9, [{"dice": "3d10+6", "type": "piercing"}]))
-
-        for idx in ("mimic", "doppelganger"):
-            self.assertNotIn(idx, TABLE)
-            self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
 
     def test_cr5_batch_r(self):
@@ -2663,10 +2648,6 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(bite["natural"], {"dice": "3d6", "ability": "str"})
         self.assertEqual((bite["to_hit"], bite["damage"]), (6, [{"dice": "3d6+3", "type": "piercing"}]))
 
-        for idx in ("mimic", "doppelganger"):
-            self.assertNotIn(idx, TABLE)
-            self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
-
     def test_cr5_batch_s(self):
         # CR 5 batch S, merged onto Batch R (tip 0647748d, 180/12). Werebear is the humanoid
         # form (wereboar / weretiger pattern). Wraith follows specter / wight (Life Drain
@@ -2765,7 +2746,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("seven specters", spawn["description"])
         self.assertEqual([a["name"] for a in TABLE["wraith"]["attacks"]], ["Life Drain"])
 
-        for idx in ("unicorn", "mimic", "doppelganger"):
+        for idx in ("unicorn",):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -2931,7 +2912,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(sting["on_hit"][0]["kind"], scorp["kind"])
         self.assertEqual([a["name"] for a in TABLE["wyvern"]["attacks"]], ["Bite", "Claws", "Stinger"])
 
-        for idx in ("unicorn", "mimic", "doppelganger"):
+        for idx in ("unicorn",):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3067,7 +3048,7 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("attack_bonus", bow)
         self.assertEqual([a["name"] for a in TABLE["drider"]["attacks"]], ["Bite", "Longsword", "Longbow"])
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "unicorn"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3174,7 +3155,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(sum(1 for a in copper["actions"] if a.get("usage", {}).get("kind") == "recharge"), 2)
         self.assertEqual([a["name"] for a in TABLE["young-copper-dragon"]["attacks"]], ["Bite", "Claw"])
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "unicorn"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3333,7 +3314,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn('("srd51.monster.half_red_dragon_veteran", "athletics"): 5,', validator)
         self.assertIn('("srd51.monster.half_red_dragon_veteran", "perception"): 2,', validator)
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "unicorn"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3496,7 +3477,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(TABLE["brass-dragon-wyrmling"]["xp"], 100)
         self.assertEqual(load("brass-dragon-wyrmling")["challenge"]["xp"], 200)
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "unicorn"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -5218,7 +5199,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("Infernal Wound is deferred entirely", glaive["description"])
         self.assertIn("No stub", glaive["description"])
 
-        for idx in ("mimic", "doppelganger", "unicorn", "mage"):
+        for idx in ("unicorn", "mage"):
             self.assertIn(idx, DEFERRED)
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
@@ -7343,6 +7324,97 @@ class MonsterTable(unittest.TestCase):
 
         for idx in ("homunculus", "assassin"):
             self.assertIn("print", DEVIATIONS[idx])
+
+    def test_mimic_and_doppelganger(self):
+        # Mimic and doppelganger left Deferred (Zach lifted the shapechanging and held-monster holds, t1273u).
+        # Surprise Attack (doppelganger) is the bugbear's on_event hit target_surprised rider (3d6). Everything that
+        # depends on the coming Shapechanger engine (ECM), plus Adhesive, Grappler, the Pseudopod adhesive clause,
+        # Ambusher and Read Thoughts, is description only, named in the JSON notes and on the ledger rows (partial).
+
+        def traits(idx):
+            return {t["id"]: t for t in load(idx).get("traits", [])}
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        for idx in ("mimic", "doppelganger"):
+            d = load(idx)
+            self.assertEqual((d["$schema"], d["derive"], d["id"]), ("monster@5", True, "srd51.monster." + idx))
+            self.assertEqual((d["size"], d["type"], d["alignment"], d["hands"]), ("medium", "monstrosity", "neutral", 0))
+            self.assertIs(d["shapechanger"], True)   # the printed (shapechanger) tag
+            self.assertNotIn("visual", d)
+            self.assertNotIn("reactions", d)
+            self.assertNotIn("legendary_actions", d)
+            self.assertNotIn("keen_senses", traits(idx))
+            shape = traits(idx)["shapechanger"]
+            self.assertNotIn("effect", shape)
+            self.assertIn("coming Shapechanger engine (ECM)", shape["description"])
+            self.assertIn("Print vs DB", DEVIATIONS[idx])
+            self.assertNotIn(idx, DEFERRED)
+
+        m = load("mimic")
+        self.assertEqual((m["armor_class"], m["natural_armor"]), ({"value": 12, "note": "natural armor"}, {"base": 11, "dex": True}))
+        self.assertEqual(m["hit_points"], {"average": 58, "formula": "9d8+18"})
+        self.assertEqual(m["speed"], {"walk": 15})
+        self.assertEqual(m["abilities"], {"str": 17, "dex": 12, "con": 15, "int": 5, "wis": 13, "cha": 8})
+        self.assertEqual(m["skills"], {"stealth": 5})   # expertise
+        self.assertEqual((m["damage_immunities"], m["condition_immunities"]), (["acid"], ["prone"]))
+        self.assertEqual((m["senses"], m["languages"]), ({"darkvision": 60, "passive_perception": 11}, []))
+        self.assertEqual(m["challenge"], {"rating": "2", "xp": 450})
+        mt = traits("mimic")
+        self.assertEqual(set(mt), {"shapechanger", "adhesive", "false_appearance", "grappler"})
+        self.assertTrue(mt["shapechanger"]["description"].startswith(
+            "The mimic can use its action to polymorph into an object or back into its true, amorphous form."))
+        self.assertIn("isn't transformed", mt["shapechanger"]["description"])   # a6212be writes "isn 't"
+        self.assertEqual(mt["adhesive"]["name"], "Adhesive (Object Form Only)")
+        self.assertNotIn("effect", mt["adhesive"])
+        self.assertIn("escape DC 13", mt["adhesive"]["description"])
+        self.assertIn("coming Shapechanger engine (ECM)", mt["adhesive"]["description"])
+        self.assertEqual(mt["false_appearance"]["name"], "False Appearance (Object Form Only)")
+        self.assertNotIn("effect", mt["false_appearance"])
+        self.assertIn("partial, named here and on the ledger row", mt["false_appearance"]["description"])   # T&C: False Appearance is a partial reason on this row
+        self.assertIn("Adhesive against Huge targets is deferred", mt["adhesive"]["description"])
+        self.assertNotIn("effect", mt["grappler"])
+        self.assertIn("Engine limit, named here and on the ledger row", mt["grappler"]["description"])
+        pp = act("mimic", "pseudopod")
+        self.assertEqual((pp["to_hit"], pp["reach"], pp["natural"], pp["damage"]),
+                         (5, 5, {"dice": "1d8", "ability": "str"}, [{"dice": "1d8+3", "type": "bludgeoning"}]))
+        self.assertNotIn("on_hit", pp)   # Adhesive in object form is not encoded
+        self.assertIn("subjected to its Adhesive trait", pp["description"])
+        b = act("mimic", "bite")
+        self.assertEqual((b["to_hit"], b["natural"], b["damage"]),
+                         (5, {"dice": "1d8", "ability": "str"},
+                          [{"dice": "1d8+3", "type": "piercing"}, {"dice": "1d8", "type": "acid"}]))
+        self.assertEqual([a["id"] for a in m["actions"]], ["pseudopod", "bite"])
+
+        g = load("doppelganger")
+        self.assertEqual(g["armor_class"], {"value": 14})   # no armor note; 10 + Dex 4
+        self.assertNotIn("natural_armor", g)
+        self.assertEqual(g["hit_points"], {"average": 52, "formula": "8d8+16"})
+        self.assertEqual(g["speed"], {"walk": 30})
+        self.assertEqual(g["abilities"], {"str": 11, "dex": 18, "con": 14, "int": 11, "wis": 12, "cha": 14})
+        self.assertEqual(g["skills"], {"deception": 6, "insight": 3})   # Deception is expertise
+        self.assertEqual(g["condition_immunities"], ["charmed"])
+        self.assertEqual((g["senses"], g["languages"]), ({"darkvision": 60, "passive_perception": 11}, ["Common"]))
+        self.assertEqual(g["challenge"], {"rating": "3", "xp": 700})
+        gt = traits("doppelganger")
+        self.assertEqual(set(gt), {"shapechanger", "ambusher", "surprise_attack", "multiattack"})
+        self.assertNotIn("effect", gt["ambusher"])
+        self.assertIn("partial, named here and on the ledger row", gt["ambusher"]["description"])
+        self.assertIn("Engine limit", gt["ambusher"]["description"])
+        self.assertEqual(gt["surprise_attack"]["effect"], {
+            "kind": "on_event", "on": "hit", "when": [{"kind": "target_surprised"}],
+            "effects": [{"kind": "extra_damage", "damage": [{"dice": "3d6", "type": "same_as_weapon"}]}]})   # bugbear shape
+        self.assertEqual(gt["multiattack"]["effect"]["options"], [{"id": "slam_slam", "attacks": ["slam", "slam"]}])
+        sl = act("doppelganger", "slam")
+        self.assertEqual((sl["to_hit"], sl["reach"], sl["natural"], sl["damage"]),
+                         (6, 5, {"dice": "1d6", "ability": "dex"}, [{"dice": "1d6+4", "type": "bludgeoning"}]))
+        rt = act("doppelganger", "read_thoughts")
+        self.assertEqual(rt["kind"], "special")
+        self.assertIn("within 60 feet of it", rt["description"])
+        self.assertIn("Descriptive only", rt["description"])
+        self.assertEqual([a["id"] for a in g["actions"]], ["slam", "read_thoughts"])
+        self.assertIn("unaligned", DEVIATIONS["doppelganger"])   # a6212be alignment; SRD 5.1 p.279 prints neutral
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))

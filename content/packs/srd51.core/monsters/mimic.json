@@ -1,0 +1,123 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.mimic",
+  "name": "Mimic",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "medium",
+  "type": "monstrosity",
+  "alignment": "neutral",
+  "shapechanger": true,
+  "armor_class": {
+    "value": 12,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 11,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 58,
+    "formula": "9d8+18"
+  },
+  "speed": {
+    "walk": 15
+  },
+  "abilities": {
+    "str": 17,
+    "dex": 12,
+    "con": 15,
+    "int": 5,
+    "wis": 13,
+    "cha": 8
+  },
+  "skills": {
+    "stealth": 5
+  },
+  "damage_immunities": [
+    "acid"
+  ],
+  "condition_immunities": [
+    "prone"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "passive_perception": 11
+  },
+  "languages": [],
+  "challenge": {
+    "rating": "2",
+    "xp": 450
+  },
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "id": "shapechanger",
+      "name": "Shapechanger",
+      "description": "The mimic can use its action to polymorph into an object or back into its true, amorphous form. Its statistics are the same in each form. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (Descriptive only: depends on the coming Shapechanger engine (ECM). The object form is not a CONTENT_CONVENTIONS §58 form, so no form state exists and the object-form-only clauses below have no gate. shapechanger: true is the printed (shapechanger) tag. Partial, named here and on the ledger row.)"
+    },
+    {
+      "id": "adhesive",
+      "name": "Adhesive (Object Form Only)",
+      "description": "The mimic adheres to anything that touches it. A Huge or smaller creature adhered to the mimic is also grappled by it (escape DC 13). Ability checks made to escape this grapple have disadvantage. (Descriptive only; partial, named here and on the ledger row. The object-form gate depends on the coming Shapechanger engine (ECM). Adhesion to anything that touches the mimic, including a creature that touches or melee-attacks it, has no construct: grapple riders fire only on the mimic's own hit. Adhesive against Huge targets is deferred: the engine's one-size-larger rule caps a Medium grappler at Large, so a Huge target would be refused even with max_size huge. Escape checks always roll normally, so the printed disadvantage has no key.)"
+    },
+    {
+      "id": "false_appearance",
+      "name": "False Appearance (Object Form Only)",
+      "description": "While the mimic remains motionless, it is indistinguishable from an ordinary object. (Descriptive only; partial, named here and on the ledger row (T&C, from the Combat Researcher spec). No disguise or object-appearance model, and the object-form gate depends on the coming Shapechanger engine (ECM). Other rows treat False Appearance as descriptive; this row names it as a partial reason per that ruling.)"
+    },
+    {
+      "id": "grappler",
+      "name": "Grappler",
+      "description": "The mimic has advantage on attack rolls against any creature grappled by it. (Descriptive only: no trait kind grants advantage on attack rolls against a creature grappled by the attacker. Engine limit, named here and on the ledger row. Partial.)"
+    }
+  ],
+  "actions": [
+    {
+      "id": "pseudopod",
+      "name": "Pseudopod",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "1d8",
+        "ability": "str"
+      },
+      "to_hit": 5,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d8+3",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) bludgeoning damage. If the mimic is in object form, the target is subjected to its Adhesive trait. (The Adhesive clause is descriptive only: no object-form state until the coming Shapechanger engine (ECM), and Adhesive itself is not encoded. See the Adhesive trait.)"
+    },
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "1d8",
+        "ability": "str"
+      },
+      "to_hit": 5,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d8+3",
+          "type": "piercing"
+        },
+        {
+          "dice": "1d8",
+          "type": "acid"
+        }
+      ],
+      "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) piercing damage plus 4 (1d8) acid damage."
+    }
+  ]
+}
