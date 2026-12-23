@@ -206,6 +206,11 @@ struct Archetype {
             std::vector<std::string> blocked_traits;
             int32_t darkvision_ft = -1, blindsight_ft = -1, tremorsense_ft = -1, truesight_ft = -1;   // B3: -1 keep, 0 removes
             uint8_t weapon_dice_multiplier = 0;             // B5: 0 = the monster's multiplier; 1..4 overrides it
+            // §93 optional per-form keys. Omitted = false / empty, so older files load unchanged.
+            bool cant_revert_at_zero = false;               // mist at 0 HP cannot revert
+            bool no_actions = false;                        // mist: move, but no actions or legendary actions
+            bool immune_nonmagical = false;                 // mist: immune to nonmagical damage
+            uint8_t save_advantage = 0;                     // bit 0 Str, bit 1 Dex, bit 2 Con
         };
         std::vector<Shape> shapes;              // shapechanger forms (statistics other than these are the creature's own)
         // B2: true form. Omitted list = every id. Ids not listed are blocked at spawn and restored on revert
@@ -213,6 +218,8 @@ struct Archetype {
         bool limit_true_actions = false, limit_true_traits = false;
         std::vector<std::string> true_blocked_actions, true_blocked_traits;
         bool implies_shapechanger = true;       // B6: trait false neither requires nor sets the creature fact
+        bool refuse_in_sunlight = false;        // §93: Shapechanger action refused while in_sunlight
+        std::string zero_hp_form;               // §93: Misty Escape form id; empty = none
     };
     std::map<uint32_t, FormFeature> form_features;
     // Feature ids whose effect sets requires_humanoid_form (Wild Shape blocks them in a beast form, D7).

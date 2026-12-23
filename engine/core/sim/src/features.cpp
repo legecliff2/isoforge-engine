@@ -1215,7 +1215,7 @@ std::optional<std::string> apply_shapechanger(Archetype& a, const FeatureDecl& f
         return std::nullopt;
     }
     std::string bad;
-    if (!only_keys(f.effect, {"kind", "cost", "forms", "trait", "true_form"}, bad))
+    if (!only_keys(f.effect, {"kind", "cost", "forms", "trait", "true_form", "refuse_in_sunlight", "zero_hp_form"}, bad))
         return f.id + ": shapechanger effect: unknown key '" + bad + "'";
     const bool monster5 = a.schema_type == "monster" && (ctx.declared_version == 0 || ctx.declared_version >= 5);
     auto needs5 = [&](const char* key) -> std::optional<std::string> {
@@ -1297,7 +1297,8 @@ std::optional<std::string> apply_shapechanger(Archetype& a, const FeatureDecl& f
         if (!x.is_object() || !x.value("id", Json()).is_string() || x["id"].get<std::string>().empty())
             return f.id + ": shapechanger forms[] entries need an id";
         if (!only_keys(x, {"id", "name", "size", "armor_class", "speed", "actions", "creature_type", "traits", "senses",
-                           "weapon_dice_multiplier"}, bad))
+                           "weapon_dice_multiplier", "cant_revert_at_zero", "no_actions", "immune_nonmagical",
+                           "save_advantage"}, bad))
             return f.id + ": shapechanger form: unknown key '" + bad + "'";
         Archetype::FormFeature::Shape sh;
         sh.id = x["id"].get<std::string>();
@@ -1396,6 +1397,27 @@ std::optional<std::string> apply_shapechanger(Archetype& a, const FeatureDecl& f
                 return f.id + ": shapechanger bad weapon_dice_multiplier";
             sh.weapon_dice_multiplier = static_cast<uint8_t>(wm->get<int>());
         }
+        auto flag = [&](const char* key, bool& out) -> std::optional<std::string> {
+            auto it = x.find(key);
+            if (it == x.end()) return std::nullopt;
+            if (!it->is_boolean()) return f.id + ": shapechanger form '" + sh.id + "' bad " + key;
+            out = it->get<bool>();
+            return std::nullopt;
+        };
+        if (auto e = flag("cant_revert_at_zero", sh.cant_revert_at_zero)) return e;
+        if (auto e = flag("no_actions", sh.no_actions)) return e;
+        if (auto e = flag("immune_nonmagical", sh.immune_nonmagical)) return e;
+        if (auto sa = x.find("save_advantage"); sa != x.end()) {
+            if (!sa->is_array()) return f.id + ": shapechanger form '" + sh.id + "' bad save_advantage";
+            for (const auto& ab : *sa) {
+                if (!ab.is_string()) return f.id + ": shapechanger form '" + sh.id + "' bad save_advantage";
+                const std::string s = ab.get<std::string>();
+                if (s == "str") sh.save_advantage |= 1;
+                else if (s == "dex") sh.save_advantage |= 2;
+                else if (s == "con") sh.save_advantage |= 4;
+                else return f.id + ": shapechanger form '" + sh.id + "' save_advantage must be str, dex, or con";
+            }
+        }
         ff.shapes.push_back(std::move(sh));
     }
     ActiveFeature af;
@@ -1410,6 +1432,17 @@ std::optional<std::string> apply_shapechanger(Archetype& a, const FeatureDecl& f
     spec.form = uint8_t(rules5e::FormKind::Shapechanger);
     spec.form_rounds = 0;
     spec.form_choices = uint8_t(ff.shapes.size());
+    if (auto rs = f.effect.find("refuse_in_sunlight"); rs != f.effect.end()) {
+        if (!rs->is_boolean()) return f.id + ": shapechanger bad refuse_in_sunlight";
+        ff.refuse_in_sunlight = rs->get<bool>();
+    }
+    if (auto z = f.effect.find("zero_hp_form"); z != f.effect.end()) {
+        if (!z->is_string() || z->get<std::string>().empty()) return f.id + ": shapechanger bad zero_hp_form";
+        ff.zero_hp_form = z->get<std::string>();
+        bool found = false;
+        for (const auto& sh : ff.shapes) if (sh.id == ff.zero_hp_form) found = true;
+        if (!found) return f.id + ": shapechanger zero_hp_form names unknown form '" + ff.zero_hp_form + "'";
+    }
     if (ff.implies_shapechanger) a.base.shapechanger = true;   // B6: trait false does not imply the fact
     a.pool_shapechanger = true;   // D4: a live shapechanger form feature leaves the Change Shape pool
     a.feature_specs[fid] = spec;

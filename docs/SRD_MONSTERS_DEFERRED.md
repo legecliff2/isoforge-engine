@@ -366,6 +366,10 @@ Grapple traps. Do not approximate these (CONTENT_CONVENTIONS §5 and §27; `tool
 * `no_damage` together with `instead_of_damage` is a load error (`on_hit: grapple no_damage can't be combined with instead_of_damage`). `no_damage` may combine with `restrains`. It is not a choice, and the attack lists no damage.
 * Vampire spawn claws are the shipped `instead_of_damage` rider. The built-in AI sets `grapple_instead` only when a grappled-by-self attack is still left in the multiattack and in reach (`driver.cpp` `choose_grapple_instead`). Mummy Multiattack (glare plus fist) stays descriptive on the mummy row (CONTENT_CONVENTIONS §26). Do not add an option to stand in for it.
 
+## Shapechanger extensions still deferred (§93)
+
+The engine API is in CONTENT_CONVENTIONS §93. Mimic stays deferred: its object form is not a creature form the engine can wear. Doppelganger stays deferred: "a humanoid it has seen" is not a fixed form list. Harmed by Running Water is deferred; "not in running water" is treated as always true. Vampire and lycanthrope content is a later Rules PR.
+
 ## Straight-toward still open
 
 The nine adopted Pounce and Trampling Charge rows carry `charged_straight` beside `moved_at_least_ft` (CONTENT_CONVENTIONS §75). The rows that still print "moves at least N feet straight toward" and still use `moved_at_least_ft` alone are weretiger (15 feet, claw `on_hit`, HOLD), wereboar (15 feet, tusks `on_hit`, HOLD), and the unicorn (no file). Giant sea horse already uses `charged_straight`. Row status is unchanged. See CONTENT_CONVENTIONS §74.

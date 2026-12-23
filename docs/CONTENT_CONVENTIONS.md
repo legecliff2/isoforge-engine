@@ -2690,3 +2690,23 @@ What the sentence does:
 The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
 
 Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height.
+
+## 93. Shapechanger trait extensions
+
+§58 `shapechanger` gains optional keys. Omitted keys keep the old meaning, so older files load unchanged. Monster schema stays 7. Event schema stays 14. No new `EventKind`, `ActionKind`, or hash registry tag.
+
+Per form, all optional and default off: `cant_revert_at_zero`, `no_actions`, `immune_nonmagical`, `save_advantage` (`str`, `dex`, `con`). On the effect: `refuse_in_sunlight` and `zero_hp_form`.
+
+`Combat::current_shape_id(id)` returns the content `Shape::id` while a fixed form is worn (`hybrid`, `mist`). It returns empty in true form. For a Change Shape pool form it returns the form's archetype id. `shape_form(id)` is the same string. `in_true_form(id)` is true when no form is worn. These reads are stable for the life of the `Combat` and safe every frame.
+
+`in_sunlight(id)` is true only when a light sample on the creature's tile carries `light_src::kSunlight`, or `CombatOptions::sunlight` is set. No light driver and the option false: false. Bright light is not sunlight. `refuse_in_sunlight` refuses the Shapechanger action while that predicate holds.
+
+`force_shape_form` assumes a named form and spends no action. `zero_hp_form` uses that path at 0 HP when the creature is not in sunlight, instead of dying. Sunlight at 0 HP does not take the form.
+
+Mist reasoning, for Design: at 0 HP the mist form cannot revert (`cant_revert_at_zero`). At positive HP it can revert with its Shapechanger action. While mist it can move and takes no actions or legendary actions (`no_actions`). Nonmagical damage is not taken (`immune_nonmagical`); magical damage still is. Sunlight trait damage is a separate packet and is not this immunity. Str, Dex, and Con saves have advantage in that form.
+
+Lycanthrope size, AC, and attack rows already fit §58 (`size`, `armor_class`, `actions`). Bite only in beast or hybrid is an `actions` list. Statistics that stay the same, equipment that does not transform, and revert on death stay the §58 rules. "Not in running water" is treated as always true. Harmed by Running Water is deferred.
+
+Mimic object form is not a creature form the engine can wear, so mimic stays deferred. Doppelganger's "a humanoid it has seen" is not a fixed form list, so doppelganger stays deferred. Vampire and lycanthrope content is Rules' own PR.
+
+Hash: the new flags fold inside `summons_digest` (0xAF) behind sub-byte `0x60`, and only while one flag is set. A classic shapechanger form leaves them clear. Pins `0x40c5e7a2531bae06` and `0x67bca9677135717d` stay byte-identical.

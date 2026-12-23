@@ -1062,8 +1062,10 @@ class ExtraAttack(unittest.TestCase):
         self.assertEqual((arm["properties"]["attacks_per_action"]["minimum"], arm["properties"]["attacks_per_action"]["maximum"]), (2, 4))
         self.assertEqual(set(d["shapechanger_form"]["properties"]),
                          {"id", "name", "size", "armor_class", "speed", "actions", "creature_type",
-                          "traits", "senses", "weapon_dice_multiplier"})   # EC #176 only_keys, plus §58
-        self.assertEqual(set(d["shapechanger_effect"]["properties"]), {"kind", "cost", "forms", "trait", "true_form"})
+                          "traits", "senses", "weapon_dice_multiplier",
+                          "cant_revert_at_zero", "no_actions", "immune_nonmagical", "save_advantage"})
+        self.assertEqual(set(d["shapechanger_effect"]["properties"]),
+                         {"kind", "cost", "forms", "trait", "true_form", "refuse_in_sunlight", "zero_hp_form"})
 
 
 if __name__ == "__main__":
