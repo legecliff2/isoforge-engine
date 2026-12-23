@@ -414,7 +414,8 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 
 | Spell | Status | Notes |
 |---|---|---|
-| Clairvoyance, Create Food and Water, Major Image, Meld into Stone, Nondetection, Phantom Steed, Plant Growth, Sending, Speak with Dead, Speak with Plants, Tongues, Water Breathing, Water Walk, Gaseous Form, Glyph of Warding (trap setup), Remove Curse, Tiny Hut (1 minute), Animate Dead (1 minute; control in an encounter: see its row), Magic Circle (1 minute) | OOS | Utility / out of encounter casting time (1 minute or longer). |
+| Clairvoyance, Create Food and Water, Major Image, Meld into Stone, Nondetection, Phantom Steed, Plant Growth, Sending, Speak with Dead, Speak with Plants, Tongues, Water Breathing, Water Walk, Gaseous Form, Glyph of Warding (trap setup), Tiny Hut (1 minute), Animate Dead (1 minute; control in an encounter: see its row), Magic Circle (1 minute) | OOS | Utility / out of encounter casting time (1 minute or longer). |
+| Remove Curse | OOS | SRD 5.1 casting time is 1 action. Still out of combat scope: ending curses, and breaking attunement to a cursed item, is not modelled. |
 | Beacon of Hope | Done (7.2zi) | Advantage on Wisdom saves and death saves; healing dice are the maximum. Any number of creatures (`targets.count` 255). |
 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). |
 | Blink | NEW | Phasing (R-G9). |
@@ -423,7 +424,7 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 | Conjure Animals | NEW (wiring) | R-G12 rules PR 2 (7.2r): `Summon`, the caster picks the creatures (D1, `summon_choice_ok` CR band), one initiative group (D2), verbal commands (free), Dodge when uncommanded (D4), vanish at 0 HP, end with concentration (D10) and at encounter end (D15). Sim: placement, 0xAF / 0xBC. |
 | Counterspell | DATA | Shipped (`counter`). |
 | Dispel Magic | NEW (wiring) | Rules done (R-G15): `SpellEffectKind::Dispel` (auto at or below the slot level, else spellcasting check vs 10 + level). Loader done (EC #120, check form in #126): `dispel {check: {ability: spellcasting, dc_base, plus: spell_level}}` (same object as `counter`; `dc_base` required). No pack ships it yet; schema / validator pending (T&C). |
-| Daylight | NEW | Phase 3 specimen (§91): 60/60 magical light zone, not sunlight; Darkness spell overlap of the bright sphere dispelled. Object carry and covering deferred. Pack pending. |
+| Daylight | NEW | Phase 3 specimen (§91): 60/60 magical light zone, not sunlight; Darkness spell overlap of the bright sphere dispelled. Deferred: object carry and movement (D4), opaque covering (D5), Dispel Magic on Daylight (D6), and the in-sight limit on the point (D8; `legal_zone_tiles` requires line of sight). Pack pending. |
 | Fear | NEW (wiring) | Rules done (7.2v): frightened, Move / Dash / Dodge only, end-of-turn save only out of the caster's sight (`can_see`). Drop items not modelled. Pending: sim path, loader (T&C). |
 | Fireball | DATA | Sphere template computed by sim (#78); 8d6 DEX half, `upcast.dice 1` are data. |
 | Fly | Done (7.2zj) | `grant_fly` 60 ft. Willing is the caster's team, including the caster. |

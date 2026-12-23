@@ -1,4 +1,4 @@
-// Daylight (CONTENT_CONVENTIONS §91): 60 ft sphere, bright 60 / dim +60 magical sunlight, 1 hour, no concentration.
+// Daylight (CONTENT_CONVENTIONS §91): 60 ft sphere, bright 60 / dim +60 magical light (not sunlight), 1 hour, no concentration.
 // Overlap dispels a Darkness spell of slot level 3 or lower. No new hash tag. Pins stay put.
 #include <doctest/doctest.h>
 
@@ -138,7 +138,7 @@ TEST_CASE("daylight: specimen loads as a 60 ft zone, 1 hour, no concentration") 
     CHECK(d->zone.flags == rules5e::kZoneDaylight);
 }
 
-TEST_CASE("daylight: bright 60 ft, dim for an additional 60 ft, not sunlight, and the source ends with the zone") {
+TEST_CASE("daylight: bright 60 ft, dim for an additional 60 ft, not sunlight") {
     const auto lib = make_lib();
     Fight f(lib);
     const CombatantId me = f.id(0);

@@ -5,4 +5,4 @@ Tools & Content packs it into `srd51.core` after merge, so `docs/SRD_SPELLS_DEFE
 
 | file | spell | modelled | deferred |
 |---|---|---|---|
-| `daylight.json` | Daylight | 60 ft point sphere, bright 60 / dim +60 magical light (not sunlight), 1 hour, no concentration, Darkness spell of 3rd level or lower dispelled on overlap of the bright sphere | object-carried movement, opaque covering, Dispel Magic |
+| `daylight.json` | Daylight | 60 ft point sphere, bright 60 / dim +60 magical light (not sunlight), 1 hour, no concentration, Darkness spell of 3rd level or lower dispelled on overlap of the bright sphere | object carry and movement (D4), opaque covering (D5), Dispel Magic on Daylight (D6), in-sight limit on the point (D8) |

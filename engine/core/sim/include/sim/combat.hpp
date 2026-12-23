@@ -199,7 +199,7 @@ public:
     std::vector<CreatureLightSource> creature_lights() const;
     bool ignited(CombatantId id) const;   // the ablaze bit; false when the creature has no toggle
     // Daylight (CONTENT_CONVENTIONS §91): one tile source per live zone whose spell carries kZoneDaylight.
-    // Bright 60 / dim +60, magical sunlight, spell_level = the cast slot. Ids are kDaylightLightIdBase + zone_id.
+    // Bright 60 / dim +60, magical light (not sunlight), spell_level = the cast slot. Ids are kDaylightLightIdBase + zone_id.
     // Not hashed: the zone already folds under 0xAB. Replay rebuilds the source from the zone.
     struct DaylightLightSource {
         uint32_t id = 0;
