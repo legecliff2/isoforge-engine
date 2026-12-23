@@ -1,0 +1,165 @@
+{
+  "$schema": "monster@7",
+  "derive": true,
+  "id": "srd51.monster.aboleth",
+  "name": "Aboleth",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "aberration",
+  "alignment": "lawful evil",
+  "armor_class": {
+    "value": 17,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 18,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 135,
+    "formula": "18d10+36"
+  },
+  "speed": {
+    "walk": 10,
+    "swim": 40
+  },
+  "abilities": {
+    "str": 21,
+    "dex": 9,
+    "con": 15,
+    "int": 18,
+    "wis": 15,
+    "cha": 18
+  },
+  "saving_throws": {
+    "con": 6,
+    "int": 8,
+    "wis": 6
+  },
+  "skills": {
+    "history": 12,
+    "perception": 10
+  },
+  "senses": {
+    "darkvision": 120,
+    "passive_perception": 20
+  },
+  "languages": [
+    "Deep Speech",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "10",
+    "xp": 5900
+  },
+  "proficiency_bonus": 4,
+  "traits": [
+    {
+      "id": "amphibious",
+      "name": "Amphibious",
+      "description": "The aboleth can breathe air and water."
+    },
+    {
+      "id": "mucous_cloud",
+      "name": "Mucous Cloud",
+      "description": "While underwater, the aboleth is surrounded by transformative mucus. A creature that touches the aboleth or that hits it with a melee attack while within 5 feet of it must make a DC 14 Constitution saving throw. On a failure, the creature is diseased for 1d4 hours. The diseased creature can breathe only underwater. (Descriptive only: no touch or struck-in-melee save, and no breathes-only-underwater disease. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "probing_telepathy",
+      "name": "Probing Telepathy",
+      "description": "If a creature communicates telepathically with the aboleth, the aboleth learns the creature’s greatest desires if the aboleth can see the creature."
+    },
+    {
+      "id": "legendary_actions_not_carried",
+      "name": "Legendary Actions (not carried)",
+      "description": "Psychic Drain (Costs 2 Actions). One creature charmed by the aboleth takes 10 (3d6) psychic damage, and the aboleth regains hit points equal to the damage the creature takes. (Descriptive only: Enslave is not carried, and no action deals saveless damage to a charmed creature and heals the user by the damage taken. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The aboleth makes three tentacle attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "tentacle_x3",
+            "attacks": [
+              "tentacle",
+              "tentacle",
+              "tentacle"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "tentacle",
+      "name": "Tentacle",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d6",
+        "ability": "str"
+      },
+      "to_hit": 9,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+5",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +9 to hit, reach 10 ft., one target. Hit: 12 (2d6 + 5) bludgeoning damage. If the target is a creature, it must succeed on a DC 14 Constitution saving throw or become diseased. The disease has no effect for 1 minute and can be removed by any magic that cures disease. After 1 minute, the diseased creature’s skin becomes translucent and slimy, the creature can’t regain hit points unless it is underwater, and the disease can be removed only by heal or another disease-curing spell of 6th level or higher. When the creature is outside a body of water, it takes 6 (1d12) acid damage every 10 minutes unless moisture is applied to the skin before 10 minutes have passed. (Descriptive only: the disease is not carried: no delayed onset, underwater-only healing, level-gated cure or dry-skin damage. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "tail",
+      "name": "Tail",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d6",
+        "ability": "str"
+      },
+      "to_hit": 9,
+      "reach": 10,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d6+5",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +9 to hit, reach 10 ft. one target. Hit: 15 (3d6 + 5) bludgeoning damage."
+    },
+    {
+      "id": "enslave",
+      "name": "Enslave (3/Day)",
+      "kind": "special",
+      "description": "The aboleth targets one creature it can see within 30 feet of it. The target must succeed on a DC 14 Wisdom saving throw or be magically charmed by the aboleth until the aboleth dies or until it is on a different plane of existence from the target. The charmed target is under the aboleth’s control and can’t take reactions, and the aboleth and the target can communicate telepathically with each other over any distance.\nWhenever the charmed target takes damage, the target can repeat the saving throw. On a success, the effect ends. No more than once every 24 hours, the target can also repeat the saving throw when it is at least 1 mile away from the aboleth. (Descriptive only: no control of a charmed creature without a term, and the charm key on a monster save needs a timed duration and success immunity. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ],
+  "legendary_actions_per_round": 3,
+  "legendary_actions": [
+    {
+      "id": "detect",
+      "name": "Detect",
+      "description": "The aboleth makes a Wisdom (Perception) check.",
+      "use": {
+        "check": "perception"
+      }
+    },
+    {
+      "id": "tail_swipe",
+      "name": "Tail Swipe",
+      "description": "The aboleth makes one tail attack.",
+      "use": {
+        "attack": "tail"
+      }
+    }
+  ]
+}

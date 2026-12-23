@@ -57,6 +57,8 @@ ANCIENT_METALLIC = {
 }
 # L5 tarrasque. monster@7, Gargantuan. No visual key: bin_of resolves size to standin.gargantuan (#484).
 TARRASQUE = {"tarrasque"}
+# Aboleth, Kraken and Solar are monster@7 for their legendary actions.
+HELD_LEGENDARY = {"aboleth", "kraken", "solar"}
 # Phase 1.1: silver, brass, bronze, copper, and gold second breaths are monster@7 save_effects (shares_recharge_with).
 SHARED_BREATH = {
     "silver-dragon-wyrmling",
@@ -89,6 +91,9 @@ DESCRIPTION_ONLY_ATTACKS = {
 }
 # Documented deviations: monster -> why the content differs from the raw table.
 DEVIATIONS = {
+    "aboleth": "The fixture row was absent. Appended at authoring from 5e-database a6212be index aboleth (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows. a6212be lists 1d12 acid on the Tentacle; SRD 5.1 prints it as the diseased creature's dry-skin damage, not hit damage (ATTACK_DAMAGE_DB_PDF_GAP).",
+    "kraken": "The fixture row was absent. Appended at authoring from 5e-database a6212be index kraken (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows. a6212be lists Bite and Tentacle at +7; SRD 5.1 prints +17 (ATTACK_BONUS_DB_PDF_GAP). The nonmagical immunity (the print says attacks) lives in the damage_mitigation trait.",
+    "solar": "The fixture row was absent. Appended at authoring from 5e-database a6212be index solar (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows. The nonmagical resistance (the print says attacks, a6212be says weapons) lives in the damage_mitigation trait.",
     "lizardfolk": "AC: the table lists 13 (natural armor) and 15 (with shield); the SRD line is 15 and the Spiked Shield attack needs the shield.",
     "cult-fanatic": "HP: the a6212be mirror lists 22 (6d8-5), a mirror error; the SRD 5.1 block prints 33 (6d8 + 6), which Con 12 (+1 x 6 HD) gives. Authored as 33 (6d8+6) per Elf's ruling (HP_ERRATA).",
     "black-bear": "skills: the table omits Perception +3 although passive Perception is 13 (SRD block); the validator requires 10 + skill.",
@@ -226,13 +231,16 @@ HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
 IMMUNITY_ERRATA = {"ice-devil": ["cold", "fire", "poison"]}
 
 # Mirror gaps in attack damage (a6212be DB vs SRD 5.1 PDF; the print wins, not SRD errata): (monster, table attack name) -> damage_options as printed in the SRD 5.1 block (DEVIATIONS).
-ATTACK_DAMAGE_DB_PDF_GAP = {("pit-fiend", "Mace"): [[["2d6+8", "bludgeoning"], ["6d6", "fire"]]],
+# a6212be to-hit that differs from the SRD 5.1 print (the print wins).
+ATTACK_BONUS_DB_PDF_GAP = {("kraken", "Bite"): 17, ("kraken", "Tentacle"): 17}
+ATTACK_DAMAGE_DB_PDF_GAP = {("aboleth", "Tentacle"): [[["2d6+5", "bludgeoning"]]],
+                            ("pit-fiend", "Mace"): [[["2d6+8", "bludgeoning"], ["6d6", "fire"]]],
                            # the assassin's 7d6 poison is a Con DC 15 save for half (a save_condition rider), not hit damage (DEVIATIONS)
                            ("assassin", "Shortsword"): [[["1d6+3", "piercing"]]],
                            ("assassin", "Light Crossbow"): [[["1d8+3", "piercing"]]]}
 
-QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes", "deva", "planetar", "bone-devil", "horned-devil", "ice-devil", "glabrezu", "hezrou", "nalfeshnee", "vrock", "marilith", "balor", "pit-fiend", "magmin")
-QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem", "tarrasque")
+QUALIFIED_RESISTANCES = ("solar", "gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes", "deva", "planetar", "bone-devil", "horned-devil", "ice-devil", "glabrezu", "hezrou", "nalfeshnee", "vrock", "marilith", "balor", "pit-fiend", "magmin")
+QUALIFIED_IMMUNITIES = ("kraken", "wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem", "tarrasque")
 
 
 def load(idx):
@@ -253,7 +261,7 @@ class MonsterTable(unittest.TestCase):
         for idx in AUTHORED:
             with self.subTest(monster=idx):
                 t, d = TABLE[idx], load(idx)
-                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, and the shared-recharge second breaths are monster@7
+                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH or idx in HELD_LEGENDARY else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, and the shared-recharge second breaths are monster@7
                 self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
                 self.assertEqual(d["name"], t["name"])
                 self.assertEqual(d["size"], t["size"].lower())
@@ -337,6 +345,8 @@ class MonsterTable(unittest.TestCase):
         for idx in AUTHORED:
             t, d = TABLE[idx], load(idx)
             attacks = [a for a in d["actions"] if a["kind"] in ("melee_weapon_attack", "ranged_weapon_attack")]
+            t = dict(t, attacks=[dict(ta, attack_bonus=ATTACK_BONUS_DB_PDF_GAP.get((idx, ta["name"]), ta["attack_bonus"]))
+                                 for ta in t["attacks"]])
             for ta in t["attacks"]:
                 if (idx, ta["name"]) in DESCRIPTION_ONLY_ATTACKS:
                     continue
@@ -354,7 +364,7 @@ class MonsterTable(unittest.TestCase):
                     with self.subTest(monster=idx, attack=ta["name"], damage=opt):
                         want = [dmg(x, y) for x, y in opt]
                         self.assertTrue(
-                            any(a["to_hit"] == ta["attack_bonus"] and a["damage"] == want for a in attacks),
+                            any(a.get("to_hit") == ta["attack_bonus"] and a.get("damage") == want for a in attacks),
                             f"no action with to_hit {ta['attack_bonus']} and damage {want}")
             # no invented attack: every authored attack action matches some table option.
             # A variant_of row copies to_hit and damage from the named attack (§62), so the table
@@ -7343,6 +7353,20 @@ class MonsterTable(unittest.TestCase):
 
         for idx in ("homunculus", "assassin"):
             self.assertIn("print", DEVIATIONS[idx])
+
+    def test_held_aboleth_kraken_solar(self):
+        a, k, s = load("aboleth"), load("kraken"), load("solar")
+        self.assertEqual([x["id"] for x in a["legendary_actions"]], ["detect", "tail_swipe"])
+        self.assertEqual([x["id"] for x in k["legendary_actions"]], ["tentacle_attack"])
+        self.assertEqual([(x["id"], x["cost"]) for x in s["legendary_actions"]], [("searing_burst", 2)])
+        acts = {x["id"]: x for x in k["actions"]}
+        swallow = acts["bite_swallow"]["on_hit"][0]
+        self.assertEqual((swallow["damage"]["dice"], swallow["capacity"], swallow["regurgitate"], swallow["exit_ft"]),
+                         ("12d6", "unlimited", {"dc": 25, "damage": 50, "all": True}, 15))
+        self.assertEqual(acts["tentacle"]["on_hit"], [{"kind": "grapple", "escape_dc": 18, "restrains": True}])
+        for mon, ids in ((a, ("enslave",)), (k, ("fling", "lightning_storm")), (s, ("flying_sword", "healing_touch"))):
+            for aid in ids:
+                self.assertEqual({x["id"]: x for x in mon["actions"]}[aid]["kind"], "special", aid)
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))

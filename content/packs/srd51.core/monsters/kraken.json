@@ -1,0 +1,220 @@
+{
+  "$schema": "monster@7",
+  "derive": true,
+  "id": "srd51.monster.kraken",
+  "name": "Kraken",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "gargantuan",
+  "type": "monstrosity",
+  "tags": [
+    "titan"
+  ],
+  "alignment": "chaotic evil",
+  "armor_class": {
+    "value": 18,
+    "note": "natural armor"
+  },
+  "natural_armor": {
+    "base": 18,
+    "dex": true
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 472,
+    "formula": "27d20+189"
+  },
+  "speed": {
+    "walk": 20,
+    "swim": 60
+  },
+  "abilities": {
+    "str": 30,
+    "dex": 11,
+    "con": 25,
+    "int": 22,
+    "wis": 18,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 17,
+    "dex": 7,
+    "con": 14,
+    "int": 13,
+    "wis": 11
+  },
+  "damage_immunities": [
+    "lightning"
+  ],
+  "condition_immunities": [
+    "frightened",
+    "paralyzed"
+  ],
+  "senses": {
+    "truesight": 120,
+    "passive_perception": 14
+  },
+  "languages": [
+    "understands Abyssal, Celestial, Infernal, and Primordial but can’t speak",
+    "telepathy 120 ft."
+  ],
+  "challenge": {
+    "rating": "23",
+    "xp": 50000
+  },
+  "proficiency_bonus": 7,
+  "traits": [
+    {
+      "id": "damage_immunities_nonmagical",
+      "name": "Damage Immunities",
+      "description": "Immune to bludgeoning, piercing, and slashing from nonmagical attacks.",
+      "effect": {
+        "kind": "damage_mitigation",
+        "immunities": {
+          "nonmagical": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ]
+        }
+      }
+    },
+    {
+      "id": "amphibious",
+      "name": "Amphibious",
+      "description": "The kraken can breathe air and water."
+    },
+    {
+      "id": "freedom_of_movement",
+      "name": "Freedom of Movement",
+      "description": "The kraken ignores difficult terrain, and magical effects can’t reduce its speed or cause it to be restrained. It can spend 5 feet of movement to escape from nonmagical restraints or being grappled. (Descriptive only: no monster trait ignores difficult terrain, magical slow or restraint, or escapes a grapple for 5 feet of movement. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "siege_monster",
+      "name": "Siege Monster",
+      "description": "The kraken deals double damage to objects and structures. (Descriptive only: no object-damage multiplier. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "legendary_actions_not_carried",
+      "name": "Legendary Actions (not carried)",
+      "description": "Tentacle Attack or Fling (the Fling choice). The kraken makes one tentacle attack or uses its Fling.\nLightning Storm (Costs 2 Actions). The kraken uses Lightning Storm.\nInk Cloud (Costs 3 Actions). While underwater, the kraken expels an ink cloud in a 60-foot radius. The cloud spreads around corners, and that area is heavily obscured to creatures other than the kraken. Each creature other than the kraken that ends its turn there must succeed on a DC 23 Constitution saving throw, taking 16 (3d10) poison damage on a failed save, or half as much damage on a successful one. A strong current disperses the cloud, which otherwise disappears at the end of the kraken’s next turn. (Descriptive only: Fling and Lightning Storm are not carried, and there is no underwater ink zone. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The kraken makes three tentacle attacks, each of which it can replace with one use of Fling.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "tentacle_x3",
+            "attacks": [
+              "tentacle",
+              "tentacle",
+              "tentacle"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "bite",
+      "name": "Bite",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d8",
+        "ability": "str"
+      },
+      "to_hit": 17,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d8+10",
+          "type": "piercing"
+        }
+      ],
+      "description": "Melee Weapon Attack: +17 to hit, reach 5 ft., one target. Hit: 23 (3d8 + 10) piercing damage. If the target is a Large or smaller creature grappled by the kraken, that creature is swallowed, and the grapple ends. While swallowed, the creature is blinded and restrained, it has total cover against attacks and other effects outside the kraken, and it takes 42 (12d6) acid damage at the start of each of the kraken’s turns.\nIf the kraken takes 50 damage or more on a single turn from a creature inside it, the kraken must succeed on a DC 25 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, which fall prone in a space within 10 feet of the kraken. If the kraken dies, a swallowed creature is no longer restrained by it and can escape from the corpse using 15 feet of movement, exiting prone. (The swallow is on the Bite (swallow) row. Engine limits: this row never swallows, and a target the bite kills is not swallowed. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "bite_swallow",
+      "name": "Bite (swallow)",
+      "kind": "melee_weapon_attack",
+      "description": "The Bite against a Large or smaller creature grappled by the kraken: on a hit that creature is swallowed, and the grapple ends. The full swallow text is on Bite.",
+      "variant_of": "bite",
+      "target_requires_any": [
+        "grappled_by_self"
+      ],
+      "target_max_size": "large",
+      "on_hit": [
+        {
+          "kind": "swallow",
+          "damage": {
+            "dice": "12d6",
+            "type": "acid"
+          },
+          "capacity": "unlimited",
+          "regurgitate": {
+            "dc": 25,
+            "damage": 50,
+            "all": true
+          },
+          "exit_ft": 15
+        }
+      ]
+    },
+    {
+      "id": "tentacle",
+      "name": "Tentacle",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "3d6",
+        "ability": "str"
+      },
+      "to_hit": 17,
+      "reach": 30,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "3d6+10",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +17 to hit, reach 30 ft., one target. Hit: 20 (3d6 + 10) bludgeoning damage, and the target is grappled (escape DC 18). Until this grapple ends, the target is restrained. The kraken has ten tentacles, each of which can grapple one target. (The ten-grapple cap is not carried: max_grapples stops at 8. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "on_hit": [
+        {
+          "kind": "grapple",
+          "escape_dc": 18,
+          "restrains": true
+        }
+      ]
+    },
+    {
+      "id": "fling",
+      "name": "Fling",
+      "kind": "special",
+      "description": "One Large or smaller object held or creature grappled by the kraken is thrown up to 60 feet in a random direction and knocked prone. If a thrown target strikes a solid surface, the target takes 3 (1d6) bludgeoning damage for every 10 feet it was thrown. If the target is thrown at another creature, that creature must succeed on a DC 18 Dexterity saving throw or take the same damage and be knocked prone. (Descriptive only: no saveless throw of a grappled creature or held object. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "lightning_storm",
+      "name": "Lightning Storm",
+      "kind": "special",
+      "description": "The kraken magically creates three bolts of lightning, each of which can strike a target the kraken can see within 120 feet of it. A target must make a DC 23 Dexterity saving throw, taking 22 (4d10) lightning damage on a failed save, or half as much damage on a successful one. (Descriptive only: a monster save action cannot name three targets for separate bolts; no one-bolt stand-in. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ],
+  "legendary_actions_per_round": 3,
+  "legendary_actions": [
+    {
+      "id": "tentacle_attack",
+      "name": "Tentacle Attack or Fling",
+      "description": "The kraken makes one tentacle attack or uses its Fling. (Only the tentacle attack is carried.)",
+      "use": {
+        "attack": "tentacle"
+      }
+    }
+  ]
+}
