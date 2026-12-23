@@ -2720,3 +2720,55 @@ Immutable Form is a Design reading, not SRD text: the SRD does not define "form"
 #544 snapshots `footprint_anchor` at cast for `footprint_fixed` zones. That seam is not on this main. This change does not add a second anchor. After #544 lands, a true merge reconciles the two.
 
 Deferred, not approximated: object targets; weight and carrying capacity; worn and carried gear changing size, and a dropped item returning to normal size; ceiling and vertical clearance. See `docs/SRD_SPELLS_DEFERRED.md`.
+
+## 90. Creature summons (`summon`: Find Familiar, Conjure Animals)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`). Specimens live in `tests/validate/fixtures/phase3_summons` until Tools & Content packs them. Event schema stays 14. Monster schema stays 7. No new `EventKind` or `ActionKind`. Existing summon state stays on `Combat::hash` 0xAF and `log_hash` 0xBC. Hash tag **0xF1** is reserved for this work and is not folded: these spells set no new hashed field. Next free on this commit is **0xED**. In-flight claims that are not on this commit: 0xED (#544 bonus Dash), 0xEE (Gust of Wind), 0xEF (Enlarge/Reduce), 0xF0 (Bestow Curse), 0xF2 (gated sub-byte inside 0xAB from #544, not a registry tag), 0xF3 (Daylight, maybe). 0xF1 is free.
+
+The mid-combat spawn path already exists (R-G12): `SpellEffectKind::Summon`, `EncounterHooks::build_summon`, `Combat::spawn_summon`, initiative insertion, summoner team, `end_summon` on concentration / 0 HP / encounter end. This section adds the spell@1 `summon` arm and registers `SummonOptions` from that arm in `ContentLibrary::add_spell`.
+
+```json
+{ "kind": "summon", "max_count": 1, "initiative": "own", "control": "telepathic",
+  "vanishes_at_zero_hp": true, "table": "any",
+  "archetypes": ["srd51.monster.owl"] }
+```
+
+| key | rule | loader / validator |
+|---|---|---|
+| `initiative` | `own` (Find Familiar) or `group` (Conjure Animals) | `summon: initiative must be own or group` |
+| `control` | `none`, `verbal`, `bonus_action`, `telepathic` | `summon: control must be none, verbal, bonus_action or telepathic` |
+| `table` | `any` or `cr_band` | `summon: table must be any or cr_band` |
+| `archetypes` | 1..255 unique monster ids | `summon: archetypes must list 1..255 monster ids`; unknown: `summon: unknown archetype '...'` |
+| `max_count` | optional 1..255; absent = no cap | `summon: max_count must be an integer 1..255` |
+| `max_slot` | optional 1..9; a higher slot is `summon: choice not allowed` | `summon: max_slot must be an integer 1..9` |
+| `vanishes_at_zero_hp` | optional boolean, default true | `summon: vanishes_at_zero_hp must be a boolean` |
+| `requires_sight` | optional boolean, default true | `summon: requires_sight must be a boolean` |
+| `options` | `cr_band` only: `{count, beast}` for each supplied printed count | `summon: cr_band needs options with a beast for each supplied count` |
+
+First effect only. Cast on the caster. `legal_actions` does not invent the creature list: the caller fills `summon_archetypes`. The `summon` key is optional on spell@1; a file that omits it loads as before.
+
+**Find Familiar.** Print text, SRD 5.1 p.143. Casting time 1 hour, ritual, range 10 feet, instantaneous, material 10 gp consumed. An encounter refuses the hour cast. `requires_sight` is false: the print says "Appearing in an unoccupied space within range" and does not require sight. Available forms are the authored ones: bat, cat, crab, lizard, owl, poisonous snake, quipper, rat, raven, spider, weasel. Combat tests use an action-time clone. The familiar cannot attack on its own turn. The sim cannot start a fight with a familiar already present as a summon: a scenario spawn of the beast form has no `summoner`, so the no-attack and vanish-at-0-HP rules would not apply.
+
+**Conjure Animals.** Print text, SRD 5.1 p.127, including "four times as many with a 9th-level slot". 3rd level, 1 action, 60 feet, concentration. The caster chooses one of the four printed options. "The GM has the creatures' statistics": the encounter or scenario author stands in for the GM and supplies the beast for each option in `options`. If no beast is supplied for the chosen count, the cast is refused (`summon: choice not allowed`). There is no default pick. `max_slot` 4 holds 5th-level and higher scaling. Uncommanded beasts Dodge. Placement still requires sight, matching "that you can see".
+
+Deferred, with the spec disclosures:
+
+* FF-1: "Find Familiar is cast outside combat (1 hour). Familiars are not yet carried into encounters, so a familiar does not appear in fights."
+* FF-2: "A familiar keeps the beast creature type of its form; the celestial/fey/fiend choice is not modelled."
+* FF-3: "Familiar forms frog, hawk and sea horse are not available yet."
+* FF-4: "The octopus familiar is unavailable; its Ink Cloud is descriptive only."
+* FF-5: "A familiar acts on its own; you cannot direct its specific actions."
+* FF-6: "Seeing through your familiar's senses is not modelled."
+* FF-7: "Dismissing and recalling a familiar is not modelled." No `ActionKind::Dismiss`.
+* FF-8: "Recasting Find Familiar to change your familiar's form is not modelled."
+* FF-9: "A familiar cannot deliver touch spells." The print uses the caster's attack modifier; that clause stays deferred with delivery.
+* FF-10: covered by FF-1.
+* FF-11: not kept. Find Familiar placement does not require line of sight.
+* FF-12: Pact of the Chain extra forms are out of this spell's scope.
+* CA-2: "Conjured beasts keep the beast creature type; they are not treated as fey."
+* CA-3: "You can command conjured beasts to act or to defend; you cannot give a specific order, target or destination."
+* CA-4: "Frog, hawk and sea horse cannot be conjured yet."
+* CA-6: "The caster chooses which of the four printed options appears. The encounter author supplies the beast for that option. A missing beast refuses the cast."
+* CA-9: none of the supplied CR 2 or lower beasts needs a feature aura note beyond the existing sim TODO.
+* Higher-slot scaling at 5th, 7th and 9th stays deferred under the D5 hold.
+* No shapechange. Encounter end still tears summons down (D15).
