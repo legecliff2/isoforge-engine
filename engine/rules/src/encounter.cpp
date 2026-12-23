@@ -9752,6 +9752,19 @@ bool apply_form(Combatant& c, FormKind kind, const FormStats& f) {
         c.legendary.clear();
         c.legendary_pool = 0;
     }
+    // REPLACE: no legendary actions in the new form, neither the creature's nor the form's.
+    // Legendary Resistance stays on legendary_pool. la_suspended stays false so 0xE8 does not
+    // grow a Polymorph trailing section; dropping la_max to 0 is already a live-pool change
+    // and only happens once a REPLACE form is worn.
+    if (f.drop_legendary_actions && (c.la_max > 0 || !c.legendary.empty())) {
+        c.la_saved_max = c.la_max;
+        c.la_saved_cur = c.la_cur;
+        c.la_saved = c.legendary;
+        c.la_max = 0;
+        c.la_cur = 0;
+        c.legendary.clear();
+        c.la_actions_dropped = true;
+    }
     c.form = kind;
     // Wild Shape, or Change Shape MERGE (FormStats::own_actions_gate). A classic Shapechanger leaves the
     // gate false and the list empty, so existing forms are unchanged.
@@ -9774,6 +9787,14 @@ bool revert_form(Combatant& c) {
         c.la_saved_max = 0;
         c.la_saved_cur = 0;
         c.la_saved_pool = 0;
+    }
+    if (c.la_actions_dropped) {
+        c.la_max = c.la_saved_max;
+        c.la_cur = c.la_saved_cur;
+        c.legendary = std::move(c.la_saved);
+        c.la_actions_dropped = false;
+        c.la_saved_max = 0;
+        c.la_saved_cur = 0;
     }
     if (c.form == FormKind::Shapechanger) {
         c.hp_max = b.hp_max; c.hp = std::min(c.hp, b.hp_max);

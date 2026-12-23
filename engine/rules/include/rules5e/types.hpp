@@ -658,6 +658,9 @@ struct FormStats {
     // stat block, then applies the shape's overrides (an explicit 0 removes that sense).
     bool set_senses = false;
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
+    // Change Shape REPLACE (CONTENT_CONVENTIONS §92): drop legendary actions, keep Legendary Resistance.
+    // Not hashed. apply_form saves the live pool in la_saved_* and sets la_actions_dropped.
+    bool drop_legendary_actions = false;
 };
 
 // One legendary-action option. Static content: no per-option state. feature_id on a LegendaryAction request is the
@@ -957,6 +960,9 @@ struct Combatant {
     uint8_t la_saved_cur = 0;
     uint32_t la_saved_pool = 0;
     std::vector<LegendaryOption> la_saved;
+    // REPLACE form: legendary actions are off, Legendary Resistance stays. Not hashed; replay
+    // re-applies the form. Unused fights leave this false.
+    bool la_actions_dropped = false;
     uint8_t fly_speed() const { return fly_ft > granted_fly_ft ? fly_ft : granted_fly_ft; }
 
     // Possession (SRD 5.1 Ghost). `possessing` is the body this creature controls (0 = none).

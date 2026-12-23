@@ -5632,9 +5632,9 @@ class MonsterTable(unittest.TestCase):
     def test_l2_adult_metallic_dragons(self):
         flight = "The dragon can then fly up to half its flying speed."   # SRD 5.1 verbatim; Phase 1.2b then_fly
         change_note = (
-            "(Change Shape is description only (REPLACE profile; CONTENT_CONVENTIONS §58). "
-            "The couatl MERGE engine (§60) is not this sentence. "
-            "Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11).)"
+            "(CONTENT_CONVENTIONS §92. Live REPLACE select of humanoid and beast at CR at most its own. "
+            "The couatl MERGE filter is not this pool. Gear absorbed or borne stays deferred: these files have no equipment[]. "
+            "The built-in AI never enters a form.)"
         )
         shared = (
             "(Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions "
@@ -5798,14 +5798,16 @@ class MonsterTable(unittest.TestCase):
                 self.assertNotIn("effect", second)
                 self.assertIn(note, second["description"])
             if want["change"]:
-                shape = actions["change_shape"]
-                self.assertEqual(shape["kind"], "special")
+                self.assertNotIn("change_shape", actions)
+                shape = traits["change_shape"]
                 self.assertEqual(shape["name"], "Change Shape")
-                self.assertNotIn("effect", shape)
+                self.assertEqual(shape["effect"]["kind"], "change_shape")
+                self.assertEqual(shape["effect"]["profile"], "replace")
                 self.assertIn("The dragon magically polymorphs into a humanoid or beast", shape["description"])
                 self.assertIn(change_note, shape["description"])
             else:
                 self.assertNotIn("change_shape", actions)
+                self.assertNotIn("change_shape", traits)
             self.assertEqual(d["legendary_actions_per_round"], 3)
             legs = d["legendary_actions"]
             self.assertEqual([a["id"] for a in legs], ["detect", "tail_attack", "wing_attack"])
@@ -5841,7 +5843,8 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("DC 21", silver["description"])
         # a6212be omits Change Shape from the action list. SRD 5.1 prints it on bronze, silver, and gold.
         for idx in ("adult-bronze-dragon", "adult-silver-dragon", "adult-gold-dragon"):
-            self.assertIn("change_shape", {a["id"] for a in load(idx)["actions"]})
+            self.assertIn("change_shape", {t["id"] for t in load(idx)["traits"]})
+            self.assertNotIn("change_shape", {a["id"] for a in load(idx)["actions"]})
 
     def test_l3_ancient_chromatic_dragons(self):
         flight = "The dragon can then fly up to half its flying speed."   # SRD 5.1 verbatim; Phase 1.2b then_fly
@@ -5931,7 +5934,7 @@ class MonsterTable(unittest.TestCase):
                     "id": "legendary_resistance", "name": "Legendary Resistance", "max": 3, "recharge": "long_rest",
                 }])
                 traits = {t["id"]: t for t in d["traits"]}
-                self.assertEqual(set(traits), {"legendary_resistance", "multiattack"} | ({want["flavor"]} if want["flavor"] else set()))
+                self.assertEqual(set(traits), {"legendary_resistance", "multiattack"} | ({want["flavor"]} if want["flavor"] else set()) | ({"change_shape"} if want.get("change") else set()))
                 self.assertNotIn("effect", traits["legendary_resistance"])
                 self.assertIn("automatic, product choice M4", traits["legendary_resistance"]["description"])
                 if want["flavor"] == "ice_walk":
@@ -6020,9 +6023,9 @@ class MonsterTable(unittest.TestCase):
             "stays eligible, and so does a creature swallowed by another monster."
         )
         change_note = (
-            "(Change Shape is description only (REPLACE profile; CONTENT_CONVENTIONS §58). "
-            "The couatl MERGE engine (§60) is not this sentence. "
-            "Deferred (Change Shape contract v0.1.4 D1 couatl-only; P4 / D11).)"
+            "(CONTENT_CONVENTIONS §92. Live REPLACE select of humanoid and beast at CR at most its own. "
+            "The couatl MERGE filter is not this pool. Gear absorbed or borne stays deferred: these files have no equipment[]. "
+            "The built-in AI never enters a form.)"
         )
         shared = (
             "(Descriptive only: Breath Weapons is one shared recharge, and shared recharge is not two actions "
@@ -6094,7 +6097,7 @@ class MonsterTable(unittest.TestCase):
                 self.assertEqual(d["size"], "gargantuan")
                 self.assertEqual(TABLE[idx]["size"], "Gargantuan")
                 self.assertEqual(d["type"], "dragon")
-                self.assertNotIn("tags", d)   # no shapechanger tag: Change Shape is description only
+                self.assertNotIn("tags", d)   # no shapechanger tag: Change Shape is the REPLACE trait, not the shapechanger fact
                 self.assertNotIn("shapechanger", d)
                 self.assertNotIn("visual", d)   # default bin_of: size gargantuan -> standin.gargantuan (#484)
                 self.assertEqual(d["natural_armor"], {"base": want["base"], "dex": True})
@@ -6116,7 +6119,7 @@ class MonsterTable(unittest.TestCase):
                     "id": "legendary_resistance", "name": "Legendary Resistance", "max": 3, "recharge": "long_rest",
                 }])
                 traits = {t["id"]: t for t in d["traits"]}
-                self.assertEqual(set(traits), {"legendary_resistance", "multiattack"} | ({"amphibious"} if want["amphibious"] else set()))
+                self.assertEqual(set(traits), {"legendary_resistance", "multiattack", "change_shape"} | ({"amphibious"} if want["amphibious"] else set()))
                 self.assertNotIn("effect", traits["legendary_resistance"])
                 self.assertIn("automatic, product choice M4", traits["legendary_resistance"]["description"])
                 if want["amphibious"]:
@@ -6127,7 +6130,7 @@ class MonsterTable(unittest.TestCase):
                     "id": "bite_claws", "attacks": ["bite", "claw", "claw"], "lead_action": "frightful_presence",
                 }])
                 actions = {a["id"]: a for a in d["actions"]}
-                self.assertEqual(list(actions), ["bite", "claw", "tail", "frightful_presence", want["breath"][0], want["second"][0], "change_shape"])
+                self.assertEqual(list(actions), ["bite", "claw", "tail", "frightful_presence", want["breath"][0], want["second"][0]])
                 for aid, reach, dice in (("bite", 15, want["bite"]), ("claw", 10, want["claw"]), ("tail", 20, want["tail"])):
                     a = actions[aid]
                     self.assertEqual(a["reach"], reach, aid)
@@ -6204,9 +6207,9 @@ class MonsterTable(unittest.TestCase):
                         self.assertNotIn(k, second)
                     self.assertIn(f"DC {sdc} {dict(con='Constitution', str='Strength')[sab]} saving throw", second["description"])
                     self.assertIn(note, second["description"])
-                shape = actions["change_shape"]
-                self.assertEqual((shape["kind"], shape["name"]), ("special", "Change Shape"))
-                self.assertNotIn("effect", shape)
+                shape = traits["change_shape"]
+                self.assertEqual(shape["name"], "Change Shape")
+                self.assertEqual(shape["effect"]["profile"], "replace")
                 self.assertTrue(shape["description"].startswith("The dragon magically polymorphs into a humanoid or beast"))
                 self.assertTrue(shape["description"].endswith(change_note))
                 self.assertEqual(d["legendary_actions_per_round"], 3)

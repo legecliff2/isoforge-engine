@@ -3013,6 +3013,18 @@ bool change_shape_excluded(const Archetype& o) {
     return o.pool_spellcasting || o.pool_shapechanger || o.swarm || o.pool_nonattack || o.pool_bite || o.pool_uncarried;
 }
 
+// Dragon REPLACE pool. Not the couatl filter: bite, reactions, bonus actions, and legendary
+// actions of the form stay eligible. Drop only what REPLACE cannot run honestly: spellcasting
+// (FormStats carries no slots), a nested form feature, the swarm tag (occupancy reads the slot
+// archetype), a save_effect or attack_effect the slot does not register for a form, and a
+// compiled trait FormStats does not copy (relentless and the other pool_uncarried rows).
+bool dragon_change_shape_excluded(const Archetype& o) {
+    if (o.pool_spellcasting || o.pool_shapechanger || o.swarm) return true;
+    if (!o.save_actions.empty()) return true;
+    if (o.pool_uncarried) return true;
+    return false;
+}
+
 // `all` is id byte order of the monsters loaded into this library (std::map order, the Polymorph
 // precedent). A different loaded set is a different order, and a later id's index can move.
 std::vector<std::string> change_shape_pool_ids(const Archetype& owner, const std::vector<const Archetype*>& all,
@@ -3021,7 +3033,11 @@ std::vector<std::string> change_shape_pool_ids(const Archetype& owner, const std
     for (const Archetype* o : all) {
         if (o->schema_type != "monster" || o->cr_x8 < 0 || o->cr_x8 > owner.cr_x8) continue;
         if (!change_shape_type_ok(o->base.creature_type, ff.select_types)) continue;
-        if (change_shape_excluded(*o)) continue;
+        if (ff.sub_kind == Archetype::FormSubKind::ChangeShapeReplace) {
+            if (dragon_change_shape_excluded(*o)) continue;
+        } else if (change_shape_excluded(*o)) {
+            continue;
+        }
         ids.push_back(o->id);
     }
     return ids;
@@ -3048,7 +3064,9 @@ std::optional<std::string> ContentLibrary::change_shape_pool_error(const Archety
     auto over = [&](const Archetype& owner) -> std::optional<std::string> {
         for (const auto& [fid, ff] : owner.form_features) {
             (void)fid;
-            if (!ff.select_pool || ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge) continue;
+            if (!ff.select_pool || (ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge &&
+                                    ff.sub_kind != Archetype::FormSubKind::ChangeShapeReplace))
+                continue;
             if (change_shape_pool_ids(owner, all, ff).size() > 255) {
                 // `candidate` is the document this add() refuses. `owner` is the selector whose pool
                 // overflowed (the same id when the selector itself is the 256th).
@@ -3070,7 +3088,9 @@ void ContentLibrary::commit_change_shape_pools() {
     for (auto& [id, owner] : by_id_) {
         (void)id;
         for (auto& [fid, ff] : owner.form_features) {
-            if (!ff.select_pool || ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge) continue;
+            if (!ff.select_pool || (ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge &&
+                                    ff.sub_kind != Archetype::FormSubKind::ChangeShapeReplace))
+                continue;
             ff.forms = change_shape_pool_ids(owner, all, ff);
             if (auto spec = owner.feature_specs.find(fid); spec != owner.feature_specs.end())
                 spec->second.form_choices = static_cast<uint8_t>(ff.forms.size());
@@ -4601,7 +4621,10 @@ std::vector<std::string> ContentLibrary::load(const assets::PackSet& packs) {
     for (const auto& [id, a] : by_id_)
         for (const auto& [fid, ff] : a.form_features) {
             (void)fid;
-            if (ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge || ff.select_pool) continue;
+            if ((ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge &&
+                 ff.sub_kind != Archetype::FormSubKind::ChangeShapeReplace) ||
+                ff.select_pool)
+                continue;
             for (const std::string& form : ff.forms)
                 if (by_id_.find(form) == by_id_.end())
                     errors.push_back(a.pack_id + ":" + id + ": change_shape: unknown form '" + form + "'");

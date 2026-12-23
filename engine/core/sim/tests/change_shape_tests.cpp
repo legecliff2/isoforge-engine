@@ -1715,7 +1715,7 @@ TEST_CASE("Change Shape test 18: the loader rejects a malformed change_shape eff
         REQUIRE(err);
         return *err;
     };
-    CHECK(bad({{"kind", "change_shape"}, {"profile", "replace"}, {"forms", Json::array({"x"})}}).find("profile must be merge") != std::string::npos);
+    CHECK(bad({{"kind", "change_shape"}, {"profile", "swap"}, {"forms", Json::array({"x"})}}).find("profile must be merge or replace") != std::string::npos);
     CHECK(bad({{"kind", "change_shape"}, {"profile", "merge"}}).find("needs forms or select") != std::string::npos);
     CHECK(bad({{"kind", "change_shape"}, {"profile", "merge"}, {"note", true},
                {"select", {{"types", Json::array({"beast"})}, {"max_cr", "own"}}}}).find("unknown key 'note'") != std::string::npos);

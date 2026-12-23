@@ -1359,8 +1359,8 @@ def check_change_shape(doc: dict, typ: str, ctx: dict, errs: list[str], warns: l
         extra = sorted(k for k in eff if k not in CHANGE_SHAPE_KEYS)
         if extra:
             errs.append(f"{path}: change_shape effect: unknown key '{extra[0]}'")
-        if eff.get("profile") != "merge":
-            errs.append(f"{path}: change_shape: profile must be merge")
+        if eff.get("profile") not in ("merge", "replace"):
+            errs.append(f"{path}: change_shape: profile must be merge or replace")
         if "cost" in eff and eff.get("cost") not in ("action", "bonus_action"):
             errs.append(f"{path}: change_shape cost must be action or bonus_action")
         has_forms = "forms" in eff
