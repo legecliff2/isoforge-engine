@@ -4,6 +4,7 @@
 #include "breath_overlay.hpp"
 #include "equip_visuals.hpp"
 #include "footprint_visuals.hpp"
+#include "scale_cue.hpp"
 #include "iso2d/altitude.hpp"
 #include "iso2d/jump_hop.hpp"
 #include "iso2d/zone_look.hpp"
@@ -825,6 +826,15 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         // selected. Either one covers the whole NxN diamond. A 1x1 that is not current draws none.
         if (a.current) footprint_ring(Color::rgba8(255, 220, 60), 0, 9, iso);
         else if (fp.n > 1) footprint_ring(Color::rgba8(236, 238, 244, 180), 0, 9, iso);
+        // Enlarge/Reduce: a scaled copy of the same footprint diamond. Drawn after the
+        // selection ring so the cue stays readable. size_steps 0 draws nothing, so a
+        // fight that never casts the spell keeps the previous draw list.
+        if (scale_cue_active(a)) {
+            const ScaleCueRing cue = scale_cue_ring(fp, a.size_steps);
+            iso2d::Sprite r{tex_->ring, cue.w, cue.h, cue.ax, cue.ay};
+            r.tint = scale_cue_ring_tint(a.size_steps, a.invisible);
+            world_.draw(r, iso, iso, 0, a.id, kZScaleCue);
+        }
         // Loaded stand-in art is the canvas, drawn 1:1. Enlarge, Transform, and squeeze change
         // the footprint (and the rings) and not this size: grow stays false for as long as the
         // kit is the body. The centre slide still puts the feet on the footprint centre;
@@ -886,6 +896,7 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             p.tint = mul(tint_for(a), af == iso2d::Fog::Visible ? at : iso2d::light_tint(0, iso2d::Fog::Visible));
             if (L.present) p.tint = mul(p.tint, {1.6f, 1.6f, 1.6f, 1.f});
         }
+        if (scale_cue_active(a)) p.tint = mul(p.tint, scale_cue_body_mul(a.size_steps));
         if (a.equipment.empty()) {
             world_.draw(p, iso, actor_sort, 1, a.id, kZBody, height_tiles);
         } else {
@@ -902,6 +913,7 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
                         ay += lift;
                         iso2d::Sprite s{tex, w, h, ax, ay};
                         s.tint = lit_by;
+                        if (scale_cue_active(a)) s.tint = mul(s.tint, scale_cue_body_mul(a.size_steps));
                         world_.draw(s, iso, actor_sort, 1, a.id, l.z, height_tiles);
                         continue;
                     }
@@ -913,6 +925,7 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
                     ay += lift;
                     iso2d::Sprite s{tex_->white, w, h, ax, ay};
                     s.tint = q.emissive ? q.color : mul(q.color, lit_by);
+                    if (scale_cue_active(a) && !q.emissive) s.tint = mul(s.tint, scale_cue_body_mul(a.size_steps));
                     if (a.invisible && !a.dead && q.emissive) s.tint.a *= 0.38f;
                     world_.draw(s, iso, actor_sort, 1, a.id, l.z, height_tiles);
                 }
@@ -950,6 +963,11 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         rect(bp, {bw * frac, bh}, hc, 11);
         const float nw = float(a.name.size() * kCellW);
         text(a.name, {head.x - nw / 2.f, bp.y - 10.f}, 1.f, a.current ? gold : white);
+        if (scale_cue_active(a)) {
+            const std::string badge = scale_cue_badge(a);
+            const float bw_badge = float(badge.size() * kCellW);
+            text(badge, {head.x - bw_badge / 2.f, bp.y - 20.f}, 1.f, scale_cue_badge_tint(a.size_steps));
+        }
     }
     // Top-left panel: turn + HP.
     const float s2 = 2.f;

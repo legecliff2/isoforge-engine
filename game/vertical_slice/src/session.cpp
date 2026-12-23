@@ -787,6 +787,9 @@ ViewModel Session::view() const {
             a.invisible = cb.has(rules5e::Condition::Invisible);
             copy_visual(arch, a);
             a.body_size = body_size_from(static_cast<uint8_t>(cb.size));
+            // Enlarge/Reduce: live steps and the category before the spell. Read only.
+            a.size_steps = cb.size_steps;
+            a.size_base = body_size_from(static_cast<uint8_t>(cb.size_base));
             apply_visible_figure(c.state(), eye, a);
             if (auto fit = m.feed.facing.find(cb.id); fit != m.feed.facing.end()) a.facing = fit->second;
             // is_outlined is rules-internal; scan modifiers (ModStat::Outlined / Faerie Fire).
