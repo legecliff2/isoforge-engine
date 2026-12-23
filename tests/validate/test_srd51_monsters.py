@@ -57,8 +57,8 @@ ANCIENT_METALLIC = {
 }
 # L5 tarrasque. monster@7, Gargantuan. No visual key: bin_of resolves size to standin.gargantuan (#484).
 TARRASQUE = {"tarrasque"}
-# Aboleth, Kraken and Solar are monster@7 for their legendary actions.
-HELD_LEGENDARY = {"aboleth", "kraken", "solar"}
+# Aboleth and Kraken are monster@7 for their legendary actions. Solar carries none, so it stays monster@5.
+HELD_LEGENDARY = {"aboleth", "kraken"}
 # Phase 1.1: silver, brass, bronze, copper, and gold second breaths are monster@7 save_effects (shares_recharge_with).
 SHARED_BREATH = {
     "silver-dragon-wyrmling",
@@ -7358,7 +7358,7 @@ class MonsterTable(unittest.TestCase):
         a, k, s = load("aboleth"), load("kraken"), load("solar")
         self.assertEqual([x["id"] for x in a["legendary_actions"]], ["detect", "tail_swipe"])
         self.assertEqual([x["id"] for x in k["legendary_actions"]], ["tentacle_attack"])
-        self.assertEqual([(x["id"], x["cost"]) for x in s["legendary_actions"]], [("searing_burst", 2)])
+        self.assertNotIn("legendary_actions", s)
         acts = {x["id"]: x for x in k["actions"]}
         swallow = acts["bite_swallow"]["on_hit"][0]
         self.assertEqual((swallow["damage"]["dice"], swallow["capacity"], swallow["regurgitate"], swallow["exit_ft"]),
@@ -7370,7 +7370,7 @@ class MonsterTable(unittest.TestCase):
 
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))
-        self.assertEqual((len(AUTHORED), len(DEFERRED)), (299, 4))
+        self.assertEqual((len(AUTHORED), len(DEFERRED)), (296, 4))
         self.assertEqual(have, sorted([i.replace("-", "_") for i in AUTHORED] + ["goblin"]))
         for idx in DEFERRED:
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
