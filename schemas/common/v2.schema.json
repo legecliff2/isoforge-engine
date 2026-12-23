@@ -4834,13 +4834,53 @@
       "$ref": "#/$defs/trait"
     },
     "spellcasting": {
-      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block.",
+      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block. caster_level and spells are optional only when the block has innate spells and no prepared spells, slots, or pact; the loader then uses the monster's challenge rating (CONTENT_CONVENTIONS §86). A block with slot or prepared spellcasting still requires caster_level and spells.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "ability",
-        "caster_level",
-        "spells"
+        "ability"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "slots"
+                ]
+              },
+              {
+                "required": [
+                  "pact"
+                ]
+              },
+              {
+                "required": [
+                  "spells"
+                ],
+                "properties": {
+                  "spells": {
+                    "type": "array",
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "not": {
+                  "required": [
+                    "innate"
+                  ]
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "caster_level",
+              "spells"
+            ]
+          }
+        }
       ],
       "properties": {
         "ability": {
@@ -4854,7 +4894,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 20,
-          "description": "Character / caster level (cantrip scaling tiers)."
+          "description": "Character / caster level (cantrip scaling tiers). Optional on an innate-only block; omitted, the loader uses the monster's challenge rating, floored, so CR 0, 1/8, 1/4 and 1/2 resolve to 0."
         },
         "slots": {
           "type": "object",
