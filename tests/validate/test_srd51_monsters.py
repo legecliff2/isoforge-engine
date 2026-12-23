@@ -871,7 +871,11 @@ class MonsterTable(unittest.TestCase):
         meph = load("steam-mephit")
         self.assertEqual(meph["hands"], 0)
         self.assertNotIn("spellcasting", meph)
-        self.assertNotIn("effect", trait("steam-mephit", "death_burst"))
+        self.assertEqual(trait("steam-mephit", "death_burst")["effect"], {
+            "kind": "on_event", "on": "death",
+            "effects": [{"kind": "area_save", "area": {"shape": "sphere", "size_ft": 5},
+                         "save": {"ability": "dex", "dc": 10},
+                         "damage": [{"dice": "1d8", "type": "fire"}], "on_success": "none"}]})
         self.assertNotIn("effect", trait("steam-mephit", "innate_spellcasting"))
         claws = act("steam-mephit", "claws")
         self.assertEqual(claws["natural"], {"dice": "1d4", "ability": "dex", "damage_ability": "none"})
@@ -883,7 +887,8 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(breath["damage"], [{"dice": "1d8", "type": "fire"}])
 
     def test_cr_half_batch_e(self):
-        # Bestiary v0.1 CR 1/2 batch E. Death Burst and innate stay descriptive (as steam mephit).
+        # Bestiary v0.1 CR 1/2 batch E. Ice and magma Death Burst are death area_save riders.
+        # Dust Death Burst stays descriptive (blinded-only; area_save requires damage). Innate stays descriptive.
         # Dust Blinding Breath is a real save_effect apply (no damage). Cockatrice petrify is not an on_hit
         # stand-in: escalates is gaze-only. Sahuagin Blood Frenzy is blood_frenzy (§78, as quipper).
 
@@ -898,8 +903,18 @@ class MonsterTable(unittest.TestCase):
             meph = load(idx)
             self.assertEqual(meph["hands"], 0)
             self.assertNotIn("spellcasting", meph)
-            self.assertNotIn("effect", trait(idx, "death_burst"))
             self.assertNotIn("effect", trait(idx, "innate_spellcasting"))
+        self.assertEqual(trait("ice-mephit", "death_burst")["effect"], {
+            "kind": "on_event", "on": "death",
+            "effects": [{"kind": "area_save", "area": {"shape": "sphere", "size_ft": 5},
+                         "save": {"ability": "dex", "dc": 10},
+                         "damage": [{"dice": "1d8", "type": "slashing"}], "on_success": "half"}]})
+        self.assertEqual(trait("magma-mephit", "death_burst")["effect"], {
+            "kind": "on_event", "on": "death",
+            "effects": [{"kind": "area_save", "area": {"shape": "sphere", "size_ft": 5},
+                         "save": {"ability": "dex", "dc": 11},
+                         "damage": [{"dice": "2d6", "type": "fire"}], "on_success": "half"}]})
+        self.assertNotIn("effect", trait("dust-mephit", "death_burst"))
         self.assertNotIn("effect", trait("ice-mephit", "false_appearance"))
         self.assertNotIn("effect", trait("magma-mephit", "false_appearance"))
         self.assertNotIn("false_appearance", {t["id"] for t in load("dust-mephit")["traits"]})
@@ -1409,7 +1424,7 @@ class MonsterTable(unittest.TestCase):
         bite = act("ankheg", "bite")
         self.assertEqual(bite["natural"], {"dice": "2d6", "ability": "str"})
         self.assertEqual(bite["damage"], [{"dice": "2d6+3", "type": "slashing"}, {"dice": "1d6", "type": "acid"}])
-        self.assertEqual(bite["on_hit"], [{"kind": "grapple", "escape_dc": 13, "exclusive": True}])
+        self.assertEqual(bite["on_hit"], [{"kind": "grapple", "escape_dc": 13, "exclusive": True, "max_size": "large"}])
         self.assertNotIn("restrains", bite["on_hit"][0])
         self.assertIn("advantage", bite["description"])
         self.assertIn("Large or smaller", bite["description"])
