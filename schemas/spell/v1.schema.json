@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://isoforge.dev/schemas/spell/v1.schema.json",
   "title": "spell@1",
-  "description": "SRD 5.1 spell. Rules-facing data: rules5e_content maps it to rules5e::SpellDef (engine/rules/content). 'effects' is an array of one or more effects (reaction kinds stand alone; hp_pool, dispel, revive, end_condition, sustained_damage, weapon_smite, stabilize, grant_fly and restore are first-effect only; descriptive allows no key but kind and must be the spell's only effect; a zone is the first effect only; extra effects resolve in order over the same targets and may use applies_to: affected). Cross-field rules are in tools/validate (check_spell) and mirrored by the loader. Integers only (§4.3).",
+  "description": "SRD 5.1 spell. Rules-facing data: rules5e_content maps it to rules5e::SpellDef (engine/rules/content). 'effects' is an array of one or more effects (reaction kinds stand alone; hp_pool, dispel, revive, end_condition, sustained_damage, weapon_smite, stabilize, grant_fly, restore and summon are first-effect only; descriptive allows no key but kind and must be the spell's only effect; a zone is the first effect only; extra effects resolve in order over the same targets and may use applies_to: affected). Cross-field rules are in tools/validate (check_spell) and mirrored by the loader. Integers only (§4.3).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -586,7 +586,8 @@
             "stabilize",
             "descriptive",
             "grant_fly",
-            "restore"
+            "restore",
+            "summon"
           ]
         }
       },
@@ -2499,6 +2500,117 @@
               "description": { "type": "string" }
             },
             "description": "VERSION_BUMP_BATCH 7.2zh (Branding Smite): bonus action, self, concentration or a rounds/minutes/hours duration. The next weapon-attack hit (not a spell attack) deals the extra damage; a crit doubles the dice. reveal_invisible and light stay on the target for the remaining duration. First effect only. Upcast is scaling.upcast.dice."
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "summon"
+              }
+            }
+          },
+          "then": {
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "initiative",
+              "control",
+              "table",
+              "archetypes"
+            ],
+            "properties": {
+              "kind": {
+                "const": "summon"
+              },
+              "max_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 255
+              },
+              "initiative": {
+                "enum": [
+                  "own",
+                  "group"
+                ]
+              },
+              "control": {
+                "enum": [
+                  "none",
+                  "verbal",
+                  "bonus_action",
+                  "telepathic"
+                ]
+              },
+              "vanishes_at_zero_hp": {
+                "type": "boolean"
+              },
+              "table": {
+                "enum": [
+                  "any",
+                  "cr_band"
+                ]
+              },
+              "max_slot": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9
+              },
+              "requires_sight": {
+                "type": "boolean",
+                "description": "Absent or true: the spawn space must be in the caster's line of sight. Find Familiar sets false (SRD 5.1 print: unoccupied space within range, no sight clause)."
+              },
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "beast"
+                  ],
+                  "properties": {
+                    "count": {
+                      "enum": [1, 2, 4, 8]
+                    },
+                    "beast": {
+                      "$ref": "../common/v1.schema.json#/$defs/content_id"
+                    }
+                  }
+                },
+                "description": "Conjure Animals: the encounter author stands in for the GM and names the beast for each printed count. A missing option refuses that cast."
+              },
+              "archetypes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 255,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "../common/v1.schema.json#/$defs/content_id"
+                }
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "kind",
+                "max_count",
+                "initiative",
+                "control",
+                "vanishes_at_zero_hp",
+                "table",
+                "max_slot",
+                "requires_sight",
+                "options",
+                "archetypes",
+                "description"
+              ]
+            },
+            "description": "CONTENT_CONVENTIONS §90: creature summons (Find Familiar, Conjure Animals). Maps to SpellEffectKind::Summon. First effect only. Cast on the caster. archetypes are the caller's choices (ActionRequest::summon_archetypes indices)."
           }
         }
       ],
