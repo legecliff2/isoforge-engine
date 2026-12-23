@@ -290,7 +290,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Clairvoyance | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Conjure Animals | NEW | Summons rules (R-G12 PR 2) exist, but spell@1 has no summon key yet. | R-G12 (C5) |
 | 3 | Create Food and Water | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Daylight | NEW | Light/obscurement dispelling (R-G13). | R-G13 (C7) |
+| 3 | Daylight | NEW | Phase 3 specimen (§91): 60 ft sphere, bright 60 / dim +60 magical light (not sunlight), Darkness spell of 3rd level or lower dispelled on overlap of the bright sphere. Object carry and opaque covering deferred. Pack pending (T&C). | R-G13 (C7) |
 | 3 | Gaseous Form | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Glyph of Warding | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Magic Circle | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |

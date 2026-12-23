@@ -155,6 +155,19 @@ std::shared_ptr<const LightFrame> LightDriver::step(const Combat& combat) {
         l.flags = light_src::kLit;
         w.sources.push_back(attached_source(l, cl.tile, cl.preset));
     }
+    // Daylight zones are light sources, not zone overrides. Bright 60 / dim +60, magical, spell level from the cast.
+    // SRD 5.1 Daylight never says sunlight, so kSunlight is not set (Sunlight Sensitivity stays off).
+    for (const Combat::DaylightLightSource& dl : combat.daylight_lights()) {
+        AttachedLight l;
+        l.id = dl.id;
+        l.carrier = Carrier::Tile;
+        l.tile = dl.tile;
+        l.bright_ft = dl.bright_ft;
+        l.dim_ft = dl.dim_ft;
+        l.flags = uint8_t(light_src::kMagical | light_src::kLit);
+        l.spell_level = dl.spell_level;
+        w.sources.push_back(attached_source(l, dl.tile, "srd51.core.light.daylight"));
+    }
     // R-G11 → light: map live ActiveZones that carry obscurement / magical darkness / opaque into LightWorld::zones so
     // LightSample flags (kObscured*, kMagicalDark) and opaque occlusion match Fog Cloud / Darkness / Web / Wall of Fire.
     append_active_zones(combat, w.zones);

@@ -8567,6 +8567,24 @@ const ActiveZone* find_zone(const EncounterState& s, uint32_t id) {
     return nullptr;
 }
 
+bool dispel_zone(EncounterState& s, uint32_t zone_id, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.zones.size(); ++i) {
+        if (s.zones[i].zone_id != zone_id) continue;
+        const CombatantId owner = s.zones[i].owner;
+        const uint32_t sp = s.zones[i].spell_id;
+        const bool conc = s.zones[i].concentration;
+        end_zone(s, i, 3, ev);
+        if (conc) {
+            const Combatant* c = find(s, owner);
+            const bool left = zone_alive(s, owner, sp) || std::any_of(s.effects.begin(), s.effects.end(), [&](const ActiveSpellEffect& o) {
+                return o.caster == owner && o.spell_id == sp; });
+            if (!left && c && c->concentration_spell == sp) end_concentration(s, owner, ev);
+        }
+        return true;
+    }
+    return false;
+}
+
 bool has_zone_state(const EncounterState& s) { return !s.zones.empty() || s.next_zone_id != 1; }   // a zone existed
 
 uint64_t zones_digest(const EncounterState& s, uint64_t h) {

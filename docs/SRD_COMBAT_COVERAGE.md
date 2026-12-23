@@ -423,7 +423,7 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 | Conjure Animals | NEW (wiring) | R-G12 rules PR 2 (7.2r): `Summon`, the caster picks the creatures (D1, `summon_choice_ok` CR band), one initiative group (D2), verbal commands (free), Dodge when uncommanded (D4), vanish at 0 HP, end with concentration (D10) and at encounter end (D15). Sim: placement, 0xAF / 0xBC. |
 | Counterspell | DATA | Shipped (`counter`). |
 | Dispel Magic | NEW (wiring) | Rules done (R-G15): `SpellEffectKind::Dispel` (auto at or below the slot level, else spellcasting check vs 10 + level). Loader done (EC #120, check form in #126): `dispel {check: {ability: spellcasting, dc_base, plus: spell_level}}` (same object as `counter`; `dc_base` required). No pack ships it yet; schema / validator pending (T&C). |
-| Daylight | NEW | Light/obscurement dispelling (R-G13). |
+| Daylight | NEW | Phase 3 specimen (§91): 60/60 magical light zone, not sunlight; Darkness spell overlap of the bright sphere dispelled. Object carry and covering deferred. Pack pending. |
 | Fear | NEW (wiring) | Rules done (7.2v): frightened, Move / Dash / Dodge only, end-of-turn save only out of the caster's sight (`can_see`). Drop items not modelled. Pending: sim path, loader (T&C). |
 | Fireball | DATA | Sphere template computed by sim (#78); 8d6 DEX half, `upcast.dice 1` are data. |
 | Fly | Done (7.2zj) | `grant_fly` 60 ft. Willing is the caster's team, including the caster. |
