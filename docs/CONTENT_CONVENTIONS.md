@@ -2051,7 +2051,7 @@ No new `Combat::hash` tag and no new `SIM_EVENTS` tag. The dice and the three us
 * A general cure for Lesser Restoration, Lay on Hands, or Greater Restoration. They do not call this cure. Lesser Restoration still ends one listed condition and does not cure a bite disease. Lay on Hands still does not spend 5 points to cure a disease or neutralize a poison. Greater Restoration's hit point maximum option still clears Life Drain only.
 * Legendary actions, including Heal Self. Spell Storing. `unicorn.json`.
 
-This section does not author `srd51.monster.unicorn`. The row stays deferred until legendary actions and the stat block are written. Counts stay 296 authored and 4 deferred.
+`srd51.monster.unicorn` authors this action. Legendary Heal Self stays description only: this action cannot target the user. Counts are 299 authored and 3 deferred.
 ## 57. Legendary actions (monster@7)
 
 A monster@7 file may declare `legendary_actions_per_round` (1-5) and `legendary_actions`. Each option has `id`, `name`, `cost` (1-3, default 1, at most the pool), `description`, and exactly one of `use` or `effect`. On a file that declared monster@1 through monster@6 the same array stays descriptive: the loader ignores an entry that has neither `use` nor `effect`, and a mechanical entry is a load error. The pool starts full (`la_cur` = `la_max`) and is not `Combatant::legendary_pool` (that pool is Legendary Resistance).
@@ -2133,7 +2133,7 @@ Deferred, not this section:
 * Change Shape for the deva is authored description-only (kind special, no effect; not these keys). Adult bronze, silver, and gold and the five ancient metallic dragons (L4) author Change Shape as a description-only action (kind special, no effect; not these keys). The couatl MERGE engine is §60, and `srd51.monster.couatl` is live. Printed to-hit has no proficiency term.
 * The vampire, in bat and mist form. No sunlight gate and no running water.
 * The mimic and the doppelganger. Their traits are not live, and neither file is authored here.
-* The imp and the quasit. They are not in the pack. The speed and `trait: false` keys can express them later. `srd51.monster.night_hag` is in the pack: Change Shape is this kind with `trait: false`, and the humanoid forms drop the claws.
+* The imp and the quasit are in the pack. Shapechanger is this kind with `shapechanger: true` (the type line has the tag). Forms change speed only. Invisibility stays description only. The couatl MERGE engine is not this sentence. `srd51.monster.night_hag` is in the pack: Change Shape is this kind with `trait: false`, and the humanoid forms drop the claws.
 * The lycanthropy curse on a bite.
 * AI form choice, and form art.
 * A form that gains a weapon attack the loadout has not linked. `align_loadout_attacks` still stores that fresh row with a word-matched weapon link, `WeaponUse::TwoHands` for every versatile weapon, and hit and damage adjusts of 0. Calibrating it the way `build_loadout` does cannot match SRD 5.1 Versatile, so the code is unchanged. The gap is the appendix in `docs/ARCHITECTURE.md` (shapechanger loadout gap). `build_loadout` itself matches `two_handed_grip` by attack id (§3.3).
@@ -2385,7 +2385,7 @@ Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex],
 { "kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"] }
 ```
 
-Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, HOLD), weretiger (15 feet, claw `on_hit`, HOLD), and the unicorn (no file) still use `moved_at_least_ft` alone. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 296 authored and 4 deferred.
+Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, HOLD) and weretiger (15 feet, claw `on_hit`, HOLD) still use `moved_at_least_ft` alone. The unicorn horn carries `charged_straight` 20. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 296 authored and 4 deferred.
 
 ## 75. Prone-target bonus attack (`prone` gate; `if_target_prone`)
 
