@@ -1133,7 +1133,7 @@ TEST_CASE("legendary walk-only path hashes stay pinned") {
 
 // 0xF2 is a gated sub-byte at the end of zones_digest. These fights have no zone with a non-zero
 // anchor_n, so the bytes match the pins from before that sub-byte existed. The two pin literals
-// live in this file: dragon_kit_tests.cpp scans engine/ and rejects them in any other .cpp, .hpp,
+// live in this file: dragon_kit_tests.cpp's pin scan walks only engine/ and rejects them in any other .cpp, .hpp,
 // or .md. The wyrmling digest is checked at runtime by breath_feed_tests.cpp (outside that scan).
 // The slow-replay pin is checked at runtime by spell_batch_zg_tests.cpp; this case also requires
 // that file to still name it.
@@ -1177,4 +1177,44 @@ TEST_CASE("0xF2 stays gated: pinned hashes, walk-only hashes, wyrmling, and slow
     REQUIRE(breath.good());
     std::string breath_src((std::istreambuf_iterator<char>(breath)), std::istreambuf_iterator<char>());
     CHECK(breath_src.find("0xe3a911c69efcd4bc") != std::string::npos);
+
+    // A real fight with a legacy point zone (anchor_n 0) keeps 0xF2 omitted until that field is non-zero.
+    ContentLibrary zones = plain;
+    if (!zones.spells() || !zones.spells()->find(rules5e::spell_id_of("srd51.spell.fog_cloud"))) {
+        std::ifstream fog(std::string(ENGINE_SOURCE_ROOT) + "/content/packs/srd51.core/spells/fog_cloud.json");
+        REQUIRE(fog.good());
+        REQUIRE_FALSE(zones.add_spell(Json::parse(fog)));
+    }
+    Json mage = load_json("content/packs/sample.vertical_slice/characters/fighter_1.json");
+    mage["$schema"] = "character@4";
+    mage["id"] = "t.zone.mage";
+    mage["hit_points"]["average"] = 40;
+    mage["spellcasting"] = {{"ability", "int"}, {"caster_level", 5}, {"dc", 15},
+                            {"slots", {{"1", 2}}}, {"spells", {"srd51.spell.fog_cloud"}}};
+    REQUIRE_FALSE(zones.add(mage, "character"));
+    auto chz = arena({{"t.zone.mage", {4, 4}}, {"srd51.monster.goblin", {12, 4}}});
+    ecs::Registry regz;
+    auto zoned = Combat::create(regz, chz, zones, 4);
+    REQUIRE(zoned);
+    const CombatantId caster = chz.spawns[0].stable_id;
+    for (int i = 0; i < 8 && rules5e::current_actor(zoned->state()) != caster; ++i)
+        REQUIRE(zoned->submit(end_turn(*zoned)).ok);
+    Command cloud;
+    cloud.request = {caster, ActionKind::CastSpell, caster};
+    cloud.request.spell_id = rules5e::spell_id_of("srd51.spell.fog_cloud");
+    cloud.request.spell_level = 1;
+    cloud.request.has_zone_dest = true;
+    cloud.request.zone_x = 6;
+    cloud.request.zone_y = 4;
+    auto placed = zoned->submit(cloud);
+    while (placed.ok && placed.needs) placed = zoned->decide({placed.needs->window_seq, false, 0});
+    REQUIRE_MESSAGE(placed.ok, placed.error);
+    REQUIRE(zoned->state().zones.size() == 1);
+    CHECK(zoned->state().zones[0].anchor_n == 0);
+    const uint64_t held = zoned->hash();
+    CHECK(zoned->hash() == held);
+    CombatTestAccess::state(*zoned).zones[0].anchor_n = 2;
+    CHECK(zoned->hash() != held);
+    CombatTestAccess::state(*zoned).zones[0].anchor_n = 0;
+    CHECK(zoned->hash() == held);
 }

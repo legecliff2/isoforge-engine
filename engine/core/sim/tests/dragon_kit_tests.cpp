@@ -889,7 +889,7 @@ TEST_CASE("C-D 12a filter: ward alternates omit cover, reach, plane, gate, size,
     CHECK(c->ward_alternates(dragon, warded, 0, tail).empty());
 }
 
-TEST_CASE("C-D 13: pins, wyrmling digest, schema 14, 0xED free, pool 42") {
+TEST_CASE("C-D 13: pins, wyrmling digest, schema 14, 0xEE free, pool 42") {
     CHECK(sim::kSimEventSchemaVersion == 14);
     {
         std::ifstream g(kRoot + "/scenarios/wyrmling_breath/golden.txt");

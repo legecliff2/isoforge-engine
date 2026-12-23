@@ -325,7 +325,7 @@ TEST_CASE("shared recharge: the loader rejects a bad shares_recharge_with") {
     CHECK(followers == 2);
 }
 
-TEST_CASE("shared recharge invariants: schema 14, wyrmling digest, pins, 0xED free") {
+TEST_CASE("shared recharge invariants: schema 14, wyrmling digest, pins, 0xEE free") {
     CHECK(kSimEventSchemaVersion == 14);
     {
         std::ifstream g(kRoot + "/scenarios/wyrmling_breath/golden.txt");
