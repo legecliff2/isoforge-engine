@@ -1,6 +1,6 @@
-# SRD medium, Huge, and Gargantuan monster art
+# SRD per-monster art
 
-This directory stores the canonical 4-facing, 9-clip kits for **37 medium**, **22 Huge**, and **5 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
+This directory stores the canonical 4-facing, 9-clip kits for **2 tiny**, **39 medium**, **3 large**, **22 Huge**, and **5 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
 
 Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 22 Huge kits (every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`).
 
@@ -15,16 +15,20 @@ This tree does not overwrite them, and it does not change `content/packs/srd51.c
 ## Layout
 
 ```
+content/art/monster_standins/srd/{slug}/tiny/{facing}/mon_{slug}_tiny_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/medium/{facing}/mon_{slug}_medium_{facing}_{clip}_{ff:02d}.png
+content/art/monster_standins/srd/{slug}/large/{facing}/mon_{slug}_large_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/huge/{facing}/mon_{slug}_huge_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/gargantuan/{facing}/mon_{slug}_gargantuan_{facing}_{clip}_{ff:02d}.png
-content/art/monster_standins/srd/clips.json          # art manifest for the 37 medium + 22 Huge + 5 Gargantuan kits
+content/art/monster_standins/srd/clips.json          # art manifest for the 2 tiny + 39 medium + 3 large + 22 Huge + 5 Gargantuan kits
 content/art/monster_standins/srd/SMOKE21.md … SMOKE30.md
 ```
 
 `{facing}` is `se`, `sw`, `ne`, or `nw`. The 9 clips and frame counts match `MONSTER_STANDIN_SPEC.md`: idle 4, walk 6, react 3, attack 6, cast 4, stun 4, death 5, fall 3, fall_impact 3 (38 frames × 4 facings = 152 PNG per creature).
 
+- Tiny: canvas 16×16, pivot (8,15).
 - Medium: canvas 32×48, pivot (16,47).
+- Large: canvas 48×64, pivot (24,63).
 - Huge: canvas 72×96, pivot (36,95), drawn 1:1.
 - Gargantuan: canvas 96×128, pivot (48,127), drawn 1:1.
 
@@ -69,9 +73,13 @@ Real 96×128 Palette B kits (pivot (48,127)) for the five ancient chromatic drag
 
 Softs: white and green NE/NW are SE-as-NE copies (byte-identical to the front facing). The pivot marker is merged into a foot on black, blue, and red NE/NW, as delivered in the stills.
 
+## Added (7 formerly held)
+
+imp, quasit (tiny); doppelganger, mimic (medium); aboleth, solar, unicorn (large). Released from the held list on 2026-12-23. Art only: no content rows are added here. Remapped from the local construction-grey sources with the same Mapping B swap; no new image generation.
+
 ## Held back (kept local, not in this tree)
 
-`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). `doppelganger` and `mimic` stay held. The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. The gargantuan bin is in the engine (96×128, pivot (48, 127); added in [PR #484](https://github.com/legecliff2/isoforge-engine/pull/484)); the five ancient chromatic dragons are its first per-monster kits (see Added above).
+`chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. The gargantuan bin is in the engine (96×128, pivot (48, 127); added in [PR #484](https://github.com/legecliff2/isoforge-engine/pull/484)); the five ancient chromatic dragons are its first per-monster kits (see Added above).
 
 ## Facings / mirrors
 
