@@ -5169,7 +5169,8 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
     case SpellEffectKind::SizeChange: {   // §88 Enlarge/Reduce
         bool applied = false;
         for (Combatant* t : T) {
-            const bool willing = t->id == a.id || ctx.target_willing;
+            const bool willing = t->id == a.id ||
+                (ctx.target_willing && side_of(s, *t) == side_of(s, a));   // an enemy is never willing
             const int8_t before = t->size_steps;
             apply_size_change(s, a, *t, def, ctx.size_choice, lvl, willing, ev);
             if (t->size_steps != before) { affected.push_back(t); applied = true; }
@@ -5791,7 +5792,9 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         return fail("targets too far apart");
     // 7.2zd Sanctuary (ward follow-ups): a harmful spell without an area, cast by anyone but the warded creature at it, meets the ward
     std::vector<std::size_t> warded_at;
-    if (def.area == AreaShape::None && spell_harmful(def))
+    // Enlarge is a buff. spell_harmful(SizeChange) stays true because the choice is per cast, and Reduce is harmful.
+    const bool size_buff = def.kind == SpellEffectKind::SizeChange && req.size_choice == 1;
+    if (def.area == AreaShape::None && spell_harmful(def) && !size_buff)
         for (std::size_t i = 0; i < T.size(); ++i)
             if (T[i] != &a && ward_index(s, *T[i], a.id) != 0) warded_at.push_back(i);
     Combatant* ward_alt = nullptr;
@@ -10096,6 +10099,7 @@ std::optional<std::size_t> meets_ward(const EncounterState& s, const ActionReque
     } else if (req.kind == ActionKind::CastSpell && !req.sustain && req.zone_move == 0 && !req.move_mark) {
         const SpellDef* d = spell_def(s, req.spell_id);
         if (!d || d->area != AreaShape::None || !spell_harmful(*d)) return std::nullopt;
+        if (d->kind == SpellEffectKind::SizeChange && req.size_choice == 1) return std::nullopt;   // Enlarge is not harmful
         std::vector<CombatantId> ids = req.targets;
         if (ids.empty() && req.target != 0) ids.push_back(req.target);
         for (CombatantId id : ids)

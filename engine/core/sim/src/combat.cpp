@@ -3721,7 +3721,7 @@ uint64_t Combat::hash() const {
     // 0xEC (creature lights, CONTENT_CONVENTIONS §84): the magmin's ablaze bit. Folded only while some
     // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
     // Always-on emits_light is static. A fight that never lights a magmin hashes as before.
-    // Enlarge/Reduce claims 0xEF (§88). 0xED and 0xEE stay unclaimed. Next free is 0xF0.
+    // Enlarge/Reduce claims 0xEF (§88). 0xED is #544. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
     {
         auto ablaze_toggle = [&](const rules5e::Combatant& c) {
             if (c.dead) return false;
@@ -3742,7 +3742,7 @@ uint64_t Combat::hash() const {
     // 0xEF (Enlarge/Reduce, CONTENT_CONVENTIONS §88): live size, size_base, and size_steps.
     // Folded only while some size_steps != 0. The live size is the value stored on the combatant,
     // not recomputed from base+steps, so drift is detectable. A fight that never casts the spell
-    // hashes as before. 0xED and 0xEE stay unclaimed. Next free is 0xF0.
+    // hashes as before. 0xED is #544. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
     {
         uint32_t n = 0;
         for (const auto& c : state_.combatants) if (c.size_steps != 0) ++n;
@@ -4905,7 +4905,9 @@ rules5e::SizePlace Combat::place_size(CombatantId id, rules5e::Size want, bool r
     const Vec2i at = pos(id);
     out.x = at.x;
     out.y = at.y;
-    const int old_side = footprint_size(id);
+    // Unsqueezed side of the live size. footprint_size is one smaller while squeezing, but the
+    // new footprint has to contain the space the size category occupies.
+    const int old_side = natural_footprint(id);
     auto fits_at = [&](Vec2i anchor, int side) {
         if (!grid_.footprint_walkable(anchor, side)) return false;
         const auto occ = occupied_except(id);

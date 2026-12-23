@@ -2693,7 +2693,7 @@ Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkm
 
 ## 88. Enlarge/Reduce (spell@1 effect `size_change`)
 
-SRD 5.1 Enlarge/Reduce, 5e-database commit `a6212be`. Sections 86 and 87 are an intentional gap. This section is §88.
+SRD 5.1 Enlarge/Reduce, 5e-database commit `a6212be`. §86 is #544. §87 is #557 Gust of Wind. This section is §88.
 
 ```json
 { "kind": "size_change" }
@@ -2705,7 +2705,7 @@ The spell is `srd51.spell.enlarge_reduce`: 2nd level, transmutation, action, ran
 
 Enlarge never shrinks. The target grows toward one category larger, to the largest size that fits, and stays at the current size when nothing larger fits. Huge stays Huge when Gargantuan does not fit. Gargantuan Enlarge keeps Gargantuan and still gains the other Enlarge effects. Reduce drops one category. Tiny stays Tiny and still gains the other Reduce effects. Tiny, Small, and Medium share the 1x1 footprint the engine already uses.
 
-Fit: every tile of the new footprint is walkable and free of other creatures. The new footprint must contain the old footprint. Candidate anchors use offsets `dx`, `dy` in `[0, delta]`, where `delta` is the side increase in tiles. Order: `(dx+dy)` ascending, then `dx` descending, then `dy` descending. The new anchor is `(old.x - dx, old.y - dy)`. The current min corner is first, then -x, then -y, then -x-y. The first anchor that fits wins, and the creature's position becomes that anchor. Absolute height stays elevation × 5 + `alt_ft`. There is no ceiling test.
+Fit: every tile of the new footprint is walkable and free of other creatures. The new footprint must contain the old footprint. The old side is the unsqueezed footprint of the live size (`natural_footprint`), not the squeezed side. Candidate anchors use offsets `dx`, `dy` in `[0, delta]`, where `delta` is the side increase in tiles. Order: `(dx+dy)` ascending, then `dx` descending, then `dy` descending. The new anchor is `(old.x - dx, old.y - dy)`. The current min corner is first, then -x, then -y, then -x-y. The first anchor that fits wins, and the creature's position becomes that anchor. Absolute height stays elevation × 5 + `alt_ft`. There is no ceiling test.
 
 Weapon attacks, including monster natural weapons, change damage. Enlarge adds 1d4. Reduce subtracts 1d4 and the damage cannot go below 1. A critical hit doubles the d4: Enlarge +2d4, Reduce -2d4, still floored at 1. The d4 is rolled after the weapon dice. Spell attacks are unchanged. Strength checks and Strength saving throws have advantage while Enlarged and disadvantage while Reduced, via the existing AbilityCheck and Save modifiers scoped to Strength.
 
@@ -2715,7 +2715,7 @@ A footprint side change emits the existing `Footprint` sim event. An anchor move
 
 Immutable Form is a Design reading, not SRD text: the SRD does not define "form". Ruling file `ruling-iron-golem-immutable-form.md` (Dec 23 2026): Iron Golem Immutable Form, "The golem is immune to any spell or effect that would alter its form" (SRD 5.1, 5e-database `a6212be`). Design reads Enlarge/Reduce as altering form (dimensions, weight, size category), in both modes, whether the caster is an ally or an enemy. `spell_alters_form` marks `SizeChange`. The check is `Combatant::immutable_form`, set from the existing trait id `immutable_form` the same way Flyby sets `flyby`. It runs before the Constitution save and before any size change. The spell has no effect, no save is rolled, and the slot is spent. Concentration does not start, because nothing was applied. This applies to every holder of that trait. Polymorph still refuses only the shapechanger fact; this section does not change that refusal. The refused cast leaves `size_steps` at 0, so `Combat::hash` gains no 0xEF fold.
 
-`Combat::hash` tag **0xEF** folds only while some `size_steps` is non-zero: u32 count, then per such combatant in `combatants` order id u32, `size_steps` byte, the stored live `size` byte, and `size_base` byte. The live size is the stored value, not recomputed from base and steps. `log_hash` folds **0xEF** and `size_choice` only when `size_choice` is non-zero. A fight that never casts the spell hashes as before. 0xED and 0xEE stay unclaimed. Next free is **0xF0**.
+`Combat::hash` tag **0xEF** folds only while some `size_steps` is non-zero: u32 count, then per such combatant in `combatants` order id u32, `size_steps` byte, the stored live `size` byte, and `size_base` byte. The live size is the stored value, not recomputed from base and steps. `log_hash` folds **0xEF** and `size_choice` only when `size_choice` is non-zero. A fight that never casts the spell hashes as before. 0xED is #544. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
 
 #544 snapshots `footprint_anchor` at cast for `footprint_fixed` zones. That seam is not on this main. This change does not add a second anchor. After #544 lands, a true merge reconciles the two.
 

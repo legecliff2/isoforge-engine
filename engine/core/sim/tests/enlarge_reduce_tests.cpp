@@ -110,7 +110,7 @@ struct Fight {
         REQUIRE(rules5e::current_actor(c->state()) == who);
     }
     SubmitResult cast(std::size_t target, uint8_t choice, bool willing) {
-        // Targets in these fights are hostile so the encounter has two teams. Willing is the flag.
+        // Willing counts only for a target on the caster's team. An enemy still saves.
         Command q;
         q.request = {id(0), ActionKind::CastSpell, id(target)};
         q.request.spell_id = kSpell;
@@ -158,14 +158,14 @@ int str_rows(Fight& f, std::size_t who) {
 }  // namespace
 
 TEST_CASE("enlarge medium to large and reduce medium to small") {
-    Fight up({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}});
+    Fight up({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     up.advance_to(up.id(0));
     REQUIRE(up.cast(1, 1, true).ok);
     CHECK(up.who(1).size == Size::Large);
     CHECK(up.who(1).size_steps == 1);
     CHECK(up.c->footprint_size(up.id(1)) == 2);
 
-    Fight down({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}});
+    Fight down({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     down.advance_to(down.id(0));
     REQUIRE(down.cast(1, 2, true).ok);
     CHECK(down.who(1).size == Size::Small);
@@ -174,19 +174,19 @@ TEST_CASE("enlarge medium to large and reduce medium to small") {
 }
 
 TEST_CASE("enlarge large to huge, huge to gargantuan, gargantuan stays") {
-    Fight a({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.large", 8, 8, "monsters"}});
+    Fight a({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.large", 8, 8, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     a.advance_to(a.id(0));
     REQUIRE(a.cast(1, 1, true).ok);
     CHECK(a.who(1).size == Size::Huge);
     CHECK(a.c->footprint_size(a.id(1)) == 3);
 
-    Fight b({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.huge", 8, 8, "monsters"}});
+    Fight b({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.huge", 8, 8, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     b.advance_to(b.id(0));
     REQUIRE(b.cast(1, 1, true).ok);
     CHECK(b.who(1).size == Size::Gargantuan);
     CHECK(b.c->footprint_size(b.id(1)) == 4);
 
-    Fight g({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.gargantuan", 8, 8, "monsters"}});
+    Fight g({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.gargantuan", 8, 8, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     g.advance_to(g.id(0));
     REQUIRE(g.cast(1, 1, true).ok);
     CHECK(g.who(1).size == Size::Gargantuan);
@@ -194,7 +194,7 @@ TEST_CASE("enlarge large to huge, huge to gargantuan, gargantuan stays") {
 }
 
 TEST_CASE("reduce tiny stays tiny") {
-    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.tiny", 6, 6, "monsters"}});
+    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.tiny", 6, 6, "party"}, {"test.monster.medium", 20, 20, "monsters"}});
     f.advance_to(f.id(0));
     REQUIRE(f.cast(1, 2, true).ok);
     CHECK(f.who(1).size == Size::Tiny);
@@ -207,14 +207,14 @@ TEST_CASE("enlarge no room: wall, adjacent creature, map edge, huge stays huge")
     for (int y = 5; y <= 7; ++y)
         for (int x = 5; x <= 7; ++x)
             if (!(x == 6 && y == 6)) box.push_back({x, y});
-    Fight wall({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}}, box);
+    Fight wall({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}}, box);
     wall.advance_to(wall.id(0));
     REQUIRE(wall.cast(1, 1, true).ok);
     CHECK(wall.who(1).size == Size::Medium);
     CHECK(wall.who(1).size_steps == 1);
     CHECK(wall.c->footprint_size(wall.id(1)) == 1);
 
-    Fight adj({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"},
+    Fight adj({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"},
                {"test.monster.medium", 7, 6, "monsters"}, {"test.monster.medium", 6, 7, "monsters"},
                {"test.monster.medium", 5, 6, "monsters"}, {"test.monster.medium", 6, 5, "monsters"},
                {"test.monster.medium", 7, 7, "monsters"}, {"test.monster.medium", 5, 5, "monsters"},
@@ -224,7 +224,7 @@ TEST_CASE("enlarge no room: wall, adjacent creature, map edge, huge stays huge")
     CHECK(adj.who(1).size == Size::Medium);
 
     // Corner tile: every 2x2 that contains (31,31) needs an off-map tile or a walled tile.
-    Fight edge({{"test.character.enlarge_caster", 28, 28, "party"}, {"test.monster.medium", 31, 31, "monsters"}},
+    Fight edge({{"test.character.enlarge_caster", 28, 28, "party"}, {"test.monster.medium", 31, 31, "party"}, {"test.monster.tiny", 20, 20, "monsters"}},
                {{30, 30}, {30, 31}, {31, 30}});
     edge.advance_to(edge.id(0));
     REQUIRE(edge.cast(1, 1, true).ok);
@@ -235,7 +235,7 @@ TEST_CASE("enlarge no room: wall, adjacent creature, map edge, huge stays huge")
     for (int y = 7; y <= 11; ++y)
         for (int x = 7; x <= 11; ++x)
             if (x < 8 || x > 10 || y < 8 || y > 10) huge_box.push_back({x, y});
-    Fight huge({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.huge", 8, 8, "monsters"}}, huge_box);
+    Fight huge({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.huge", 8, 8, "party"}, {"test.monster.tiny", 20, 20, "monsters"}}, huge_box);
     huge.advance_to(huge.id(0));
     REQUIRE(huge.cast(1, 1, true).ok);
     CHECK(huge.who(1).size == Size::Huge);
@@ -245,13 +245,20 @@ TEST_CASE("enlarge no room: wall, adjacent creature, map edge, huge stays huge")
 TEST_CASE("enlarge wall on +x grows toward -x") {
     // Medium at (6,6). Walls on +x (7,6) and (7,7) block the default +x/+y Large footprint.
     // Room exists on -x, so the anchor moves to (5,6).
-    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}},
+    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}},
             {{7, 6}, {7, 7}});
     f.advance_to(f.id(0));
     REQUIRE(f.cast(1, 1, true).ok);
     CHECK(f.who(1).size == Size::Large);
     CHECK(f.c->pos(f.id(1)) == Vec2i{5, 6});
     CHECK(f.c->footprint_size(f.id(1)) == 2);
+}
+
+TEST_CASE("enemy target_willing still rolls a constitution save") {
+    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"srd51.monster.goblin", 6, 6, "monsters"}}, {}, 11);
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast(1, 1, true).ok);
+    CHECK(save_rolls(*f.c) == 1);
 }
 
 TEST_CASE("unwilling constitution success leaves size unchanged") {
@@ -274,7 +281,7 @@ TEST_CASE("unwilling constitution success leaves size unchanged") {
 }
 
 TEST_CASE("concentration end reverts size and footprint") {
-    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}});
+    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     f.advance_to(f.id(0));
     REQUIRE(f.cast(1, 1, true).ok);
     REQUIRE(f.who(1).size == Size::Large);
@@ -288,7 +295,7 @@ TEST_CASE("reduce restore blocked reuses polymorph placement") {
     // Reduce Medium to Small (still 1x1). Occupy the restore... Small and Medium are both 1x1, so the
     // footprint does not grow. Use Large reduced to Medium: restore grows 1x1 back to 2x2.
     // After Reduce, park a creature on a tile the Large footprint needs, leaving one free anchor nearby.
-    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.large", 8, 8, "monsters"},
+    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.large", 8, 8, "party"},
              {"test.monster.medium", 10, 8, "monsters"}});
     f.advance_to(f.id(0));
     REQUIRE(f.cast(1, 2, true).ok);
@@ -310,7 +317,7 @@ TEST_CASE("reduce restore blocked reuses polymorph placement") {
 }
 
 TEST_CASE("strength advantage and disadvantage modifiers") {
-    Fight up({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}});
+    Fight up({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     up.advance_to(up.id(0));
     REQUIRE(up.cast(1, 1, true).ok);
     int adv = 0, dis = 0;
@@ -323,7 +330,7 @@ TEST_CASE("strength advantage and disadvantage modifiers") {
     CHECK(adv == 2);
     CHECK(dis == 0);
 
-    Fight down({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}});
+    Fight down({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}});
     down.advance_to(down.id(0));
     REQUIRE(down.cast(1, 2, true).ok);
     int dadv = 0, ddis = 0;
@@ -444,9 +451,66 @@ TEST_CASE("immutable form refuses enlarge and reduce, ally and enemy, with no sa
     }
 }
 
+bool last_crit(const Combat& c) {
+    bool crit = false;
+    for (const auto& e : c.events())
+        if (e.kind == SimEvent::Kind::Rules && e.rules.kind == rules5e::EventKind::AttackResolved)
+            crit = (e.rules.c & 2) != 0;
+    return crit;
+}
+
+TEST_CASE("critical hit doubles the enlarge and reduce d4") {
+    // Same seed and the same caster turn (EndTurn versus the cast). The wolf's attack roll matches,
+    // so a crit on the plain hit is a crit after the size change. Enlarge adds 2d4. Reduce subtracts 2d4, floor 1.
+    auto hit = [](uint64_t seed, uint8_t choice) {
+        Fight f({{"srd51.monster.wolf", 4, 4, "party"}, {"test.monster.medium", 5, 4, "monsters"},
+                 {"test.character.enlarge_caster", 2, 2, "party"}}, {}, seed);
+        f.advance_to(f.id(2));
+        if (choice == 0) {
+            Command end;
+            end.request = {f.id(2), ActionKind::EndTurn};
+            REQUIRE(f.settle(f.c->submit(end)).ok);
+        } else {
+            Command q;
+            q.request = {f.id(2), ActionKind::CastSpell, f.id(0)};
+            q.request.spell_id = kSpell;
+            q.request.spell_level = 2;
+            q.request.targets = {f.id(0)};
+            q.request.size_choice = choice;
+            q.request.target_willing = true;
+            REQUIRE(f.settle(f.c->submit(q)).ok);
+        }
+        f.advance_to(f.id(0));
+        REQUIRE(f.attack(1).ok);
+        return std::pair<int, bool>{last_damage(*f.c, f.id(1)), last_crit(*f.c)};
+    };
+    bool saw_enlarge = false, saw_reduce = false;
+    for (uint64_t seed = 1; seed < 80 && !(saw_enlarge && saw_reduce); ++seed) {
+        const auto plain = hit(seed, 0);
+        if (!plain.second || plain.first <= 0) continue;
+        if (!saw_enlarge) {
+            const auto up = hit(seed, 1);
+            REQUIRE(up.second);
+            CHECK(up.first >= plain.first + 2);
+            CHECK(up.first <= plain.first + 8);
+            saw_enlarge = true;
+        }
+        if (!saw_reduce) {
+            const auto down = hit(seed, 2);
+            REQUIRE(down.second);
+            CHECK(down.first >= 1);
+            CHECK(down.first <= std::max(1, plain.first - 2));
+            CHECK(down.first >= std::max(1, plain.first - 8));
+            saw_reduce = true;
+        }
+    }
+    CHECK(saw_enlarge);
+    CHECK(saw_reduce);
+}
+
 TEST_CASE("enlarge/reduce pins: never-cast stays put, casts change and match pins") {
     auto run = [](uint8_t choice) {
-        Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "monsters"}}, {}, 11);
+        Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"}, {"test.monster.tiny", 20, 20, "monsters"}}, {}, 11);
         f.advance_to(f.id(0));
         if (choice != 0) REQUIRE(f.cast(1, choice, true).ok);
         return std::pair<uint64_t, uint64_t>{f.c->hash(), f.c->log_hash()};
@@ -459,12 +523,15 @@ TEST_CASE("enlarge/reduce pins: never-cast stays put, casts change and match pin
     CHECK(reduced.first != base.first);
     CHECK(reduced.second != base.second);
     // Filled after the first green measurement. A mismatch means the fold moved.
-    CHECK(enlarged.first == 0xcaa026c17d0c4239ull);
+    CHECK(enlarged.first == 0x635ddd84af4ee588ull);
     CHECK(enlarged.second == 0x51c4330fb23401bbull);
-    CHECK(reduced.first == 0x17f4d3a166559800ull);
+    CHECK(reduced.first == 0x42bfaffea64841c3ull);
     CHECK(reduced.second == 0x5da3d76ca7c05563ull);
 
     // Existing pins stay byte-identical when the spell is never cast.
+    // Runtime equality is asserted by legendary_actions_tests, the wyrmling golden, and the slow replay pin.
+    // The source grep stays because those literals must remain in those files.
+    CHECK(run(0) == base);
     std::ifstream pins(kRoot + "/engine/core/sim/tests/legendary_actions_tests.cpp");
     REQUIRE(pins.good());
     std::string pin_src((std::istreambuf_iterator<char>(pins)), std::istreambuf_iterator<char>());
