@@ -56,12 +56,12 @@
     {
       "id": "charge",
       "name": "Charge",
-      "description": "If the unicorn moves at least 20 ft. straight toward a target and then hits it with a horn attack on the same turn, the target takes an extra 9 (2d8) piercing damage. If the target is a creature, it must succeed on a DC 15 Strength saving throw or be knocked prone. (The horn carries the riders: extra_damage 2d8 piercing and save_condition Str DC 15 prone, both gated by moved_at_least_ft 20 and charged_straight 20. Hooves do not charge.)"
+      "description": "If the unicorn moves at least 20 feet straight toward a target and then hits it with a horn attack on the same turn, the target takes an extra 9 (2d8) piercing damage. If the target is a creature, it must succeed on a DC 15 Strength saving throw or be knocked prone. (Elk ram on_hit shape, CONTENT_CONVENTIONS §74: extra_damage 2d8 piercing and save_condition Str DC 15 prone, both gated by moved_at_least_ft 20 and charged_straight 20. Bound to the horn only. Hooves do not charge.)"
     },
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The unicorn's innate spellcasting ability is Charisma (spell save DC 14). The unicorn can innately cast the following spells, requiring no components:\nAt will: detect evil and good, druidcraft, pass without trace\n1/day each: calm emotions, dispel evil and good, entangle\n(Descriptive only: a6212be prints no caster level. spellcasting.innate requires one. No invented level, no innate block, and no fake slots. Dispel Evil and Good is 5th level and stays deferred. Detect evil and good, druidcraft, and pass without trace are not in the pack. Calm emotions and entangle are. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The unicorn's innate spellcasting ability is Charisma (spell save DC 14). The unicorn can innately cast the following spells, requiring no components:\nAt will: detect evil and good, druidcraft, pass without trace\n1/day each: calm emotions, dispel evil and good, entangle\n(Descriptive only. Dispel evil and good is 5th level and stays deferred with the rest of this block. No caster level is printed, and spellcasting.innate requires one. No invented level, no innate block, no fake slots, and no partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "magic_resistance",
@@ -192,7 +192,7 @@
       "id": "teleport",
       "name": "Teleport (1/Day)",
       "kind": "special",
-      "description": "The unicorn magically teleports itself and up to three willing creatures it can see within 5 ft. of it, along with any equipment they are wearing or carrying, to a location the unicorn is familiar with, up to 1 mile away. (Descriptive only: kind teleport is a self teleport of a printed feet distance to an unoccupied space the user can see, as nalfeshnee. This sentence is up to 1 mile, with up to three willing creatures, to a familiar location. Not approximated. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The unicorn magically teleports itself and up to three willing creatures it can see within 5 feet of it, along with any equipment they are wearing or carrying, to a location the unicorn is familiar with, up to 1 mile away. (Descriptive only: kind teleport moves only the user, at most 500 feet, to an unoccupied space the user can see. Passengers, a familiar location, and 1 mile are not approximated. See docs/SRD_MONSTERS_DEFERRED.md.)"
     }
   ],
   "legendary_actions_per_round": 3,
