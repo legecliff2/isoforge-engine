@@ -11,7 +11,10 @@
 #include "footprint_visuals.hpp"
 #include "render/sprite.hpp"
 #include "render_null/null_device.hpp"
+#include "rules5e/types.hpp"
 #include "session.hpp"
+#include "shape_form.hpp"
+#include "sim/content.hpp"
 #include "slice_view.hpp"
 
 using namespace eng;
@@ -72,6 +75,45 @@ TEST_CASE("session view: Core classifies the humanoid goblin and the fighter as 
     CHECK(gob->content_id == "srd51.monster.goblin");
     CHECK(gob->body_size == BodySize::Small);
     CHECK_FALSE(gob->size_short);
+}
+
+TEST_CASE("active_shape_id reads Shapechanger shapes[form_archetype - 1].id") {
+    eng::sim::Archetype arch;
+    eng::sim::Archetype::FormFeature ff;
+    ff.kind = uint8_t(rules5e::FormKind::Shapechanger);
+    eng::sim::Archetype::FormFeature::Shape hybrid;
+    hybrid.id = "hybrid";
+    eng::sim::Archetype::FormFeature::Shape wolf;
+    wolf.id = "wolf";
+    ff.shapes.push_back(hybrid);
+    ff.shapes.push_back(wolf);
+    arch.form_features[7] = ff;
+
+    rules5e::Combatant cb;
+    CHECK(active_shape_id(cb, &arch).empty());
+
+    cb.form = rules5e::FormKind::Shapechanger;
+    cb.form_source = 7;
+    cb.form_archetype = 1;
+    CHECK(active_shape_id(cb, &arch) == "hybrid");
+    cb.form_archetype = 2;
+    CHECK(active_shape_id(cb, &arch) == "wolf");
+
+    cb.form = rules5e::FormKind::WildShape;
+    CHECK(active_shape_id(cb, &arch).empty());
+    cb.form = rules5e::FormKind::Polymorph;
+    CHECK(active_shape_id(cb, &arch).empty());
+
+    eng::sim::Archetype merge;
+    eng::sim::Archetype::FormFeature pool;
+    pool.kind = uint8_t(rules5e::FormKind::Shapechanger);
+    pool.sub_kind = eng::sim::Archetype::FormSubKind::ChangeShapeMerge;
+    pool.forms.push_back("srd51.monster.wolf");
+    merge.form_features[3] = pool;
+    cb.form = rules5e::FormKind::Shapechanger;
+    cb.form_source = 3;
+    cb.form_archetype = 1;
+    CHECK(active_shape_id(cb, &merge).empty());
 }
 
 namespace {

@@ -2135,8 +2135,16 @@ Deferred, not this section:
 * The mimic and the doppelganger. Their traits are not live, and neither file is authored here.
 * The imp and the quasit. They are not in the pack. The speed and `trait: false` keys can express them later. `srd51.monster.night_hag` is in the pack: Change Shape is this kind with `trait: false`, and the humanoid forms drop the claws.
 * The lycanthropy curse on a bite.
-* AI form choice, and form art.
+* AI form choice.
 * A form that gains a weapon attack the loadout has not linked. `align_loadout_attacks` still stores that fresh row with a word-matched weapon link, `WeaponUse::TwoHands` for every versatile weapon, and hit and damage adjusts of 0. Calibrating it the way `build_loadout` does cannot match SRD 5.1 Versatile, so the code is unchanged. The gap is the appendix in `docs/ARCHITECTURE.md` (shapechanger loadout gap). `build_loadout` itself matches `two_handed_grip` by attack id (§3.3).
+
+### Form art
+
+Stand-in kits for a live Shapechanger form use the directory slug `{creature}-{form}-form` under `content/art/monster_standins/srd/`. `{creature}` is `monster_art_dir` of the monster id (`werewolf`, `succubus-incubus`). `{form}` is the content form `id` with underscores written as hyphens. A werewolf in hybrid form looks up `werewolf-hybrid-form`. A succubus in the small humanoid form looks up `succubus-incubus-small-humanoid-form`.
+
+The renderer reads the live form from combatant state each frame: `Combatant::form`, `form_source`, and `form_archetype`. When `form` is `Shapechanger`, the form id is that feature's `shapes[form_archetype - 1].id`. Wild Shape, Polymorph, and Change Shape MERGE keep the current kit. The lookup does not follow `Transformed` or `Reverted` events.
+
+When `srd/{creature}-{form}-form/{bin}/` is missing, the lookup falls back to the base creature kit `srd/{creature}/{bin}/`, then to the shared bin kit. No active form uses that same base kit. Form art files themselves land in separate art PRs.
 
 ### Form tags
 
