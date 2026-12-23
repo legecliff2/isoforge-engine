@@ -119,8 +119,9 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.marilith", "srd51.monster.balor", "srd51.monster.pit_fiend",
                     "srd51.monster.nightmare", "srd51.monster.magmin"):
             self.assertIn(mid, partial_ids)
-        for mid in ("srd51.monster.octopus", "srd51.monster.giant_rat_diseased"):   # SM1: Ink Cloud and the disease are description only
-            self.assertIn(mid, partial_ids)
+        self.assertIn("srd51.monster.giant_rat_diseased", partial_ids)   # SM1: the disease is description only
+        for mid in ("srd51.monster.octopus", "srd51.monster.giant_octopus"):   # octopus ledger flip after #544: Ink Cloud is create_zone since #544 (§86) and was the only partial reason
+            self.assertNotIn(mid, partial_ids)
         for mid in ("srd51.monster.behir", "srd51.monster.remorhaz"):   # MN1: killed-by-bite swallow, and Heated Body. Tyrannosaurus rex is complete since the Phase 2.2 post-merge ledger review
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.purple_worm", "srd51.monster.dragon_turtle"):   # MNG: the swallow and Tunneler, and Amphibious and the underwater sentence, are description only

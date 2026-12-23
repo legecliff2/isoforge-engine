@@ -5370,7 +5370,8 @@ class MonsterTable(unittest.TestCase):
     def test_sm1_small_beasts(self):
         # SM1: bat, lizard, weasel, spider, octopus, and the diseased giant rat variant. monster@5, derive: true.
         # Echolocation carries the §79 kind. Description-only (no engine state): Spider Climb, Web Sense, Web Walker, Hold Breath,
-        # Underwater Camouflage, Water Breathing, Ink Cloud, and the diseased rat's disease.
+        # Underwater Camouflage, Water Breathing, and the diseased rat's disease. Octopus Ink Cloud was description-only when
+        # SM1 authored it; it is create_zone since #544 (CONTENT_CONVENTIONS §86).
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
