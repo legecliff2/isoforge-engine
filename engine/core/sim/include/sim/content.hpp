@@ -249,8 +249,8 @@ inline std::string creature_light_preset(std::string_view content_id) {
 //  * CrBand (the conjure family, SRD Conjure Animals / Woodland Beings / Minor Elementals): 1 creature of CR 2 or lower, 2 of
 //    CR 1 or lower, 4 of CR 1/2 or lower or 8 of CR 1/4 or lower; times 2 / 3 / 4 at slot level 5 / 7 / 9. Every chosen
 //    creature must fit the band of the count (they may differ).
-// max_count (Director ruling on #175): absent = no cap, so the SRD multipliers apply in full (sim writes
-// SummonSpec::max_count = 255, above the largest band count 32); present = written to SummonSpec::max_count. When a present
+// max_count: present = written to SummonSpec::max_count. Absent table Any = 1 (Find Familiar: one familiar).
+// Absent table CrBand = 32 (Conjure Animals at slot 9: 8 x 4). CONTENT_CONVENTIONS §90. When a present
 // cap is below a band count the table allows (CrBand: any count x multiplier at slot 1..9), add_summon_spell records one
 // deterministic line per clipped (count, slot level) in ContentLibrary::warnings(). Warnings are diagnostics only: never
 // hashed, never logged into the encounter (the cap itself reaches rules through the SpellDef, as before).
