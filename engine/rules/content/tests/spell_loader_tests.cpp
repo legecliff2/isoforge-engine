@@ -111,6 +111,8 @@ TEST_CASE("loader rejects every validator negative case (tests/validate/cases)")
         std::string pre_expect;
         std::getline(pre, pre_expect);
         if (pre_expect.find("polymorph: unknown form") == 0 || pre_expect.find("polymorph: form '") == 0) continue;
+        // §90: archetype ids resolve across the pack set, like polymorph forms. The validator checks them.
+        if (pre_expect.find("summon: unknown archetype") == 0) continue;
         auto r = load_spellbook(dir);
         INFO(f.filename().string());
         CHECK_FALSE(r.book);

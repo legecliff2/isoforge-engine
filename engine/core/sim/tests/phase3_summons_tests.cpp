@@ -133,7 +133,8 @@ TEST_CASE("§90 loader: specimens register on the existing summon path; unauthor
 }
 
 TEST_CASE("Find Familiar: SRD hour cast is refused; an action-time cast uses own initiative and telepathic control") {
-    const auto ch = arena({{kCaster, Vec2i{5, 5}}, {"srd51.monster.goblin", Vec2i{12, 5}}});
+    // Nearest summon tile to the caster at {5,5} is {4,4}; the goblin stands next to that tile.
+    const auto ch = arena({{kCaster, Vec2i{5, 5}}, {"srd51.monster.goblin", Vec2i{4, 3}}});
     const CombatantId w = ch.spawns[0].stable_id;
     ecs::Registry reg;
     auto c = Combat::create(reg, ch, lib(), 3);
@@ -167,7 +168,7 @@ TEST_CASE("Find Familiar: SRD hour cast is refused; an action-time cast uses own
 }
 
 TEST_CASE("Conjure Animals: CR bands at slot 3, group initiative, verbal command, slot 5 refused, replay") {
-    const auto ch = arena({{kCaster, Vec2i{5, 5}}, {"srd51.monster.goblin", Vec2i{14, 5}}});
+    const auto ch = arena({{kCaster, Vec2i{5, 5}}, {"srd51.monster.goblin", Vec2i{4, 3}}});
     const CombatantId w = ch.spawns[0].stable_id;
     ecs::Registry reg;
     auto c = Combat::create(reg, ch, lib(), 2);
