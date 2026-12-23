@@ -3682,7 +3682,7 @@ uint64_t Combat::hash() const {
         }
     }
     // 0xEA (Shapechange B7): Moonbeam's form lock. Folded only while some form_lock_zones is non-empty,
-    // so a fight that never fails that save hashes as before. Creature lights claim 0xEC; next free is 0xED.
+    // so a fight that never fails that save hashes as before. Creature lights claim 0xEC; next free is 0xEE.
     // u32 count of locked combatants, then per such combatant in combatants order: id, zone count, zone ids ascending.
     {
         uint32_t locked = 0;
@@ -3701,7 +3701,7 @@ uint64_t Combat::hash() const {
     // 0xEB (Possession): the link and the overlay's saved mental block. Folded only while some
     // possessing id is non-zero, so a fight with no possession hashes as before. Combat::hash never
     // folds AC, attacks, or speed. class_live is captured deterministically at the link (kind 55 is
-    // in the hashed stream), and replay re-derives it. Creature lights claim 0xEC; next free is 0xED.
+    // in the hashed stream), and replay re-derives it. Creature lights claim 0xEC; next free is 0xEE.
     {
         uint32_t links = 0;
         for (const auto& c : state_.combatants) if (c.possessing != 0) ++links;
@@ -3726,7 +3726,7 @@ uint64_t Combat::hash() const {
     }
     // 0xEC (creature lights, CONTENT_CONVENTIONS §84): the magmin's ablaze bit. Folded only while some
     // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
-    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xED.
+    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xEE.
     {
         auto ablaze_toggle = [&](const rules5e::Combatant& c) {
             if (c.dead) return false;
