@@ -3105,8 +3105,8 @@ def check_spell_gaps(doc: dict) -> list[str]:
         chosen = m.get("ability") == "chosen"
         stat = m.get("stat")
         applies = m.get("applies_to", "target")
-        if chosen and stat != "ability_check":
-            errs.append(f"{pre}effect modifier ability chosen: ability_check modifiers only")
+        if chosen and stat not in ("ability_check", "save"):   # Phase 3: saving throws made with the chosen ability
+            errs.append(f"{pre}effect modifier ability chosen: ability_check and save modifiers only")
             continue
         has_scope = isinstance(e.get("scope"), dict) and e["scope"].get("target") == "marked"
         # Phase 2.3 (Enhance Ability): an unmarked spell's chosen ability is the cast's own choice; in a marked spell the
@@ -3175,6 +3175,27 @@ def check_spell_phase2_3(doc: dict) -> list[str]:
             errs.append("repeat needs a concentration spell")
         elif first.get("kind") != "spell_attack":
             errs.append("repeat needs a spell_attack as the first effect")
+    return errs
+
+
+def check_spell_phase3(doc: dict) -> list[str]:
+    """Phase 3 spell@1 cross-field rules (rules5e_content spell_loader.cpp, same wording; docs/CONTENT_CONVENTIONS.md
+    section 89, provisional): curse_options (Bestow Curse)."""
+    errs: list[str] = []
+    if "curse_options" not in doc:
+        return errs
+    effs = [e for e in (doc.get("effects") or []) if isinstance(e, dict)]
+    du = doc.get("duration") if isinstance(doc.get("duration"), dict) else {}
+    if doc["curse_options"] is not True:
+        errs.append("curse_options must be true")
+    elif du.get("concentration") is not True:
+        errs.append("curse_options needs a concentration spell")
+    elif not effs or effs[0].get("kind") != "apply_modifier":
+        errs.append("curse_options needs an apply_modifier as the first effect")
+    else:
+        sv = effs[0].get("save")
+        if not (isinstance(sv, dict) and sv.get("ability") == "wis" and sv.get("dc") == "caster"):
+            errs.append("curse_options needs save {ability: wis, dc: caster}")
     return errs
 
 

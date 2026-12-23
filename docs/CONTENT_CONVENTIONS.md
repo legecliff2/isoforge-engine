@@ -2339,7 +2339,7 @@ What the sentence fixes:
 * **Wisdom (Perception) checks that rely on sight.** A `perception_senses` check that names sight (§30) is at disadvantage. With a target the viewer tile comes from `sight(actor, target)`. With no target the creature's own tile is read (`sight(actor, actor)`), because the sentence needs only where the creature stands. A check that names no sight (hearing or smell only) is not affected, and a check that names no sense (`perception_senses` 0) is not a named sight check and is not affected. Passive Perception on the Hide path already takes the same -5 (`passive_sight_penalty`) and does not stack with dim light.
 * **No sunlight, no effect.** With no light driver (everyone is lit and nothing is sunlit) there is no sunlight fact and the creature rolls normally. A scenario must configure sunlight (an `Ambient` of kind `Sun`, or a `kSunlight` source such as Daylight).
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xED**. Replay re-runs the attack and the check.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Replay re-runs the attack and the check.
 
 Limitations (not approximated):
 
@@ -2399,7 +2399,7 @@ At the hit, while the owner is the turn body, the bonus action is free, the atta
 
 The prone check on a bound grant is at declaration, not at the grant. The grant is applied in `fire_hit_triggers`, before `riders.after` resolves the Strength save that may knock the target prone. When the bonus attack is declared, rules refuse it unless the target is the bound creature (`the bonus attack is against the creature just hit`) and that creature is prone (`the bonus attack needs a prone target`). A refusal leaves the grant set. There is no retarget. A dead target is still `target is dead`. Spending the grant clears it and spends the bonus action before the bonus attack's own hit, so that hit cannot grant again.
 
-The built-in AI, when the grant is bound, submits it only against that creature and only while it is prone, and does not retarget. The AI's choice of the first melee attack is unchanged: the cats list Bite before Claw, so the AI never selects Claw and never Pounces; Stomp is used only as the granted bonus attack. That is a note, not a partial (Rampage precedent). No new `EventKind`, hash tag or `ActionKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xED**.
+The built-in AI, when the grant is bound, submits it only against that creature and only while it is prone, and does not retarget. The AI's choice of the first melee attack is unchanged: the cats list Bite before Claw, so the AI never selects Claw and never Pounces; Stomp is used only as the granted bonus attack. That is a note, not a partial (Rampage precedent). No new `EventKind`, hash tag or `ActionKind`. `kSimEventSchemaVersion` stays 14.
 
 ```json
 "on_hit": [
@@ -2441,7 +2441,7 @@ What the sentence fixes:
 
 Rules correction in the same change: `attack_trait_modes` compared the target's `hp` to raw `hp_max` for `kWhenTargetDamaged`; it now compares to `effective_hp_max`. No content used that predicate before this section, so no golden or pin moves.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xED**.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14.
 
 Limitations (not approximated):
 
@@ -2481,7 +2481,7 @@ What the sentence fixes:
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
 * **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§84) claim **0xEC**. Next free is **0xED**. Content is static, so no golden or pin moves.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§84) claim **0xEC**. Content is static, so no golden or pin moves.
 
 Limitations:
 
@@ -2575,7 +2575,7 @@ A checked jump uses the normal hostile-space rule on middle and landing tiles: i
 
 **Leap.** Optional `leap` on a trait: `{long_ft, high_ft, needs_run}`. Added in place (monster schema unchanged, event schema 14). A set distance replaces the Strength limit. `needs_run` false applies it with or without a running start. `needs_run` true applies it only to that running jump; the other jumps stay on Strength. Omitted distance means Strength. Authored from 5e-database `a6212be`: bulette Standing Leap 30 / 15, `needs_run` false; giant toad 20 / 10, `needs_run` false; giant frog 20 / 10, `needs_run` false (the file was already authored); lion Running Leap long 25, `needs_run` true. The frog (10 / 5) is not authored.
 
-**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§84). Next free is **0xED**.
+**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§84).
 
 **Rendering.** R&P recovers the hop from the existing stream. A run is the maximal sequence of depth-0 `Moved` events for one actor with bit3 set, and another logged request by that actor ends it. Dodge is such a request: it emits no `Moved`, and a renderer that keeps only `Moved` events would otherwise join the jump before it to the jump after it. Take-off is the actor's tile before the first `TileMoved` of that run (the tile occupied when the first jump `Moved` was logged; the previous log `to` for that actor, or the spawn tile). Landing is the tile of the last `TileMoved` of the run, which is also the `to` of the last jump Move in the log. A high jump logs no `TileMoved`; take-off and landing are that same tile. Intermediate tiles are the crossed path. A second long jump cannot start while the leg is open (`land first`), so one run is one jump.
 
@@ -2690,3 +2690,39 @@ What the sentence does:
 The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
 
 Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height.
+
+## 89. Phase 3: Bestow Curse (`curse_options`, `ActionRequest::curse_option`) (provisional)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, `bestow-curse`):
+
+> You touch a creature, and that creature must succeed on a wisdom saving throw or become cursed for the duration of the spell. When you cast this spell, choose the nature of the curse from the following options:
+> - Choose one ability score. While cursed, the target has disadvantage on ability checks and saving throws made with that ability score.
+> - While cursed, the target has disadvantage on attack rolls against you.
+> - While cursed, the target must make a wisdom saving throw at the start of each of its turns. If it fails, it wastes its action that turn doing nothing.
+> - While the target is cursed, your attacks and spells deal an extra 1d8 necrotic damage to the target.
+>
+> A remove curse spell ends this effect. At the GM's option, you may choose an alternative curse effect, but it should be no more powerful than those described above. The GM has final say on such a curse's effect.
+
+The specimen is `tests/validate/fixtures/phase3/bestow_curse.json`. Tools & Content packs it into `srd51.core` after merge.
+
+| key | rule | loader error |
+|---|---|---|
+| `curse_options` | `true`. The caster chooses one of the four printed options at cast. Needs a concentration spell whose first effect is an `apply_modifier` with `save: {ability: wis, dc: caster}`. | `curse_options must be true`; `curse_options needs a concentration spell`; `curse_options needs an apply_modifier as the first effect`; `curse_options needs save {ability: wis, dc: caster}` |
+| modifier `ability: "chosen"` | Now also allowed on a `save` modifier (saving throws made with the chosen ability), besides `ability_check`. | `modifier ability chosen: ability_check and save modifiers only` |
+
+**Chooser.** `ActionRequest::curse_option` on the CastSpell, in SRD order: 1 chosen ability score, 2 attack rolls against the caster, 3 start-of-turn Wisdom save, 4 extra 1d8 necrotic. Option 1 also needs `mark_ability` 1..6 (Str..Cha); the other options refuse a non-zero `mark_ability`. 0 or above 4 is refused, and so is a non-zero `curse_option` on a spell without `curse_options`. Every refusal happens before the action or slot is spent. No new `ActionKind`.
+
+**Curse rows.** The target makes the Wisdom save against the caster's spell save DC. On a failure the engine writes modifier rows on the target, with the caster as `caster` and the spell as `source`, so they are hashed with the other modifiers:
+
+* Option 1: an `ability_check` row and a `save` row, both disadvantage, both with `has_ability` and the chosen ability. `mod_in_scope` limits each row to that ability.
+* Option 2: an `attack_roll` disadvantage row with `when: [{kind: subject_is_caster}]`, as Chill Touch does.
+* Option 3: a `CurseWastedAction` marker. At the start of each of the target's turns, after the budget reset, the target makes a Wisdom save against the caster's spell save DC. A failure sets `budget.action = false` and `budget.action_lost = true`; movement and the bonus action remain. A success does not end the curse. The save is rolled only while the curse row exists.
+* Option 4: a `CurseExtraDamage` marker. When the curse's caster deals damage to that target with an attack hit (weapon or spell attack, a critical hit doubles the d8) or with a spell (save spells, the `also_damage` component, Acid Arrow's miss half, zone spells, delayed and sustained damage, Heat Metal), one extra 1d8 necrotic joins the same damage packet. A save for half halves the extra too, rounded down; a save that deals no damage adds no extra (Design ruling 2026-12-23). Magic Missile is deferred: "Magic Missile gets no Bestow Curse extra damage; SRD 5.1 doesn't say whether it applies once per cast or per dart."
+
+The two marker stats are appended to `ModStat` and are never authored.
+
+**Duration.** The cast also leaves a `no_condition` concentration effect on the target with the spell's duration (10 rounds). When it runs out, the caster's concentration ends, and the curse rows end with it. Concentration ending for any other reason, and Dispel Magic on the target, remove the rows the same way as for other spell modifiers.
+
+**Hash.** `log_hash` tag **0xF0** (provisional) folds `ActionRequest::curse_option` as one byte, only when it is non-zero. Every existing replay and pin is unchanged. The curse rows fold under the existing modifier digest. No new `Combat::hash` tag, `EventKind` or `ActionKind`. `kSimEventSchemaVersion` stays 14. Monster schema stays 7.
+
+**Deferred.** D-5: Remove Curse is not authored; "Remove Curse can't end this curse yet; Dispel Magic can." D-6: "Alternative curses chosen by the GM aren't available." D-7: a slot above 3rd level is refused; "Bestow Curse can be cast only with a 3rd-level slot (concentration, up to 1 minute); casting it at higher levels is not available yet." The built-in AI does not choose a curse option, so it does not cast Bestow Curse.

@@ -284,7 +284,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Spider Climb | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Zone of Truth | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 3 | Animate Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). | R-G2, R-G3 (B1, B2) |
+| 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). Phase 3 (§89, provisional): all four printed options, chosen at cast with ActionRequest::curse_option. Deferred: Remove Curse can't end this curse yet; Dispel Magic can. Alternative curses chosen by the GM aren't available. Bestow Curse can be cast only with a 3rd-level slot (concentration, up to 1 minute); casting it at higher levels is not available yet. Magic Missile gets no Bestow Curse extra damage; SRD 5.1 doesn't say whether it applies once per cast or per dart. | R-G2, R-G3 (B1, B2) |
 | 3 | Blink | NEW | Phasing (R-G9). | R-G9 (C2) |
 | 3 | Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no room-for-the-cloud check (the spell fails where the cloud can't appear), no weather model (stormy conditions +1d10). | R-G11 (C4) |
 | 3 | Clairvoyance | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |

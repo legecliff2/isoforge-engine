@@ -716,6 +716,13 @@ struct SpellDef {
     // heal_caster_half: SpellAttack: on a hit the caster regains half the spell's damage type dealt (Attack::heal_half_typed).
     bool repeat_action = false;
     bool heal_caster_half = false;
+    // appended (Phase 3 Bestow Curse, CONTENT_CONVENTIONS §89, provisional). Static content. Not hashed.
+    // curse_options: "curse_options: true": the caster chooses one of the four printed curse options at cast
+    // (ActionRequest::curse_option). curse_choice: the option of this cast, copied from the request onto the cast's SpellDef;
+    // curse_ability: option 1's chosen ability score (ActionRequest::mark_ability - 1), else 0.
+    bool curse_options = false;
+    uint8_t curse_choice = 0;
+    uint8_t curse_ability = 0;
 };
 
 // B10 Whirlwind and B11 Whelm name creatures already in the user's space. Rules does not see tiles.

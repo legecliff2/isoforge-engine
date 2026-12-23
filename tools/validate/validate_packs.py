@@ -459,6 +459,7 @@ def check_spell(doc, errs, ctx):
     errs += c4.check_spell_batch_zi(doc)   # 7.2zi
     errs += c4.check_spell_batch_zj(doc)   # 7.2zj
     errs += c4.check_spell_phase2_3(doc)   # Phase 2.3
+    errs += c4.check_spell_phase3(doc)   # Phase 3 Bestow Curse
     eff = effs[0]   # the first effect carries targeting, scaling and the reaction/duration rules
     if len(effs) > 1 and any(e["kind"] in REACTION_EFFECT_TRIGGER for e in effs):
         errs.append("effects: ac_bonus and counter reactions cannot be combined with other effects")
