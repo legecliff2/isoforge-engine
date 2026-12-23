@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include "rules5e_content/spell_loader.hpp"
 
@@ -110,6 +111,8 @@ TEST_CASE("loader rejects every validator negative case (tests/validate/cases)")
         std::string pre_expect;
         std::getline(pre, pre_expect);
         if (pre_expect.find("polymorph: unknown form") == 0 || pre_expect.find("polymorph: form '") == 0) continue;
+        // §90: archetype ids resolve across the pack set, like polymorph forms. The validator checks them.
+        if (pre_expect.find("summon: unknown archetype") == 0) continue;
         auto r = load_spellbook(dir);
         INFO(f.filename().string());
         CHECK_FALSE(r.book);
@@ -1387,4 +1390,40 @@ TEST_CASE("loader 7.2zj: monster-combat spells") {
     auto opt = load("greater_restoration.json").first;
     opt["effects"][0]["options"] = eng::assets::Json::array();
     bad(opt, "effect options must be a non-empty list of restoration options");
+}
+
+TEST_CASE("loader §90: summon (Find Familiar, Conjure Animals) maps onto SpellEffectKind::Summon") {
+    auto load_fix = [](const char* name) {
+        std::ifstream f(std::filesystem::path(ENGINE_SOURCE_ROOT) / "tests/validate/fixtures/phase3_summons/spells" / name);
+        REQUIRE(f.good());
+        return eng::assets::Json::parse(f);
+    };
+    auto ff = load_fix("find_familiar.json");
+    auto r = spell_from_json(ff); INFO(r.error); REQUIRE(r.def);
+    CHECK(r.def->kind == SpellEffectKind::Summon);
+    CHECK(r.def->summon.max_count == 1);
+    CHECK(r.def->summon.initiative == SummonInitiative::Own);
+    CHECK(r.def->summon.control == SummonControl::Telepathic);
+    CHECK(r.def->summon.vanishes_at_zero_hp);
+    CHECK(r.def->casting_time == CastingTime::Hour);
+    CHECK(r.def->ritual);
+    CHECK(r.def->range_ft == 10);
+    CHECK_FALSE(r.def->concentration);
+    auto ca = load_fix("conjure_animals.json");
+    auto c = spell_from_json(ca); INFO(c.error); REQUIRE(c.def);
+    CHECK(c.def->kind == SpellEffectKind::Summon);
+    CHECK(c.def->summon.max_count == 8);
+    CHECK(c.def->summon.initiative == SummonInitiative::Group);
+    CHECK(c.def->summon.control == SummonControl::Verbal);
+    CHECK(c.def->concentration);
+    CHECK(c.def->range_ft == 60);
+    auto bad = [](eng::assets::Json x, const std::string& want) {
+        auto q = spell_from_json(x); INFO(want); INFO(q.error); CHECK_FALSE(q.def); CHECK(q.error == want);
+    };
+    auto j = ff; j["effects"][0]["initiative"] = "shared"; bad(j, "summon: initiative must be own or group");
+    j = ff; j["effects"][0]["archetypes"] = eng::assets::Json::array(); bad(j, "summon: archetypes must list 1..255 monster ids");
+    j = ff; j["effects"] = eng::assets::Json::array({ca["effects"][0], ff["effects"][0]});
+    bad(j, "effects[1]: summon is only allowed as the first effect");
+    j = ca; j["effects"][0].erase("options");
+    bad(j, "summon: cr_band needs options with a beast for each supplied count");
 }

@@ -4474,3 +4474,96 @@ def check_shares_recharge(doc: dict, tag: str) -> list[str]:
             if isinstance(act, dict) and "shares_recharge_with" in act:
                 errs.append(f"/{key}/{i}: {did}: shares_recharge_with is an actions[] key")
     return errs
+
+
+def check_summon_spell(doc: dict, ctx: dict) -> list[str]:
+    """spell@1 summon (CONTENT_CONVENTIONS §90). Same wording as the rules spell loader and ContentLibrary."""
+    errs: list[str] = []
+    effs = doc.get("effects") or []
+    for i, e in enumerate(effs[1:], 1):
+        if isinstance(e, dict) and e.get("kind") == "summon":
+            errs.append(f"effects[{i}]: summon is only allowed as the first effect")
+            return errs
+    if not effs or not isinstance(effs[0], dict) or effs[0].get("kind") != "summon":
+        return errs
+    e = effs[0]
+    ini = e.get("initiative")
+    if ini not in ("own", "group"):
+        errs.append("summon: initiative must be own or group")
+    ctl = e.get("control")
+    if ctl not in ("none", "verbal", "bonus_action", "telepathic"):
+        errs.append("summon: control must be none, verbal, bonus_action or telepathic")
+    table = e.get("table")
+    if table not in ("any", "cr_band"):
+        errs.append("summon: table must be any or cr_band")
+    if "max_count" in e:
+        mc = e["max_count"]
+        if not isinstance(mc, int) or isinstance(mc, bool) or mc < 1 or mc > 255:
+            errs.append("summon: max_count must be an integer 1..255")
+    if "max_slot" in e:
+        ms = e["max_slot"]
+        if not isinstance(ms, int) or isinstance(ms, bool) or ms < 1 or ms > 9:
+            errs.append("summon: max_slot must be an integer 1..9")
+    if "vanishes_at_zero_hp" in e and not isinstance(e["vanishes_at_zero_hp"], bool):
+        errs.append("summon: vanishes_at_zero_hp must be a boolean")
+    if "requires_sight" in e and not isinstance(e["requires_sight"], bool):
+        errs.append("summon: requires_sight must be a boolean")
+    arches = e.get("archetypes")
+    if not isinstance(arches, list) or not arches or len(arches) > 255:
+        errs.append("summon: archetypes must list 1..255 monster ids")
+        return errs
+    monsters = ctx.get("monsters") or {}
+    ext = ctx.get("external_ok") or (lambda _a: False)
+    seen = set()
+    for a in arches:
+        if not isinstance(a, str) or not a:
+            errs.append("summon: archetypes must list 1..255 monster ids")
+            continue
+        if a in seen:
+            errs.append(f"summon: duplicate archetype '{a}'")
+            continue
+        seen.add(a)
+        facts = monsters.get(a)
+        if facts is None:
+            if not ext(a):
+                errs.append(f"summon: unknown archetype '{a}'")
+            continue
+        if table == "cr_band" and facts[0] != "beast":
+            errs.append(f"summon: archetype '{a}' is not a beast")
+    if table == "cr_band":
+        opts = e.get("options")
+        if not isinstance(opts, list) or not opts:
+            errs.append("summon: cr_band needs options with a beast for each supplied count")
+            return errs
+        seen_count = set()
+        caps = {1: 16, 2: 8, 4: 4, 8: 2}
+        for opt in opts:
+            if not isinstance(opt, dict) or set(opt) - {"count", "beast"} or "count" not in opt or "beast" not in opt:
+                errs.append("summon: option must be {count, beast}")
+                continue
+            count = opt["count"]
+            if count not in caps:
+                errs.append("summon: option count must be 1, 2, 4 or 8")
+                continue
+            if count in seen_count:
+                errs.append("summon: duplicate option count")
+                continue
+            seen_count.add(count)
+            beast = opt["beast"]
+            if not isinstance(beast, str) or not beast:
+                errs.append("summon: option beast required")
+                continue
+            if beast not in seen:
+                errs.append("summon: option beast must be listed in archetypes")
+                continue
+            facts = monsters.get(beast)
+            if facts is None:
+                if not ext(beast):
+                    errs.append(f"summon: unknown archetype '{beast}'")
+                continue
+            c = cr8(facts[1])
+            if c is not None and c > caps[count]:
+                errs.append(f"summon: option beast '{beast}' is above the CR for count {count}")
+    elif "options" in e:
+        errs.append("summon: options are only for cr_band")
+    return errs
