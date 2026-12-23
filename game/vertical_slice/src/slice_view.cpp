@@ -3,6 +3,7 @@
 #include "aoe_overlay.hpp"
 #include "breath_overlay.hpp"
 #include "equip_visuals.hpp"
+#include "gust_overlay.hpp"
 #include "footprint_visuals.hpp"
 #include "iso2d/altitude.hpp"
 #include "iso2d/jump_hop.hpp"
@@ -668,6 +669,7 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
     // Persistent spell zones, then the generic heavy-obscurement haze for a tile no known heavy
     // look covers. Same depth slot as the old haze: layer 0, entity key = tile.y * 32 + tile.x, z = 1.
     // Non-visible tiles stay bare (no current zone, no invented fog of war).
+    // Gust of Wind has no zone-look row: paint_gust_overlay draws that strip after this loop.
     if (!vm.zones.empty() || L.present) {
         for (const TileView& t : vm.tiles) {
             if (t.kind == TileKind::Wall || t.layer >= 2) continue;
@@ -923,6 +925,8 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
         if (a.outlined && !a.dead)
             footprint_ring(Color::rgba8(200, 120, 255, a.invisible ? 140 : 220), 1, kZOutline, actor_sort);
     }
+    // Gust of Wind strip. Fill and rim share the zone slot; chevrons sit at z = 2.
+    paint_gust_overlay(GustOverlayGfx{world_, tex_->floor, tex_->ring, tex_->white, kTileW, kTileH, kElevPx}, vm);
     // Area-spell preview. Own z slots (aoe_overlay.hpp); not the zone loop and not draw_cover.
     paint_area_overlay(AreaOverlayGfx{world_, tex_->floor, tex_->ring, kTileW, kTileH, kElevPx}, vm);
     // Breath bursts. Own z (5 fill, 6 rim). Alpha blend only; the batch pipeline is not changed.
