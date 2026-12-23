@@ -552,6 +552,10 @@ def check_spell_zone(doc, errs):
         errs.append("zone: anchor creature (an aura on the caster) needs range self")
     if "move" in z and z["anchor"] != "point":
         errs.append("zone: move needs anchor point")
+    if z.get("width_ft") and (z.get("shape") != "line" or z.get("anchor") != "creature"):
+        errs.append("zone: width_ft needs a creature-anchored line")
+    if "redirect" in z and not (z.get("shape") == "line" and z.get("width_ft") and z.get("anchor") == "creature"):
+        errs.append("zone: redirect needs a blast line")
     if z.get("unoccupied") is True and z["anchor"] != "point":   # Phase 2.3 Flaming Sphere
         errs.append("zone: unoccupied needs anchor point")
     flags = z.get("flags", [])
@@ -574,6 +578,10 @@ def check_spell_zone(doc, errs):
         where = f"zone.triggers[{i}]"
         if t["effect"]["kind"] not in ("save", "damage", "apply_condition"):
             errs.append(f"{where}.effect.kind '{t['effect']['kind']}' is not a zone trigger effect (save, damage, apply_condition)")
+        if t["effect"]["kind"] == "save" and "forced_move" in t["effect"]:
+            fm = t["effect"]["forced_move"]
+            if not isinstance(fm, dict) or fm.get("mode") != "line" or not isinstance(fm.get("feet"), int):
+                errs.append(f"{where}.effect.forced_move must be {{mode: line, feet}}")
         if t.get("own_turn_only") and t["on"] not in ZONE_OWN_TURN:
             errs.append(f"{where}: own_turn_only is only for zone_enter / zone_move_within")
         if t.get("counts_aura_move_as_enter") and t["on"] not in ZONE_ENTER_ONLY:

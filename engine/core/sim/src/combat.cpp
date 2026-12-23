@@ -2221,7 +2221,9 @@ SubmitResult Combat::finish(rules5e::StepResult sr) {
     if (ls.request.kind == ActionKind::CastSpell && derived_area_) to = aim_to_;   // the aim tile (log_hash folds it)
     if (ls.request.kind == ActionKind::LegendaryAction) to = legendary_log_to_;   // MUST-1: the destination tile
     derived_area_ = false;
-    complete(ls, sr.events, to, sr.teardown_begin);
+    std::vector<rules5e::Event> gust_events = sr.events;
+    apply_gust(gust_events);
+    complete(ls, gust_events, to, sr.teardown_begin);
     charge_end(ls, sr.events, to);   // C-CHG trail
     log_.push_back({ls, to});
     r.reactions = std::move(sr.reactions);
@@ -2589,16 +2591,42 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
         req.zone_move_ft = 0;
         if (const auto* zdef = spells_->find(req.spell_id); zdef->kind == rules5e::SpellEffectKind::Zone) {
             if (req.has_zone_end || req.zone_ring || req.zone_side != 0) { r.error = "zone: walls and rings are not supported by sim yet"; return r; }
+            req.zone_dir_x = 0; req.zone_dir_y = 0;
+            auto fill_blast_dir = [&](std::string& err) -> bool {
+                if (!req.has_zone_dest) { err = "zone: a blast line needs a direction"; return false; }
+                const Vec2i aim{req.zone_x, req.zone_y};
+                if (!grid_.in_bounds(aim)) { err = "aim tile out of bounds"; return false; }
+                const Spot cs = spot(actor);
+                if (aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y && aim.y < cs.p.y + cs.n) {
+                    err = "aim must differ from the caster's tile"; return false;
+                }
+                const int dx = aim.x - cs.p.x, dy = aim.y - cs.p.y;
+                const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+                const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
+                if (!ray) { err = "zone: a blast line aims along one of the eight grid directions"; return false; }
+                req.zone_dir_x = (dx > 0) - (dx < 0);
+                req.zone_dir_y = (dy > 0) - (dy < 0);
+                return true;
+            };
             if (req.zone_move != 0) {
                 const rules5e::ActiveZone* z = rules5e::find_zone(state_, req.zone_move);
-                if (!z || !z->has_anchor_tile) { r.error = "zone_move: no such point zone"; return r; }
-                if (req.has_zone_dest) {
-                    const Vec2i dest{req.zone_x, req.zone_y};
-                    const auto ok = legal_zone_tiles(actor, *zdef, req.zone_move);
-                    if (std::find(ok.begin(), ok.end(), dest) == ok.end()) { r.error = "zone_move: illegal destination"; return r; }
-                    req.zone_move_ft = uint16_t(kFeetPerTile * std::max(std::abs(dest.x - z->anchor_x), std::abs(dest.y - z->anchor_y)));
-                    req.zone_changes = zone_changes_for(actor, spot(actor), spot(actor), req.zone_move, &dest);
+                if (rules5e::zone_blast_line(zdef->zone)) {
+                    if (!z || z->owner != actor) { r.error = "zone_move: not a zone of this spell of yours"; return r; }
+                    std::string err;
+                    if (!fill_blast_dir(err)) { r.error = err; return r; }
+                } else {
+                    if (!z || !z->has_anchor_tile) { r.error = "zone_move: no such point zone"; return r; }
+                    if (req.has_zone_dest) {
+                        const Vec2i dest{req.zone_x, req.zone_y};
+                        const auto ok = legal_zone_tiles(actor, *zdef, req.zone_move);
+                        if (std::find(ok.begin(), ok.end(), dest) == ok.end()) { r.error = "zone_move: illegal destination"; return r; }
+                        req.zone_move_ft = uint16_t(kFeetPerTile * std::max(std::abs(dest.x - z->anchor_x), std::abs(dest.y - z->anchor_y)));
+                        req.zone_changes = zone_changes_for(actor, spot(actor), spot(actor), req.zone_move, &dest);
+                    }
                 }
+            } else if (rules5e::zone_blast_line(zdef->zone) && !req.sustain) {
+                std::string err;
+                if (!fill_blast_dir(err)) { r.error = err; return r; }
             } else if (zdef->zone.anchor == rules5e::ZoneAnchor::Point && !req.sustain) {
                 if (!req.has_zone_dest) { r.error = "zone: a point zone needs a destination (has_zone_dest)"; return r; }
                 const auto ok = legal_zone_tiles(actor, *zdef);
@@ -3732,6 +3760,23 @@ uint64_t Combat::hash() const {
             for (const auto& c : state_.combatants) if (ablaze_toggle(c)) h.u32(c.id);
         }
     }
+    // 0xEE (§87): blast-line direction. Folded only while some zone has a non-zero dir_x or dir_y.
+    // dir_x and dir_y are int8 and are folded as int8. A fight with no blast line hashes as before.
+    {
+        uint32_t n = 0;
+        for (const auto& z : state_.zones) if (z.dir_x != 0 || z.dir_y != 0) ++n;
+        if (n != 0) {
+            h.byte(0xEE);
+            h.u32(n);
+            for (const auto& z : state_.zones) {
+                if (z.dir_x == 0 && z.dir_y == 0) continue;
+                h.u32(z.zone_id);
+                h.u32(z.owner);
+                h.byte(uint8_t(z.dir_x));
+                h.byte(uint8_t(z.dir_y));
+            }
+        }
+    }
     return h.value();
 }
 
@@ -3947,6 +3992,42 @@ uint64_t Combat::log_hash() const {
     return h.value();
 }
 
+void Combat::apply_gust(std::vector<rules5e::Event>& ev) {
+    if (!spells_) return;
+    std::vector<rules5e::ActiveZone> gusts;
+    for (const auto& z : state_.zones) {
+        const rules5e::SpellDef* d = spells_->find(z.spell_id);
+        if (d && rules5e::zone_blast_line(d->zone)) gusts.push_back(z);
+    }
+    if (gusts.empty()) return;
+    auto covered = [&](Vec2i t) {
+        for (const auto& g : gusts) if (zone_covers(g, t)) return true;
+        return false;
+    };
+    std::vector<uint32_t> drop;
+    for (const auto& z : state_.zones) {
+        const rules5e::SpellDef* d = spells_->find(z.spell_id);
+        if (!d) continue;
+        // The loader sets gas_or_vapor from the spell's own description. The name is not used.
+        if (!d->zone.gas_or_vapor) continue;
+        bool hit = false;
+        for (Vec2i t : zone_tiles(z)) if (covered(t)) { hit = true; break; }
+        rules5e::ActiveZone* live = nullptr;
+        for (auto& m : state_.zones) if (m.zone_id == z.zone_id) live = &m;
+        if (!live) continue;
+        if (!hit) { live->gust_round = 0; continue; }
+        // The zone record has no tile mask, so any covered tile disperses the whole zone.
+        // Fog Cloud's text disperses it at once. Stinking Cloud's text waits 1 round of strong wind.
+        if (d->zone.strong_wind_after_round) {
+            if (live->gust_round == 0) live->gust_round = state_.round;
+            else if (state_.round > live->gust_round) drop.push_back(z.zone_id);
+        } else {
+            drop.push_back(z.zone_id);
+        }
+    }
+    for (uint32_t id : drop) rules5e::disperse_zone(state_, id, ev);
+}
+
 // ---- R-G11 zones (VERSION_BUMP_BATCH 7.2l hand-off, ZONES_AURAS.md §3) ----
 bool Combat::zone_spec_anchor_creature(const rules5e::ActiveZone& z) const {
     const rules5e::SpellDef* d = spells_ ? spells_->find(z.spell_id) : nullptr;
@@ -3961,6 +4042,25 @@ bool Combat::zone_covers(const rules5e::ActiveZone& z, Vec2i tile, const Spot* o
     if (d->zone.anchor == rules5e::ZoneAnchor::Creature) {
         if (!rules5e::find(state_, z.owner)) return false;
         const Spot o = owner_at ? *owner_at : spot(z.owner);
+        if (rules5e::zone_blast_line(d->zone)) {
+            if (z.dir_x == 0 && z.dir_y == 0) return false;
+            if (tile.x >= o.p.x && tile.x < o.p.x + o.n && tile.y >= o.p.y && tile.y < o.p.y + o.n) return false;
+            // Same line test as make_area_template, but the direction is the stored unit step. An even footprint's
+            // centre is between tiles, so an aim tile cannot name a cardinal ray from that centre.
+            const int c2x = 2 * o.p.x + o.n - 1, c2y = 2 * o.p.y + o.n - 1;
+            const int a2x = 2 * int(z.dir_x), a2y = 2 * int(z.dir_y);
+            const int v2x = 2 * tile.x - c2x, v2y = 2 * tile.y - c2y;
+            const int64_t dot = int64_t(v2x) * a2x + int64_t(v2y) * a2y;
+            const int64_t cross = int64_t(v2x) * a2y - int64_t(v2y) * a2x;
+            const int64_t aa = int64_t(a2x) * a2x + int64_t(a2y) * a2y;
+            const int size = int(d->zone.length_ft) / kFeetPerTile;
+            const int width = std::max(1, int(d->zone.width_ft) / kFeetPerTile);
+            if (!(dot > 0 && cross * cross <= int64_t(width) * width * aa && dot * dot <= 4 * int64_t(size) * size * aa)) return false;
+            for (int y = 0; y < o.n; ++y)
+                for (int x = 0; x < o.n; ++x)
+                    if (grid_.line_of_sight({o.p.x + x, o.p.y + y}, tile)) return true;
+            return false;
+        }
         const int dist = rect_distance(o.p, o.n, tile, 1);
         if (shape == AreaShape::Sphere || shape == AreaShape::Cylinder) return dist <= sz;
         if (shape == AreaShape::Cube) return dist <= sz / 2;
@@ -3986,7 +4086,8 @@ std::vector<Vec2i> Combat::zone_tiles(const rules5e::ActiveZone& z) const {
         if (!rules5e::find(state_, z.owner)) return tiles;
         const Vec2i op = pos(z.owner);
         const int on = footprint_size(z.owner);
-        const int pad = (def->zone.shape == AreaShape::Cube) ? sz / 2 : sz;
+        const int pad = rules5e::zone_blast_line(def->zone) ? int(def->zone.length_ft) / kFeetPerTile + int(def->zone.width_ft) / kFeetPerTile + 1
+                      : (def->zone.shape == AreaShape::Cube) ? sz / 2 : sz;
         min_x = op.x - pad;
         max_x = op.x + on - 1 + pad;
         min_y = op.y - pad;
@@ -4256,6 +4357,19 @@ int Combat::step_cost_ft(CombatantId mover, Vec2i from, Vec2i to, int fp, bool t
             difficult = difficult || (d->zone.flags & rules5e::kZoneDifficult);
             halve = halve || (d->zone.flags & rules5e::kZoneHalveSpeed);
         }
+    // §87: closer is measured to the caster's whole footprint, and only when the mover starts the step in the line.
+    // The line is read from the caster's live footprint. This flag is not difficult terrain.
+    bool gust_closer = false;
+    if (!state_.zones.empty() && spells_)
+        for (const auto& z : state_.zones) {
+            const rules5e::SpellDef* d = spells_->find(z.spell_id);
+            if (!d || !rules5e::zone_blast_line(d->zone) || z.owner == mover) continue;
+            if (!zone_holds(z, mover, Spot{from, fp}, false)) continue;
+            const Spot owner = spot(z.owner);
+            const int before = rect_distance(from, fp, owner.p, owner.n);
+            const int after = rect_distance(to, fp, owner.p, owner.n);
+            if (after < before) gust_closer = true;
+        }
     int cost = 0;
     if (!difficult) {
         cost = air ? kFeetPerTile : grid_.move_cost_ft(from, to, fp, caps);   // feat/move-modes: water / climb / open air
@@ -4283,6 +4397,14 @@ int Combat::step_cost_ft(CombatantId mover, Vec2i from, Vec2i to, int fp, bool t
     }
     if (halve) cost *= 2;
     if (zoned) cost = std::min(cost, 20);
+    // Gust of Wind: 2 feet per foot when moving closer. Difficult terrain's extra foot is already in `cost`, so a
+    // closer step through difficult terrain adds one more foot per foot and is not capped back to 2.
+    if (gust_closer) {
+        // A plain step is 5 and becomes 10. A difficult tile or zone is already 10, and becomes 15.
+        // Doubling a cost that already includes difficult terrain would charge 20.
+        if (cost <= kFeetPerTile) cost *= 2;
+        else cost += kFeetPerTile;
+    }
     // altitude PR2 (chunk@3 ground; 0 on flat maps): a step up of 5 ft or less and descending are free (grid.hpp step_cost_ft);
     // an airborne flyer pays only for ground that rises above its absolute height.
     if (grid_.has_ground()) {
@@ -4597,7 +4719,9 @@ std::optional<Combat> replay(ecs::Registry& reg, std::span<const world::Chunk* c
             return std::nullopt;
         }
         c->derived_area_ = false;
-        c->complete(*sr.logged, sr.events, e.to, sr.teardown_begin);
+        std::vector<rules5e::Event> gust_events = sr.events;
+        c->apply_gust(gust_events);
+        c->complete(*sr.logged, gust_events, e.to, sr.teardown_begin);
         c->charge_end(*sr.logged, sr.events, e.to);
         c->log_.push_back({*sr.logged, e.to});
     }

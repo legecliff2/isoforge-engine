@@ -388,7 +388,7 @@ Legend for "DATA" rows: kind used in `spell@1`. "Shipped" = already in `srd51.co
 | Enlarge/Reduce | NEW | Size/damage change (R-G3, T&C-G12, T&C-G14). |
 | Flame Blade | Done (7.2zh) | `summon_weapon.held`: free hand, action attacks, no `move_ft`, no spellcasting modifier, `upcast_every` 2, light bright 10 / dim 10. State rides in 0xAF. |
 | Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Pack pending (T&C). |
-| Gust of Wind | NEW | Line + push (R-G9, R-G10). |
+| Gust of Wind | NEW (wiring) | Phase 3 §87 (CONTENT_CONVENTIONS): creature-anchored line 60 ft by 10 ft, start-of-turn Strength save, failed save pushes 15 ft along the line, moving closer costs 2 feet per foot, bonus-action redirect, concentration, Fog Cloud and Stinking Cloud dispersal. Eight-ray aiming is an engine limit. Flames are deferred: no flame light-source driver. |
 | Heat Metal | Done (7.2zh) | `sustained_damage` + `CastSpell sustain` (R-G15, 7.2g, `log_hash` 0xB8) and the held-object rider: CON save, drop or disadvantage while the metal object is still in contact. Absent material falls back to the category rule (any weapon, armor, or shield counts as metal); only an explicit wood, leather, hide, cloth, or rope removes it as a target. `Combat::hash` 0xD5. `equip_item` on the cast names the object (hand instance, or armor def id). |
 | Hold Person | DATA | Shipped (`save` WIS, paralyzed, repeat end_of_turn, humanoid, upcast targets). |
 | Invisibility | Done (7.2zc) | `apply_condition` invisible with `ends_on: [attack, cast]`; concentration ends when nothing of the spell is left. |

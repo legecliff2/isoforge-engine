@@ -212,6 +212,9 @@ struct ActionRequest {
     // actor's zone to move instead of casting (Moonbeam: ZoneSpec::move_cost), to has_zone_dest / zone_x / zone_y;
     // zone_move_ft = the distance when sim knows positions (0 = not supplied, no distance check; sim-derived, not folded).
     bool has_zone_dest = false; int32_t zone_x = 0, zone_y = 0;
+    // appended (§87): sim-derived relative aim of a blast line. Filled from the aim tile and the caster's position.
+    // Not folded into log_hash: the aim tile is already in 0xB7. Replay refills it.
+    int32_t zone_dir_x = 0, zone_dir_y = 0;
     std::vector<CombatantId> zone_excluded = {};
     uint32_t zone_move = 0; uint16_t zone_move_ft = 0;
     // appended (R-G11 rules PR 2, CastSpell of a zone; log-relevant, SIM_EVENTS.md log_hash tag 0xB9): a wall's end tile
@@ -1011,6 +1014,11 @@ struct ActiveZone {
     int8_t side = 0;
     bool ring = false;
     bool feature = false;
+    // appended (§87): blast-line direction, one of the eight grid steps. Each component is -1, 0 or 1, and both are 0
+    // when the zone is not a blast line. Folded by Combat::hash tag 0xEE only while some zone has a non-zero direction.
+    int8_t dir_x = 0, dir_y = 0;
+    // §87: round in which a blast line first covered this gas zone. 0 = not exposed. Folded by zones_digest only when non-zero.
+    uint16_t gust_round = 0;
 };
 
 // R-G8: a condition with a source (Grappled: the grappler and the escape DC; Charmed / Frightened: the caster).
@@ -1514,6 +1522,8 @@ uint64_t timed_effects_digest(const EncounterState&, uint64_t seed = 0xCBF29CE48
 
 // ---- R-G11 zones ----
 const ActiveZone* find_zone(const EncounterState&, uint32_t zone_id);
+// §87: end one zone as dispelled (ZoneEnded reason 3) and end its caster's concentration when that spell has nothing left.
+void disperse_zone(EncounterState&, uint32_t zone_id, std::vector<Event>&);
 // Zone state (sim folds zones_digest under Combat::hash tag 0xAB, only when has_zone_state: a zone exists or has existed):
 // next_zone_id, every ActiveZone field in order, and the zone-bound effects (ActiveSpellEffect::zone_id != 0).
 bool has_zone_state(const EncounterState&);

@@ -2690,3 +2690,59 @@ What the sentence does:
 The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
 
 Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height.
+
+## 87. Gust of Wind (SRD 5.1)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`):
+
+> A line of strong wind 60 feet long and 10 feet wide blasts from you in a direction you choose for the spell's duration. Each creature that starts its turn in the line must succeed on a strength saving throw or be pushed 15 feet away from you in a direction following the line.
+> Any creature in the line must spend 2 feet of movement for every 1 foot it moves when moving closer to you.
+> The gust disperses gas or vapor, and it extinguishes candles, torches, and similar unprotected flames in the area. It causes protected flames, such as those of lanterns, to dance wildly and has a 50 percent chance to extinguish them.
+> As a bonus action on each of your turns before the spell ends, you can change the direction in which the line blasts from you.
+
+Casting time 1 action, range Self, components V S M (a legume seed), duration up to 1 minute, concentration. Level 2 evocation. Classes: druid, sorcerer, wizard.
+
+The spell is a creature-anchored blast line: `shape` `line`, `length_ft` 60, `width_ft` 10, `anchor` `creature`. The cast and the redirect name an aim tile (`has_zone_dest`). Sim accepts that aim only when it lies on one of the eight grid rays from the caster's tile: a cardinal step, or a diagonal whose absolute deltas are equal. Any other aim is refused with `zone: a blast line aims along one of the eight grid directions`. That eight-ray limit is an engine limit. Sim stores the unit step (`ActiveZone::dir_x` / `dir_y`, each -1, 0, or 1). Coverage uses the same length and width test as the line template, aimed by the stored direction. An even footprint cannot name a cardinal ray with an aim tile, so the stored direction is the aim. The line needs an unobstructed straight line from the caster, the same gate Lightning Bolt uses. A wall line still uses `length_ft` and `height_ft` and stays unsupported by sim.
+
+The start-of-turn row is a Strength save. On a failure, `forced_move` `{mode: line, feet: 15}` pushes along the stored direction through the existing forced-movement hook. A wall or another blocked tile stops the push short. A success does not push. The save is not made when the line appears, only when a creature starts its turn in the line.
+
+A creature that starts a step in the line and ends it closer to the caster spends 2 feet of movement for every 1 foot. Closer is measured to the caster's whole footprint (`rect_distance`). Difficult terrain still adds its own extra foot, so a closer step through difficult terrain costs 3 feet per foot. A step that does not close the distance is unchanged. The line follows the caster.
+
+`redirect` `{cost: bonus_action}` spends the bonus action and stores a new direction. The SRD allows this on each of the caster's turns before the spell ends, including the turn of the cast. Concentration ending removes the zone.
+
+`Combat::hash` tag **0xEE** folds the blast direction only while some zone has a non-zero `dir_x` or `dir_y`: a u32 count, then per such zone the zone id, the owner, and `dir_x` and `dir_y` as `int8`. `zones_digest` (tag 0xAB) appends each zone's `gust_round` only after some gas zone has been covered by a blast line. A fight with no blast line hashes as before. `log_hash` already folds the aim tile under 0xB7. No other new hash tag. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. No new `EventKind` or `ActionKind`.
+
+Gas or vapor is decided from each zone spell's own description, not from its name. The loader sets `gas_or_vapor` when that text contains the word gas, vapor, vapour, or fog. While a blast line is active, including the cast, a redirect, and every later step, sim compares tiles. A zone record has no tile mask, so one covered tile disperses the whole zone (`ZoneEnded` reason 3).
+
+Treated as gas or vapor:
+
+* **Fog Cloud.** The description says "a 20-foot-radius sphere of fog". It also says a wind of moderate or greater speed disperses it, with no delay, so the zone ends as soon as the line covers a tile.
+* **Stinking Cloud.** The description says "a 20-foot-radius sphere of yellow, nauseating gas". The same text says a strong wind disperses it after 1 round. The zone stays through the round in which the line first covers it, and ends on a later round while the line still covers it. `gust_round` records the round exposure began.
+
+Not treated as gas or vapor:
+
+* **Darkness.** The description says "Magical darkness". It does not say gas, vapor, vapour, or fog.
+* **Entangle.** Grasping weeds and vines. No qualifying word.
+* **Grease.** Slick grease on the ground. No qualifying word.
+* **Gust of Wind.** A line of strong wind. No qualifying word. The line does not disperse itself.
+* **Moonbeam.** A beam of light. "Ghostly flames" is not gas or vapor.
+* **Silence.** No sound. No qualifying word.
+* **Spike Growth.** Spikes and thorns. No qualifying word.
+* **Spirit Guardians.** Spirits. No qualifying word.
+* **Web.** Webbing. No qualifying word.
+
+No zone record, so nothing to disperse:
+
+* **Dretch Fetid Cloud.** The description says "disgusting green gas", but the pack leaves it descriptive only. No zone.
+* **Octopus and Giant Octopus Ink Cloud.** The description says "cloud of ink" and "underwater". Ink is not gas, vapor, vapour, or fog, and there is no zone.
+* **Vrock Spores.** "Cloud of toxic spores." Spores are not gas, and there is no zone.
+* **Steam Mephit death burst.** "Cloud of steam." The text does not say gas, vapor, vapour, or fog, and there is no zone.
+* **Dragon, gorgon, and iron golem breath.** Those texts say gas, but the breath is an instantaneous cone, not a zone.
+* **Poison Spray.** "A puff of noxious gas." Instantaneous, no zone.
+* **Cloudkill** is not in `content/packs/srd51.core`.
+
+Flames stay deferred. `LightDriver` and `light_src` describe light radii, magical light, sunlight, and a lit bit. They do not mark a source as a flame, a candle, a torch, or a protected lantern. Item lights can be lit or doused, and creature lights can be ablaze, but neither is a flame driver. Candles, torches, unprotected flames, and the 50 percent lantern chance are not applied.
+
+No SRD 5.1 monster in `content/packs/srd51.core` lists Gust of Wind. The druid, mage, and archmage prepared lists do not include it. No caster row is wired. Ledger counts are unchanged.
+
+The SRD 5.1 text of this spell does not mention ranged attacks.

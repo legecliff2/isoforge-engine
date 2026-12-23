@@ -329,8 +329,9 @@ struct WeaponSmiteSpec {
     uint16_t dim_ft = 0;
 };
 struct ZoneSpec {
-    AreaShape shape = AreaShape::None;       // Sphere, Cylinder, Cube, Line (walls)
+    AreaShape shape = AreaShape::None;       // Sphere, Cylinder, Cube, Line (walls, or a creature-anchored blast)
     uint16_t size_ft = 0, height_ft = 0, length_ft = 0;
+    uint16_t width_ft = 0;                   // §87 blast line (Gust of Wind 10). 0 = a wall line, 1 tile thick.
     ZoneAnchor anchor = ZoneAnchor::Point;
     uint8_t flags = 0;                       // kZone*
     uint8_t move_cost = 0;                   // 0 cannot move, 1 action (Moonbeam, D3), 2 bonus action
@@ -361,7 +362,16 @@ struct ZoneSpec {
     bool aura_allies_only = false;
     // appended (Phase 2.3 Flaming Sphere): the anchor tile must be unoccupied at the cast (sim legal_zone_tiles). Static. Not hashed.
     bool unoccupied = false;
+    // appended (§87 Gust of Wind): bonus action changes the blast direction. 0 = none, 2 = bonus action.
+    uint8_t redirect_cost = 0;
+    // §87: the spell's own description says gas, vapor, vapour, or fog. Set by the loader from that text, not from the name.
+    bool gas_or_vapor = false;
+    // Stinking Cloud's own text: a strong wind disperses it after 1 round. Fog Cloud disperses at once.
+    bool strong_wind_after_round = false;
 };
+inline bool zone_blast_line(const ZoneSpec& z) {
+    return z.shape == AreaShape::Line && z.width_ft > 0 && z.anchor == ZoneAnchor::Creature;
+}
 
 struct SpellDef {
     uint32_t id = 0;                     // spell_id_of(content_id)

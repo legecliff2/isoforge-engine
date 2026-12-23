@@ -1,6 +1,7 @@
 #include "rules5e_content/spell_loader.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <fstream>
 #include <initializer_list>
@@ -107,7 +108,7 @@ std::string parse_zone_effect(const Json& e, const std::string& where, SpellEffe
     if (k != "save" && k != "damage" && k != "apply_condition")
         return where + ".effect.kind '" + k + "' is not a zone trigger effect (save, damage, apply_condition)";
     std::string bad;
-    if (k == "save" && !only_keys(e, {"kind", "ability", "damage", "on_success", "condition", "description"}, bad))
+    if (k == "save" && !only_keys(e, {"kind", "ability", "damage", "on_success", "condition", "forced_move", "description"}, bad))
         return where + ".effect: unknown key '" + bad + "'";
     if (k == "damage" && !only_keys(e, {"kind", "damage", "condition", "description"}, bad))
         return where + ".effect: unknown key '" + bad + "'";
@@ -132,7 +133,17 @@ std::string parse_zone_effect(const Json& e, const std::string& where, SpellEffe
             if (os != "half" && os != "none") return where + ".effect on_success must be half or none";
             fx.on_save = os == "half" ? OnSave::Half : OnSave::None;
         }
-        if (!e.contains("damage") && !fx.applies_condition) return where + ".effect: save needs damage or condition";
+        if (e.contains("forced_move")) {   // §87 Gust of Wind: a failed save pushes along the line
+            const Json& fm = e["forced_move"];
+            if (!fm.is_object() || !only_keys(fm, {"mode", "feet"}, bad)) return where + ".effect.forced_move must be {mode, feet}";
+            if (fm.value("mode", "") != "line") return where + ".effect.forced_move mode must be line";
+            int ft = 0;
+            if (!fm.contains("feet") || !feet_5(fm["feet"], ft)) return where + ".effect.forced_move feet must be a positive multiple of 5";
+            fx.forced.mode = 3;
+            fx.forced.feet = uint16_t(ft);
+        }
+        if (!e.contains("damage") && !fx.applies_condition && fx.forced.feet == 0)
+            return where + ".effect: save needs damage or condition";
     } else {   // no save: rules applies the damage and the condition outright (any non-Save kind)
         fx.kind = SpellEffectKind::ApplyCondition;
         if (k == "damage" && !e.contains("damage")) return where + ".effect damage invalid";
@@ -147,8 +158,8 @@ std::string parse_zone(const Json& z, SpellDef& s) {
     if (!z.is_object()) return "zone missing (kind zone needs a zone object)";
     std::string bad;
     if (!only_keys(z, {"shape", "size_ft", "height_ft", "anchor", "flags", "move", "chooses_excluded", "needs_conscious_owner",
-                       "triggers", "length_ft", "upcast_size_ft", "ring_size_ft", "sided", "side_ft", "aura_modifier",
-                       "aura_bonus_ability", "aura_immunity", "aura_allies_only", "unoccupied"}, bad))
+                       "triggers", "length_ft", "width_ft", "upcast_size_ft", "ring_size_ft", "sided", "side_ft", "aura_modifier",
+                       "aura_bonus_ability", "aura_immunity", "aura_allies_only", "unoccupied", "redirect"}, bad))
         return "zone: unknown key '" + bad + "'";
     static const std::map<std::string, AreaShape> kZoneShape{{"sphere", AreaShape::Sphere}, {"cylinder", AreaShape::Cylinder},
                                                              {"cube", AreaShape::Cube}, {"line", AreaShape::Line}};
@@ -167,7 +178,15 @@ std::string parse_zone(const Json& z, SpellDef& s) {
         if (!feet_5(z["length_ft"], v)) return "zone.length_ft invalid (5..65530, a multiple of 5)";
         zs.length_ft = uint16_t(v);
     }
-    if ((zs.shape == AreaShape::Cylinder || line) != z.contains("height_ft"))
+    const bool blast = line && z.contains("width_ft");
+    if (z.contains("width_ft")) {
+        if (!line) return "zone.width_ft is only for a creature-anchored line";
+        if (!feet_5(z["width_ft"], v)) return "zone.width_ft invalid (5..65530, a multiple of 5)";
+        zs.width_ft = uint16_t(v);
+    }
+    if (blast) {
+        if (z.contains("height_ft")) return "zone.height_ft not allowed on a blast line";
+    } else if ((zs.shape == AreaShape::Cylinder || line) != z.contains("height_ft"))
         return "zone.height_ft is required for (and only for) cylinders and lines";
     if (z.contains("height_ft")) {
         if (!feet_5(z["height_ft"], v)) return "zone.height_ft invalid (5..65530, a multiple of 5)";
@@ -175,6 +194,7 @@ std::string parse_zone(const Json& z, SpellDef& s) {
     }
     static const std::map<std::string, ZoneAnchor> kAnchor{{"point", ZoneAnchor::Point}, {"creature", ZoneAnchor::Creature}};
     if (!lookup(kAnchor, z.value("anchor", Json()), zs.anchor)) return "zone.anchor must be point or creature";
+    if (zs.width_ft != 0 && zs.anchor != ZoneAnchor::Creature) return "zone.width_ft is only for a creature-anchored line";
     if (z.contains("unoccupied")) {   // Phase 2.3 Flaming Sphere: "in an unoccupied space of your choice"
         if (z["unoccupied"] != Json(true)) return "zone.unoccupied must be true";
         if (zs.anchor != ZoneAnchor::Point) return "zone: unoccupied needs anchor point";
@@ -255,6 +275,12 @@ std::string parse_zone(const Json& z, SpellDef& s) {
         return "zone: aura fields need anchor creature";
     if (!bool_key(z, "chooses_excluded", zs.chooses_excluded)) return "zone.chooses_excluded must be a boolean";
     if (!bool_key(z, "needs_conscious_owner", zs.needs_conscious_owner)) return "zone.needs_conscious_owner must be a boolean";
+    if (z.contains("redirect")) {
+        const Json& rd = z["redirect"];
+        if (!rd.is_object() || !only_keys(rd, {"cost"}, bad)) return "zone.redirect must be {cost}";
+        if (rd.value("cost", "") != "bonus_action") return "zone.redirect.cost must be bonus_action";
+        zs.redirect_cost = 2;
+    }
     if (z.contains("triggers")) {
         static const std::map<std::string, ZoneTrigger> kOn{{"zone_appear", ZoneTrigger::Appear}, {"zone_enter", ZoneTrigger::Enter},
             {"zone_start_turn", ZoneTrigger::StartTurn}, {"zone_end_turn", ZoneTrigger::EndTurn},
@@ -334,6 +360,10 @@ std::string check_zone(const Json& j, const SpellDef& s) {
     if (s.duration == SpellDuration::Instantaneous) return "zone: needs a lasting duration (not instantaneous)";
     if (z.anchor == ZoneAnchor::Creature && s.range_ft != 0) return "zone: anchor creature (an aura on the caster) needs range self";
     if (z.move_cost != 0 && z.anchor != ZoneAnchor::Point) return "zone: move needs anchor point";
+    if (zone_blast_line(z) && z.anchor != ZoneAnchor::Creature) return "zone: a blast line needs anchor creature";
+    if (z.width_ft != 0 && !zone_blast_line(z)) return "zone: width_ft needs a creature-anchored line";
+    if (z.redirect_cost != 0 && !zone_blast_line(z)) return "zone: redirect needs a blast line";
+    if (zone_blast_line(z) && s.range_ft != 0) return "zone: a blast line needs range self";
     if ((z.flags & kZoneLightObscured) && (z.flags & kZoneHeavyObscured)) return "zone: flags light_obscured and heavy_obscured are exclusive";
     if (z.flags == 0 && z.triggers.empty() && z.aura_modifier.id == 0 && z.aura_immunity == 0) return "zone: needs triggers or flags (it would do nothing)";
     for (std::size_t i = 0; i < z.triggers.size(); ++i) {
@@ -1740,6 +1770,24 @@ SpellLoad spell_from_json(const Json& j) {
     // #120 follow-up: Acid Arrow's later damage also gains scaling.upcast.dice per slot level (SRD: both increase by 1d4).
     for (auto& x : s.extra_effects)
         if (x.kind == SpellEffectKind::DelayedDamage && x.dice.count > 0) x.upcast_dice = s.upcast_dice;
+    // §87: a zone is gas or vapor only when this spell's own description says so. The name is not consulted.
+    // Gust of Wind's own sentence names gas and vapor as what the wind disperses. The blast line is not itself a gas zone.
+    if (s.kind == SpellEffectKind::Zone && !zone_blast_line(s.zone) && j.contains("description") && j["description"].is_string()) {
+        std::string text = j["description"].get<std::string>();
+        for (char& ch : text) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+        auto word = [&](const char* w) {
+            const std::string key = w;
+            for (std::size_t i = 0; (i = text.find(key, i)) != std::string::npos; i += key.size()) {
+                const bool left = i == 0 || !std::isalpha(static_cast<unsigned char>(text[i - 1]));
+                const bool right = i + key.size() == text.size() || !std::isalpha(static_cast<unsigned char>(text[i + key.size()]));
+                if (left && right) return true;
+            }
+            return false;
+        };
+        s.zone.gas_or_vapor = word("gas") || word("vapor") || word("vapour") || word("fog");
+        s.zone.strong_wind_after_round = s.zone.gas_or_vapor && text.find("strong wind") != std::string::npos &&
+                                         text.find("after 1 round") != std::string::npos;
+    }
     return {std::move(s), {}, std::move(refs)};
 }
 
