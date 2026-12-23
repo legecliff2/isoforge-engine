@@ -1,0 +1,209 @@
+{
+  "$schema": "monster@7",
+  "derive": true,
+  "id": "srd51.monster.unicorn",
+  "name": "Unicorn",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "large",
+  "type": "celestial",
+  "alignment": "lawful good",
+  "armor_class": {
+    "value": 12
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 67,
+    "formula": "9d10+18"
+  },
+  "speed": {
+    "walk": 50
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 14,
+    "con": 15,
+    "int": 11,
+    "wis": 17,
+    "cha": 16
+  },
+  "damage_immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "charmed",
+    "paralyzed",
+    "poisoned"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "passive_perception": 13
+  },
+  "languages": [
+    "Celestial",
+    "Elvish",
+    "Sylvan",
+    "telepathy 60 ft."
+  ],
+  "challenge": {
+    "rating": "5",
+    "xp": 1800
+  },
+  "proficiency_bonus": 3,
+  "traits": [
+    {
+      "id": "charge",
+      "name": "Charge",
+      "description": "If the unicorn moves at least 20 ft. straight toward a target and then hits it with a horn attack on the same turn, the target takes an extra 9 (2d8) piercing damage. If the target is a creature, it must succeed on a DC 15 Strength saving throw or be knocked prone. (The horn carries the riders: extra_damage 2d8 piercing and save_condition Str DC 15 prone, both gated by moved_at_least_ft 20 and charged_straight 20. Hooves do not charge.)"
+    },
+    {
+      "id": "innate_spellcasting",
+      "name": "Innate Spellcasting",
+      "description": "The unicorn's innate spellcasting ability is Charisma (spell save DC 14). The unicorn can innately cast the following spells, requiring no components:\nAt will: detect evil and good, druidcraft, pass without trace\n1/day each: calm emotions, dispel evil and good, entangle\n(Descriptive only: a6212be prints no caster level. spellcasting.innate requires one. No invented level, no innate block, and no fake slots. Dispel Evil and Good is 5th level and stays deferred. Detect evil and good, druidcraft, and pass without trace are not in the pack. Calm emotions and entangle are. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    },
+    {
+      "id": "magic_resistance",
+      "name": "Magic Resistance",
+      "description": "The unicorn has advantage on saving throws against spells and other magical effects.",
+      "effect": {
+        "kind": "save_advantage",
+        "magical": true
+      }
+    },
+    {
+      "id": "magic_weapons",
+      "name": "Magic Weapons",
+      "description": "The unicorn's weapon attacks are magical.",
+      "effect": {
+        "kind": "magic_weapons"
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The unicorn makes two attacks: one with its hooves and one with its horn.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "hooves_horn",
+            "attacks": [
+              "hooves",
+              "horn"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "hooves",
+      "name": "Hooves",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "2d6",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 7,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d6+4",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +7 to hit, reach 5 ft., one target. Hit: 11 (2d6 + 4) bludgeoning damage."
+    },
+    {
+      "id": "horn",
+      "name": "Horn",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "1d8",
+        "ability": "str"
+      },
+      "ability": "str",
+      "to_hit": 7,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d8+4",
+          "type": "piercing"
+        }
+      ],
+      "on_hit": [
+        {
+          "kind": "extra_damage",
+          "damage": [
+            {
+              "dice": "2d8",
+              "type": "piercing"
+            }
+          ],
+          "when": [
+            {
+              "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
+            }
+          ]
+        },
+        {
+          "kind": "save_condition",
+          "save": {
+            "ability": "str",
+            "dc": 15
+          },
+          "apply": [
+            {
+              "condition": "prone"
+            }
+          ],
+          "when": [
+            {
+              "kind": "moved_at_least_ft",
+              "ft": 20
+            },
+            {
+              "kind": "charged_straight",
+              "ft": 20
+            }
+          ]
+        }
+      ],
+      "description": "Melee Weapon Attack: +7 to hit, reach 5 ft., one target. Hit: 8 (1d8 + 4) piercing damage."
+    },
+    {
+      "id": "healing_touch",
+      "name": "Healing Touch (3/Day)",
+      "kind": "healing_touch",
+      "description": "The unicorn touches another creature with its horn. The target magically regains 11 (2d8 + 2) hit points. In addition, the touch removes all diseases and neutralizes all poisons afflicting the target. (Healing Touch, CONTENT_CONVENTIONS §56: another creature, touch 5 ft, 2d8+2, 3/day long rest. Every stored Disease row is cured, and Poisoned plus tracked Poisoned effects end. It does not grant poison resistance or save advantage. Engine-wide limits, not a further partial reason: mummy rot, lycanthropy, poisons that are not the Poisoned bit, and a general cure for Lesser Restoration, Lay on Hands, or Greater Restoration. Legendary Heal Self is not this action.)"
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport (1/Day)",
+      "kind": "special",
+      "description": "The unicorn magically teleports itself and up to three willing creatures it can see within 5 ft. of it, along with any equipment they are wearing or carrying, to a location the unicorn is familiar with, up to 1 mile away. (Descriptive only: kind teleport is a self teleport of a printed feet distance to an unoccupied space the user can see, as nalfeshnee. This sentence is up to 1 mile, with up to three willing creatures, to a familiar location. Not approximated. See docs/SRD_MONSTERS_DEFERRED.md.)"
+    }
+  ],
+  "legendary_actions_per_round": 3,
+  "legendary_actions": [
+    {
+      "id": "hooves",
+      "name": "Hooves",
+      "description": "The unicorn makes one attack with its hooves.",
+      "use": {
+        "attack": "hooves"
+      }
+    }
+  ]
+}

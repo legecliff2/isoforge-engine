@@ -57,6 +57,8 @@ ANCIENT_METALLIC = {
 }
 # L5 tarrasque. monster@7, Gargantuan. No visual key: bin_of resolves size to standin.gargantuan (#484).
 TARRASQUE = {"tarrasque"}
+# Unicorn. monster@7 for legendary actions. The other authored monsters stay monster@5.
+UNICORN = {"unicorn"}
 # Phase 1.1: silver, brass, bronze, copper, and gold second breaths are monster@7 save_effects (shares_recharge_with).
 SHARED_BREATH = {
     "silver-dragon-wyrmling",
@@ -218,6 +220,9 @@ DEVIATIONS = {
     "behir": "The fixture row was absent. Appended at authoring (MN1) from 5e-database a6212be index behir (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Lightning Breath: a6212be writes '20 ft. long and 5 ft. wide'; SRD 5.1 pp.265-266 prints '20 feet long and 5 feet wide'. Swallow: a6212be writes '10 ft.' and '15 ft.'; the PDF prints '10 feet' and '15 feet'. The descriptions use the PDF wording. Lightning Breath and Swallow are not attack rows. Constrict, the bite, the abilities, AC, HP, speeds, and the lightning immunity agree. Verbatim grammar: none beyond those two abbreviations. Engine limit (T&C ruling 4), not a DB-vs-PDF gap: SRD 5.1 prints 'If the attack hits, the target is also swallowed, and the grapple ends' with no exception for a target the bite kills. do_attack in engine/rules/src/encounter.cpp runs the swallow after-riders only while the target is not dead (the riders.after loop breaks on t.dead before resolve_spell). A creature that uses death saves is not dead at 0 HP (drop_to_zero_hp); a monster with no death saves is killed at 0 HP, so that hit does not swallow it. Same limit as the giant toad. The row is partial for this limit, as remorhaz and the tarrasque are. Giant toad and giant frog name this limit as not a partial reason, and both are complete since the post-jump ledger review (#541).",
     "remorhaz": "The fixture row was absent. Appended at authoring (MN1) from 5e-database a6212be index remorhaz (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Heated Body, Bite, and Swallow agree with SRD 5.1 pp.341-342, including 'feet' in both the PDF and a6212be. Swallow is not an attack row. The print has no Heated Weapons trait and no Keen trait. Verbatim grammar: none. Engine limit (T&C ruling 4), not a DB-vs-PDF gap: SRD 5.1 prints 'If the attack hits, that creature takes the bite's damage and is swallowed, and the grapple ends' with no exception for a target the bite kills. do_attack in engine/rules/src/encounter.cpp runs the swallow after-riders only while the target is not dead (the riders.after loop breaks on t.dead before resolve_spell). A creature that uses death saves is not dead at 0 HP (drop_to_zero_hp); a monster with no death saves is killed at 0 HP, so that hit does not swallow it. Same limit as the giant toad. The row stays partial for Heated Body only; this sentence is not a second partial reason.",
     "tyrannosaurus-rex": "The fixture row was absent. Appended at authoring (MN1) from 5e-database a6212be index tyrannosaurus-rex (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Multiattack, Bite, and Tail agree with SRD 5.1 p.279, including 'It can't make both attacks against the same target.' The same-target ban is `distinct_targets` (Phase 2.2); the authored option is still bite then tail. No Keen trait is printed. Verbatim grammar: none.",
+    "imp": "The fixture row was absent. Appended at authoring from 5e-database a6212be index imp, reduced like the other rows; the pinned fields match that object. damage_resistances lists cold only: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical_not_silvered). a6212be says 'nonmagical weapons that aren't silvered'; SRD 5.1 prints 'nonmagical attacks that aren't silvered'. Sting prints +5 / 1d4+3; Dex 17 and PB 2 derive both. The poison is a Con DC 11 save for half. The print keeps 'must make on a DC 11'. Shapechanger, Devil's Sight, Magic Resistance, Invisibility, and Variant: Familiar are not attack rows.",
+    "quasit": "The fixture row was absent. Appended at authoring from 5e-database a6212be index quasit, reduced like the other rows; the pinned fields match that object. damage_resistances lists cold, fire, and lightning: the qualified entry lives in the damage_mitigation trait effect (resistances.nonmagical). a6212be says 'nonmagical weapons'; SRD 5.1 prints 'nonmagical attacks'. Claw prints +4 / 1d4+3; Dex 17 and PB 2 derive +5, so attack_bonus carries the print. The poison is a Con DC 10 save: 2d4 poison and poisoned 10 rounds, repeat at end of turn, on_success none. Shapechanger, Magic Resistance, Scare, Invisibility, and Variant: Familiar are not attack rows.",
+    "unicorn": "The fixture row was absent while deferred. Appended at authoring from 5e-database a6212be index unicorn, reduced like the other rows; the pinned fields match that object. Hooves and Horn print +7; Str 18 and PB 3 derive both. Charge, Innate Spellcasting, Magic Resistance, Magic Weapons, Multiattack, Healing Touch, Teleport, and legendary actions are not attack rows.",
 }
 # Mirror errors in hit points: monster -> (average, formula) as printed in the SRD 5.1 block (DEVIATIONS).
 HP_ERRATA = {"cult-fanatic": (33, "6d8+6")}
@@ -231,7 +236,7 @@ ATTACK_DAMAGE_DB_PDF_GAP = {("pit-fiend", "Mace"): [[["2d6+8", "bludgeoning"], [
                            ("assassin", "Shortsword"): [[["1d6+3", "piercing"]]],
                            ("assassin", "Light Crossbow"): [[["1d8+3", "piercing"]]]}
 
-QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes", "deva", "planetar", "bone-devil", "horned-devil", "ice-devil", "glabrezu", "hezrou", "nalfeshnee", "vrock", "marilith", "balor", "pit-fiend", "magmin")
+QUALIFIED_RESISTANCES = ("gargoyle", "wight", "vampire-spawn", "shadow", "mummy", "specter", "grick", "will-o-wisp", "earth-elemental", "fire-elemental", "salamander", "xorn", "wraith", "air-elemental", "invisible-stalker", "water-elemental", "succubus", "ghost", "barbed-devil", "bearded-devil", "night-hag", "erinyes", "deva", "planetar", "bone-devil", "horned-devil", "ice-devil", "glabrezu", "hezrou", "nalfeshnee", "vrock", "marilith", "balor", "pit-fiend", "magmin", "imp", "quasit")
 QUALIFIED_IMMUNITIES = ("wererat", "werewolf", "wereboar", "weretiger", "couatl", "werebear", "flesh-golem", "clay-golem", "stone-golem", "iron-golem", "tarrasque")
 
 
@@ -253,7 +258,7 @@ class MonsterTable(unittest.TestCase):
         for idx in AUTHORED:
             with self.subTest(monster=idx):
                 t, d = TABLE[idx], load(idx)
-                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, and the shared-recharge second breaths are monster@7
+                self.assertEqual(d["$schema"], "monster@7" if idx in ADULT_CHROMATIC or idx in ADULT_METALLIC or idx in ANCIENT_CHROMATIC or idx in ANCIENT_METALLIC or idx in TARRASQUE or idx in SHARED_BREATH or idx in UNICORN else "monster@5")   # EQUIPMENT 7.2: converted with derive on (PR B); L1 and L2 adults, the L3 and L4 ancients, the L5 tarrasque, the shared-recharge second breaths, and the unicorn are monster@7
                 self.assertEqual(d["id"], "srd51.monster." + idx.replace("-", "_"))
                 self.assertEqual(d["name"], t["name"])
                 self.assertEqual(d["size"], t["size"].lower())
@@ -2765,7 +2770,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("seven specters", spawn["description"])
         self.assertEqual([a["name"] for a in TABLE["wraith"]["attacks"]], ["Life Drain"])
 
-        for idx in ("unicorn", "mimic", "doppelganger"):
+        for idx in ("mimic", "doppelganger"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -2931,7 +2936,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(sting["on_hit"][0]["kind"], scorp["kind"])
         self.assertEqual([a["name"] for a in TABLE["wyvern"]["attacks"]], ["Bite", "Claws", "Stinger"])
 
-        for idx in ("unicorn", "mimic", "doppelganger"):
+        for idx in ("mimic", "doppelganger"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3067,7 +3072,7 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("attack_bonus", bow)
         self.assertEqual([a["name"] for a in TABLE["drider"]["attacks"]], ["Bite", "Longsword", "Longbow"])
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "mimic", "doppelganger"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3174,7 +3179,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(sum(1 for a in copper["actions"] if a.get("usage", {}).get("kind") == "recharge"), 2)
         self.assertEqual([a["name"] for a in TABLE["young-copper-dragon"]["attacks"]], ["Bite", "Claw"])
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "mimic", "doppelganger"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3333,7 +3338,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn('("srd51.monster.half_red_dragon_veteran", "athletics"): 5,', validator)
         self.assertIn('("srd51.monster.half_red_dragon_veteran", "perception"): 2,', validator)
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "mimic", "doppelganger"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -3496,7 +3501,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(TABLE["brass-dragon-wyrmling"]["xp"], 100)
         self.assertEqual(load("brass-dragon-wyrmling")["challenge"]["xp"], 200)
 
-        for idx in ("mage", "unicorn", "mimic", "doppelganger"):
+        for idx in ("mage", "mimic", "doppelganger"):
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
 
@@ -5218,7 +5223,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("Infernal Wound is deferred entirely", glaive["description"])
         self.assertIn("No stub", glaive["description"])
 
-        for idx in ("mimic", "doppelganger", "unicorn", "mage"):
+        for idx in ("mimic", "doppelganger", "mage"):
             self.assertIn(idx, DEFERRED)
             self.assertNotIn(idx, TABLE)
             self.assertFalse((PACK / "monsters" / f"{idx.replace('-', '_')}.json").exists(), idx)
@@ -5364,7 +5369,7 @@ class MonsterTable(unittest.TestCase):
         self.assertIn("Descriptive only", wall["description"])
 
         for idx in ("imp", "quasit"):
-            self.assertFalse((PACK / "monsters" / f"{idx}.json").exists(), idx)
+            self.assertTrue((PACK / "monsters" / f"{idx}.json").exists(), idx)
 
     def test_sm1_small_beasts(self):
         # SM1: bat, lizard, weasel, spider, octopus, and the diseased giant rat variant. monster@5, derive: true.
@@ -7344,6 +7349,134 @@ class MonsterTable(unittest.TestCase):
         for idx in ("homunculus", "assassin"):
             self.assertIn("print", DEVIATIONS[idx])
 
+    def test_imp_quasit_unicorn(self):
+        # Imp and quasit: Shapechanger is §58 (statistics the same except speed). Not couatl MERGE.
+        # Invisibility stays description only. Unicorn: Charge is charged_straight on the horn,
+        # Healing Touch is §56, legendary Hooves is live. Innate spells, Teleport, Shimmering Shield,
+        # and Heal Self stay description only. Dispel Evil and Good is 5th level and stays deferred.
+
+        def traits(idx):
+            return {t["id"]: t for t in load(idx)["traits"]}
+
+        def act(idx, aid):
+            return {a["id"]: a for a in load(idx)["actions"]}[aid]
+
+        imp = load("imp")
+        self.assertEqual((imp["$schema"], imp["derive"], imp["id"]), ("monster@5", True, "srd51.monster.imp"))
+        self.assertEqual((imp["size"], imp["type"], imp["alignment"], imp["hands"]), ("tiny", "fiend", "lawful evil", 0))
+        self.assertEqual(imp["tags"], ["devil", "shapechanger"])
+        self.assertIs(imp["shapechanger"], True)
+        self.assertEqual(imp["armor_class"], {"value": 13})
+        self.assertNotIn("natural_armor", imp)
+        self.assertEqual(imp["hit_points"], {"average": 10, "formula": "3d4+3"})
+        self.assertEqual(imp["speed"], {"walk": 20, "fly": 40})
+        self.assertEqual(imp["skills"], {"deception": 4, "insight": 3, "persuasion": 4, "stealth": 5})
+        self.assertEqual(imp["damage_resistances"], ["cold"])
+        self.assertEqual(imp["challenge"], {"rating": "1", "xp": 200})
+        self.assertNotIn("visual", imp)
+        self.assertNotIn("presentation", imp)
+        self.assertNotIn("keen_senses", json.dumps(imp))
+        it = traits("imp")
+        self.assertEqual(it["damage_resistances_nonmagical"]["effect"]["resistances"]["nonmagical_not_silvered"],
+                         ["bludgeoning", "piercing", "slashing"])
+        self.assertEqual(it["devils_sight"]["effect"], {"kind": "devils_sight"})
+        self.assertEqual(it["magic_resistance"]["effect"], {"kind": "save_advantage", "magical": True})
+        shape = it["shapechanger"]["effect"]
+        self.assertEqual(shape["kind"], "shapechanger")
+        self.assertNotIn("trait", shape)
+        self.assertEqual([f["id"] for f in shape["forms"]], ["rat", "raven", "spider"])
+        self.assertEqual(shape["forms"][0]["speed"], {"walk": 20, "fly": 0})
+        self.assertEqual(shape["forms"][1]["speed"], {"walk": 20, "fly": 60})
+        self.assertEqual(shape["forms"][2]["speed"], {"walk": 20, "fly": 0, "climb": 20})
+        self.assertNotIn("effect", it["familiar"])
+        sting = act("imp", "sting")
+        self.assertEqual(sting["name"], "Sting (Bite in Beast Form)")
+        self.assertEqual((sting["to_hit"], sting["damage"]), (5, [{"dice": "1d4+3", "type": "piercing"}]))
+        self.assertNotIn("attack_bonus", sting)
+        self.assertEqual(sting["on_hit"], [{
+            "kind": "save_condition", "save": {"ability": "con", "dc": 11},
+            "damage": [{"dice": "3d6", "type": "poison"}], "on_success": "half"}])
+        self.assertIn("must make on a DC 11", sting["description"])
+        inv = act("imp", "invisibility")
+        self.assertEqual(inv["kind"], "special")
+        self.assertIn("until it attacks or until its concentration ends", inv["description"])
+        self.assertIn("Descriptive only", inv["description"])
+
+        quasit = load("quasit")
+        self.assertEqual((quasit["$schema"], quasit["id"]), ("monster@5", "srd51.monster.quasit"))
+        self.assertEqual(quasit["tags"], ["demon", "shapechanger"])
+        self.assertIs(quasit["shapechanger"], True)
+        self.assertEqual(quasit["armor_class"], {"value": 13})
+        self.assertEqual(quasit["hit_points"], {"average": 7, "formula": "3d4"})
+        self.assertEqual(quasit["speed"], {"walk": 40})
+        self.assertEqual(quasit["skills"], {"stealth": 5})
+        self.assertEqual(quasit["damage_resistances"], ["cold", "fire", "lightning"])
+        self.assertNotIn("visual", quasit)
+        self.assertNotIn("keen_senses", json.dumps(quasit))
+        qt = traits("quasit")
+        self.assertEqual(qt["damage_resistances_nonmagical"]["effect"]["resistances"]["nonmagical"],
+                         ["bludgeoning", "piercing", "slashing"])
+        qshape = qt["shapechanger"]["effect"]
+        self.assertEqual([f["id"] for f in qshape["forms"]], ["bat", "centipede", "toad"])
+        self.assertEqual(qshape["forms"][0]["speed"], {"walk": 10, "fly": 40})
+        self.assertEqual(qshape["forms"][1]["speed"], {"walk": 40, "climb": 40})
+        self.assertEqual(qshape["forms"][2]["speed"], {"walk": 40, "swim": 40})
+        claw = act("quasit", "claw")
+        self.assertEqual(claw["to_hit"], 4)
+        self.assertEqual(claw["attack_bonus"]["value"], 4)
+        self.assertEqual(claw["damage"], [{"dice": "1d4+3", "type": "piercing"}])
+        self.assertEqual(claw["on_hit"][0]["save"], {"ability": "con", "dc": 10})
+        self.assertEqual(claw["on_hit"][0]["damage"], [{"dice": "2d4", "type": "poison"}])
+        self.assertEqual(claw["on_hit"][0]["on_success"], "none")
+        self.assertEqual(claw["on_hit"][0]["apply"][0]["condition"], "poisoned")
+        scare = act("quasit", "scare")
+        self.assertEqual(scare["kind"], "save_effect")
+        self.assertEqual(scare["range_ft"], 20)
+        self.assertEqual(scare["save"], {"ability": "wis", "dc": 10})
+        self.assertIs(scare["repeat_disadvantage_in_sight"], True)
+        self.assertEqual(scare["usage"], {"kind": "per_day", "uses": 1})
+        self.assertNotIn("magical", scare)
+        self.assertEqual(act("quasit", "invisibility")["kind"], "special")
+        self.assertIn("attacks or uses Scare", act("quasit", "invisibility")["description"])
+
+        uni = load("unicorn")
+        self.assertEqual((uni["$schema"], uni["derive"], uni["id"]), ("monster@7", True, "srd51.monster.unicorn"))
+        self.assertEqual((uni["size"], uni["type"], uni["alignment"]), ("large", "celestial", "lawful good"))
+        self.assertEqual(uni["armor_class"], {"value": 12})
+        self.assertEqual(uni["hit_points"], {"average": 67, "formula": "9d10+18"})
+        self.assertEqual(uni["speed"], {"walk": 50})
+        self.assertEqual(uni["proficiency_bonus"], 3)
+        self.assertEqual(uni["challenge"], {"rating": "5", "xp": 1800})
+        self.assertNotIn("visual", uni)
+        self.assertNotIn("keen_senses", json.dumps(uni))
+        self.assertNotIn("spellcasting", uni)
+        ut = traits("unicorn")
+        self.assertNotIn("effect", ut["innate_spellcasting"])
+        self.assertIn("dispel evil and good", ut["innate_spellcasting"]["description"])
+        self.assertIn("5th level", ut["innate_spellcasting"]["description"])
+        self.assertIn("stays deferred", ut["innate_spellcasting"]["description"])
+        self.assertEqual(ut["magic_resistance"]["effect"], {"kind": "save_advantage", "magical": True})
+        self.assertEqual(ut["magic_weapons"]["effect"], {"kind": "magic_weapons"})
+        self.assertEqual(ut["multiattack"]["effect"]["options"], [{"id": "hooves_horn", "attacks": ["hooves", "horn"]}])
+        self.assertEqual(act("unicorn", "hooves")["damage"], [{"dice": "2d6+4", "type": "bludgeoning"}])
+        horn = act("unicorn", "horn")
+        self.assertEqual((horn["to_hit"], horn["damage"]), (7, [{"dice": "1d8+4", "type": "piercing"}]))
+        self.assertEqual([r["kind"] for r in horn["on_hit"]], ["extra_damage", "save_condition"])
+        self.assertEqual(horn["on_hit"][0]["when"], [
+            {"kind": "moved_at_least_ft", "ft": 20}, {"kind": "charged_straight", "ft": 20}])
+        self.assertNotIn("on_hit", act("unicorn", "hooves"))
+        heal = act("unicorn", "healing_touch")
+        self.assertEqual(heal["kind"], "healing_touch")
+        self.assertEqual(set(heal), {"id", "name", "kind", "description"})
+        tele = act("unicorn", "teleport")
+        self.assertEqual(tele["kind"], "special")
+        self.assertIn("up to 1 mile", tele["description"])
+        self.assertEqual(uni["legendary_actions_per_round"], 3)
+        self.assertEqual(uni["legendary_actions"], [{
+            "id": "hooves", "name": "Hooves",
+            "description": "The unicorn makes one attack with its hooves.",
+            "use": {"attack": "hooves"}}])
+
     def test_authored_and_deferred_split(self):
         have = sorted(p.stem for p in (PACK / "monsters").glob("*.json"))
         self.assertEqual((len(AUTHORED), len(DEFERRED)), (296, 4))
@@ -7367,7 +7500,7 @@ class MonsterTable(unittest.TestCase):
 CHARGE_STRAIGHT_ROWS = {"boar": 20, "goat": 20, "giant_goat": 20, "giant_sea_horse": 20, "giant_boar": 20, "rhinoceros": 20,
                         "elk": 20, "giant_elk": 20, "centaur": 30, "minotaur_skeleton": 10, "minotaur": 10,
                         "panther": 20, "lion": 20, "tiger": 20, "saber_toothed_tiger": 20, "warhorse": 20,
-                        "elephant": 20, "triceratops": 20, "mammoth": 20, "gorgon": 20}
+                        "elephant": 20, "triceratops": 20, "mammoth": 20, "gorgon": 20, "unicorn": 20}
 
 
 def _when_lists(o):
@@ -7400,7 +7533,7 @@ class ChargeStraight(unittest.TestCase):
                 self.assertEqual(cs[0]["ft"], moved[0]["ft"], f"{f.stem}: charged_straight.ft != moved_at_least_ft.ft")
                 seen.setdefault(f.stem, set()).add(cs[0]["ft"])
         self.assertEqual(seen, {k: {v} for k, v in CHARGE_STRAIGHT_ROWS.items()})
-        # Wereboar and weretiger stay on moved_at_least_ft alone (HOLD). Unicorn has no file.
+        # Wereboar and weretiger stay on moved_at_least_ft alone (HOLD). Unicorn Charge is charged_straight 20 on the horn.
         for idx in ("wereboar", "weretiger"):
             self.assertNotIn("charged_straight", (PACK / "monsters" / f"{idx}.json").read_text(encoding="utf-8"), idx)
         # Elk and giant elk: both ram riders carry it. Hooves is the prone gate and does not charge.
