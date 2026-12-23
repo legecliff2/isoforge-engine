@@ -4834,7 +4834,7 @@
       "$ref": "#/$defs/trait"
     },
     "spellcasting": {
-      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block. caster_level and spells are optional only when the block has innate spells and no prepared spells, slots, or pact; the loader then uses the monster's challenge rating (CONTENT_CONVENTIONS §86). A block with slot or prepared spellcasting still requires caster_level and spells.",
+      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block. caster_level and spells are optional only when the block has innate spells and no prepared spells, slots, or pact; the loader then uses the monster's challenge rating (CONTENT_CONVENTIONS §94). A block with slot or prepared spellcasting still requires caster_level and spells.",
       "type": "object",
       "additionalProperties": false,
       "required": [

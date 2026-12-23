@@ -717,7 +717,7 @@ struct Combatant {
     int8_t   reaction_ac_bonus = 0;         // Shield-style AC bump; until the start of this creature's turn
     // appended (spellcasting core, spells.hpp):
     Ability  spellcasting_ability = Ability::Int;
-    uint8_t  caster_level = 0;              // character level for cantrip scaling (monsters: caster level; innate-only omitted level is CR floored, CONTENT_CONVENTIONS §86)
+    uint8_t  caster_level = 0;              // character level for cantrip scaling (monsters: caster level; innate-only omitted level is CR floored, CONTENT_CONVENTIONS §94)
     std::array<uint8_t, 10> spell_slots{};      // [1..9] remaining ([0] unused)
     std::array<uint8_t, 10> spell_slots_max{};  // [1..9] restored on a long rest
     uint8_t  pact_slot_level = 0, pact_slots = 0, pact_slots_max = 0;  // Pact Magic: short rest

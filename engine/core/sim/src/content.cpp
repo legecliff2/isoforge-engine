@@ -3332,7 +3332,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         // level is given, use the monster's challenge rating." Omitted caster_level on that shape
         // resolves from CR, floored (cr_x8 / 8): CR 0, 1/8, 1/4 and 1/2 become 0, so cantrips keep
         // base dice. Never leave the runtime default 0 when CR is known. Authored caster_level
-        // stays 1..20. CONTENT_CONVENTIONS §86.
+        // stays 1..20. CONTENT_CONVENTIONS §94.
         const bool has_caster_level = sc->contains("caster_level");
         if (has_caster_level) {
             if (!(*sc)["caster_level"].is_number_integer()) return a.id + ": bad caster_level";

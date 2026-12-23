@@ -2691,7 +2691,7 @@ The flag stays on the creature. `FormStats` does not carry it. No authored devil
 
 Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height.
 
-## 86. Innate Spellcasting caster level (`spellcasting.caster_level`)
+## 94. Innate Spellcasting caster level (`spellcasting.caster_level`)
 
 SRD 5.1 Innate Spellcasting:
 
