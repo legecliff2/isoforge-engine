@@ -81,22 +81,22 @@ TEST_CASE("Dragon REPLACE pools stay off the couatl list, and each dragon pins i
     CHECK(merge->forms.front() == "srd51.monster.ape");
     CHECK(merge->forms.back() == "srd51.monster.warhorse");
 
-    struct Row { const char* id; std::size_t n; };
-    // Counts are the srd51.core humanoid-or-beast pool at each dragon's CR after the REPLACE filter.
+    // Pool ids are the srd51.core humanoid-or-beast pool at each dragon's CR after the REPLACE filter.
     // Adult bronze through ancient gold share one ceiling: every authored humanoid and beast is CR 8 or lower.
-    const Row rows[] = {
-        {"srd51.monster.adult_bronze_dragon", 0},
-        {"srd51.monster.adult_silver_dragon", 0},
-        {"srd51.monster.adult_gold_dragon", 0},
-        {"srd51.monster.ancient_brass_dragon", 0},
-        {"srd51.monster.ancient_copper_dragon", 0},
-        {"srd51.monster.ancient_bronze_dragon", 0},
-        {"srd51.monster.ancient_silver_dragon", 0},
-        {"srd51.monster.ancient_gold_dragon", 0},
+    const char* rows[] = {
+        "srd51.monster.adult_bronze_dragon",
+        "srd51.monster.adult_silver_dragon",
+        "srd51.monster.adult_gold_dragon",
+        "srd51.monster.ancient_brass_dragon",
+        "srd51.monster.ancient_copper_dragon",
+        "srd51.monster.ancient_bronze_dragon",
+        "srd51.monster.ancient_silver_dragon",
+        "srd51.monster.ancient_gold_dragon",
     };
     std::size_t seen = 0;
-    for (const Row& row : rows) {
-        const Archetype* d = lib.find(row.id);
+    uint64_t pool_digest = 0;
+    for (const char* row : rows) {
+        const Archetype* d = lib.find(row);
         REQUIRE(d);
         uint32_t fid = 0;
         const auto* ff = replace_feature(*d, fid);
@@ -108,11 +108,15 @@ TEST_CASE("Dragon REPLACE pools stay off the couatl list, and each dragon pins i
         CHECK(std::find(ff->forms.begin(), ff->forms.end(), "srd51.monster.acolyte") == ff->forms.end());
         CHECK(std::find(ff->forms.begin(), ff->forms.end(), "srd51.monster.werewolf") == ff->forms.end());
         CHECK(std::find(ff->forms.begin(), ff->forms.end(), "srd51.monster.swarm_of_rats") == ff->forms.end());
-        if (seen == 0) seen = ff->forms.size();
+        uint64_t digest = 0xcbf29ce484222325ull;
+        for (const auto& id : ff->forms)
+            for (unsigned char ch : id) { digest ^= ch; digest *= 0x100000001b3ull; }
+        if (seen == 0) { seen = ff->forms.size(); pool_digest = digest; }
         CHECK(ff->forms.size() == seen);
-        (void)row.n;
+        CHECK(digest == pool_digest);
     }
     CHECK(seen == 103);
+    CHECK(pool_digest == 0x4afd90a79d4b8a0dull);   // FNV-1a of the 103 form ids, in pool order
 }
 
 TEST_CASE("Dragon REPLACE keeps HP, mental scores, proficiencies, and Legendary Resistance, and drops legendary actions") {
@@ -141,8 +145,9 @@ TEST_CASE("Dragon REPLACE keeps HP, mental scores, proficiencies, and Legendary 
     const uint32_t lr = before->legendary_pool;
     const uint8_t la = before->la_max;
     REQUIRE(la == 3);
-    REQUIRE(lr != 0);
     const uint64_t hash_before = combat->hash();
+    const uint64_t log_before = combat->log_hash();
+    REQUIRE(lr != 0);
 
     Command u;
     u.request = {self, ActionKind::UseFeature};
@@ -172,6 +177,7 @@ TEST_CASE("Dragon REPLACE keeps HP, mental scores, proficiencies, and Legendary 
     REQUIRE_FALSE(me->attacks.empty());
     CHECK(me->attacks[0].to_hit == commoner->base.attacks[0].to_hit);
     CHECK(combat->hash() != hash_before);   // REPLACE transformation changes Combat::hash (0xAF form_archetype)
+    CHECK(combat->log_hash() != log_before);   // 0xBD folds the form choice
 
     Command end_turn;
     end_turn.request = {self, ActionKind::EndTurn};
@@ -241,6 +247,33 @@ TEST_CASE("Gargantuan REPLACE revert in a cramped space uses the nearest free an
     const Vec2i at = combat->pos(self);
     CHECK((at.x != 7 || at.y != 4));
     CHECK_FALSE(combat->overlaps_other(self, at, 4));
+}
+
+TEST_CASE("REPLACE hash stays put when the dragon does not change shape") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    auto chunk = arena({{"srd51.monster.adult_bronze_dragon", {8, 8}}, {"srd51.monster.goblin", {2, 2}}}, {"", "foes"});
+    ecs::Registry reg_a;
+    ecs::Registry reg_b;
+    auto a = Combat::create(reg_a, chunk, lib, 7);
+    auto b = Combat::create(reg_b, chunk, lib, 7);
+    REQUIRE(a);
+    REQUIRE(b);
+    CHECK(a->hash() == b->hash());
+    CHECK(a->log_hash() == b->log_hash());
+    const CombatantId self = chunk.spawns[0].stable_id;
+    advance_to(*a, self);
+    advance_to(*b, self);
+    Command end_a;
+    end_a.request = {self, ActionKind::EndTurn};
+    Command end_b = end_a;
+    REQUIRE(a->submit(end_a).ok);
+    REQUIRE(b->submit(end_b).ok);
+    CHECK(a->hash() == b->hash());
+    CHECK(a->log_hash() == b->log_hash());
+    const auto* me = rules5e::find(a->state(), self);
+    REQUIRE(me);
+    CHECK(me->form == FormKind::None);
 }
 
 TEST_CASE("REPLACE leaves the schema versions and does not rewrite the pin sources") {

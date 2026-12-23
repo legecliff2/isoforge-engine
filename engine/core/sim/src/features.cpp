@@ -1439,9 +1439,8 @@ std::optional<std::string> apply_change_shape(Archetype& a, const FeatureDecl& f
             return f.id + ": change_shape: one declaration per document";
     const std::string profile = f.effect.value("profile", "");
     if (profile != "merge" && profile != "replace") return f.id + ": change_shape: profile must be merge or replace";
-    if (profile == "merge")
-        if (auto eq = ctx.doc.find("equipment"); eq != ctx.doc.end() && eq->is_array() && !eq->empty())
-            return f.id + ": change_shape: equipment[] is not allowed";   // D8; add() prefixes the creature id
+    if (auto eq = ctx.doc.find("equipment"); eq != ctx.doc.end() && eq->is_array() && !eq->empty())
+        return f.id + ": change_shape: equipment[] is not allowed";   // D8; merge and replace. add() prefixes the creature id
     const bool has_forms = f.effect.contains("forms");
     const bool has_select = f.effect.contains("select");
     if (!has_forms && !has_select) return f.id + ": change_shape: needs forms or select";
