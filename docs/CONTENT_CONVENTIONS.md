@@ -2712,7 +2712,7 @@ A creature that starts a step in the line and ends it closer to the caster spend
 
 `Combat::hash` tag **0xEE** folds the blast direction only while some zone has a non-zero `dir_x` or `dir_y`: a u32 count, then per such zone the zone id, the owner, and `dir_x` and `dir_y` as `int8`. `zones_digest` (tag 0xAB) appends each zone's `gust_round` only after some gas zone has been covered by a blast line. A fight with no blast line hashes as before. `log_hash` already folds the aim tile under 0xB7. No other new hash tag. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. No new `EventKind` or `ActionKind`.
 
-Gas or vapor is decided from each zone spell's own description, not from its name. The loader sets `gas_or_vapor` when that text contains the word gas, vapor, vapour, or fog. While a blast line is active, including the cast, a redirect, and every later step, sim compares tiles. A zone record has no tile mask, so one covered tile disperses the whole zone (`ZoneEnded` reason 3).
+Gas or vapor is decided from each zone spell's own description, not from its name. The loader sets `gas_or_vapor` when that text contains the word gas, vapor, vapour, or fog. While a blast line is active, including the cast, a redirect, and every later step, sim compares tiles. zones have no tile mask, so if the line touches any tile of a gas zone, the whole zone disperses on that zone's own timing (`ZoneEnded` reason 3).
 
 Treated as gas or vapor:
 
