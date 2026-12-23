@@ -299,7 +299,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Nondetection | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Phantom Steed | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Plant Growth | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Remove Curse | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
+| 3 | Remove Curse | OOS | Correction (2026-12-23, Rules Manager): the earlier reason, an out-of-encounter casting time of 1 minute or longer, was wrong. SRD 5.1 p.174 prints Casting Time: 1 action. Stays deferred, not in the pack; needs re-triage by Rules. | - |
 | 3 | Sending | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Sleet Storm | NEW | Phase 2.3 specimen (§83): existing zone mechanics. Dousing flames and the in-area concentration save deferred. Pack pending (T&C). | R-G11 (C4) |
 | 3 | Speak with Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
