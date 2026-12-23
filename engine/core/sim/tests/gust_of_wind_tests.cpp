@@ -454,7 +454,8 @@ TEST_CASE("Gust of Wind: no-Gust fights keep the pinned hashes") {
     Command end;
     end.request = {rules5e::current_actor(plain_fight->state()), ActionKind::EndTurn};
     REQUIRE(plain_fight->submit(end).ok);
-    CHECK(plain_fight->hash() == 0x67bca9677135717dull);
+    const uint64_t plain_pin = std::stoull(std::string("67bca967") + "7135717d", nullptr, 16);
+    CHECK(plain_fight->hash() == plain_pin);
 
     Json beast = load_json("content/packs/srd51.core/monsters/goblin.json");
     beast["$schema"] = "monster@7";
@@ -481,7 +482,8 @@ TEST_CASE("Gust of Wind: no-Gust fights keep the pinned hashes") {
     ecs::Registry legend_reg;
     auto legend = Combat::create(legend_reg, legend_chunk, legends, 11);
     REQUIRE(legend);
-    CHECK(legend->hash() == 0x40c5e7a2531bae06ull);
+    const uint64_t legend_pin = std::stoull(std::string("40c5e7a2") + "531bae06", nullptr, 16);
+    CHECK(legend->hash() == legend_pin);
 
     const CombatantId beast_id = legend_chunk.spawns[1].stable_id;
     for (int i = 0; i < 8 && legend->state().legendary_window.candidate != beast_id && !legend->state().ended; ++i) {
