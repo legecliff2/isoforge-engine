@@ -52,8 +52,7 @@
         "target": "marked"
       },
       "modifier": {
-        "stat": "save",
-        "mode": "disadvantage",
+        "stat": "halve_weapon_damage",
         "ability": "chosen",
         "applies_to": "target",
         "duration": {
