@@ -435,7 +435,8 @@ FIRST_EFFECT_ONLY = ("hp_pool", "dispel", "revive", "end_condition", "sustained_
                      c4.ZG_KEYS["haste"], c4.ZG_KEYS["slow"], c4.ZG_KEYS["summon_weapon"], c4.ZG_KEYS["temp_hp"],   # 7.2zg
                      c4.ZH_KEYS["weapon_smite"],   # 7.2zh
                      c4.ZI_KEYS["stabilize"],   # 7.2zi
-                     c4.ZJ_KEYS["grant_fly"], c4.ZJ_KEYS["restore"])   # 7.2zj
+                     c4.ZJ_KEYS["grant_fly"], c4.ZJ_KEYS["restore"],
+                     "size_change")   # 7.2zj; §88
 TIMED_BY_DURATION = ("hp_pool", "sustained_damage")   # their timer is the spell's duration in rounds
 
 
@@ -510,7 +511,7 @@ def check_spell(doc, errs, ctx):
         errs.append("ac_bonus effects last until_start_of_caster_turn (and only they use it)")
     if "targets" in doc and kind not in ("save", "heal", "apply_condition", "polymorph", "max_hp_bonus",
                                                  "apply_modifier", c4.ZG_KEYS["haste"], c4.ZG_KEYS["slow"],
-                                                 c4.ZJ_KEYS["grant_fly"]):   # polymorph: its own wording; 7.2zd Aid; 7.2ze Bless / Bane; 7.2zg Slow (6) / Haste (1); 7.2zj Fly, as the loader
+                                                 c4.ZJ_KEYS["grant_fly"], "size_change"):   # polymorph: its own wording; 7.2zd Aid; 7.2ze Bless / Bane; 7.2zg Slow (6) / Haste (1); 7.2zj Fly; §88
         errs.append(f"targets not allowed on a {kind} effect (one target, per dart/beam, or self)")
     if kind in TIMED_BY_DURATION and doc["duration"]["kind"] not in ("rounds", "minutes", "hours"):
         errs.append(f"{kind} needs a rounds, minutes or hours duration")

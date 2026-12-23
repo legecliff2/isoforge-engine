@@ -1054,6 +1054,12 @@ struct Combatant {
         bool needs_run = false;
     };
     Leap leap{};
+    // Enlarge/Reduce (CONTENT_CONVENTIONS §88). size_steps 0 = unaffected. size_base is the category
+    // before the spell. Combatant::size is the live category. Combat::hash 0xEF folds all three,
+    // including the stored size, only while some size_steps != 0.
+    Size size_base = Size::Medium;
+    int8_t size_steps = 0;
+    uint32_t size_spell = 0;   // spell id holding the effect; not hashed (replay re-runs the cast)
 };
 
 // SRD Etherealness: a creature cannot affect or be affected by anything on the other plane.

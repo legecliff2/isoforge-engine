@@ -79,6 +79,9 @@ enum class SpellEffectKind : uint8_t {
     // appended (7.2zj Greater Restoration): one option from `restore_options`, chosen by ActionRequest::condition_choice
     // (1 + index, JSON order). First effect only. Touch. Instantaneous.
     Restore,
+    // appended (CONTENT_CONVENTIONS §88): Enlarge/Reduce. ActionRequest::size_choice 1 = Enlarge, 2 = Reduce.
+    // Unwilling targets (not the caster, and not target_willing on the caster's team) make a Constitution save.
+    SizeChange,
 };
 // 7.2zj Greater Restoration options, in the order content lists them (ActionRequest::condition_choice is 1 + index).
 enum class RestoreOption : uint8_t {
