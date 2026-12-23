@@ -2689,7 +2689,7 @@ What the sentence does:
 
 The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
 
-Deferred: will-o'-wisp variable illumination, fire elemental illumination, the warlock invocation, and light by height. Darkmantle Darkness Aura is §86.
+Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height. Darkmantle Darkness Aura is §86.
 
 ## 86. Monster zones and clouds (`create_zone`)
 
@@ -2761,7 +2761,7 @@ Deferred, with the spec disclosures:
 * FF-1: "Find Familiar is cast outside combat (1 hour). Familiars are not yet carried into encounters, so a familiar does not appear in fights."
 * FF-2: "A familiar keeps the beast creature type of its form; the celestial/fey/fiend choice is not modelled."
 * FF-3: "Familiar forms frog, hawk and sea horse are not available yet."
-* FF-4: "The octopus familiar is unavailable; its Ink Cloud is descriptive only."
+* FF-4: "The octopus familiar form stays deferred. Ink Cloud is the monster zone in §86, so this deferral is the familiar form, not the ink."
 * FF-5: "A familiar acts on its own; you cannot direct its specific actions."
 * FF-6: "Seeing through your familiar's senses is not modelled."
 * FF-7: "Dismissing and recalling a familiar is not modelled." No `ActionKind::Dismiss`.
