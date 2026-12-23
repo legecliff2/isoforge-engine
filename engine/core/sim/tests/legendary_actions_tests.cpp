@@ -1130,3 +1130,28 @@ TEST_CASE("legendary walk-only path hashes stay pinned") {
     CHECK(event_stream_hash(c->events()) == 0xbe39aaf00a82fb29ull);
     expect_replay(ch, l, 11, *c);
 }
+
+TEST_CASE("no-Gust fights keep the pinned hashes (Gust of Wind gate)") {
+    auto l = lib_with();
+    auto ch = arena({{"srd51.character.fighter_1", {7, 4}}, {"test.legendary.beast", {8, 4}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, l, 11);
+    REQUIRE(c);
+    CHECK(c->hash() == 0x40c5e7a2531bae06ull);
+
+    ContentLibrary plain;
+    REQUIRE(plain.load(sample_set()).empty());
+    auto ch2 = arena({{"srd51.character.fighter_1", {4, 4}}, {"srd51.monster.goblin", {8, 4}}});
+    ecs::Registry reg2;
+    auto plain_fight = Combat::create(reg2, ch2, plain, 4);
+    REQUIRE(plain_fight);
+    REQUIRE(plain_fight->submit(end_turn(*plain_fight)).ok);
+    CHECK(plain_fight->hash() == 0x67bca9677135717dull);
+
+    const auto beast = ch.spawns[1].stable_id;
+    offer(*c, beast);
+    REQUIRE(c->submit(stride_to(beast, {8, 5})).ok);
+    REQUIRE(c->submit(stride_to(beast, {9, 5}, 4)).ok);
+    CHECK(c->hash() == 0x7d07f41eb15cb93cull);
+    CHECK(c->log_hash() == 0x56e20376f120e057ull);
+}
