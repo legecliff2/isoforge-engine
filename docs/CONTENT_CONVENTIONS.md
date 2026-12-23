@@ -2697,13 +2697,13 @@ Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkm
 
 Per form, all optional and default off: `cant_revert_at_zero`, `no_actions`, `immune_nonmagical`, `save_advantage` (`str`, `dex`, `con`). On the effect: `refuse_in_sunlight` and `zero_hp_form`.
 
-`Combat::current_shape_id(id)` returns the content `Shape::id` while a fixed form is worn (`hybrid`, `mist`). It returns empty in true form. For a Change Shape pool form it returns the form's archetype id. `shape_form(id)` is the same string. `in_true_form(id)` is true when no form is worn. These reads are stable for the life of the `Combat` and safe every frame.
+`Combat::current_shape_id(id)` returns the content `Shape::id` while a fixed form is worn (`hybrid`, `mist`). It returns empty in true form. For a Change Shape pool form it returns the form's archetype id. `shape_form(id)` is the same string. `in_true_form(id)` is true only for a known combatant whose form is None. An unknown id, Polymorph, and Wild Shape return false. These reads are stable for the life of the `Combat` and safe every frame.
 
 `in_sunlight(id)` is true only when a light sample on the creature's tile carries `light_src::kSunlight`, or `CombatOptions::sunlight` is set. No light driver and the option false: false. Bright light is not sunlight. `refuse_in_sunlight` refuses the Shapechanger action while that predicate holds.
 
 `force_shape_form` assumes a named form and spends no action. `zero_hp_form` uses that path at 0 HP when the creature is not in sunlight, instead of dying. Sunlight at 0 HP does not take the form.
 
-Mist reasoning, for Design: at 0 HP the mist form cannot revert (`cant_revert_at_zero`). At positive HP it can revert with its Shapechanger action. While mist it can move and takes no actions or legendary actions (`no_actions`). Nonmagical damage is not taken (`immune_nonmagical`); magical damage still is. Sunlight trait damage is a separate packet and is not this immunity. Str, Dex, and Con saves have advantage in that form.
+Mist reasoning, for Design: at 0 HP the mist form cannot revert (`cant_revert_at_zero`), and it can still move. At positive HP it can revert with its Shapechanger action, unless the creature is in sunlight. While mist it can move and takes no other actions, reactions, or legendary actions (`no_actions`). Nonmagical damage is not taken (`immune_nonmagical`); magical damage still is. Sunlight trait damage is a separate packet and is not this immunity. Str, Dex, and Con saves have advantage in that form.
 
 Lycanthrope size, AC, and attack rows already fit §58 (`size`, `armor_class`, `actions`). Bite only in beast or hybrid is an `actions` list. Statistics that stay the same, equipment that does not transform, and revert on death stay the §58 rules. "Not in running water" is treated as always true. Harmed by Running Water is deferred.
 

@@ -1404,6 +1404,10 @@ std::optional<std::string> apply_shapechanger(Archetype& a, const FeatureDecl& f
             out = it->get<bool>();
             return std::nullopt;
         };
+        if (x.contains("cant_revert_at_zero")) { if (auto e = needs5("cant_revert_at_zero")) return e; }
+        if (x.contains("no_actions")) { if (auto e = needs5("no_actions")) return e; }
+        if (x.contains("immune_nonmagical")) { if (auto e = needs5("immune_nonmagical")) return e; }
+        if (x.contains("save_advantage")) { if (auto e = needs5("save_advantage")) return e; }
         if (auto e = flag("cant_revert_at_zero", sh.cant_revert_at_zero)) return e;
         if (auto e = flag("no_actions", sh.no_actions)) return e;
         if (auto e = flag("immune_nonmagical", sh.immune_nonmagical)) return e;
@@ -1433,10 +1437,12 @@ std::optional<std::string> apply_shapechanger(Archetype& a, const FeatureDecl& f
     spec.form_rounds = 0;
     spec.form_choices = uint8_t(ff.shapes.size());
     if (auto rs = f.effect.find("refuse_in_sunlight"); rs != f.effect.end()) {
+        if (auto e = needs5("refuse_in_sunlight")) return e;
         if (!rs->is_boolean()) return f.id + ": shapechanger bad refuse_in_sunlight";
         ff.refuse_in_sunlight = rs->get<bool>();
     }
     if (auto z = f.effect.find("zero_hp_form"); z != f.effect.end()) {
+        if (auto e = needs5("zero_hp_form")) return e;
         if (!z->is_string() || z->get<std::string>().empty()) return f.id + ": shapechanger bad zero_hp_form";
         ff.zero_hp_form = z->get<std::string>();
         bool found = false;

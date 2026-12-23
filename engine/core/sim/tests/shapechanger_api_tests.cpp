@@ -287,6 +287,147 @@ TEST_CASE("§93 dropping to 0 HP assumes the zero_hp_form unless the creature is
     drop(sun, false);
 }
 
+TEST_CASE("§93 mist refuses every action except Move, Revert, and EndTurn") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    auto chunk = arena();
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, chunk, lib, 2);
+    REQUIRE(combat);
+    const CombatantId self = chunk.spawns[0].stable_id;
+    std::string err;
+    REQUIRE(combat->force_shape_form(self, "mist", &err));
+    advance_to(*combat, self);
+    const ActionKind refused[] = {ActionKind::Attack, ActionKind::Dash, ActionKind::Disengage, ActionKind::Dodge,
+                                  ActionKind::Help, ActionKind::Hide, ActionKind::Ready, ActionKind::UseObject,
+                                  ActionKind::Stabilize, ActionKind::CastSpell, ActionKind::UseFeature,
+                                  ActionKind::FlexibleCasting};
+    for (ActionKind k : refused) {
+        Command c;
+        c.request = {self, k};
+        auto r = combat->submit(c);
+        CHECK_FALSE(r.ok);
+    }
+    for (const auto& row : combat->legal_actions()) {
+        CHECK((row.kind == ActionKind::Move || row.kind == ActionKind::Revert || row.kind == ActionKind::EndTurn));
+    }
+    Command step;
+    step.kind = CommandKind::Step;
+    step.to = {5, 4};
+    auto moved = combat->submit(step);
+    REQUIRE_MESSAGE(moved.ok, moved.error);
+    CHECK(combat->pos(self) == Vec2i{5, 4});
+}
+
+TEST_CASE("§93 mist at 0 HP can move and still cannot revert") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    auto chunk = arena();
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, chunk, lib, 2);
+    REQUIRE(combat);
+    const CombatantId self = chunk.spawns[0].stable_id;
+    std::string err;
+    REQUIRE(combat->force_shape_form(self, "mist", &err));
+    advance_to(*combat, self);
+    rules5e::EncounterState& st = const_cast<rules5e::EncounterState&>(combat->state());
+    for (auto& k : st.combatants) if (k.id == self) k.hp = 0;
+    // The turn budget was filled while HP was positive. A later turn start refills movement for mist at 0.
+    Command end;
+    end.request = {self, ActionKind::EndTurn};
+    REQUIRE(combat->submit(end).ok);
+    advance_to(*combat, self);
+    Command rev;
+    rev.request = {self, ActionKind::Revert};
+    CHECK_FALSE(combat->submit(rev).ok);
+    CHECK(combat->current_shape_id(self) == "mist");
+    Command step;
+    step.kind = CommandKind::Step;
+    step.to = {5, 4};
+    auto moved = combat->submit(step);
+    REQUIRE_MESSAGE(moved.ok, moved.error);
+    CHECK(combat->pos(self) == Vec2i{5, 4});
+    CHECK_FALSE(combat->submit(rev).ok);
+}
+
+TEST_CASE("§93 sunlight refuses a Shapechanger revert") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    auto chunk = arena();
+    CombatOptions sun;
+    sun.sunlight = true;
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, chunk, lib, 2, sun);
+    REQUIRE(combat);
+    const CombatantId self = chunk.spawns[0].stable_id;
+    std::string err;
+    REQUIRE(combat->force_shape_form(self, "hybrid", &err));
+    advance_to(*combat, self);
+    Command rev;
+    rev.request = {self, ActionKind::Revert};
+    auto refused = combat->submit(rev);
+    CHECK_FALSE(refused.ok);
+    CHECK(refused.error.find("sunlight") != std::string::npos);
+    CHECK(combat->current_shape_id(self) == "hybrid");
+}
+
+TEST_CASE("§93 form flags fold in 0xAF only while one is set") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    auto chunk = arena();
+    auto hash_of = [&](const char* form) {
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, 2);
+        REQUIRE(combat);
+        const CombatantId self = chunk.spawns[0].stable_id;
+        if (form) {
+            std::string err;
+            REQUIRE(combat->force_shape_form(self, form, &err));
+        }
+        return combat->hash();
+    };
+    const uint64_t plain = hash_of(nullptr);
+    const uint64_t hybrid = hash_of("hybrid");
+    const uint64_t mist = hash_of("mist");
+    CHECK(hybrid != plain);
+    CHECK(mist != hybrid);   // positive: the 0x60 flag bytes change the hash
+    CHECK(hash_of("hybrid") == hybrid);   // gate: a form with no §93 flag hashes the same way twice
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, chunk, lib, 2);
+    REQUIRE(combat);
+    CHECK_FALSE(combat->in_true_form(0));
+    CHECK(combat->in_true_form(chunk.spawns[0].stable_id));
+}
+
+TEST_CASE("§93 new shapechanger keys need a monster@5 file") {
+    Json m = shifter();
+    m["$schema"] = "monster@4";
+    ContentLibrary lib;
+    const auto err = lib.add(m, "monster");
+    REQUIRE(err);
+    CHECK(err->find("monster@5") != std::string::npos);
+}
+
 TEST_CASE("§93 a classic shapechanger transform leaves the hash pins' schema versions") {
     CHECK(assets::kMonsterSchemaVersion == 7);
     CHECK(kSimEventSchemaVersion == 14);

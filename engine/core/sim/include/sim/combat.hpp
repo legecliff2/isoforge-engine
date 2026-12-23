@@ -493,6 +493,7 @@ public:
     // the form's archetype id for a Change Shape pool form; empty in true form.
     std::string_view current_shape_id(CombatantId id) const;
     std::string_view shape_form(CombatantId id) const { return current_shape_id(id); }
+    // True only for a known combatant whose form is None. Unknown ids, Polymorph, and Wild Shape return false.
     bool in_true_form(CombatantId id) const;
     // Sunlight only from a light_src::kSunlight sample on the creature's tile, or CombatOptions::sunlight.
     // No light driver and sunlight false: false. Bright is not sunlight.

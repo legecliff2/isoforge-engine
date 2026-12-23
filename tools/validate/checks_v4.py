@@ -1454,6 +1454,9 @@ def check_transforms(doc: dict, ctx: dict, errs: list[str], warns: list[str]) ->
             schema = doc.get("$schema") if isinstance(doc.get("$schema"), str) else ""
             monster5 = schema in MONSTER_SINCE_5
             trait_ids = {t.get("id") for key in ("traits", "features") for t in doc.get(key) or [] if isinstance(t, dict)}
+            for key in ("refuse_in_sunlight", "zero_hp_form"):
+                if key in eff and not monster5:
+                    errs.append(f"{path}: {key} needs a monster@5 file")
             if "trait" in eff:
                 if not monster5:
                     errs.append(f"{path}: trait needs a monster@5 file")
@@ -1501,6 +1504,9 @@ def check_transforms(doc: dict, ctx: dict, errs: list[str], warns: list[str]) ->
                     errs.append(f"{path}/forms/{j}: senses needs a monster@5 file")
                 if "weapon_dice_multiplier" in fm and not monster5:
                     errs.append(f"{path}/forms/{j}: weapon_dice_multiplier needs a monster@5 file")
+                for key in ("cant_revert_at_zero", "no_actions", "immune_nonmagical", "save_advantage"):
+                    if key in fm and not monster5:
+                        errs.append(f"{path}/forms/{j}: {key} needs a monster@5 file")
                 if not set(fm) - {"id", "name"}:
                     warns.append(f"{path}/forms/{j}: shapechanger: form '{fid}' changes nothing")
                 if fm.get("actions") == []:

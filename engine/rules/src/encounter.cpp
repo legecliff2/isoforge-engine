@@ -512,9 +512,14 @@ void after_damage(EncounterState& s, Combatant& t, const DamageApplied& d, bool 
     emit(ev, EventKind::DamageDealt, 0, t.id, d.dealt, d.hp_after);
     if (t.regeneration.amount > 0 && (d.types_dealt & t.regeneration.suppressed_by)) t.regen_suppressed = true;
     if (d.instant_death) { kill(t, ev); return; }
-    if (d.dropped_to_zero && s.hooks.shape_zero_hp && s.hooks.shape_zero_hp(s, t)) {
-        emit(ev, EventKind::Transformed, t.id, 0, int32_t(t.form_source), int32_t(t.form_archetype - 1), int32_t(t.form));
-        return;
+    if (d.dropped_to_zero && s.hooks.shape_zero_hp) {
+        const bool was_formed = t.form != FormKind::None;
+        const uint32_t old_src = t.form_source;
+        if (s.hooks.shape_zero_hp(s, t)) {
+            if (was_formed) emit(ev, EventKind::Reverted, t.id, 0, int32_t(old_src), 2, 0);
+            emit(ev, EventKind::Transformed, t.id, 0, int32_t(t.form_source), int32_t(t.form_archetype - 1), int32_t(t.form));
+            return;
+        }
     }
     if (d.dropped_to_zero) {
         if (!t.uses_death_saves && t.regeneration.amount > 0) {   // regenerators die only at their next turn start
@@ -1616,6 +1621,7 @@ const char* control_refuses(const EncounterState& s, const Combatant& a, const A
 }
 
 bool may_react(const EncounterState& s, const Combatant& c, ReactionTrigger t) {
+    if (c.form_no_actions) return false;   // §93: mist takes no reactions
     if (c.lethargy != 0 || (!s.modifiers.empty() && (has_marker(s, c.id, ModStat::Slow) || has_marker(s, c.id, ModStat::NoReactions))))
         return false;   // Haste ended / Slow / 7.2u Shocking Grasp
     if (std::any_of(s.effects.begin(), s.effects.end(), [&](const ActiveSpellEffect& e) {
@@ -3841,7 +3847,7 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
     } else if (c.possessing != 0 && find(s, c.possessing)) {
         Combatant& body = *find_mut(s, c.possessing);
         const bool act = can_act(body);
-        s.budget = TurnBudget{act, act, act, int16_t(body.hp > 0 ? modified_speed(s, body) : 0), 0, 0, 0};
+        s.budget = TurnBudget{act, act, act, int16_t((body.hp > 0 || body.form_cant_revert_at_zero) ? modified_speed(s, body) : 0), 0, 0, 0};
         if (body.lethargy != 0) {
             body.lethargy = 2;
             s.budget.action = s.budget.bonus_action = false;
@@ -3853,7 +3859,7 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
         s.budget.appearance_pending = !appearance_hits(s, body.id).empty();
     } else {
         const bool act = can_act(c);
-        s.budget = TurnBudget{act, act, act, int16_t(c.hp > 0 ? modified_speed(s, c) : 0), 0, 0, 0};
+        s.budget = TurnBudget{act, act, act, int16_t((c.hp > 0 || (!c.dead && c.form_cant_revert_at_zero)) ? modified_speed(s, c) : 0), 0, 0, 0};
         if (action_lost) { s.budget.action = false; s.budget.action_lost = true; }   // R-G11 PR 2 (D9): movement and bonus action remain
         if (c.lethargy != 0) {       // Haste ended: no move, action or bonus action this turn
             c.lethargy = 2;
@@ -7161,7 +7167,11 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             return fail("possessed: no control of its body");
     }
     Combatant& a = *find_mut(s, req.actor);
-    if ((a.dead || a.hp <= 0) && req.kind != ActionKind::EndTurn) return fail("actor is down");
+    if (a.dead && req.kind != ActionKind::EndTurn) return fail("actor is down");
+    // §93: Misty Escape leaves the creature at 0 HP in mist. It can still move. Revert stays refused below.
+    if (a.hp <= 0 && req.kind != ActionKind::EndTurn &&
+        !(a.form_cant_revert_at_zero && req.kind == ActionKind::Move))
+        return fail("actor is down");
     if (req.kind == ActionKind::GazeResponse) return gaze_response(s, a, req);   // Petrifying Gaze (7.2p): also while surprised
     if (s.budget.gaze_pending) return fail("gaze pending: answer with GazeResponse first");
     if (req.kind == ActionKind::AppearanceResponse) return appearance_response(s, a, req);   // B15: also while surprised
@@ -7180,6 +7190,8 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
     if (awaits_command(a) && req.kind != ActionKind::EndTurn && req.kind != ActionKind::Dodge)
         return fail("summon not commanded: Dodge only");
     if (const char* why = control_refuses(s, a, req)) return fail(why);   // 7.2v control conditions
+    if (a.form_no_actions && req.kind != ActionKind::Move && req.kind != ActionKind::Revert && req.kind != ActionKind::EndTurn)
+        return fail("this form can take no actions");
     TurnBudget b = s.budget;               // mutate a copy; commit only on success
     StepResult out{true, {}, {}};
 
@@ -7377,7 +7389,6 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         return out;
     }
     case ActionKind::UseFeature: {
-        if (a.form_no_actions) return fail("this form can take no actions");
         if (req.feature_id == 0) return fail("feature_id required");
         FeatureUses* fu = nullptr;
         for (auto& f : s.features) if (f.actor == a.id && f.feature_id == req.feature_id) fu = &f;
@@ -7595,6 +7606,8 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         }
         if (a.form == FormKind::None) return fail("not transformed");
         if (a.form == FormKind::Polymorph) return fail("polymorph ends with the spell, not by choice");
+        if (a.form == FormKind::Shapechanger && s.hooks.shape_refused && s.hooks.shape_refused(s, a))
+            return fail("can't change shape in sunlight");
         if (a.form_cant_revert_at_zero && a.hp <= 0) return fail("can't revert at 0 hit points");
         if (is_incapacitated(a)) return fail("incapacitated");
         if (a.form == FormKind::WildShape) {
@@ -7667,7 +7680,6 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         emit(out.events, EventKind::Dodged, a.id);
         return out;
     case ActionKind::Attack: {
-        if (a.form_no_actions) return fail("this form can take no actions");
         if (req.special != 0) return special_action(s, ctx, a, b, req);
         if (req.familiar_id != 0) {   // R-G12 PR 3 (D6): Pact of the Chain: one of the Attack action's attacks, made by the familiar
             if (!a.pact_of_chain) return fail("familiar_attack: needs Pact of the Chain");
@@ -8511,6 +8523,13 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
         auto eq = equip_legal_actions(s);
         out.insert(out.end(), eq.begin(), eq.end());
     }
+    if (a.form_no_actions) {   // §93: mist may move, and revert only above 0 HP
+        std::erase_if(out, [&](const ActionRequest& r) {
+            if (r.kind == ActionKind::Move || r.kind == ActionKind::EndTurn) return false;
+            if (r.kind == ActionKind::Revert && a.hp > 0) return false;
+            return true;
+        });
+    }
     return out;
 }
 
@@ -8829,7 +8848,7 @@ int mode_speed(const EncounterState& s, const Combatant& c, uint8_t mode) {
 
 int move_allowance(const EncounterState& s, const Combatant& c, uint8_t mode) {
     if (mode == 0) return s.budget.movement_ft;
-    if (c.hp <= 0 || c.lethargy == 2) return std::min<int>(s.budget.movement_ft, 0);   // no movement this turn at all
+    if ((c.hp <= 0 && !c.form_cant_revert_at_zero) || c.lethargy == 2) return std::min<int>(s.budget.movement_ft, 0);   // no movement this turn at all
     const int m = mode_speed(s, c, mode);
     if (m < 0) return -1;
     const int w = modified_speed(s, c);
