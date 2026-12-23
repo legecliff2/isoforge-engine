@@ -589,6 +589,7 @@
     "spells/dispel_magic.json",
     "spells/divine_favor.json",
     "spells/eldritch_blast.json",
+    "spells/enlarge_reduce.json",
     "spells/entangle.json",
     "spells/expeditious_retreat.json",
     "spells/faerie_fire.json",

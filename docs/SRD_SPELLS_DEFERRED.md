@@ -265,7 +265,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Darkvision | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Detect Thoughts | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Enhance Ability | NEW | Phase 2.3 rules landed (CONTENT_CONVENTIONS.md §83; specimen in tests/validate/fixtures/phase2_3): the chosen ability, Bear's Endurance temp HP (lost when the spell ends), Cat's Grace fall guard. Bull's Strength carrying capacity and a per-target choice deferred. Pack pending (T&C). | R-G3, R-G14 (B2, C8) |
-| 2 | Enlarge/Reduce | NEW | Size/damage change (R-G3, T&C-G12, T&C-G14). | R-G3, T&C-G12, T&C-G14 (B2) |
+| 2 | Enlarge/Reduce | NEW | Size step, no-room fit, weapon d4, and Strength advantage/disadvantage landed (CONTENT_CONVENTIONS §88, hash 0xEF). Deferred, not approximated: object targets; weight and carrying capacity; worn and carried gear changing size, and a dropped item returning to normal size; ceiling and vertical clearance (the engine has no ceiling height). Reduce, or any size restore, when the restored footprint does not fit is an engine choice: reuse Polymorph's revert placement (nearest free anchor, Chebyshev ring to 8, row-major; if none fits, stay and overlap). Design owns that ruling. | R-G3, T&C-G12, T&C-G14 (B2) |
 | 2 | Enthrall | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Find Steed | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Find Traps | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
