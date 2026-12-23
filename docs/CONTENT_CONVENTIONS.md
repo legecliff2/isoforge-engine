@@ -2693,7 +2693,7 @@ Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkm
 
 ## 91. Daylight (spell@1 zone flag `daylight`)
 
-Sections 86–90 are not used on main `e6a5b219`. §86 is claimed by open PR #544. This section is §91.
+Sections 86–90 are not used on main `967416cb`. §86 is claimed by open PR #544. This section is §91.
 
 SRD 5.1 Daylight, quoted verbatim from 5e-bits/5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, index `daylight`):
 
@@ -2711,7 +2711,7 @@ The spell is a point-anchored sphere zone of `size_ft` 60 with the new flag `day
 
 The Darkness spell on main does not yet dispel overlapping light of 2nd level or lower. That clause stays deferred on Darkness. Daylight does not implement it.
 
-No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `e6a5b219` the registry's next free tag is **0xED**. 0xED is claimed by open PR #544, 0xEE by Gust of Wind, 0xEF by Enlarge/Reduce, 0xF0 by Bestow Curse, and 0xF1 by Summons. 0xF2 is a gated sub-byte inside 0xAB from #544, not a registry tag. 0xF3 is free and is not claimed.
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `967416cb` the registry's next free tag is **0xED**. 0xED is claimed by open PR #544, 0xEE by Gust of Wind, 0xEF by Enlarge/Reduce, 0xF0 by Bestow Curse, and 0xF1 by Summons. 0xF2 is a gated sub-byte inside 0xAB from #544, not a registry tag. 0xF3 is free and is not claimed.
 
 Deferred, with the spec disclosure text:
 
