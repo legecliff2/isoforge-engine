@@ -291,16 +291,16 @@ TEST_CASE("Gust of Wind: bonus-action redirect changes hash, log hash, and store
     CHECK(f.gust()->dir_y == 0);
     const uint64_t h0 = f.c->hash();
     const uint64_t l0 = f.c->log_hash();
-    MESSAGE("after cast hash ", h0, " log ", l0, " dir ", int(f.gust()->dir_x), ",", int(f.gust()->dir_y));
     f.end_turn();
     f.advance_to(f.id(0));
     REQUIRE(f.redirect({10, 16}).ok);
     REQUIRE(f.gust());
     CHECK(f.gust()->dir_x == 0);
     CHECK(f.gust()->dir_y == 1);
-    CHECK(f.c->hash() != h0);
-    CHECK(f.c->log_hash() != l0);
-    MESSAGE("after redirect hash ", f.c->hash(), " log ", f.c->log_hash(), " dir ", int(f.gust()->dir_x), ",", int(f.gust()->dir_y));
+    CHECK(h0 == 0x699144a6a299cfc3ull);
+    CHECK(l0 == 0x5d0636ac50ba9731ull);
+    CHECK(f.c->hash() == 0xde536463157ef1c9ull);
+    CHECK(f.c->log_hash() == 0xd91327cbee99d6eaull);
     Command end;
     end.request = {f.id(0), ActionKind::EndConcentration};
     REQUIRE(f.settle(f.c->submit(end)).ok);
@@ -381,6 +381,115 @@ TEST_CASE("Gust of Wind: Stinking Cloud stays for the rest of the round, then di
     for (const auto& z : f.c->state().zones) still = still || z.spell_id == spell_id_of("srd51.spell.stinking_cloud");
     CHECK_FALSE(still);
     f.same_replay();
+}
+
+TEST_CASE("Gust of Wind: moving the caster pushes from the new line") {
+    ContentLibrary lib = make_lib(30);
+    Fight f(lib, {{kCaster, {10, 10}}, {kWeak, {13, 12}}});
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_toward({16, 10}).ok);
+    CHECK_FALSE(f.covers({13, 12}));
+    REQUIRE(f.step({10, 11}).ok);
+    REQUIRE(f.covers({13, 12}));
+    CHECK(f.gust()->dir_x == 1);
+    CHECK(f.gust()->dir_y == 0);
+    f.end_turn();
+    f.advance_to(f.id(1));
+    CHECK(f.c->pos(f.id(1)) == Vec2i{16, 12});
+    f.same_replay();
+}
+
+TEST_CASE("Gust of Wind: a Large caster pushes 3 tiles along the stored ray") {
+    ContentLibrary lib = make_lib(30);
+    Fight f(lib, {{kCaster, {2, 2}}, {kLarge, {8, 10}}, {kWeak, {14, 10}}});
+    f.advance_to(f.id(1));
+    REQUIRE(f.cast_toward({16, 10}).ok);
+    REQUIRE(f.gust());
+    CHECK(f.gust()->dir_x == 1);
+    CHECK(f.gust()->dir_y == 0);
+    f.end_turn();
+    f.advance_to(f.id(2));
+    CHECK(f.c->pos(f.id(2)) == Vec2i{17, 10});
+    f.same_replay();
+}
+
+TEST_CASE("Gust of Wind: a Large caster aiming east from its footprint stores that ray") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {2, 2}}, {kLarge, {8, 10}}, {kStrong, {20, 20}}});
+    f.advance_to(f.id(1));
+    REQUIRE(f.cast_toward({16, 10}).ok);
+    REQUIRE(f.gust());
+    CHECK(f.gust()->dir_x == 1);
+    CHECK(f.gust()->dir_y == 0);
+}
+
+TEST_CASE("Gust of Wind: no-Gust fights keep the pinned hashes") {
+    auto pin_arena = [](std::vector<std::pair<std::string, Vec2i>> spawns) {
+        world::Chunk c{};
+        c.coord = {5, 5, 0};
+        c.origin = world::Chunk::Origin::Handcrafted;
+        c.palette = {"", "floor"};
+        for (auto& cell : c.layers[0]) cell.tile = 1;
+        for (std::size_t i = 0; i < spawns.size(); ++i)
+            c.spawns.push_back({spawns[i].first, spawns[i].second, world::spawn_stable_id(c.coord, uint32_t(i)), ""});
+        c.content_hash = world::compute_content_hash(c);
+        return c;
+    };
+    ContentLibrary plain;
+    REQUIRE(plain.load(sample_set()).empty());
+    auto plain_chunk = pin_arena({{"srd51.character.fighter_1", {4, 4}}, {"srd51.monster.goblin", {8, 4}}});
+    ecs::Registry plain_reg;
+    auto plain_fight = Combat::create(plain_reg, plain_chunk, plain, 4);
+    REQUIRE(plain_fight);
+    Command end;
+    end.request = {rules5e::current_actor(plain_fight->state()), ActionKind::EndTurn};
+    REQUIRE(plain_fight->submit(end).ok);
+    CHECK(plain_fight->hash() == 0x67bca9677135717dull);
+
+    Json beast = load_json("content/packs/srd51.core/monsters/goblin.json");
+    beast["$schema"] = "monster@7";
+    beast["id"] = "test.legendary.beast";
+    beast["type"] = "beast";
+    beast["challenge"] = {{"rating", "0"}, {"xp", 10}};
+    beast["name"] = "Legendary Beast";
+    beast["hit_points"]["average"] = 80;
+    beast["legendary_actions_per_round"] = 3;
+    beast["legendary_actions"] = Json::array({
+        {{"id", "bite"}, {"name", "Bite"}, {"description", "One bite."}, {"cost", 1},
+         {"use", {{"attack", "scimitar"}}}},
+        {{"id", "sniff"}, {"name", "Sniff"}, {"description", "A Perception check."},
+         {"use", {{"check", "perception"}}}},
+        {{"id", "stride"}, {"name", "Stride"}, {"description", "Move up to its speed."},
+         {"use", {{"move", "speed"}}}},
+        {{"id", "glide"}, {"name", "Glide"}, {"description", "Move without provoking."},
+         {"use", {{"move", "half_speed"}, {"no_opportunity_attacks", true}}}},
+    });
+    ContentLibrary legends;
+    REQUIRE(legends.load(sample_set()).empty());
+    REQUIRE_FALSE(legends.add(beast, "monster"));
+    auto legend_chunk = pin_arena({{"srd51.character.fighter_1", {7, 4}}, {"test.legendary.beast", {8, 4}}});
+    ecs::Registry legend_reg;
+    auto legend = Combat::create(legend_reg, legend_chunk, legends, 11);
+    REQUIRE(legend);
+    CHECK(legend->hash() == 0x40c5e7a2531bae06ull);
+
+    const CombatantId beast_id = legend_chunk.spawns[1].stable_id;
+    for (int i = 0; i < 8 && legend->state().legendary_window.candidate != beast_id && !legend->state().ended; ++i) {
+        Command e;
+        e.request = {rules5e::current_actor(legend->state()), ActionKind::EndTurn};
+        REQUIRE(legend->submit(e).ok);
+    }
+    REQUIRE(legend->state().legendary_window.candidate == beast_id);
+    Command stride;
+    stride.request = {beast_id, ActionKind::LegendaryAction};
+    stride.request.feature_id = 3;
+    stride.to = {8, 5};
+    REQUIRE(legend->submit(stride).ok);
+    stride.to = {9, 5};
+    stride.request.feature_id = 4;
+    REQUIRE(legend->submit(stride).ok);
+    CHECK(legend->hash() == 0x7d07f41eb15cb93cull);
+    CHECK(legend->log_hash() == 0x56e20376f120e057ull);
 }
 
 TEST_CASE("Gust of Wind: event schema 14 and monster schema 7 stay put") {

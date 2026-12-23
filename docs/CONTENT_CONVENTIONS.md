@@ -2717,7 +2717,7 @@ Gas or vapor is decided from each zone spell's own description, not from its nam
 Treated as gas or vapor:
 
 * **Fog Cloud.** The description says "a 20-foot-radius sphere of fog". It also says a wind of moderate or greater speed disperses it, with no delay, so the zone ends as soon as the line covers a tile.
-* **Stinking Cloud.** The description says "a 20-foot-radius sphere of yellow, nauseating gas". The same text says a strong wind disperses it after 1 round. The zone stays through the round in which the line first covers it, and ends on a later round while the line still covers it. `gust_round` records the round exposure began.
+* **Stinking Cloud.** The description says "a 20-foot-radius sphere of yellow, nauseating gas". The same text says a strong wind disperses it after 1 round. The zone stays through the round in which the line first covers it, and ends on a later round while the line still covers it. `gust_round` records the round exposure began. Stinking Cloud's exposure count resets when the line stops covering it.
 
 Not treated as gas or vapor:
 
