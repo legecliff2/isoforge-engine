@@ -2600,12 +2600,29 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
                 if (aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y && aim.y < cs.p.y + cs.n) {
                     err = "aim must differ from the caster's tile"; return false;
                 }
-                const int dx = aim.x - cs.p.x, dy = aim.y - cs.p.y;
-                const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
-                const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
-                if (!ray) { err = "zone: a blast line aims along one of the eight grid directions"; return false; }
-                req.zone_dir_x = (dx > 0) - (dx < 0);
-                req.zone_dir_y = (dy > 0) - (dy < 0);
+                // A Large footprint has more than one tile. The aim is a ray when it lies on one of the
+                // eight grid directions from any tile of that footprint, and every such tile names the same ray.
+                bool found = false;
+                int dir_x = 0, dir_y = 0;
+                for (int y = 0; y < cs.n; ++y) {
+                    for (int x = 0; x < cs.n; ++x) {
+                        const int dx = aim.x - (cs.p.x + x), dy = aim.y - (cs.p.y + y);
+                        const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+                        const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
+                        if (!ray) continue;
+                        const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
+                        if (found && (sx != dir_x || sy != dir_y)) {
+                            err = "zone: a blast line aims along one of the eight grid directions";
+                            return false;
+                        }
+                        found = true;
+                        dir_x = sx;
+                        dir_y = sy;
+                    }
+                }
+                if (!found) { err = "zone: a blast line aims along one of the eight grid directions"; return false; }
+                req.zone_dir_x = dir_x;
+                req.zone_dir_y = dir_y;
                 return true;
             };
             if (req.zone_move != 0) {

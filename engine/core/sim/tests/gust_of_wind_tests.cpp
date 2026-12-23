@@ -421,6 +421,16 @@ TEST_CASE("Gust of Wind: a Large caster aiming east from its footprint stores th
     REQUIRE(f.gust());
     CHECK(f.gust()->dir_x == 1);
     CHECK(f.gust()->dir_y == 0);
+
+    Fight south(lib, {{kCaster, {2, 2}}, {kLarge, {8, 10}}, {kStrong, {20, 20}}});
+    south.advance_to(south.id(1));
+    // {16, 11} is due east of the footprint tiles on y = 11, so it is a ray from the footprint.
+    auto aimed = south.cast_toward({16, 11});
+    INFO(aimed.error);
+    REQUIRE(aimed.ok);
+    REQUIRE(south.gust());
+    CHECK(south.gust()->dir_x == 1);
+    CHECK(south.gust()->dir_y == 0);
 }
 
 TEST_CASE("Gust of Wind: no-Gust fights keep the pinned hashes") {
