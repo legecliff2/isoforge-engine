@@ -610,6 +610,8 @@ private:
     // R-G12: footprint bookkeeping of one Transformed / Reverted event (side change: Footprint event, a growing revert that
     // does not fit is moved to the nearest free anchor first); the events go to `out`.
     void form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out);
+    rules5e::SizePlace place_size(CombatantId id, rules5e::Size want, bool revert);
+    void flush_size_footprints();
     std::optional<Vec2i> moving_to(CombatantId id) const;   // destination of a move being resolved
     // A footprint at a position: anchor + side.
     Spot spot(CombatantId id) const { return {pos(id), footprint_size(id)}; }
@@ -646,6 +648,8 @@ private:
     const ContentLibrary* content_ = nullptr;      // R-G12: form archetypes (Wild Shape / Polymorph) resolve against it; summon choices too
     std::vector<const Archetype*> beasts_;         // R-G12: Polymorph choices (see polymorph_forms)
     std::map<CombatantId, int> form_side_;         // R-G12: footprint side of each creature in a form (derived, not hashed)
+    std::map<CombatantId, int> size_side_;         // §88: last emitted footprint side (derived, not hashed)
+    std::vector<SimEvent> size_sim_;              // §88: TileMoved from a size placement, flushed after the step
     std::vector<SimEvent> events_;
     std::vector<LogEntry> log_;
     std::vector<std::string> team_names_;

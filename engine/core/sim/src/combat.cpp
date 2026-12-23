@@ -272,6 +272,7 @@ std::optional<Combat> Combat::create(ecs::Registry& reg, std::span<const world::
         c.state_.next_summon_id = c.summon_ids_exhausted_ ? UINT32_MAX : top + 1;
     }
     c.created_count_ = c.slots_.size();
+    for (const auto& sl : c.slots_) c.size_side_[sl.id] = c.footprint_size(sl.id);
     // Limited-use features live in the rules state (hashed, rebuilt by replay).
     for (const auto& sl : c.slots_)
         for (const auto& f : sl.archetype->active)
@@ -1288,6 +1289,10 @@ void Combat::install_hooks() {
         const rules5e::ActiveZone* z = rules5e::find_zone(st, zone_id);
         return z && rules5e::find(st, id) && zone_holds(*z, id, spot(id), completely);
     };
+    // §88 Enlarge/Reduce placement. Empty on a rules-only encounter; sim always installs it.
+    state_.hooks.size_place = [this](rules5e::EncounterState&, rules5e::CombatantId id, rules5e::Size want, bool revert) {
+        return place_size(id, want, revert);
+    };
     // R-G12 summons (7.2r, §3.3 / D1): the creature of option `idx` of a Summon spell (content only, pure), and the CR-band
     // count table. A spell without sim summon options summons nothing.
     state_.hooks.build_summon = [this](const rules5e::EncounterState&, const rules5e::Combatant&, const rules5e::SpellDef& def, uint8_t,
@@ -1955,6 +1960,7 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     // `split` on (= tb: the teardown block, then EncounterEnded) are pushed at the end of this step, behind its sim events, each
     // teardown Reverted directly followed by its own form sim events and each teardown SummonEnded by its TokenRemoved (below).
     // Pre-v10 streams have split = size and keep today's order byte for byte (the teardown form events follow the step's).
+    flush_size_footprints();
     if (split == evs.size())
         for (const auto& v : teardown_sim) events_.insert(events_.end(), v.begin(), v.end());
     // Aggressive (rules #111): remember the movement from before the bonus-action Dash; the actor's Moves this turn spend it first.
@@ -3714,7 +3720,8 @@ uint64_t Combat::hash() const {
     }
     // 0xEC (creature lights, CONTENT_CONVENTIONS §84): the magmin's ablaze bit. Folded only while some
     // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
-    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xED.
+    // Always-on emits_light is static. A fight that never lights a magmin hashes as before.
+    // Enlarge/Reduce claims 0xEF (§88). 0xED and 0xEE stay unclaimed. Next free is 0xF0.
     {
         auto ablaze_toggle = [&](const rules5e::Combatant& c) {
             if (c.dead) return false;
@@ -3730,6 +3737,25 @@ uint64_t Combat::hash() const {
             h.byte(0xEC);
             h.u32(lit);
             for (const auto& c : state_.combatants) if (ablaze_toggle(c)) h.u32(c.id);
+        }
+    }
+    // 0xEF (Enlarge/Reduce, CONTENT_CONVENTIONS §88): live size, size_base, and size_steps.
+    // Folded only while some size_steps != 0. The live size is the value stored on the combatant,
+    // not recomputed from base+steps, so drift is detectable. A fight that never casts the spell
+    // hashes as before. 0xED and 0xEE stay unclaimed. Next free is 0xF0.
+    {
+        uint32_t n = 0;
+        for (const auto& c : state_.combatants) if (c.size_steps != 0) ++n;
+        if (n != 0) {
+            h.byte(0xEF);
+            h.u32(n);
+            for (const auto& c : state_.combatants) {
+                if (c.size_steps == 0) continue;
+                h.u32(c.id);
+                h.byte(uint8_t(c.size_steps));
+                h.byte(uint8_t(c.size));
+                h.byte(uint8_t(c.size_base));
+            }
         }
     }
     return h.value();
@@ -3922,6 +3948,8 @@ uint64_t Combat::log_hash() const {
             h.u32(uint32_t(q.command_ids.size()));
             for (const auto id : q.command_ids) h.u32(id);
         }
+        // 0xEF log_hash: Enlarge/Reduce choice, only when non-zero (1 Enlarge, 2 Reduce).
+        if (q.size_choice != 0) { h.byte(0xEF); h.byte(q.size_choice); }
         // 0xE9: creature targets of a LegendaryAction, in request order. Single targets already fold through `target`.
         // Other kinds do not fold `targets` (that would move existing digests).
         if (q.kind == rules5e::ActionKind::LegendaryAction && !q.targets.empty()) {
@@ -4866,6 +4894,106 @@ std::optional<rules5e::FormStats> Combat::build_form(const rules5e::Combatant& w
                 if (std::find(occ.begin(), occ.end(), Vec2i{at.x + dx, at.y + dy}) != occ.end()) return no("form does not fit here");
     }
     return f;
+}
+
+rules5e::SizePlace Combat::place_size(CombatantId id, rules5e::Size want, bool revert) {
+    rules5e::SizePlace out{};
+    const Slot* sl = slot(id);
+    const auto* k = rules5e::find(state_, id);
+    if (!sl || !k) return out;
+    out.placed = true;
+    const Vec2i at = pos(id);
+    out.x = at.x;
+    out.y = at.y;
+    const int old_side = footprint_size(id);
+    auto fits_at = [&](Vec2i anchor, int side) {
+        if (!grid_.footprint_walkable(anchor, side)) return false;
+        const auto occ = occupied_except(id);
+        for (int dy = 0; dy < side; ++dy)
+            for (int dx = 0; dx < side; ++dx)
+                if (std::find(occ.begin(), occ.end(), Vec2i{anchor.x + dx, anchor.y + dy}) != occ.end()) return false;
+        return true;
+    };
+    auto side_of = [](rules5e::Size s) { return int(footprint_of(CreatureSize(uint8_t(s)))); };
+    auto move_to = [&](Vec2i dest) {
+        if (dest.x == at.x && dest.y == at.y) return;
+        if (TilePos* p = reg_->get<TilePos>(sl->entity)) { p->x = dest.x; p->y = dest.y; }
+        out.x = dest.x;
+        out.y = dest.y;
+        out.moved = true;
+        SimEvent mv;
+        mv.kind = SimEvent::Kind::TileMoved;
+        mv.actor = id;
+        mv.tile = dest;
+        size_sim_.push_back(mv);
+    };
+    if (revert) {
+        // Restore size_base. Shrinking always fits. A growing restore reuses Polymorph's revert
+        // placement: nearest free anchor, Chebyshev ring 1..8, row-major ties; none within 8, stay and overlap.
+        out.attained = want;
+        const int side = side_of(want);
+        if (side > old_side && !fits_at(at, side)) {
+            std::optional<Vec2i> best;
+            for (int r = 1; r <= 8 && !best; ++r)
+                for (int y = at.y - r; y <= at.y + r && !best; ++y)
+                    for (int x = at.x - r; x <= at.x + r && !best; ++x)
+                        if (std::max(std::abs(x - at.x), std::abs(y - at.y)) == r && grid_.in_bounds({x, y}) && fits_at({x, y}, side))
+                            best = Vec2i{x, y};
+            if (best) move_to(*best);
+        }
+        return out;
+    }
+    // Enlarge never shrinks. Reduce takes exactly one step down (Tiny stays Tiny) and the smaller footprint fits.
+    if (int(want) <= int(k->size)) {
+        out.attained = want;
+        return out;
+    }
+    // Grow to the largest size that fits, up to `want`. Anchor offsets dx, dy in [0, delta],
+    // ordered by (dx+dy), then dx descending, then dy descending. New anchor = (old - dx, old - dy),
+    // so the new footprint still contains the old one. Current min corner (0,0) is first, then -x, then -y.
+    rules5e::Size best = k->size;
+    Vec2i best_at = at;
+    for (int cat = int(want); cat > int(k->size); --cat) {
+        const int side = side_of(rules5e::Size(uint8_t(cat)));
+        const int delta = side - old_side;
+        if (delta <= 0) { best = rules5e::Size(uint8_t(cat)); best_at = at; break; }
+        bool found = false;
+        for (int sum = 0; sum <= 2 * delta && !found; ++sum)
+            for (int dx = std::min(delta, sum); dx >= 0 && !found; --dx) {
+                const int dy = sum - dx;
+                if (dy < 0 || dy > delta) continue;
+                const Vec2i cand{at.x - dx, at.y - dy};
+                if (fits_at(cand, side)) { best = rules5e::Size(uint8_t(cat)); best_at = cand; found = true; }
+            }
+        if (found) break;
+    }
+    out.attained = best;
+    move_to(best_at);
+    return out;
+}
+
+void Combat::flush_size_footprints() {
+    for (const auto& c : state_.combatants) {
+        const int side = footprint_size(c.id);
+        auto it = size_side_.find(c.id);
+        const int before = it == size_side_.end() ? side : it->second;
+        if (it == size_side_.end() && c.size_steps == 0) { size_side_[c.id] = side; continue; }
+        if (side == before && std::none_of(size_sim_.begin(), size_sim_.end(), [&](const SimEvent& e) { return e.actor == c.id; })) {
+            size_side_[c.id] = side;
+            continue;
+        }
+        for (const auto& mv : size_sim_) if (mv.actor == c.id) events_.push_back(mv);
+        if (side != before) {
+            SimEvent fe;
+            fe.kind = SimEvent::Kind::Footprint;
+            fe.actor = c.id;
+            fe.tile = pos(c.id);
+            fe.rules.a = side;
+            events_.push_back(fe);
+        }
+        size_side_[c.id] = side;
+    }
+    size_sim_.clear();
 }
 
 void Combat::form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out) {
