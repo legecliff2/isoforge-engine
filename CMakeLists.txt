@@ -238,6 +238,7 @@ if(ENGINE_BUILD_TESTS AND ENGINE_CONTENT_VALIDATE)
                              content_validate_srd51_monsters content_validate_dm1_demons content_validate_mn1_swallow content_validate_srd51_classes
                              content_validate_srd51_spells content_validate_v4 content_validate_equipment
                              content_validate_spell_batch3 content_validate_spell_batch_zg content_validate_spell_batch_zi content_validate_spell_batch_zj content_validate_spell_phase2_3 content_validate_spell_phase3_summons content_validate_spell_imbue_mirror
+                             content_validate_innate_caster_level
                              PROPERTIES LABELS python_only)
         # Procedurally generated chunks must pass the same validator (schema + content_hash).
         if(TARGET procgen_dump)

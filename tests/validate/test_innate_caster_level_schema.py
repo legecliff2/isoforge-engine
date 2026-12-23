@@ -72,6 +72,13 @@ class InnateCasterLevelSchema(unittest.TestCase):
         block = {"ability": "cha", "spells": ["srd51.spell.fire_bolt"], "innate": INNATE}
         self.assertFalse(v.is_valid(block))
 
+    def test_common2_pact_caster_requires_caster_level(self):
+        v = spellcasting_validator()
+        block = {"ability": "cha", "spells": [], "pact": {"level": 1, "slots": 1}}
+        self.assertFalse(v.is_valid(block))
+        with_level = {**block, "caster_level": 3}
+        self.assertTrue(v.is_valid(with_level), list(v.iter_errors(with_level)))
+
     def test_common2_authored_caster_level_still_1_to_20(self):
         v = spellcasting_validator()
         base = {"ability": "int", "spells": ["srd51.spell.fire_bolt"]}

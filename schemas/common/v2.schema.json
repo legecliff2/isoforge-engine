@@ -4834,7 +4834,7 @@
       "$ref": "#/$defs/trait"
     },
     "spellcasting": {
-      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block. caster_level and spells are optional only when the block has innate spells and no prepared spells, slots, or pact; the loader then uses the monster's challenge rating (CONTENT_CONVENTIONS §94). A block with slot or prepared spellcasting still requires caster_level and spells.",
+      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block. On a monster, caster_level and spells may be omitted only when the block has innate spells and no non-empty spells list, slots, or pact; the loader then uses the monster's challenge rating (CONTENT_CONVENTIONS §94). A character still requires caster_level: the loader rejects an omitted level because a character has no challenge rating. A slot or pact block still requires caster_level. The spells array may be empty.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4894,7 +4894,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 20,
-          "description": "Character / caster level (cantrip scaling tiers). Optional on an innate-only block; omitted, the loader uses the monster's challenge rating, floored, so CR 0, 1/8, 1/4 and 1/2 resolve to 0."
+          "description": "Character / caster level (cantrip scaling tiers). On a monster innate-only block it may be omitted; the loader then uses the monster's challenge rating, floored, so CR 0 through 1/2 resolve to 0. The omitted level is non-zero when CR is known and at least 1. A character still requires caster_level."
         },
         "slots": {
           "type": "object",

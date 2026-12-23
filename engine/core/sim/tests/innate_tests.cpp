@@ -265,14 +265,18 @@ TEST_CASE("innate-only spellcasting may omit caster_level; the loader uses chall
     REQUIRE_FALSE(lib.add(innate_only("t.cr1", "1"), "monster"));
     REQUIRE_FALSE(lib.add(innate_only("t.cr_half", "1/2"), "monster"));
     REQUIRE_FALSE(lib.add(innate_only("t.cr_quarter", "1/4"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr_eighth", "1/8"), "monster"));
     REQUIRE_FALSE(lib.add(innate_only("t.cr0", "0"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr30", "30"), "monster"));
 
     CHECK(lib.find("t.cr5")->base.caster_level == 5);
     CHECK(lib.find("t.cr3")->base.caster_level == 3);
-    CHECK(lib.find("t.cr1")->base.caster_level == 1);   // CR known: never the runtime default 0
+    CHECK(lib.find("t.cr1")->base.caster_level == 1);   // omitted level is non-zero when CR is at least 1
     CHECK(lib.find("t.cr_half")->base.caster_level == 0);
     CHECK(lib.find("t.cr_quarter")->base.caster_level == 0);
+    CHECK(lib.find("t.cr_eighth")->base.caster_level == 0);
     CHECK(lib.find("t.cr0")->base.caster_level == 0);
+    CHECK(lib.find("t.cr30")->base.caster_level == 30);   // resolved CR may exceed authored 1..20
 
     const auto* fire = lib.spells()->find(spell_id_of("srd51.spell.fire_bolt"));
     REQUIRE(fire);
@@ -337,4 +341,12 @@ TEST_CASE("spellcasting still requires caster_level when the block has slot or p
     auto e_zero = lib.add(zero, "monster");
     REQUIRE(e_zero);
     CHECK(e_zero->find("caster_level") != std::string::npos);
+
+    // Pre-@4 cannot omit caster_level, even with an innate block the schema would refuse.
+    Json old = mage("t.pre4", Json{{"ability", "cha"}, {"spells", Json::array()},
+                                   {"innate", {{"ability", "cha"}, {"at_will", Json::array({"srd51.spell.fire_bolt"})}}}},
+                    "monster@3");
+    auto e_old = lib.add(old, "monster", "", 3);
+    REQUIRE(e_old);
+    CHECK(e_old->find("caster_level") != std::string::npos);
 }
