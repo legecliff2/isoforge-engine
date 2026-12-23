@@ -143,6 +143,66 @@
           ]
         }
       ]
+    },
+    {
+      "content_id": "srd51.item.torch",
+      "parts": [
+        {
+          "part": "held_light",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.lamp",
+      "parts": [
+        {
+          "part": "held_light",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.lantern_bullseye",
+      "parts": [
+        {
+          "part": "held_light",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.lantern_hooded",
+      "parts": [
+        {
+          "part": "held_light",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.candle",
+      "parts": [
+        {
+          "part": "held_light",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
     }
   ]
 }
