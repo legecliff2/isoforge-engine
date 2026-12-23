@@ -857,6 +857,10 @@ struct Combatant {
     // the fly speed). Sim still flags Move::leaves_reach; leaving_reach_window skips the window only for that fly leave.
     // A walk, climb, swim, or burrow out of reach still provokes. Content: a monster trait with id "flyby" (sim content.cpp).
     bool flyby = false;
+    // §88 / ruling-iron-golem-immutable-form.md. Content: trait id "immutable_form" (sim content.cpp),
+    // the same descriptive-trait pattern as flyby. Static content, not hashed. SizeChange reads it
+    // before any save. Polymorph still refuses only the shapechanger fact.
+    bool immutable_form = false;
     // appended (grab and contain, 7.2w; content-derived, not hashed): SRD Transparent (gelatinous cube): the DC of the Wisdom
     // (Perception) check to spot it while it has neither moved nor attacked (15; 0 = not transparent). Sim reads it when it
     // sets up surprise (rules5e surprise helper: compare with the observer's Perception); rules does not track "moved".

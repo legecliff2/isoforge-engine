@@ -8971,9 +8971,15 @@ void revert_size(EncounterState& s, Combatant& t, std::vector<Event>& ev) {
     drop_size_modifiers(s, t.id, sp, ev);
 }
 
+bool spell_alters_form(SpellEffectKind kind) { return kind == SpellEffectKind::SizeChange; }
+
+bool immune_to_form_alteration(const Combatant& target) { return target.immutable_form; }
+
 void apply_size_change(EncounterState& s, Combatant& caster, Combatant& t, const SpellDef& def, uint8_t choice,
                        uint8_t lvl, bool willing, std::vector<Event>& ev) {
     if (t.dead || t.size_steps != 0) return;
+    // Design reading (ruling-iron-golem-immutable-form.md): no effect, no save. The cast already spent the slot.
+    if (spell_alters_form(def.kind) && immune_to_form_alteration(t)) return;
     if (!willing) {
         SaveSource src{def.magical, 0u, 0u};
         const SaveResult r = save_roll(s, t, Ability::Con, spell_save_dc(caster, def), RollMode::Normal, ev, &src);

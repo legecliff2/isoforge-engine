@@ -20,4 +20,10 @@ TEST_CASE("enlarge/reduce: kind value, size step, and weapon d4 floor") {
     CHECK(size_adjusted_weapon_damage(2, -1, 4) == 1);
     CHECK(size_adjusted_weapon_damage(1, -1, 8) == 1);   // critical Reduce, floor 1
     CHECK(size_adjusted_weapon_damage(4, 0, 3) == 4);
+    CHECK(spell_alters_form(SpellEffectKind::SizeChange));
+    CHECK_FALSE(spell_alters_form(SpellEffectKind::Polymorph));
+    Combatant golem{};
+    CHECK_FALSE(immune_to_form_alteration(golem));
+    golem.immutable_form = true;
+    CHECK(immune_to_form_alteration(golem));
 }

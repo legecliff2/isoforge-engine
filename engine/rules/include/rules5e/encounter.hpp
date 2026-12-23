@@ -1366,6 +1366,9 @@ bool size_within_one(Size grappler, Size target);
 // Enlarge adds it. Reduce subtracts it and floors the result at 1. steps 0 leaves `weapon` unchanged.
 int size_adjusted_weapon_damage(int weapon, int8_t steps, int rolled);
 Size size_step(Size from, int delta);
+// §88: Enlarge/Reduce alters form. Immutable Form (Combatant::immutable_form) refuses it.
+bool spell_alters_form(SpellEffectKind kind);
+bool immune_to_form_alteration(const Combatant& target);
 // Applies `c` to `target` and records `source` (replaces an entry for the same condition, target and source). False (nothing
 // happens) when the target is missing, dead, immune, or (Grappled) too large.
 bool apply_sourced_condition(EncounterState&, CombatantId source, CombatantId target, Condition c, int escape_dc, std::vector<Event>&);

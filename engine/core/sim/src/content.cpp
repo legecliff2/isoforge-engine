@@ -3178,6 +3178,7 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             if (t.is_object()) {
                 const std::string id = t.value("id", "");
                 if (id == "flyby") c.flyby = true;
+                if (id == "immutable_form") c.immutable_form = true;   // §88: descriptive trait, same pattern as flyby
                 if (id == "air_form" || id == "water_form") c.enter_hostile_space = true;
                 // Phase 2: optional leap on the trait, the then_fly pattern (no schema bump). Older files omit it.
                 if (auto lp = t.find("leap"); lp != t.end()) {

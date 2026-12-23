@@ -139,6 +139,22 @@ int last_damage(const Combat& c, CombatantId target) {
             dmg = e.rules.a;
     return dmg;
 }
+
+int save_rolls(const Combat& c) {
+    int n = 0;
+    for (const auto& e : c.events())
+        if (e.kind == SimEvent::Kind::Rules && e.rules.kind == rules5e::EventKind::SavingThrowRolled) ++n;
+    return n;
+}
+
+int str_rows(Fight& f, std::size_t who) {
+    int n = 0;
+    for (const auto& m : CombatTestAccess::state(*f.c).modifiers) {
+        if (m.target != f.id(who) || !m.spec.has_ability || m.spec.ability != rules5e::Ability::Str) continue;
+        if (m.spec.stat == rules5e::ModStat::AbilityCheck || m.spec.stat == rules5e::ModStat::Save) ++n;
+    }
+    return n;
+}
 }  // namespace
 
 TEST_CASE("enlarge medium to large and reduce medium to small") {
@@ -363,6 +379,69 @@ TEST_CASE("reduce damage minimum 1 and natural weapon counts") {
     const int grown = last_damage(*wolf2.c, wolf2.id(1));
     CHECK(grown >= base + 1);
     CHECK(grown <= base + 4);
+}
+
+TEST_CASE("immutable form refuses enlarge and reduce, ally and enemy, with no save") {
+    // Iron golem is Large (footprint 2). Trait id immutable_form. Design reading: ruling-iron-golem-immutable-form.md.
+    struct Case { const char* team; bool willing; uint8_t choice; };
+    const Case cases[] = {{"party", true, 1}, {"party", true, 2}, {"monsters", false, 1}, {"monsters", false, 2}};
+    for (const Case& cs : cases) {
+        Fight f({{"test.character.enlarge_caster", 2, 2, "party"},
+                 {"srd51.monster.iron_golem", 8, 8, cs.team},
+                 {"test.monster.medium", 12, 8, std::string(cs.team) == "party" ? "monsters" : "party"}}, {}, 11);
+        REQUIRE(f.who(1).immutable_form);
+        REQUIRE(f.who(1).size == Size::Large);
+        REQUIRE(f.c->footprint_size(f.id(1)) == 2);
+        const uint8_t slots_before = f.who(0).spell_slots[2];
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast(1, cs.choice, cs.willing).ok);
+        CHECK(f.who(0).spell_slots[2] == uint8_t(slots_before - 1));
+        CHECK(f.who(1).size == Size::Large);
+        CHECK(f.who(1).size_steps == 0);
+        CHECK(f.c->footprint_size(f.id(1)) == 2);
+        CHECK(str_rows(f, 1) == 0);
+        CHECK(save_rolls(*f.c) == 0);
+        CHECK(f.who(0).concentration_spell == 0);
+    }
+    // Equivalent no-effect casts: same setup, Enlarge and Reduce both refused, so Combat::hash matches
+    // (no 0xEF fold). log_hash still records the choice.
+    auto refused = [](uint8_t choice) {
+        Fight f({{"test.character.enlarge_caster", 2, 2, "party"},
+                 {"srd51.monster.iron_golem", 8, 8, "monsters"},
+                 {"test.monster.medium", 12, 8, "party"}}, {}, 11);
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast(1, choice, false).ok);
+        REQUIRE(f.who(1).size_steps == 0);
+        return std::pair<uint64_t, uint64_t>{f.c->hash(), f.c->log_hash()};
+    };
+    const auto no_enlarge = refused(1);
+    const auto no_reduce = refused(2);
+    CHECK(no_enlarge.first == no_reduce.first);
+    CHECK(no_enlarge.second != no_reduce.second);
+
+    // Weapon damage stays the golem's own. Same seed and turns: never-cast versus a refused cast.
+    auto golem_hit = [](const char* team, bool willing, uint8_t choice, bool cast) {
+        const char* foe = std::string(team) == "party" ? "monsters" : "party";
+        Fight f({{"test.character.enlarge_caster", 2, 2, "party"},
+                 {"srd51.monster.iron_golem", 8, 8, team},
+                 {"test.monster.medium", 10, 8, foe}}, {}, 11);
+        f.advance_to(f.id(0));
+        if (cast) REQUIRE(f.cast(1, choice, willing).ok);
+        else {
+            Command end;
+            end.request = {f.id(0), ActionKind::EndTurn};
+            REQUIRE(f.settle(f.c->submit(end)).ok);
+        }
+        f.advance_to(f.id(1));
+        REQUIRE(f.attack(2).ok);
+        return last_damage(*f.c, f.id(2));
+    };
+    for (const Case& cs : cases) {
+        const int plain = golem_hit(cs.team, cs.willing, cs.choice, false);
+        const int after = golem_hit(cs.team, cs.willing, cs.choice, true);
+        REQUIRE(plain > 0);
+        CHECK(after == plain);
+    }
 }
 
 TEST_CASE("enlarge/reduce pins: never-cast stays put, casts change and match pins") {
