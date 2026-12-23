@@ -2,6 +2,7 @@
 
 #include "aoe_overlay.hpp"
 #include "breath_overlay.hpp"
+#include "daylight_radius.hpp"
 #include "equip_visuals.hpp"
 #include "footprint_visuals.hpp"
 #include "iso2d/altitude.hpp"
@@ -700,6 +701,9 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             }
         }
     }
+    // Daylight bright radius and dim band. Reads published LightView sources only.
+    // No-op when no Daylight source is lit, so existing overlay goldens stay put.
+    paint_daylight_radius(DaylightRadiusGfx{world_, tex_->floor, tex_->ring, kTileW, kTileH, kElevPx}, vm);
     // Feet shown this frame. The tween starts when alt_ft changes. First sight snaps, so a
     // creature already aloft does not rise from 0. Drop a tween whose actor left the view.
     std::erase_if(alt_tween_, [&](const AltTween& t) {
