@@ -1250,6 +1250,8 @@ struct Ctx {
     // R-G11: the cast's zone choices (set by cast_spell around resolve_spell only).
     bool has_zone_dest = false; int32_t zone_x = 0, zone_y = 0;
     int32_t zone_dir_x = 0, zone_dir_y = 0;
+    // §86: footprint snapshot taken before the action is spent. Not a request field.
+    bool has_footprint_anchor = false; int32_t footprint_x = 0, footprint_y = 0; uint8_t footprint_n = 0;
     const std::vector<CombatantId>* zone_excluded = nullptr;
     bool has_zone_end = false; int32_t zone_x2 = 0, zone_y2 = 0; int8_t zone_side = 0; bool zone_ring = false;   // PR 2: walls
     // R-G11 (Q7): forced-move results recorded by an earlier run of this request (PendingDecision::forced_results), reused
@@ -4967,7 +4969,10 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         z.concentration = def.concentration;
         z.timed = make_timed(Expiry(def.expiry), def.duration_rounds, false);
         z.cast_stamp = turn_stamp(s);
-        if (def.zone.anchor == ZoneAnchor::Point && ctx.has_zone_dest) { z.has_anchor_tile = true; z.anchor_x = ctx.zone_x; z.anchor_y = ctx.zone_y; }
+        if (def.zone.anchor == ZoneAnchor::Point && ctx.has_zone_dest) {
+            z.has_anchor_tile = true; z.anchor_x = ctx.zone_x; z.anchor_y = ctx.zone_y;
+            if (def.zone.footprint_fixed) z.anchor_n = ctx.footprint_n;
+        }
         if (zone_blast_line(def.zone)) { z.dir_x = int8_t(ctx.zone_dir_x); z.dir_y = int8_t(ctx.zone_dir_y); }
         // PR 2: the size after upcasting (Fog Cloud), or the ring's; a wall's end tile, side and form
         z.ring = ctx.zone_ring;
@@ -4985,6 +4990,9 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         if (def.concentration) a.concentration_spell = def.id;
         emit(ev, EventKind::ZoneCreated, a.id, def.zone.anchor == ZoneAnchor::Creature ? a.id : 0, int32_t(id), int32_t(def.id),
              int32_t(def.zone.flags));
+        // §86: "After releasing the ink, the octopus can use the Dash action as a bonus action."
+        // The grant is this turn's budget. The next turn replaces the budget, so it is gone.
+        if (def.then_bonus_dash && turn_body(s) == a.id) s.budget.bonus_dash_grant = true;
         const bool appear = std::any_of(def.zone.triggers.begin(), def.zone.triggers.end(), [](const ZoneTriggerRow& r) {
             return r.on == ZoneTrigger::Appear; });
         if (appear || (def.zone.flags & kZoneSilence)) {   // creatures in it when it appears, in initiative order
@@ -5871,6 +5879,22 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
             return wout;
         }
     }
+    if (def.requires_water) {   // §86: empty hook means not underwater. Nothing is spent.
+        if (!s.hooks.underwater || !s.hooks.underwater(s, a.id)) return fail("not underwater");
+    }
+    if (def.zone.footprint_fixed) {
+        if (def.kind != SpellEffectKind::Zone || def.zone.anchor != ZoneAnchor::Point ||
+            (def.zone.shape != AreaShape::Sphere && def.zone.shape != AreaShape::Cylinder))
+            return fail("footprint zone: point sphere or cylinder only");
+        if (req.has_zone_dest || req.zone_move != 0) return fail("footprint zone has no destination");
+        if (!s.hooks.footprint_anchor) return fail("footprint anchor unavailable");
+        const auto fa = s.hooks.footprint_anchor(s, a.id);
+        if (!fa || fa->n == 0) return fail("footprint anchor unavailable");
+        ctx.has_footprint_anchor = true;
+        ctx.footprint_x = fa->x;
+        ctx.footprint_y = fa->y;
+        ctx.footprint_n = fa->n;
+    }
     if (def.requires_jumped_ft > 0) {   // B8 Deadly Leap: the jump already happened. The action is not spent when it did not.
         if (s.budget.jumped_ft < def.requires_jumped_ft) return fail("has not jumped far enough");
         for (Combatant* t : T) if (t == &a) return fail("bad target");
@@ -5955,6 +5979,11 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         ctx.has_teleport_dest = req.has_teleport_dest; ctx.teleport_x = req.teleport_x; ctx.teleport_y = req.teleport_y;
         ctx.has_zone_dest = req.has_zone_dest; ctx.zone_x = req.zone_x; ctx.zone_y = req.zone_y;
         ctx.zone_dir_x = req.zone_dir_x; ctx.zone_dir_y = req.zone_dir_y;
+        if (def.zone.footprint_fixed && ctx.has_footprint_anchor) {
+            ctx.has_zone_dest = true;
+            ctx.zone_x = ctx.footprint_x;
+            ctx.zone_y = ctx.footprint_y;
+        }
         ctx.zone_excluded = req.zone_excluded.empty() ? nullptr : &req.zone_excluded;
         ctx.has_zone_end = req.has_zone_end; ctx.zone_x2 = req.zone_x2; ctx.zone_y2 = req.zone_y2;
         ctx.zone_side = req.zone_side; ctx.zone_ring = req.zone_ring;
@@ -6853,6 +6882,25 @@ std::string_view legendary_resolve_ref(EncounterState& s, Ctx& ctx, Combatant& a
         emit(ev, countered ? EventKind::SpellCountered : EventKind::SpellResolved, a.id, first, int32_t(def->id), lvl);
         return {};
     }
+    // §86: the non-spell path used to skip the water check and the footprint snapshot. Same refusals
+    // as a normal cast, and nothing is spent (the legendary cost is taken by the caller only on success).
+    if (def->requires_water && (!s.hooks.underwater || !s.hooks.underwater(s, a.id))) return "not underwater";
+    if (def->zone.footprint_fixed) {
+        if (def->kind != SpellEffectKind::Zone || def->zone.anchor != ZoneAnchor::Point ||
+            (def->zone.shape != AreaShape::Sphere && def->zone.shape != AreaShape::Cylinder))
+            return "footprint zone: point sphere or cylinder only";
+        if (req.has_zone_dest || req.zone_move != 0) return "footprint zone has no destination";
+        if (!s.hooks.footprint_anchor) return "footprint anchor unavailable";
+        const auto fa = s.hooks.footprint_anchor(s, a.id);
+        if (!fa || fa->n == 0) return "footprint anchor unavailable";
+        ctx.has_footprint_anchor = true;
+        ctx.footprint_x = fa->x;
+        ctx.footprint_y = fa->y;
+        ctx.footprint_n = fa->n;
+        ctx.has_zone_dest = true;
+        ctx.zone_x = fa->x;
+        ctx.zone_y = fa->y;
+    }
     if (!T.empty()) resolve_spell(s, ctx, a, *def, 0, T, req.target_within_5ft, ev);
     return {};
 }
@@ -7680,7 +7728,8 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             b.bonus_action = false; b.aggressive_dash = true;
         } else {
             if (!bonus_cost_ok(s, a, b, req)) return fail("not enough resource for this bonus action");
-            const bool granted = req.as_bonus_action && has_marker(s, a.id, ModStat::BonusDash);   // 7.2zi Expeditious Retreat
+            // 7.2zi Expeditious Retreat, and §86 the rest-of-this-turn grant after a create_zone.
+            const bool granted = req.as_bonus_action && (has_marker(s, a.id, ModStat::BonusDash) || b.bonus_dash_grant);
             if (!spend_action(b, a, req.kind, req.as_bonus_action, granted)) return fail("no action available");
             pay_bonus_cost(s, a, req, out.events);
         }
@@ -8364,8 +8413,9 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
     if (b.bonus_action)
         for (ActionKind k : {ActionKind::Dash, ActionKind::Disengage, ActionKind::Dodge, ActionKind::Hide})
             if (a.bonus_action_grants & bit(k) && !(k == ActionKind::Dodge && counts_as_incapacitated(a))) add(k, true);
-    if (b.bonus_action && !(a.bonus_action_grants & bit(ActionKind::Dash)) && has_marker(s, a.id, ModStat::BonusDash))
-        add(ActionKind::Dash, true);   // 7.2zi Expeditious Retreat: the grant is the modifier, not a class bit
+    if (b.bonus_action && !(a.bonus_action_grants & bit(ActionKind::Dash)) &&
+        (has_marker(s, a.id, ModStat::BonusDash) || b.bonus_dash_grant))
+        add(ActionKind::Dash, true);   // 7.2zi Expeditious Retreat, or §86 for the rest of this turn
     if (b.bonus_action && a.sorcery_pool != 0 && !is_incapacitated(a)) {   // Font of Magic: every valid conversion
         for (uint8_t dir = 1; dir <= 2; ++dir)
             for (uint8_t lvl = 1; lvl <= 9; ++lvl)
@@ -8451,6 +8501,7 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
             if (!d || (d->casting_time != CastingTime::Action && d->casting_time != CastingTime::BonusAction)) continue;
             if (d->casting_time == CastingTime::BonusAction ? !b.bonus_action : !can_act) continue;
             if (d->requires_jumped_ft > 0 && b.jumped_ft < d->requires_jumped_ft) continue;   // B8: the jump is not done
+            if (d->requires_water && !(s.hooks.underwater && s.hooks.underwater(s, a.id))) continue;   // §86: submit refuses the same cast
             for (uint8_t L = d->level; L <= (d->level == 0 ? 0 : 9); ++L) {
                 if (!spell_cast_resource_refusal(s, a, *d, false, L).empty()) continue;
                 ActionRequest r{a.id, ActionKind::CastSpell};
@@ -8649,6 +8700,13 @@ uint64_t zones_digest(const EncounterState& s, uint64_t h) {
         u32(e.zone_id); u32(e.spell_id); u32(e.caster); u32(e.target); byte(uint8_t(e.condition)); u32(uint32_t(uint16_t(e.dc)));
     }
     byte(uint8_t(s.budget.action_lost));   // PR 2: Stinking Cloud took this turn's action (the budget is not hashed otherwise)
+    // §86. 0xF2 is a sub-byte of this digest, not a Combat::hash registry tag. It is emitted only when
+    // some live zone has a non-zero anchor_n, then one anchor_n byte per zone in zone order. A fight
+    // whose zones are all anchor_n 0 (Fog Cloud, Darkness, Web) omits it, so those digests stay put.
+    if (std::any_of(s.zones.begin(), s.zones.end(), [](const ActiveZone& z) { return z.anchor_n != 0; })) {
+        byte(0xF2);
+        for (const auto& z : s.zones) byte(z.anchor_n);
+    }
     return h;
 }
 
