@@ -4902,7 +4902,10 @@ std::optional<std::string> ContentLibrary::add_summon_spell(const rules5e::Spell
     if (spells_->find(def.id) || summons_.count(def.id)) return def.content_id + ": duplicate spell id";
     if (options.max_count && *options.max_count == 0) return def.content_id + ": summon max_count must be 1..255";
     rules5e::SpellDef d = def;
-    d.summon.max_count = options.max_count ? *options.max_count : uint8_t(255);   // absent = no cap
+    // Absent max_count follows the printed cap: one creature on table Any (Find Familiar),
+    // and 32 on CrBand (Conjure Animals at a 9th-level slot: 8 x 4). A present cap is written as given.
+    if (options.max_count) d.summon.max_count = *options.max_count;
+    else d.summon.max_count = options.table == SummonOptions::Table::CrBand ? uint8_t(32) : uint8_t(1);
     if (options.max_count && options.table == SummonOptions::Table::CrBand)
         for (unsigned lvl = std::max<unsigned>(def.level, 1); lvl <= 9; ++lvl) {
             const unsigned mult = lvl >= 9 ? 4 : lvl >= 7 ? 3 : lvl >= 5 ? 2 : 1;
