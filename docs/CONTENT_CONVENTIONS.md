@@ -2736,7 +2736,7 @@ Deferred, not this section: a significant current dispersing Ink Cloud; Darkness
 
 ## 90. Creature summons (`summon`: Find Familiar, Conjure Animals)
 
-SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`). Specimens live in `tests/validate/fixtures/phase3_summons` until Tools & Content packs them. Event schema stays 14. Monster schema stays 7. No new `EventKind` or `ActionKind`. Existing summon state stays on `Combat::hash` 0xAF and `log_hash` 0xBC. Hash tag **0xF1** is reserved for this work and is not folded: these spells set no new hashed field. 0xED is used by #544's bonus Dash. Next free on this branch is **0xEE**. In-flight claims still open: 0xEE (Gust of Wind #557), 0xEF (Enlarge/Reduce #552), 0xF0 (Bestow Curse #565), 0xF3 (Daylight, maybe). 0xF2 is a gated sub-byte inside 0xAB from #544, not a registry tag. 0xF1 stays reserved and unfolded.
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`). Specimens live in `tests/validate/fixtures/phase3_summons` until Tools & Content packs them. Event schema stays 14. Monster schema stays 7. No new `EventKind` or `ActionKind`. Existing summon state stays on `Combat::hash` 0xAF and `log_hash` 0xBC. Hash tag **0xF1** is reserved for §90 Summons and is not folded: these spells set no new hashed field. 0xED is used by #544's bonus Dash. Next free on this branch is **0xEE**. In-flight claims still open: 0xEE (Gust of Wind #557), 0xEF (Enlarge/Reduce #552), 0xF0 (Bestow Curse #565). 0xF2 is a gated sub-byte inside 0xAB from #544, not a registry tag. Daylight claims no tag.
 
 The mid-combat spawn path already exists (R-G12): `SpellEffectKind::Summon`, `EncounterHooks::build_summon`, `Combat::spawn_summon`, initiative insertion, summoner team, `end_summon` on concentration / 0 HP / encounter end. This section adds the spell@1 `summon` arm and registers `SummonOptions` from that arm in `ContentLibrary::add_spell`.
 
@@ -2752,7 +2752,7 @@ The mid-combat spawn path already exists (R-G12): `SpellEffectKind::Summon`, `En
 | `control` | `none`, `verbal`, `bonus_action`, `telepathic` | `summon: control must be none, verbal, bonus_action or telepathic` |
 | `table` | `any` or `cr_band` | `summon: table must be any or cr_band` |
 | `archetypes` | 1..255 unique monster ids | `summon: archetypes must list 1..255 monster ids`; unknown: `summon: unknown archetype '...'` |
-| `max_count` | optional 1..255; absent = no cap | `summon: max_count must be an integer 1..255` |
+| `max_count` | optional 1..255. Absent `table: any` = 1 (Find Familiar: one familiar at a time). Absent `table: cr_band` = the largest printed option count the allowed slots permit: 8 at slots 3–4, 16 / 24 / 32 when `max_slot` allows 5 / 7 / 9. The chosen option's count is still checked separately. | `summon: max_count must be an integer 1..255` |
 | `max_slot` | optional 1..9; a higher slot is `summon: choice not allowed` | `summon: max_slot must be an integer 1..9` |
 | `vanishes_at_zero_hp` | optional boolean, default true | `summon: vanishes_at_zero_hp must be a boolean` |
 | `requires_sight` | optional boolean, default true | `summon: requires_sight must be a boolean` |
@@ -2788,7 +2788,7 @@ Deferred, with the spec disclosures:
 
 ## 91. Daylight (spell@1 zone flag `daylight`)
 
-Sections 87–89 are not used on main `c61f695f`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
+Sections 87–89 are not used on main `4fed255a`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
 
 SRD 5.1 Daylight, quoted verbatim from 5e-bits/5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, index `daylight`):
 
@@ -2806,7 +2806,7 @@ The spell is a point-anchored sphere zone of `size_ft` 60 with the new flag `day
 
 The Darkness spell on main does not yet dispel overlapping light of 2nd level or lower. That clause stays deferred on Darkness. Daylight does not implement it.
 
-No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `c61f695f` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `4fed255a` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
 
 Deferred, with the spec disclosure text:
 
