@@ -519,6 +519,43 @@ TEST_CASE("Phase 3 option 4: an Acid Arrow hit adds the extra once, not again on
     CHECK(hits >= 1);
 }
 
+TEST_CASE("Phase 3 option 4: Acid Arrow's delayed tick gets the extra if the curse landed after the hit") {
+    int hits = 0;
+    for (uint64_t s = 1; s < 80 && hits < 3; ++s) {
+        Hit on_hit[2], tick[2];
+        bool landed = true;
+        for (int k = 0; k < 2 && landed; ++k) {
+            Fight f({{kCaster, 10, 10}, {kGoblin, 11, 10}, {kGoblin, 25, 25}}, s);
+            f.advance_to(0);
+            f.who(1).hp = f.who(1).hp_max = 500;
+            f.who(1).ac = 1;
+            if (k == 0) f.who(1).immunities |= kNecrotic;
+            const std::size_t before = f.c->events().size();
+            auto r = f.submit(f.cast(kAa, 1, 2));
+            if (!r.ok) { landed = false; break; }
+            on_hit[k] = damage_to(*f.c, before, f.id[1]);
+            if (!on_hit[k].attack_hit) { landed = false; break; }   // a natural 1
+            CHECK_FALSE(f.cursed(1));
+            f.st().budget.extra_actions = 1;   // Action Surge window: curse after the hit, before the delayed tick
+            auto c = f.submit(f.curse(1, 4));
+            if (!c.ok || !f.cursed(1)) { landed = false; break; }
+            const std::size_t mark = f.c->events().size();
+            f.advance_to(1);
+            f.end_turn();   // the end of the target's next turn: the delayed acid lands
+            tick[k] = damage_to(*f.c, mark, f.id[1]);
+            CHECK(f.cursed(1));
+        }
+        if (!landed) continue;
+        ++hits;
+        INFO("seed " << s << " hit " << on_hit[0].dealt << "/" << on_hit[1].dealt << " tick " << tick[0].dealt << "/" << tick[1].dealt);
+        CHECK(on_hit[1].dealt == on_hit[0].dealt);          // hit was before the curse: no extra
+        CHECK(tick[0].dealt >= 2);                         // 2d4 acid
+        CHECK(tick[1].dealt - tick[0].dealt >= 1);         // extra 1d8 on the first cursed instance
+        CHECK(tick[1].dealt - tick[0].dealt <= 8);
+    }
+    CHECK(hits >= 1);
+}
+
 TEST_CASE("Phase 3 option 4: under Evasion a failed save halves the extra and a success drops it") {
     int saved_seen = 0, failed_seen = 0, most = 0;
     for (uint64_t s = 1; s < 60; ++s) {

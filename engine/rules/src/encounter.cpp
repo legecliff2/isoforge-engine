@@ -241,6 +241,25 @@ void curse_extra_damage(EncounterState& s, CombatantId caster, const Combatant& 
     parts.push_back({int16_t(x), DamageType::Necrotic});
 }
 
+// True when this caster's Bestow Curse holder on `delayed.target` sits before `delayed` in `s.effects`.
+// Effects stay in application order (hashed under 0xA5), so that order is whether the curse was already
+// on when the delayed rider was written. The delayed-damage record itself is unchanged.
+bool curse_holder_before_effect(const EncounterState& s, const ActiveSpellEffect& delayed) {
+    std::size_t delayed_at = s.effects.size(), curse_at = s.effects.size();
+    for (std::size_t i = 0; i < s.effects.size(); ++i) {
+        const ActiveSpellEffect& o = s.effects[i];
+        if (delayed_at == s.effects.size() && o.spell_id == delayed.spell_id && o.caster == delayed.caster &&
+            o.target == delayed.target && o.damage_when == delayed.damage_when && o.cast_stamp == delayed.cast_stamp)
+            delayed_at = i;
+        if (curse_at == s.effects.size() && o.caster == delayed.caster && o.target == delayed.target &&
+            o.no_condition && o.damage_when == 0) {
+            const SpellDef* cd = spell_def(s, o.spell_id);
+            if (cd && cd->curse_options) curse_at = i;
+        }
+    }
+    return curse_at < s.effects.size() && delayed_at < s.effects.size() && curse_at < delayed_at;
+}
+
 
 // 7.2z: the creature whose effect forces the save in progress (a cast's caster; 0 = unknown: a trap, a zone's later turn).
 thread_local CombatantId g_save_from = 0;
@@ -993,10 +1012,15 @@ void deal_effect_damage(EncounterState& s, const ActiveSpellEffect& e, std::vect
     if (!t || t->dead) return;
     if (const Combatant* src = find(s, e.caster); src && !plane_affect_refusal(*src, *t).empty()) return;   // B19: no roll
     const int dmg = std::max(0, roll_dice(s.rng, e.damage));
-    // Phase 3 Bestow Curse option 4 applies once per spell per target. A SpellAttack's delayed damage (Acid Arrow) follows
-    // a hit whose initial damage already carried the extra, so this later tick gets none (curser 0 = no extra).
+    // Phase 3 Bestow Curse option 4: extra 1d8 on the first damage instance of this spell against this target while
+    // the target is cursed, at most once per cast per target. A SpellAttack's delayed tick (Acid Arrow) gets the extra
+    // only when the curse landed after the hit, so the hit itself carried none. If the curse holder already precedes
+    // this delayed rider, the hit carried the extra and this tick gets none (curser 0).
     const SpellDef* sd = spell_def(s, e.spell_id);
-    const CombatantId curser = sd && sd->kind == SpellEffectKind::SpellAttack ? CombatantId(0) : e.caster;
+    const bool spell_attack_later = sd && sd->kind == SpellEffectKind::SpellAttack;
+    const CombatantId curser = spell_attack_later && curse_row(s, e.target, e.caster, 4) && curse_holder_before_effect(s, e)
+                                   ? CombatantId(0)
+                                   : e.caster;
     if (dmg > 0)
         damage_creature(s, *t, curse_packet(s, curser, *t, dmg, e.damage_type, e.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev, nullptr, nullptr);
     else
