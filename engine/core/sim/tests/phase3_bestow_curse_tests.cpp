@@ -37,6 +37,9 @@ const uint32_t kFb = rules5e::spell_id_of("srd51.spell.fireball");
 const uint32_t kMm = rules5e::spell_id_of("srd51.spell.magic_missile");
 const uint32_t kDm = rules5e::spell_id_of("srd51.spell.dispel_magic");
 const uint32_t kBl = rules5e::spell_id_of("srd51.spell.bless");
+const uint32_t kAa = rules5e::spell_id_of("srd51.spell.acid_arrow");
+const uint32_t kPossess = rules5e::spell_id_of("srd51.monster.ghost#possession");
+const char* kGhost = "srd51.monster.ghost";
 
 Json load_json(const std::string& rel) {
     std::ifstream f(kRoot + "/" + rel);
@@ -54,7 +57,8 @@ const ContentLibrary& lib() {
         Json h = load_json("content/packs/srd51.core/characters/cleric_level_5.json");
         h["id"] = kCaster;
         h["spellcasting"]["spells"] = Json::array({"srd51.spell.bestow_curse", "srd51.spell.sacred_flame", "srd51.spell.fireball",
-                                                   "srd51.spell.magic_missile", "srd51.spell.dispel_magic", "srd51.spell.bless"});
+                                                   "srd51.spell.magic_missile", "srd51.spell.dispel_magic", "srd51.spell.bless",
+                                                   "srd51.spell.acid_arrow"});
         h["spellcasting"]["slots"] = {{"1", 4}, {"2", 3}, {"3", 2}, {"4", 2}};
         e = x.add(h, "character");
         REQUIRE_MESSAGE(!e, (e ? *e : ""));
@@ -379,13 +383,15 @@ TEST_CASE("Phase 3: the curse ends with concentration, with Dispel Magic, and af
 // ---------------------------------------------------------------- option 4
 
 namespace {
-struct Hit { int dealt = 0; bool saved = false; bool save_seen = false; };
+struct Hit { int dealt = 0; bool saved = false; bool save_seen = false; bool attack_hit = false; };
+using Tweak = void (*)(rules5e::Combatant&);   // a change to the cursed goblin just before the follow-up
 Hit damage_to(const Combat& c, std::size_t from, CombatantId who) {
     Hit h;
     for (std::size_t i = from; i < c.events().size(); ++i) {
         const auto& e = c.events()[i];
         if (e.kind != SimEvent::Kind::Rules) continue;
         if (e.rules.kind == EventKind::DamageDealt && e.rules.target == who) h.dealt += e.rules.a;
+        if (e.rules.kind == EventKind::AttackResolved && e.rules.target == who) h.attack_hit = (e.rules.c & 1) != 0;
         if (e.rules.kind == EventKind::SavingThrowRolled && e.rules.actor == who) { h.save_seen = true; h.saved = (e.rules.c & 1) != 0; }
     }
     return h;
@@ -393,10 +399,11 @@ Hit damage_to(const Combat& c, std::size_t from, CombatantId who) {
 const uint32_t kNecrotic = rules5e::bit(rules5e::DamageType::Necrotic);
 // The extra 1d8 is necrotic and the follow-up damage is not, so the same fight with the target immune to necrotic
 // loses exactly the extra. Both fights share the seed and the same curse cast, so every other roll matches.
-Hit follow_up(Fight& f, uint32_t spell, uint8_t level, bool attack = false) {
+Hit follow_up(Fight& f, uint32_t spell, uint8_t level, bool attack = false, Tweak tweak = nullptr) {
     f.next_turn_of(0);
     f.who(1).hp = f.who(1).hp_max = 500;
     f.who(1).ac = 1;
+    if (tweak) tweak(f.who(1));
     const std::size_t before = f.c->events().size();
     if (attack) {
         rules5e::ActionRequest q{f.id[0], ActionKind::Attack, f.id[1]};
@@ -410,7 +417,8 @@ Hit follow_up(Fight& f, uint32_t spell, uint8_t level, bool attack = false) {
     return damage_to(*f.c, before, f.id[1]);
 }
 // Runs the cursed fight twice (necrotic immune / not). Returns false when the curse did not land.
-bool cursed_pair(uint64_t s, uint8_t option, Hit& immune, Hit& normal, uint32_t spell, uint8_t level, bool attack = false) {
+bool cursed_pair(uint64_t s, uint8_t option, Hit& immune, Hit& normal, uint32_t spell, uint8_t level, bool attack = false,
+                 Tweak tweak = nullptr) {
     Hit out[2];
     for (int k = 0; k < 2; ++k) {
         Fight f({{kCaster, 10, 10}, {kGoblin, 11, 10}, {kGoblin, 25, 25}}, s);
@@ -418,7 +426,7 @@ bool cursed_pair(uint64_t s, uint8_t option, Hit& immune, Hit& normal, uint32_t 
         auto r = f.submit(f.curse(1, option));
         if (!r.ok || !f.cursed(1)) return false;
         if (k == 0) f.who(1).immunities |= kNecrotic;
-        out[k] = follow_up(f, spell, level, attack);
+        out[k] = follow_up(f, spell, level, attack, tweak);
     }
     immune = out[0];
     normal = out[1];
@@ -427,7 +435,7 @@ bool cursed_pair(uint64_t s, uint8_t option, Hit& immune, Hit& normal, uint32_t 
 }  // namespace
 
 TEST_CASE("Phase 3 option 4: the caster's save spells deal an extra 1d8 necrotic; halved on a save for half, none on a save for none") {
-    int half_seen = 0, fail_seen = 0, none_seen = 0, sf_fail = 0;
+    int half_seen = 0, fail_seen = 0, none_seen = 0, sf_fail = 0, half_max = 0;
     for (uint64_t s = 1; s < 60; ++s) {
         Hit im, no;
         if (!cursed_pair(s, 4, im, no, kFb, 3)) continue;
@@ -438,7 +446,8 @@ TEST_CASE("Phase 3 option 4: the caster's save spells deal an extra 1d8 necrotic
         if (im.saved) {   // half damage: the extra is halved too (Design ruling)
             ++half_seen;
             CHECK(extra >= 0);
-            CHECK(extra <= 4);
+            CHECK(extra <= 4);   // 1d8 halved, rounded down
+            half_max = std::max(half_max, extra);
         } else {
             ++fail_seen;
             CHECK(extra >= 1);
@@ -446,6 +455,7 @@ TEST_CASE("Phase 3 option 4: the caster's save spells deal an extra 1d8 necrotic
         }
     }
     CHECK(half_seen >= 1);
+    CHECK(half_max >= 2);   // halved, not dropped
     CHECK(fail_seen >= 1);
     for (uint64_t s = 1; s < 60; ++s) {   // Sacred Flame: Dex save, no damage on a success
         Hit im, no;
@@ -458,6 +468,106 @@ TEST_CASE("Phase 3 option 4: the caster's save spells deal an extra 1d8 necrotic
     }
     CHECK(none_seen >= 1);
     CHECK(sf_fail >= 1);
+}
+
+TEST_CASE("Phase 3 option 4: Acid Arrow's half damage on a miss halves the extra") {
+    int misses = 0, most = 0;
+    for (uint64_t s = 1; s < 60; ++s) {
+        Hit im, no;
+        if (!cursed_pair(s, 4, im, no, kAa, 2, false, [](rules5e::Combatant& t) { t.ac = 40; })) continue;
+        if (no.attack_hit) continue;   // a natural 20
+        ++misses;
+        const int extra = no.dealt - im.dealt;
+        INFO("seed " << s << " immune " << im.dealt << " normal " << no.dealt);
+        CHECK(im.dealt >= 2);   // half of 4d4
+        CHECK(im.dealt <= 8);
+        CHECK(extra >= 0);
+        CHECK(extra <= 4);
+        most = std::max(most, extra);
+    }
+    CHECK(misses >= 1);
+    CHECK(most >= 2);
+}
+
+TEST_CASE("Phase 3 option 4: an Acid Arrow hit adds the extra once, not again on the delayed damage") {
+    int hits = 0;
+    for (uint64_t s = 1; s < 60 && hits < 3; ++s) {
+        Hit on_hit[2], tick[2];
+        bool landed = true;
+        for (int k = 0; k < 2 && landed; ++k) {
+            Fight f({{kCaster, 10, 10}, {kGoblin, 11, 10}, {kGoblin, 25, 25}}, s);
+            f.advance_to(0);
+            auto r = f.submit(f.curse(1, 4));
+            if (!r.ok || !f.cursed(1)) { landed = false; break; }
+            if (k == 0) f.who(1).immunities |= kNecrotic;
+            on_hit[k] = follow_up(f, kAa, 2);
+            if (!on_hit[k].attack_hit) { landed = false; break; }   // a natural 1
+            const std::size_t mark = f.c->events().size();
+            f.advance_to(1);
+            f.end_turn();   // the end of the target's next turn: the delayed acid lands
+            tick[k] = damage_to(*f.c, mark, f.id[1]);
+            CHECK(f.cursed(1));   // still cursed when the delayed damage landed
+        }
+        if (!landed) continue;
+        ++hits;
+        INFO("seed " << s << " hit " << on_hit[0].dealt << "/" << on_hit[1].dealt << " tick " << tick[0].dealt << "/" << tick[1].dealt);
+        CHECK(on_hit[1].dealt - on_hit[0].dealt >= 1);    // 1d8, doubled on a critical hit
+        CHECK(on_hit[1].dealt - on_hit[0].dealt <= 16);
+        CHECK(tick[0].dealt >= 2);                        // 2d4 acid
+        CHECK(tick[1].dealt == tick[0].dealt);            // no extra on the tick
+    }
+    CHECK(hits >= 1);
+}
+
+TEST_CASE("Phase 3 option 4: under Evasion a failed save halves the extra and a success drops it") {
+    int saved_seen = 0, failed_seen = 0, most = 0;
+    for (uint64_t s = 1; s < 60; ++s) {
+        Hit im, no;
+        if (!cursed_pair(s, 4, im, no, kFb, 3, false, [](rules5e::Combatant& t) { t.evasion = true; })) continue;
+        REQUIRE(im.save_seen);
+        CHECK(im.saved == no.saved);
+        const int extra = no.dealt - im.dealt;
+        INFO("seed " << s << " saved " << im.saved << " immune " << im.dealt << " normal " << no.dealt);
+        if (no.saved) {
+            ++saved_seen;
+            CHECK(im.dealt == 0);
+            CHECK(no.dealt == 0);
+        } else {
+            ++failed_seen;
+            CHECK(extra >= 0);
+            CHECK(extra <= 4);
+            most = std::max(most, extra);
+        }
+    }
+    CHECK(saved_seen >= 1);
+    CHECK(failed_seen >= 1);
+    CHECK(most >= 2);
+}
+
+TEST_CASE("Phase 3 option 3: a cursed possessor still saves at the start of its turn") {
+    int failed_seen = 0, passed_seen = 0;
+    for (uint64_t s = 1; s < 120 && (failed_seen < 1 || passed_seen < 1); ++s) {
+        Fight f({{kCaster, 10, 10}, {kGhost, 11, 10}, {kGoblin, 11, 11}, {kGoblin, 25, 25}}, s);
+        f.advance_to(0);
+        auto r = f.submit(f.curse(1, 3));
+        if (!r.ok || !f.cursed(1)) continue;
+        std::vector<rules5e::Event> ev;
+        REQUIRE(rules5e::begin_possession(f.st(), f.id[1], f.id[2], kPossess, 24, 1, ev).empty());
+        REQUIRE(f.cursed(1));
+        const std::size_t before = f.c->events().size();
+        f.advance_to(1);
+        bool failed = false;
+        REQUIRE(wis_save_of(*f.c, before, f.id[1], failed));
+        INFO("seed " << s << " failed " << failed);
+        CHECK(f.c->state().budget.action == !failed);
+        CHECK(f.c->state().budget.action_lost == failed);
+        if (!failed) { ++passed_seen; continue; }
+        ++failed_seen;
+        rules5e::end_possession(f.st(), f.id[1], 2, ev, false);
+        CHECK_FALSE(f.c->state().budget.action);   // ending the link does not give the wasted action back
+    }
+    CHECK(failed_seen >= 1);
+    CHECK(passed_seen >= 1);
 }
 
 TEST_CASE("Phase 3 option 4: a non-damaging spell gets no extra") {

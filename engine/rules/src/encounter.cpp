@@ -223,7 +223,8 @@ bool curse_row(const EncounterState& s, CombatantId target, CombatantId caster, 
 void curse_extra_damage(EncounterState& s, CombatantId caster, const Combatant& t, bool crit, std::vector<DamagePiece>& parts, bool halved = false);
 // The packet for `amount` of `type` from `caster`, plus the extra 1d8 necrotic when `t` is cursed by `caster` (option 4).
 // Without a curse row it is exactly zone_apply_damage, and no die is rolled.
-// halved: the target succeeded on a save for half, so the extra 1d8 is halved too (Design ruling 2026-12-23).
+// halved: the spell's own damage to `t` was halved (save for half, Evasion on a failed save, Acid Arrow's miss), so the
+// extra 1d8 is halved too (Design ruling 2026-12-23). When the spell deals no damage the caller adds nothing.
 DamageApplied curse_packet(EncounterState& s, CombatantId caster, const Combatant& t, int amount, DamageType type, uint8_t qualifiers,
                            bool halved = false) {
     std::vector<DamagePiece> cp;
@@ -992,8 +993,12 @@ void deal_effect_damage(EncounterState& s, const ActiveSpellEffect& e, std::vect
     if (!t || t->dead) return;
     if (const Combatant* src = find(s, e.caster); src && !plane_affect_refusal(*src, *t).empty()) return;   // B19: no roll
     const int dmg = std::max(0, roll_dice(s.rng, e.damage));
-    if (dmg > 0)   // Phase 3 Bestow Curse option 4
-        damage_creature(s, *t, curse_packet(s, e.caster, *t, dmg, e.damage_type, e.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev, nullptr, nullptr);
+    // Phase 3 Bestow Curse option 4 applies once per spell per target. A SpellAttack's delayed damage (Acid Arrow) follows
+    // a hit whose initial damage already carried the extra, so this later tick gets none (curser 0 = no extra).
+    const SpellDef* sd = spell_def(s, e.spell_id);
+    const CombatantId curser = sd && sd->kind == SpellEffectKind::SpellAttack ? CombatantId(0) : e.caster;
+    if (dmg > 0)
+        damage_creature(s, *t, curse_packet(s, curser, *t, dmg, e.damage_type, e.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev, nullptr, nullptr);
     else
         damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), e.damage_type, e.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev, nullptr, nullptr);
 }
@@ -3448,7 +3453,7 @@ void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_ind
     if (dealt > 0) {
         const TrigSrc ts{owner, nullptr, true};
         damage_creature(s, *t, curse_packet(s, z.owner, *t, std::min(dealt, 32767), dtype, def->magical ? uint8_t(kAttackMagical) : uint8_t(0),
-                                     !failed && dealt < dmg),   // Phase 3: a save for half halves the extra too
+                                     dealt < dmg),   // Phase 3: the extra follows the spell's halving (save for half, Evasion)
                         false, ev, owner ? &ts : nullptr, ctx);
     }
     // Stinking Cloud (D9): the creature spends its action this turn (only on its own turn; movement and bonus action remain)
@@ -3880,27 +3885,11 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
             case DeathSaveOutcome::Pending: break;
         }
     }
-    if (c.possessed_by != 0) {
-        // Default member initializers leave action/bonus/reaction true. The slot is bookkeeping only.
-        s.budget = TurnBudget{false, false, false, 0, 0, 0, 0};
-    } else if (c.possessing != 0 && find(s, c.possessing)) {
-        Combatant& body = *find_mut(s, c.possessing);
-        const bool act = can_act(body);
-        s.budget = TurnBudget{act, act, act, int16_t(body.hp > 0 ? modified_speed(s, body) : 0), 0, 0, 0};
-        if (body.lethargy != 0) {
-            body.lethargy = 2;
-            s.budget.action = s.budget.bonus_action = false;
-            s.budget.movement_ft = 0;
-        } else if (act && !s.modifiers.empty() && has_marker(s, body.id, ModStat::Haste)) {
-            s.budget.haste_action = true;
-        }
-        s.budget.gaze_pending = gaze_applies(s, body);
-        s.budget.appearance_pending = !appearance_hits(s, body.id).empty();
-    } else {
-        const bool act = can_act(c);
-        s.budget = TurnBudget{act, act, act, int16_t(c.hp > 0 ? modified_speed(s, c) : 0), 0, 0, 0};
-        if (action_lost) { s.budget.action = false; s.budget.action_lost = true; }   // R-G11 PR 2 (D9): movement and bonus action remain
-    if (!s.modifiers.empty() && !c.dead && c.hp > 0 && s.budget.action) {   // Phase 3 Bestow Curse option 3
+    // Phase 3 Bestow Curse option 3. SRD 5.1: "While cursed, the target must make a Wisdom saving throw at the start of
+    // each of its turns. If it fails, it wastes its action that turn doing nothing." Possession is no exception: a cursed
+    // possessor saves on its own turn and on a failure wastes that turn's action (the one it would take with the body).
+    auto curse_wasted_action = [&] {
+        if (s.modifiers.empty() || c.dead || c.hp <= 0 || !s.budget.action) return;
         std::vector<std::pair<CombatantId, uint32_t>> curses;
         for (const auto& m : s.modifiers)
             if (!m.possession_held && m.target == c.id && m.spec.stat == ModStat::CurseWastedAction &&
@@ -3919,7 +3908,29 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
                 s.budget.action = false; s.budget.action_lost = true;
             }
         }
-    }
+    };
+    if (c.possessed_by != 0) {
+        // Default member initializers leave action/bonus/reaction true. The slot is bookkeeping only.
+        s.budget = TurnBudget{false, false, false, 0, 0, 0, 0};
+    } else if (c.possessing != 0 && find(s, c.possessing)) {
+        Combatant& body = *find_mut(s, c.possessing);
+        const bool act = can_act(body);
+        s.budget = TurnBudget{act, act, act, int16_t(body.hp > 0 ? modified_speed(s, body) : 0), 0, 0, 0};
+        if (body.lethargy != 0) {
+            body.lethargy = 2;
+            s.budget.action = s.budget.bonus_action = false;
+            s.budget.movement_ft = 0;
+        } else if (act && !s.modifiers.empty() && has_marker(s, body.id, ModStat::Haste)) {
+            s.budget.haste_action = true;
+        }
+        curse_wasted_action();
+        s.budget.gaze_pending = gaze_applies(s, body);
+        s.budget.appearance_pending = !appearance_hits(s, body.id).empty();
+    } else {
+        const bool act = can_act(c);
+        s.budget = TurnBudget{act, act, act, int16_t(c.hp > 0 ? modified_speed(s, c) : 0), 0, 0, 0};
+        if (action_lost) { s.budget.action = false; s.budget.action_lost = true; }   // R-G11 PR 2 (D9): movement and bonus action remain
+        curse_wasted_action();
         if (c.lethargy != 0) {       // Haste ended: no move, action or bonus action this turn
             c.lethargy = 2;
             s.budget.action = s.budget.bonus_action = false;
@@ -4375,7 +4386,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
                 if (dealt > 0) {
                     const TrigSrc ts{&a, nullptr, true};
                     std::vector<DamagePiece> cp;   // Phase 3 Bestow Curse option 4
-                    if (!s.modifiers.empty()) curse_extra_damage(s, a.id, *t, false, cp);
+                    if (!s.modifiers.empty()) curse_extra_damage(s, a.id, *t, false, cp, true);   // the miss halves the extra too
                     if (cp.empty()) damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dealt), def.damage_type, batk.qualifiers), false, ev, &ts, &ctx);
                     else { cp.insert(cp.begin(), {int16_t(dealt), def.damage_type}); damage_creature(s, *t, zone_apply_damage_parts(s, *t, cp, batk.qualifiers), false, ev, &ts, &ctx); }
                 }
@@ -4518,7 +4529,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             if (dealt > 0) {
                 DamageApplied preview = zone_apply_damage(s, *t, int16_t(std::min(dealt, 32767)), def.damage_type, dq);
                 std::vector<DamagePiece> cp;   // Phase 3 Bestow Curse option 4: the caster's spell damage
-                if (!s.modifiers.empty()) curse_extra_damage(s, a.id, *t, false, cp, r.success && dealt < dmg);   // a save for half halves the extra
+                if (!s.modifiers.empty()) curse_extra_damage(s, a.id, *t, false, cp, dealt < dmg);   // the extra follows the spell's halving
                 if (!cp.empty()) {
                     cp.insert(cp.begin(), {int16_t(std::min(dealt, 32767)), def.damage_type});
                     preview = zone_apply_damage_parts(s, *t, cp, dq);
@@ -4533,7 +4544,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
                 if (spared && ctx.spared_no_damage) extra = 0;
                 if (t->evasion && ab == Ability::Dex && def.on_save == OnSave::Half) extra = r.success ? 0 : also_dmg / 2;
                 if (extra > 0) { const TrigSrc ts{&a, nullptr, true}; damage_creature(s, *t, dealt > 0 ? zone_apply_damage(s, *t, int16_t(extra), def.also_damage_type, dq)
-                                                                              : curse_packet(s, a.id, *t, extra, def.also_damage_type, dq, r.success && extra < also_dmg), false, ev, &ts, &ctx); }   // Phase 3: curse extra once
+                                                                              : curse_packet(s, a.id, *t, extra, def.also_damage_type, dq, extra < also_dmg), false, ev, &ts, &ctx); }   // Phase 3: curse extra once
             }
             if (def.zero_hp_rounds > 0 && dealt > 0 && hp_before > 0 && t->hp <= 0 && !t->dead)   // EC spider follow-up (flagged)
                 zero_hp_clause(s, a, *t, def, ev);
