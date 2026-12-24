@@ -362,6 +362,11 @@ struct ZoneSpec {
     bool aura_allies_only = false;
     // appended (Phase 2.3 Flaming Sphere): the anchor tile must be unoccupied at the cast (sim legal_zone_tiles). Static. Not hashed.
     bool unoccupied = false;
+    // appended (CONTENT_CONVENTIONS §86). Point sphere or cylinder only. The zone stays where it was
+    // released. ActiveZone::anchor_n is the footprint side at the cast; coverage is measured from that
+    // rectangle. Default false: a point zone is still one tile. Static. Not hashed. The live
+    // ActiveZone::anchor_n folds as sub-byte 0xF2 inside zones_digest (0xAB) when it is non-zero.
+    bool footprint_fixed = false;
 };
 
 struct SpellDef {
@@ -717,6 +722,11 @@ struct SpellDef {
     // heal_caster_half: SpellAttack: on a hit the caster regains half the spell's damage type dealt (Attack::heal_half_typed).
     bool repeat_action = false;
     bool heal_caster_half = false;
+    // appended (CONTENT_CONVENTIONS §86 create_zone). Static. Not hashed.
+    // requires_water: the cast is refused unless EncounterHooks::underwater says so. An empty hook is not underwater.
+    // then_bonus_dash: after the zone resolves, TurnBudget::bonus_dash_grant is set for the rest of that turn.
+    bool requires_water = false;
+    bool then_bonus_dash = false;
 };
 
 // B10 Whirlwind and B11 Whelm name creatures already in the user's space. Rules does not see tiles.
