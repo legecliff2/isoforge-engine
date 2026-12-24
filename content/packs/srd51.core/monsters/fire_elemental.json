@@ -79,7 +79,7 @@
     {
       "id": "illumination",
       "name": "Illumination",
-      "description": "The elemental sheds bright light in a 30-foot radius and dim light for an additional 30 feet. (Descriptive only: not emits_light on this partial. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The elemental sheds bright light in a 30-foot radius and dim light in an additional 30 feet. (Descriptive only: not authored yet. Illumination can be `emits_light` `{\"bright_ft\": 30, \"dim_ft\": 30}`, but CONTENT_CONVENTIONS §84 lists fire elemental illumination as deferred. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "water_susceptibility",
