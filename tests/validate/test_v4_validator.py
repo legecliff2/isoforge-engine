@@ -1510,3 +1510,41 @@ class IfTargetProne(unittest.TestCase):
         crit = {"traits": [{"id": "bad", "effect": {"kind": "on_event", "on": "crit", "effects": [
             {"kind": "bonus_attack", "attack_id": "bite"}]}}]}
         self.assertTrue(any("crit trigger is refused" in e for e in errs(crit)))
+
+
+class CreateZoneFootprint(unittest.TestCase):
+    """§86: footprint_fixed is a point sphere or cylinder. The loader and this checker share the refusal."""
+
+    def errs(self, zone, schema="monster@5"):
+        action = {
+            "id": "ink",
+            "kind": "create_zone",
+            "zone": zone,
+            "duration_rounds": 10,
+            "usage": {"kind": "per_rest", "uses": 1, "rest": "short"},
+        }
+        out = []
+        checks_v4.check_create_zone_actions({"$schema": schema, "actions": [action]}, out)
+        return out
+
+    def test_point_sphere_and_cylinder_pass(self):
+        flags = ["heavy_obscured"]
+        for shape in ("sphere", "cylinder"):
+            zone = {"shape": shape, "size_ft": 20, "anchor": "point", "footprint_fixed": True, "flags": flags}
+            self.assertEqual(self.errs(zone), [], shape)
+        cube = {"shape": "cube", "size_ft": 15, "anchor": "point", "flags": flags}
+        self.assertEqual(self.errs(cube), [])
+        aura = {"shape": "sphere", "size_ft": 15, "anchor": "self", "flags": ["heavy_obscured", "magical_darkness"]}
+        self.assertEqual(self.errs(aura), [])
+
+    def test_other_shapes_and_anchors_are_refused(self):
+        flags = ["heavy_obscured"]
+        refused = [
+            {"shape": "sphere", "size_ft": 5, "anchor": "self", "footprint_fixed": True, "flags": flags},
+            {"shape": "cube", "size_ft": 20, "anchor": "point", "footprint_fixed": True, "flags": flags},
+            {"shape": "cylinder", "size_ft": 20, "anchor": "self", "footprint_fixed": True, "flags": flags},
+            {"shape": "line", "size_ft": 30, "anchor": "point", "footprint_fixed": True, "flags": flags},
+        ]
+        for zone in refused:
+            errs = self.errs(zone)
+            self.assertTrue(any("footprint_fixed needs a point sphere or cylinder" in e for e in errs), zone)

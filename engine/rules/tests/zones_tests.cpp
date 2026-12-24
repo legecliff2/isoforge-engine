@@ -524,4 +524,16 @@ TEST_CASE("zones_digest: covers every zone field and next_zone_id") {
     auto u = s; u.zones[0].fired.push_back(ZoneFired{2, 5, 1}); CHECK(zones_digest(u) != one);
     auto w = s; w.zones[0].excluded = {2}; CHECK(zones_digest(w) != one);
     auto x = s; x.next_zone_id = 7; CHECK(zones_digest(x) != one);
+    CHECK(s.zones[0].anchor_n == 0);
+    auto held = s;
+    held.zones[0].anchor_n = 0;
+    CHECK(zones_digest(held) == one);   // 0xF2 is omitted when every anchor_n is 0
+    auto n1 = s;
+    n1.zones[0].anchor_n = 1;
+    const uint64_t h1 = zones_digest(n1);
+    CHECK(h1 != one);
+    auto n2 = s;
+    n2.zones[0].anchor_n = 2;
+    CHECK(zones_digest(n2) != h1);      // the two states differ only in anchor_n
+    CHECK(zones_digest(n2) != one);
 }

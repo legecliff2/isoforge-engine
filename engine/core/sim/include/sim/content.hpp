@@ -82,6 +82,7 @@ struct Archetype {
         bool illusory = false;          // visible figure: the built-in AI does not start or end it.
         bool passage = false;           // Invisible Passage: the built-in AI does not use it.
         bool healing_touch = false;     // Healing Touch: the built-in AI does not use it (it would heal the current foe).
+        bool create_zone = false;       // §86 Ink Cloud / Darkness Aura. The built-in AI does not choose these.
     };
     std::vector<SaveAction> save_actions;
     // resources[] (row 13): pools Combat::create registers (resolved against the archetype's level / abilities at load).
