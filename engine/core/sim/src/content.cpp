@@ -985,6 +985,127 @@ std::optional<std::string> compile_healing_touch(const std::string& arch, const 
     return std::nullopt;
 }
 
+// create_zone (CONTENT_CONVENTIONS §86). A synthetic Zone spell (is_spell false). Not Counterspellable.
+// anchor point stays where it was released. footprint_fixed snapshots the footprint (Engine Core seam).
+// anchor self moves with the creature. The built-in AI does not choose it.
+std::optional<std::string> compile_create_zone(const std::string& arch, const Json& act, uint32_t declared,
+                                               const std::string& schema_type, const Json& doc, rules5e::SpellDef& d,
+                                               Archetype::SaveAction& sa) {
+    const std::string aid = act.value("id", "");
+    const std::string where = arch + ": create_zone '" + aid + "'";
+    if (schema_type != "monster") return where + ": create_zone: only valid on monsters";
+    if (declared != 0 && declared < 5) return where + ": create_zone needs a monster@5 file";
+    if (aid.empty() || aid.find('#') != std::string::npos) return where + ": id must be non-empty and contain no '#'";
+    for (auto it = act.begin(); it != act.end(); ++it) {
+        const std::string k = it.key();
+        if (k != "id" && k != "name" && k != "kind" && k != "description" && k != "zone" && k != "duration_rounds" &&
+            k != "concentration" && k != "usage" && k != "requires_water" && k != "then_bonus_dash")
+            return where + ": create_zone: unknown key '" + k + "'";
+    }
+    const bool has_rounds = act.contains("duration_rounds");
+    const bool has_conc = act.contains("concentration");
+    if (has_rounds == has_conc) return where + ": create_zone: duration_rounds or concentration, not both";
+    int rounds = 0;
+    bool concentrating = false;
+    if (has_rounds) {
+        if (!act["duration_rounds"].is_number_integer()) return where + ": create_zone: bad duration_rounds";
+        rounds = act["duration_rounds"].get<int>();
+    } else {
+        const Json& c = act["concentration"];
+        if (!c.is_object()) return where + ": create_zone: concentration must be an object";
+        for (auto it = c.begin(); it != c.end(); ++it)
+            if (it.key() != "max_rounds") return where + ": create_zone: unknown concentration key '" + it.key() + "'";
+        if (!c.contains("max_rounds") || !c["max_rounds"].is_number_integer())
+            return where + ": create_zone: bad concentration max_rounds";
+        rounds = c["max_rounds"].get<int>();
+        concentrating = true;
+    }
+    if (rounds < 1 || rounds > 65535) return where + ": create_zone: duration must be 1..65535 rounds";
+    const auto zn = act.find("zone");
+    if (zn == act.end() || !zn->is_object()) return where + ": create_zone: missing zone";
+    for (auto it = zn->begin(); it != zn->end(); ++it) {
+        const std::string k = it.key();
+        if (k != "shape" && k != "size_ft" && k != "anchor" && k != "flags" && k != "footprint_fixed")
+            return where + ": create_zone: unknown zone key '" + k + "'";
+    }
+    static const std::map<std::string, rules5e::AreaShape> kShape{
+        {"sphere", rules5e::AreaShape::Sphere}, {"cylinder", rules5e::AreaShape::Cylinder},
+        {"cube", rules5e::AreaShape::Cube}, {"line", rules5e::AreaShape::Line}};
+    const auto sh = kShape.find(zn->value("shape", ""));
+    if (sh == kShape.end() || sh->second == rules5e::AreaShape::Line)
+        return where + ": create_zone: shape must be sphere, cylinder or cube";
+    if (!(*zn).contains("size_ft") || !(*zn)["size_ft"].is_number_integer())
+        return where + ": create_zone: bad size_ft";
+    const int size = (*zn)["size_ft"].get<int>();
+    if (size < 5 || size > 65530 || size % 5 != 0) return where + ": create_zone: size_ft must be 5..65530, a multiple of 5";
+    const std::string anchor = zn->value("anchor", "");
+    if (anchor != "point" && anchor != "self") return where + ": create_zone: anchor must be point or self";
+    bool footprint = false;
+    if (zn->contains("footprint_fixed")) {
+        if (!(*zn)["footprint_fixed"].is_boolean()) return where + ": create_zone: footprint_fixed must be a boolean";
+        footprint = (*zn)["footprint_fixed"].get<bool>();
+    }
+    if (footprint && (anchor != "point" || (sh->second != rules5e::AreaShape::Sphere && sh->second != rules5e::AreaShape::Cylinder)))
+        return where + ": create_zone: footprint_fixed needs a point sphere or cylinder";
+    static const std::map<std::string, uint8_t> kFlag{
+        {"difficult", rules5e::kZoneDifficult}, {"light_obscured", rules5e::kZoneLightObscured},
+        {"heavy_obscured", rules5e::kZoneHeavyObscured}, {"magical_darkness", rules5e::kZoneMagicalDarkness},
+        {"silence", rules5e::kZoneSilence}, {"halve_speed", rules5e::kZoneHalveSpeed}, {"opaque", rules5e::kZoneOpaque}};
+    const auto fl = zn->find("flags");
+    if (fl == zn->end() || !fl->is_array() || fl->empty()) return where + ": create_zone: flags must be a non-empty array";
+    uint8_t flags = 0;
+    for (const Json& x : *fl) {
+        if (!x.is_string()) return where + ": create_zone: bad flag";
+        const auto bit = kFlag.find(x.get<std::string>());
+        if (bit == kFlag.end()) return where + ": create_zone: unknown flag";
+        if (flags & bit->second) return where + ": create_zone: duplicate flag";
+        flags = uint8_t(flags | bit->second);
+    }
+    if ((flags & rules5e::kZoneLightObscured) && (flags & rules5e::kZoneHeavyObscured))
+        return where + ": create_zone: flags light_obscured and heavy_obscured are exclusive";
+    auto flag_bool = [&](const char* key, bool& out) -> std::optional<std::string> {
+        if (!act.contains(key)) return std::nullopt;
+        if (!act[key].is_boolean()) return where + ": create_zone: " + key + " must be a boolean";
+        out = act[key].get<bool>();
+        return std::nullopt;
+    };
+    bool needs_water = false, bonus_dash = false;
+    if (auto e = flag_bool("requires_water", needs_water)) return e;
+    if (auto e = flag_bool("then_bonus_dash", bonus_dash)) return e;
+    if (!act.contains("usage") || !act["usage"].is_object()) return where + ": create_zone: missing usage";
+    d = rules5e::SpellDef{};
+    d.content_id = arch + "#" + aid;
+    d.id = rules5e::spell_id_of(d.content_id);
+    d.level = 0;
+    d.casting_time = rules5e::CastingTime::Action;
+    d.kind = rules5e::SpellEffectKind::Zone;
+    d.is_spell = false;
+    d.magical = false;
+    d.components = 0;
+    d.targets = 1;
+    d.range_ft = 0;
+    d.zone.shape = sh->second;
+    d.zone.size_ft = uint16_t(size);
+    d.zone.anchor = anchor == "self" ? rules5e::ZoneAnchor::Creature : rules5e::ZoneAnchor::Point;
+    d.zone.flags = flags;
+    d.zone.footprint_fixed = footprint;
+    d.concentration = concentrating;
+    d.expiry = uint8_t(rules5e::Expiry::Rounds);
+    d.duration_rounds = uint16_t(rounds);
+    d.requires_water = needs_water;
+    d.then_bonus_dash = bonus_dash;
+    bool unsupported = false;
+    if (auto e = compile_action_usage(where, act, doc, d, sa, unsupported)) return e;
+    if (unsupported) return where + ": create_zone: pool usage is not supported";
+    if (d.usage_kind == 0 && act.contains("usage") && act["usage"].value("kind", "") != "at_will")
+        return where + ": create_zone: bad usage";
+    sa.id = aid;
+    sa.spell_id = d.id;
+    sa.range_ft = 0;
+    sa.create_zone = true;
+    return std::nullopt;
+}
+
 // B8 Deadly Leap (CONTENT_CONVENTIONS §38). Its own action. Not a multiattack rider.
 // {kind: deadly_leap, jump_ft, save: {ability, dc}, save_alt, damage: [two], push_ft}.
 // One save, the higher of the two abilities (tie: save.ability). Fail: both damages and prone.
@@ -4072,7 +4193,8 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             const std::string ak = act.value("kind", "");
             if (ak != "save_effect" && ak != "attack_effect" && ak != "teleport" && ak != "area_effect" && ak != "pull" &&
                 ak != "deadly_leap" && ak != "whirlwind" && ak != "whelm" && ak != "etherealness" &&
-                ak != "illusory_appearance" && ak != "invisible_passage" && ak != "healing_touch") continue;
+                ak != "illusory_appearance" && ak != "invisible_passage" && ak != "healing_touch" &&
+                ak != "create_zone") continue;
             rules5e::SpellDef d;
             Archetype::SaveAction sa;
             bool unsupported = false;
@@ -4098,6 +4220,15 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 if (auto e = compile_invisible_passage(a.id, act, declared, schema_type, d, sa)) return e;
                 for (const auto& prev : synth)
                     if (prev.id == d.id) return a.id + ": invisible passage ids '" + prev.content_id + "' and '" + d.content_id + "' collide";
+                c.spells_known.push_back(d.id);
+                a.save_actions.push_back(sa);
+                synth.push_back(std::move(d));
+                continue;
+            }
+            if (ak == "create_zone") {
+                if (auto e = compile_create_zone(a.id, act, declared, schema_type, doc, d, sa)) return e;
+                for (const auto& prev : synth)
+                    if (prev.id == d.id) return a.id + ": create_zone ids '" + prev.content_id + "' and '" + d.content_id + "' collide";
                 c.spells_known.push_back(d.id);
                 a.save_actions.push_back(sa);
                 synth.push_back(std::move(d));
