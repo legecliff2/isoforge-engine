@@ -943,6 +943,16 @@ class RG12Transforms(unittest.TestCase):
         self.assertTrue(any("test.change.geared" in e and "equipment[]" in e for e in errs), errs)
         self.assertEqual(warns, [])
 
+    def test_replace_equipment_names_the_creature(self):
+        doc = {"id": "test.change.replace_geared", "equipment": [{"item": "srd51.item.spear"}],
+               "traits": [{"id": "change_shape", "name": "Change Shape",
+                           "effect": {"kind": "change_shape", "profile": "replace",
+                                      "select": {"types": ["beast"], "max_cr": "own"}}}]}
+        errs, warns = [], []
+        checks_v4.check_change_shape(doc, "monster", {"monsters": {}}, errs, warns)
+        self.assertTrue(any("test.change.replace_geared" in e and "equipment[]" in e for e in errs), errs)
+        self.assertEqual(warns, [])
+
     def test_cases(self):
         for name, base, sets, dels, expect in RG12_CASES:
             with self.subTest(name):

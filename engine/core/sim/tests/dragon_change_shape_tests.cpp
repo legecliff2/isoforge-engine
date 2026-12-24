@@ -261,6 +261,8 @@ TEST_CASE("REPLACE hash stays put when the dragon does not change shape") {
     REQUIRE(b);
     CHECK(a->hash() == b->hash());
     CHECK(a->log_hash() == b->log_hash());
+    CHECK(a->hash() == 0x659c9c77026e7255ull);       // same fight on main, dragon still in true form
+    CHECK(a->log_hash() == 0x48b2c92616fc193dull);
     const CombatantId self = chunk.spawns[0].stable_id;
     advance_to(*a, self);
     advance_to(*b, self);
@@ -271,6 +273,8 @@ TEST_CASE("REPLACE hash stays put when the dragon does not change shape") {
     REQUIRE(b->submit(end_b).ok);
     CHECK(a->hash() == b->hash());
     CHECK(a->log_hash() == b->log_hash());
+    CHECK(a->hash() == 0x972f1c510305e9c9ull);
+    CHECK(a->log_hash() == 0x82252c1c72162948ull);
     const auto* me = rules5e::find(a->state(), self);
     REQUIRE(me);
     CHECK(me->form == FormKind::None);
