@@ -637,7 +637,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(sting["damage"], [{"flat": 1, "type": "piercing"}])
         self.assertEqual(sting["on_hit"], [{"kind": "save_condition", "save": {"ability": "con", "dc": 9},
                                             "damage": [{"dice": "1d8", "type": "poison"}], "on_success": "half"}])
-        # Batch 3: ghast claws paralysis (undead exempt, no elf clause), approved bite override; Stench / Turn Defiance / Magic Resistance text only
+        # Batch 3: ghast claws paralysis (undead exempt, no elf clause), approved bite override; Stench / Turning Defiance / Magic Resistance text only
         gh = {a["id"]: a for a in load("ghast")["actions"]}
         self.assertEqual(gh["bite"]["attack_bonus"]["value"], 3)
         self.assertEqual(gh["claws"]["on_hit"][0]["when"], [{"kind": "not_creature_type", "creature_types": ["undead"]}])
@@ -7439,7 +7439,7 @@ class ChargeStraight(unittest.TestCase):
                 self.assertEqual(cs[0]["ft"], moved[0]["ft"], f"{f.stem}: charged_straight.ft != moved_at_least_ft.ft")
                 seen.setdefault(f.stem, set()).add(cs[0]["ft"])
         self.assertEqual(seen, {k: {v} for k, v in CHARGE_STRAIGHT_ROWS.items()})
-        # Wereboar and weretiger stay on moved_at_least_ft alone (HOLD). Unicorn has no file.
+        # Wereboar and weretiger stay on moved_at_least_ft alone (hold lifted 2026-12-23; waits on Rules lycanthropy/vampire work). Unicorn has no file.
         for idx in ("wereboar", "weretiger"):
             self.assertNotIn("charged_straight", (PACK / "monsters" / f"{idx}.json").read_text(encoding="utf-8"), idx)
         # Elk and giant elk: both ram riders carry it. Hooves is the prone gate and does not charge.

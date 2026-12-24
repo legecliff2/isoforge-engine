@@ -2393,7 +2393,7 @@ Goat, giant goat and mule Sure-Footed is `save_advantage {abilities: [str, dex],
 { "kind": "save_advantage", "abilities": ["str", "dex"], "save_vs_conditions": ["prone"] }
 ```
 
-Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, HOLD), weretiger (15 feet, claw `on_hit`, HOLD), and the unicorn (no file) still use `moved_at_least_ft` alone. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 296 authored and 4 deferred.
+Elk and giant elk take the same Charge conjunct on the ram's `on_hit`. Their hooves "one prone creature" gate is the `prone` member of `target_requires_any` (CONTENT_CONVENTIONS §75). Pounce and Trampling Charge on panther, lion, tiger, saber-toothed tiger, warhorse, elephant, triceratops, mammoth and gorgon also carry `charged_straight` beside `moved_at_least_ft` (§75). Wereboar (15 feet, tusks `on_hit`, hold lifted 2026-12-23; waits on Rules lycanthropy/vampire work), weretiger (15 feet, claw `on_hit`, hold lifted 2026-12-23; waits on Rules lycanthropy/vampire work), and the unicorn (no file) still use `moved_at_least_ft` alone. Giant sea horse already uses `charged_straight`. Giant Sea Horse Water Breathing stays descriptive. Minotaur Labyrinthine Recall is accepted as final (non-combat, t871s3469). Counts are 296 authored and 4 deferred.
 
 ## 75. Prone-target bonus attack (`prone` gate; `if_target_prone`)
 
@@ -2495,7 +2495,7 @@ Limitations:
 
 * **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list).
 
-`srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for attach, Darkness Aura and the rest).
+`srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for Crush's attach clauses, which are description only, and for Darkness Aura's dispel of light from spells of 2nd level or lower, which is not wired; Darkness Aura itself is live as `create_zone` since #544, §86).
 
 ## 80. Parry (monster reaction `being_hit` + `ac_bonus`)
 
@@ -2663,7 +2663,7 @@ The preset is presentation only. Named ids: `magmin`, `nightmare`, `azer`, `gian
 
 The built-in AI does not toggle the flame.
 
-Deferred, not this section: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura (monster zones), the warlock invocation Devil's Sight (a different sentence), and light by height (lighting stays 2D; a flying nightmare lights the tile under it). Ledger rows are not flipped here.
+Deferred, not this section: will-o'-wisp variable illumination, fire elemental illumination, the warlock invocation Devil's Sight (a different sentence), and light by height (lighting stays 2D; a flying nightmare lights the tile under it). Ledger rows are not flipped here.
 
 Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`.
 
