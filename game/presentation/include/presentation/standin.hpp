@@ -48,19 +48,27 @@ std::string monster_art_slug(std::string_view monster_id);
 // srd51.monster.succubus; its shipped kit directory is succubus-incubus.
 std::string monster_art_dir(std::string_view monster_id);
 
+// Shapechanger form kit directory: "{creature}-{form}-form". creature is
+// monster_art_dir(monster_id). form is the Shape::id with underscores written as
+// hyphens ("small_humanoid" -> "small-humanoid"). Empty when either part is not
+// one safe path component. Example: werewolf + hybrid -> "werewolf-hybrid-form".
+std::string shape_form_art_dir(std::string_view monster_id, std::string_view form_id);
+
 // Where a stand-in kit's frames live. per_monster is false for today's bin-only kit:
 // root/frames/{bin}/{facing}/mon_{bin}_... and the west files are the generator's
 // flip-plus-one of east. per_monster is true when srd/{dir}/{bin}/ exists: root is
 // srd/{dir}, frames are {bin}/{facing}/mon_{dir}_{bin}_... for se, sw, ne and nw.
 // Those four facings are authored. The art manifest may set mirrored_from to null
 // and omit strip; this loader does not derive sw/nw from se/ne.
+// When form_id is set, srd/{creature}-{form}-form/{bin}/ is tried first. A missing
+// form kit falls back to the base creature kit, then the shared bin kit.
 struct StandinKitLoc {
     std::filesystem::path root;
     std::string slug;
     bool per_monster = false;
 };
 StandinKitLoc resolve_standin_kit(const std::filesystem::path& standin_root, std::string_view monster_id,
-                                   std::string_view bin);
+                                   std::string_view bin, std::string_view form_id = {});
 
 // One clip the kit should load. `id` is already resolved (Core's ClipRegistry::resolve).
 struct KitClip {
