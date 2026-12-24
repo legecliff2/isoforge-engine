@@ -115,8 +115,8 @@ TEST_CASE("Dragon REPLACE pools stay off the couatl list, and each dragon pins i
         CHECK(ff->forms.size() == seen);
         CHECK(digest == pool_digest);
     }
-    CHECK(seen == 103);
-    CHECK(pool_digest == 0x4afd90a79d4b8a0dull);   // FNV-1a of the 103 form ids, in pool order
+    CHECK(seen == 101);
+    CHECK(pool_digest == 0x6a79d13c2d3fb137ull);   // FNV-1a of the 101 form ids, in pool order
 }
 
 TEST_CASE("Dragon REPLACE keeps HP, mental scores, proficiencies, and Legendary Resistance, and drops legendary actions") {

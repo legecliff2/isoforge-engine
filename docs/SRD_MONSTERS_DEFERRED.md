@@ -368,7 +368,7 @@ Grapple traps. Do not approximate these (CONTENT_CONVENTIONS §5 and §27; `tool
 
 ## Dragon Change Shape pool exclusions (§92)
 
-The eight REPLACE dragons share one srd51.core pool of **103** humanoid or beast forms. The couatl MERGE pool stays 42 and is not this filter. A form is left out only when REPLACE cannot run it honestly. Each excluded authored form:
+The eight REPLACE dragons share one srd51.core pool of **101** humanoid or beast forms. The couatl MERGE pool stays 42 and is not this filter. A form is left out only when REPLACE cannot run it honestly. Each excluded authored form:
 
 | form | why REPLACE leaves it out |
 |---|---|
@@ -382,6 +382,7 @@ The eight REPLACE dragons share one srd51.core pool of **103** humanoid or beast
 | orc | Aggressive is not on FormStats |
 | berserker | Reckless Attack is not on FormStats |
 | boar, giant boar, wereboar | Relentless is a limited use the form's slot does not register |
+| octopus, giant octopus | Ink Cloud is a recharge the form's slot does not register |
 
 Bite forms, reactions, and forms that print legendary actions stay in the pool. A form with legendary actions does not receive them.
 
