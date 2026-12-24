@@ -2788,7 +2788,7 @@ Deferred, with the spec disclosures:
 
 ## 91. Daylight (spell@1 zone flag `daylight`)
 
-Sections 87–89 are not used on main `4fed255a`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
+Sections 87–89 and 92 are not used on main `012a73d1`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. §93 is Shapechanger trait extensions on main. This section is §91.
 
 SRD 5.1 Daylight, quoted verbatim from 5e-bits/5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, index `daylight`):
 
@@ -2806,7 +2806,7 @@ The spell is a point-anchored sphere zone of `size_ft` 60 with the new flag `day
 
 The Darkness spell on main does not yet dispel overlapping light of 2nd level or lower. That clause stays deferred on Darkness. Daylight does not implement it.
 
-No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `4fed255a` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `012a73d1` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
 
 Deferred, with the spec disclosure text:
 
