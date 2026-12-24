@@ -1311,6 +1311,18 @@ void Combat::install_hooks() {
         const SummonOptions* o = content_ ? content_->summon_options(def.id) : nullptr;
         if (!o) return false;
         for (uint8_t k : ar) if (k >= o->archetypes.size() || !content_->find(o->archetypes[k])) return false;
+        if (const auto cap = content_->summon_max_slot(def.id); cap && slot_level > *cap) return false;
+        if (const auto* gm = content_->summon_gm_options(def.id)) {
+            // Conjure Animals: the author supplies the beast for each printed count. No default pick.
+            const auto it = gm->find(uint8_t(ar.size()));
+            if (it == gm->end()) return false;
+            for (uint8_t k : ar) if (k != it->second) return false;
+            const Archetype* beast = content_->find(o->archetypes[it->second]);
+            if (!beast) return false;
+            const uint32_t cap_cr = ar.size() == 1 ? 16 : ar.size() == 2 ? 8 : ar.size() == 4 ? 4 : ar.size() == 8 ? 2 : 0;
+            if (cap_cr == 0 || beast->cr_x8 < 0 || uint32_t(beast->cr_x8) > cap_cr) return false;
+            return true;
+        }
         if (o->table == SummonOptions::Table::Any) return true;
         const std::size_t mult = slot_level >= 9 ? 4 : slot_level >= 7 ? 3 : slot_level >= 5 ? 2 : 1;
         uint32_t cap = 0;   // CR cap in eighths for the count: 1 -> CR 2, 2 -> CR 1, 4 -> CR 1/2, 8 -> CR 1/4 (times mult)
@@ -3189,6 +3201,8 @@ bool Combat::summon_spot_ok(CombatantId caster, const rules5e::SpellDef& def, Sp
     for (const Spot& o : placed) if (rect_distance(sp.p, sp.n, o.p, o.n) == 0) return false;
     const Spot cs = spot(caster);
     if (rect_distance(sp.p, sp.n, cs.p, cs.n) > std::max(1, int(def.range_ft) / kFeetPerTile)) return false;
+    // Find Familiar's print has no sight clause. Other summons keep the existing line-of-sight gate.
+    if (content_ && !content_->summon_requires_sight(def.id)) return true;
     return los_spots(cs, sp);
 }
 
@@ -3682,7 +3696,7 @@ uint64_t Combat::hash() const {
         }
     }
     // 0xEA (Shapechange B7): Moonbeam's form lock. Folded only while some form_lock_zones is non-empty,
-    // so a fight that never fails that save hashes as before. Creature lights claim 0xEC; next free is 0xED.
+    // so a fight that never fails that save hashes as before. Creature lights claim 0xEC; next free is 0xEE.
     // u32 count of locked combatants, then per such combatant in combatants order: id, zone count, zone ids ascending.
     {
         uint32_t locked = 0;
@@ -3701,7 +3715,7 @@ uint64_t Combat::hash() const {
     // 0xEB (Possession): the link and the overlay's saved mental block. Folded only while some
     // possessing id is non-zero, so a fight with no possession hashes as before. Combat::hash never
     // folds AC, attacks, or speed. class_live is captured deterministically at the link (kind 55 is
-    // in the hashed stream), and replay re-derives it. Creature lights claim 0xEC; next free is 0xED.
+    // in the hashed stream), and replay re-derives it. Creature lights claim 0xEC; next free is 0xEE.
     {
         uint32_t links = 0;
         for (const auto& c : state_.combatants) if (c.possessing != 0) ++links;
@@ -3726,7 +3740,7 @@ uint64_t Combat::hash() const {
     }
     // 0xEC (creature lights, CONTENT_CONVENTIONS §84): the magmin's ablaze bit. Folded only while some
     // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
-    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xED.
+    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xEE.
     {
         auto ablaze_toggle = [&](const rules5e::Combatant& c) {
             if (c.dead) return false;

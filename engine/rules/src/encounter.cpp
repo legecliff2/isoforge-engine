@@ -6830,6 +6830,25 @@ std::string_view legendary_resolve_ref(EncounterState& s, Ctx& ctx, Combatant& a
         emit(ev, countered ? EventKind::SpellCountered : EventKind::SpellResolved, a.id, first, int32_t(def->id), lvl);
         return {};
     }
+    // §86: the non-spell path used to skip the water check and the footprint snapshot. Same refusals
+    // as a normal cast, and nothing is spent (the legendary cost is taken by the caller only on success).
+    if (def->requires_water && (!s.hooks.underwater || !s.hooks.underwater(s, a.id))) return "not underwater";
+    if (def->zone.footprint_fixed) {
+        if (def->kind != SpellEffectKind::Zone || def->zone.anchor != ZoneAnchor::Point ||
+            (def->zone.shape != AreaShape::Sphere && def->zone.shape != AreaShape::Cylinder))
+            return "footprint zone: point sphere or cylinder only";
+        if (req.has_zone_dest || req.zone_move != 0) return "footprint zone has no destination";
+        if (!s.hooks.footprint_anchor) return "footprint anchor unavailable";
+        const auto fa = s.hooks.footprint_anchor(s, a.id);
+        if (!fa || fa->n == 0) return "footprint anchor unavailable";
+        ctx.has_footprint_anchor = true;
+        ctx.footprint_x = fa->x;
+        ctx.footprint_y = fa->y;
+        ctx.footprint_n = fa->n;
+        ctx.has_zone_dest = true;
+        ctx.zone_x = fa->x;
+        ctx.zone_y = fa->y;
+    }
     if (!T.empty()) resolve_spell(s, ctx, a, *def, 0, T, req.target_within_5ft, ev);
     return {};
 }
@@ -8430,6 +8449,7 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
             if (!d || (d->casting_time != CastingTime::Action && d->casting_time != CastingTime::BonusAction)) continue;
             if (d->casting_time == CastingTime::BonusAction ? !b.bonus_action : !can_act) continue;
             if (d->requires_jumped_ft > 0 && b.jumped_ft < d->requires_jumped_ft) continue;   // B8: the jump is not done
+            if (d->requires_water && !(s.hooks.underwater && s.hooks.underwater(s, a.id))) continue;   // §86: submit refuses the same cast
             for (uint8_t L = d->level; L <= (d->level == 0 ? 0 : 9); ++L) {
                 if (!spell_cast_resource_refusal(s, a, *d, false, L).empty()) continue;
                 ActionRequest r{a.id, ActionKind::CastSpell};
@@ -8620,6 +8640,13 @@ uint64_t zones_digest(const EncounterState& s, uint64_t h) {
         u32(e.zone_id); u32(e.spell_id); u32(e.caster); u32(e.target); byte(uint8_t(e.condition)); u32(uint32_t(uint16_t(e.dc)));
     }
     byte(uint8_t(s.budget.action_lost));   // PR 2: Stinking Cloud took this turn's action (the budget is not hashed otherwise)
+    // §86. 0xF2 is a sub-byte of this digest, not a Combat::hash registry tag. It is emitted only when
+    // some live zone has a non-zero anchor_n, then one anchor_n byte per zone in zone order. A fight
+    // whose zones are all anchor_n 0 (Fog Cloud, Darkness, Web) omits it, so those digests stay put.
+    if (std::any_of(s.zones.begin(), s.zones.end(), [](const ActiveZone& z) { return z.anchor_n != 0; })) {
+        byte(0xF2);
+        for (const auto& z : s.zones) byte(z.anchor_n);
+    }
     return h;
 }
 

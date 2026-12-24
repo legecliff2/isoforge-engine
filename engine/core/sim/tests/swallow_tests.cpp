@@ -347,7 +347,7 @@ TEST_CASE("T3: a loaded swallow hit blinds, restrains, and ends the bite's grapp
     CHECK(hit);
 }
 
-TEST_CASE("TP1 invariants: schema 14, wyrmling digest, 0xED free, couatl pool 42") {
+TEST_CASE("TP1 invariants: schema 14, wyrmling digest, 0xEE free, couatl pool 42") {
     CHECK(kSimEventSchemaVersion == 14);
     {
         std::ifstream g(kRoot + "/scenarios/wyrmling_breath/golden.txt");
@@ -373,7 +373,7 @@ TEST_CASE("TP1 invariants: schema 14, wyrmling digest, 0xED free, couatl pool 42
     CHECK(pool->forms.size() == 42);
 }
 
-TEST_CASE("TP2 invariants: schema 14, 0xED free, wyrmling digest, pool 42") {
+TEST_CASE("TP2 invariants: schema 14, 0xEE free, wyrmling digest, pool 42") {
     CHECK(kSimEventSchemaVersion == 14);
     std::ifstream combat(kRoot + "/engine/core/sim/src/combat.cpp");
     std::string src((std::istreambuf_iterator<char>(combat)), std::istreambuf_iterator<char>());

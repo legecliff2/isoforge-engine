@@ -54,7 +54,31 @@
     {
       "id": "death_burst",
       "name": "Death Burst",
-      "description": "When the mephit dies, it explodes in a cloud of steam. Each creature within 5 ft. of the mephit must succeed on a DC 10 Dexterity saving throw or take 4 (1d8) fire damage. (Descriptive only: no on-death area construct; see docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "When the mephit dies, it explodes in a cloud of steam. Each creature within 5 ft. of the mephit must succeed on a DC 10 Dexterity saving throw or take 4 (1d8) fire damage. (Death Burst is on_event death with an area_save rider: sphere 5 ft, Dex DC 10, 1d8 fire, on_success none. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "effect": {
+        "kind": "on_event",
+        "on": "death",
+        "effects": [
+          {
+            "kind": "area_save",
+            "area": {
+              "shape": "sphere",
+              "size_ft": 5
+            },
+            "save": {
+              "ability": "dex",
+              "dc": 10
+            },
+            "damage": [
+              {
+                "dice": "1d8",
+                "type": "fire"
+              }
+            ],
+            "on_success": "none"
+          }
+        ]
+      }
     },
     {
       "id": "innate_spellcasting",

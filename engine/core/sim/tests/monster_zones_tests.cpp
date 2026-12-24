@@ -6,10 +6,20 @@
 
 #include "sample_set.hpp"
 #include "sim/combat.hpp"
+#include "sim/content.hpp"
 #include "sim/driver.hpp"
 #include "sim/light_driver.hpp"
 #include "sim/rest.hpp"
 #include "world/chunk_codec.hpp"
+
+namespace eng::sim {
+struct CombatTestAccess {
+    static rules5e::EncounterState& state(Combat& c) { return c.state_; }
+    static std::vector<LogEntry>& log(Combat& c) { return c.log_; }
+    static std::vector<Combat::MaterialUse>& materials(Combat& c) { return c.materials_used_; }
+    static std::shared_ptr<const rules5e::SpellBook>& spells(Combat& c) { return c.spells_; }
+};
+}  // namespace eng::sim
 
 using namespace eng;
 using namespace eng::sim;
@@ -125,6 +135,13 @@ bool lists_bonus_dash(const rules5e::EncounterState& s) {
     return false;
 }
 
+bool lists_spell(Combat& c, uint32_t spell) {
+    // Combat::legal_actions rebinds the hooks. A bare rules query sees an empty underwater hook and lists nothing.
+    for (const auto& r : c.legal_actions())
+        if (r.kind == ActionKind::CastSpell && r.spell_id == spell) return true;
+    return false;
+}
+
 bool has_tile(const std::vector<Vec2i>& tiles, Vec2i p) {
     return std::find(tiles.begin(), tiles.end(), p) != tiles.end();
 }
@@ -222,6 +239,17 @@ TEST_CASE("create_zone loader accepts ink and darkness and rejects bad files") {
     err = add(fixed_self);
     REQUIRE(err);
     CHECK(err->find("footprint_fixed needs a point") != std::string::npos);
+    Json fixed_cube = ok;
+    fixed_cube["zone"]["shape"] = "cube";
+    err = add(fixed_cube);
+    REQUIRE(err);
+    CHECK(err->find("footprint_fixed needs a point") != std::string::npos);
+    Json fixed_cylinder = ok;
+    fixed_cylinder["zone"]["shape"] = "cylinder";
+    fixed_cylinder["zone"]["anchor"] = "self";
+    err = add(fixed_cylinder);
+    REQUIRE(err);
+    CHECK(err->find("footprint_fixed needs a point") != std::string::npos);
     Json flags = ok;
     flags["zone"]["flags"] = Json::array({"light_obscured", "heavy_obscured"});
     err = add(flags);
@@ -253,6 +281,7 @@ TEST_CASE("ink cloud: fixed heavy zone, one short-rest use, refused on dry groun
     const CombatantId oct = refused.id(0);
     refused.advance_to(oct);
     CHECK_FALSE(refused.c->underwater(oct));
+    CHECK_FALSE(lists_spell(*refused.c, ink));   // dry: submit would refuse, so it is not offered
     const bool action_before = refused.c->state().budget.action;
     auto no = refused.cast(oct, ink);
     CHECK_FALSE(no.ok);
@@ -269,6 +298,7 @@ TEST_CASE("ink cloud: fixed heavy zone, one short-rest use, refused on dry groun
     const CombatantId who = f.id(0);
     f.advance_to(who);
     CHECK(f.c->underwater(who));
+    CHECK(lists_spell(*f.c, ink));
     const uint64_t before = f.c->hash();
     CHECK_FALSE(lists_bonus_dash(f.c->state()));
     auto yes = f.cast(who, ink);
@@ -383,12 +413,41 @@ TEST_CASE("giant octopus ink is measured from the 2x2 footprint and does not mov
     CHECK_FALSE(has_tile(tiles, {5, 10}));
     CHECK(has_tile(tiles, {15, 11}));   // 4 tiles past the right edge of the 2x2
     CHECK_FALSE(has_tile(tiles, {16, 11}));
+    CHECK(has_tile(tiles, {10, 6}));    // 4 tiles past the top edge
+    CHECK_FALSE(has_tile(tiles, {10, 5}));
+    CHECK(has_tile(tiles, {11, 15}));   // 4 tiles past the bottom edge
+    CHECK_FALSE(has_tile(tiles, {11, 16}));
+    int covered = 0;
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 32; ++x)
+            if (f.c->zone_covers(z, {x, y})) ++covered;
+    CHECK(covered == 10 * 10);          // x and y each run 6..15 inclusive
     Command step;
     step.kind = CommandKind::Step;
     step.to = {11, 10};
     REQUIRE(f.settle(f.c->submit(step)).ok);
     CHECK(f.c->pos(who) == Vec2i{11, 10});
     CHECK(f.c->zone_tiles(f.c->state().zones[0]) == tiles);
+
+    for (auto& k : CombatTestAccess::state(*f.c).combatants)
+        if (k.id == who) k.size = rules5e::Size::Huge;   // Enlarge: Large 2x2 grows to Huge 3x3
+    CHECK(f.c->footprint_size(who) == 3);
+    CHECK(f.c->state().zones[0].anchor_n == 2);
+    CHECK(f.c->state().zones[0].anchor_x == 10);
+    CHECK(f.c->state().zones[0].anchor_y == 10);
+    CHECK(f.c->zone_tiles(f.c->state().zones[0]) == tiles);
+    const uint64_t before_grow_move = f.c->hash();
+    Command again;
+    again.kind = CommandKind::Step;
+    again.to = {12, 10};
+    REQUIRE(f.settle(f.c->submit(again)).ok);
+    CHECK(f.c->pos(who) == Vec2i{12, 10});
+    CHECK(f.c->footprint_size(who) == 3);
+    CHECK(f.c->state().zones[0].anchor_n == 2);
+    CHECK(f.c->state().zones[0].anchor_x == 10);
+    CHECK(f.c->state().zones[0].anchor_y == 10);
+    CHECK(f.c->zone_tiles(f.c->state().zones[0]) == tiles);
+    CHECK(f.c->hash() != before_grow_move);   // the creature moved; the cloud's anchor_n did not
 }
 
 TEST_CASE("sight: ink and darkness with a light driver, blindsight, and no driver") {
@@ -435,6 +494,32 @@ TEST_CASE("sight: ink and darkness with a light driver, blindsight, and no drive
     const auto own = rules5e::derive_sight(*rules5e::find(dark.c->state(), dm), self);
     CHECK(own.can_see);
     CHECK(own.sense == rules5e::Sense::Blindsight);
+}
+
+TEST_CASE("devil's sight sees normally inside Darkness Aura within its range") {
+    auto lib = library();
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/lemure.json"), "monster"));
+    world::Chunk map = arena({{"srd51.monster.darkmantle", {8, 10}}, {"srd51.monster.lemure", {9, 10}},
+                              {"t.zone.gob", {10, 10}}}, false);
+    Fight f(lib, map, true, 5);
+    const CombatantId dm = f.id(0), lemure = f.id(1), gob = f.id(2);
+    f.advance_to(dm);
+    const uint32_t aura = rules5e::spell_id_of("srd51.monster.darkmantle#darkness_aura");
+    REQUIRE(f.cast(dm, aura).ok);
+    REQUIRE(f.c->state().zones.size() == 1);
+    CHECK(f.c->zone_covers(f.c->state().zones[0], f.c->pos(lemure)));
+    CHECK(f.c->distance_tiles(lemure, gob) * 5 <= 120);
+    const auto* seer = rules5e::find(f.c->state(), lemure);
+    REQUIRE(seer);
+    CHECK(seer->devils_sight);
+    const auto facts = f.c->sight_facts_of(lemure, gob);
+    CHECK(facts.subject.magical_darkness);
+    CHECK(facts.distance_ft <= seer->darkvision_ft);
+    const auto sees = rules5e::derive_sight(*seer, facts);
+    CHECK(sees.can_see);
+    CHECK(sees.sense == rules5e::Sense::Sight);
+    const auto blocked = rules5e::derive_sight(*rules5e::find(f.c->state(), gob), f.c->sight_facts_of(gob, lemure));
+    CHECK_FALSE(blocked.can_see);
 }
 
 TEST_CASE("darkness aura moves with the darkmantle, ends on concentration or at 10 minutes, once a day") {
@@ -495,6 +580,75 @@ TEST_CASE("darkness aura moves with the darkmantle, ends on concentration or at 
 
     const Command ai = next_command(*timer.c, timer.id(1));
     CHECK(ai.request.spell_id != aura);
+}
+
+TEST_CASE("underwater: a flyer above the water is dry, and below the surface is wet") {
+    auto lib = library();
+    world::Chunk wet = arena({{"srd51.monster.giant_eagle", {10, 10}}, {"t.zone.gob", {20, 20}}}, false);
+    paint_water(wet, {{10, 10}, {11, 10}, {10, 11}, {11, 11}});
+    wet.content_hash = world::compute_content_hash(wet);
+    Fight f(lib, wet, false, 8);
+    const CombatantId bird = f.id(0);
+    CHECK(f.c->footprint_size(bird) == 2);
+    CHECK(f.c->abs_height_ft(bird) == 0);
+    CHECK(f.c->underwater(bird));
+    REQUIRE(f.c->set_altitude(bird, 5, 0));
+    CHECK(f.c->abs_height_ft(bird) > 0);
+    CHECK_FALSE(f.c->underwater(bird));
+    REQUIRE(f.c->set_altitude(bird, -5, 0));
+    CHECK(f.c->abs_height_ft(bird) < 0);
+    CHECK(f.c->underwater(bird));
+}
+
+TEST_CASE("legendary create_zone refuses dry land and snapshots the footprint when wet") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    Json beast = load_json("content/packs/srd51.core/monsters/goblin.json");
+    beast["$schema"] = "monster@7";
+    beast["id"] = "t.zone.legend";
+    beast["hit_points"]["average"] = 40;
+    beast["legendary_actions_per_round"] = 3;
+    beast["actions"].push_back(zone_action("ink"));
+    beast["legendary_actions"] = Json::array({
+        {{"id", "ink"}, {"name", "Ink"}, {"description", "Release the ink."}, {"cost", 1},
+         {"use", {{"action", "ink"}}}},
+    });
+    REQUIRE_FALSE(lib.add(beast, "monster"));
+    REQUIRE_FALSE(lib.add(goblin_base(), "monster"));
+    const uint32_t ink = rules5e::spell_id_of("t.zone.legend#ink");
+
+    auto offer_ink = [&](Fight& f, CombatantId who) {
+        for (int i = 0; i < 8 && f.c->state().legendary_window.candidate != who && !f.c->state().ended; ++i) f.end_turn();
+        REQUIRE(f.c->state().legendary_window.candidate == who);
+        Command use;
+        use.request = {who, ActionKind::LegendaryAction, who};
+        use.request.feature_id = 1;
+        return f.settle(f.c->submit(use));
+    };
+
+    world::Chunk dry = arena({{"t.zone.legend", {10, 10}}, {"t.zone.gob", {20, 20}}}, false);
+    Fight dry_fight(lib, dry, false, 2);
+    const CombatantId dry_id = dry_fight.id(0);
+    const uint8_t dry_pool = rules5e::find(dry_fight.c->state(), dry_id)->la_cur;
+    auto refused = offer_ink(dry_fight, dry_id);
+    CHECK_FALSE(refused.ok);
+    CHECK(refused.error == "not underwater");
+    CHECK(dry_fight.c->state().zones.empty());
+    CHECK(rules5e::find(dry_fight.c->state(), dry_id)->la_cur == dry_pool);
+
+    world::Chunk wet = arena({{"t.zone.legend", {10, 10}}, {"t.zone.gob", {20, 20}}}, false);
+    paint_water(wet, {{10, 10}});
+    wet.content_hash = world::compute_content_hash(wet);
+    Fight wet_fight(lib, wet, false, 2);
+    const CombatantId wet_id = wet_fight.id(0);
+    auto placed = offer_ink(wet_fight, wet_id);
+    REQUIRE_MESSAGE(placed.ok, placed.error);
+    REQUIRE(wet_fight.c->state().zones.size() == 1);
+    CHECK(wet_fight.c->state().zones[0].anchor_n == 1);
+    CHECK(wet_fight.c->state().zones[0].anchor_x == 10);
+    CHECK(wet_fight.c->state().zones[0].anchor_y == 10);
+    CHECK(wet_fight.c->state().zones[0].has_anchor_tile);
+    CHECK(wet_fight.c->state().zones[0].spell_id == ink);
 }
 
 TEST_CASE("schema 14 and the wyrmling digest stay put") {

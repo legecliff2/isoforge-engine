@@ -1019,7 +1019,8 @@ struct ActiveZone {
     bool has_anchor_tile = false; int32_t anchor_x = 0, anchor_y = 0;
     // CONTENT_CONVENTIONS §86. 0: a point zone is one tile (anchor_x, anchor_y), the historical reading.
     // 1 or more: an n x n footprint whose min corner is the anchor, snapshotted at the cast. The zone
-    // does not follow a later move. Not folded here. Engine Core's 0xF2 sub-byte of 0xAB owns that.
+    // does not follow a later move. zones_digest appends sub-byte 0xF2 (not a registry tag) only when
+    // some zone has a non-zero anchor_n, then one anchor_n byte per zone in zone order.
     uint8_t anchor_n = 0;
     std::vector<CombatantId> excluded{};       // ascending; unaffected creatures (Spirit Guardians)
     std::vector<ZoneFired> fired{};
@@ -1536,6 +1537,7 @@ uint64_t timed_effects_digest(const EncounterState&, uint64_t seed = 0xCBF29CE48
 const ActiveZone* find_zone(const EncounterState&, uint32_t zone_id);
 // Zone state (sim folds zones_digest under Combat::hash tag 0xAB, only when has_zone_state: a zone exists or has existed):
 // next_zone_id, every ActiveZone field in order, and the zone-bound effects (ActiveSpellEffect::zone_id != 0).
+// Sub-byte 0xF2 (not a registry tag) follows action_lost only when some ActiveZone::anchor_n is non-zero.
 bool has_zone_state(const EncounterState&);
 uint64_t zones_digest(const EncounterState&, uint64_t seed = 0xCBF29CE484222325ull);
 // R-G11 rules PR 2 (D7 model): a feature aura (no cast, no concentration, no timer) of `spell_id`'s ZoneSpec centred on `owner`
