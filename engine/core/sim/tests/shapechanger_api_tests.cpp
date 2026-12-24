@@ -1,19 +1,28 @@
 // §93 Shapechanger APIs. Fixtures only. Older shapechanger files omit the new keys and still load.
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <fstream>
 #include <string>
 
 #include "rules5e/damage.hpp"
 #include "rules5e/encounter.hpp"
+#include "rules5e/spells.hpp"
 #include "assets/content_migrations.hpp"
 #include "sim/combat.hpp"
 #include "sim/events.hpp"
+#include "sim/light.hpp"
+#include "sim/light_driver.hpp"
 #include "world/chunk_codec.hpp"
 
 namespace eng::sim {
 struct CombatTestAccess {
     static CombatOptions& options(Combat& c) { return c.options_; }
+    static rules5e::EncounterState& state(Combat& c) { return c.state_; }
+    static void mark_gone(Combat& c, CombatantId id) {
+        for (auto& sl : c.slots_)
+            if (sl.id == id) sl.gone = true;
+    }
 };
 }  // namespace eng::sim
 
@@ -516,4 +525,266 @@ TEST_CASE("§93 new shapechanger keys need a monster@5 file") {
 TEST_CASE("§93 a classic shapechanger transform leaves the hash pins' schema versions") {
     CHECK(assets::kMonsterSchemaVersion == 7);
     CHECK(kSimEventSchemaVersion == 14);
+}
+
+namespace {
+Json saver_goblin() {
+    Json m = load_json("content/packs/srd51.core/monsters/goblin.json");
+    m["$schema"] = "monster@5";
+    m["id"] = "test.monster.saver";
+    m["hit_points"]["average"] = 40;
+    const char* abilities[] = {"str", "dex", "con", "int", "wis", "cha"};
+    for (const char* ab : abilities) {
+        m["actions"].push_back({{"kind", "save_effect"},
+                                {"id", std::string(ab) + "_gaze"},
+                                {"name", std::string(ab) + " gaze"},
+                                {"range_ft", 30},
+                                {"save", {{"ability", ab}, {"dc", 10}}},
+                                {"apply", Json::array({{{"condition", "prone"}}})}});
+    }
+    return m;
+}
+
+const rules5e::Event* last_save(const Combat& c, std::size_t from, CombatantId who) {
+    const rules5e::Event* found = nullptr;
+    for (std::size_t i = from; i < c.events().size(); ++i) {
+        const auto& se = c.events()[i];
+        if (se.kind == SimEvent::Kind::Rules && se.rules.kind == rules5e::EventKind::SavingThrowRolled &&
+            se.rules.actor == who)
+            found = &se.rules;
+    }
+    return found;
+}
+
+bool saw_form_event(const Combat& c, std::size_t from) {
+    for (std::size_t i = from; i < c.events().size(); ++i) {
+        const auto& se = c.events()[i];
+        if (se.kind != SimEvent::Kind::Rules) continue;
+        if (se.rules.kind == rules5e::EventKind::Transformed || se.rules.kind == rules5e::EventKind::Reverted)
+            return true;
+    }
+    return false;
+}
+
+LightSample sample_at(const LightDriver& d, Vec2i tile) {
+    const auto frame = d.latest();
+    REQUIRE(frame);
+    const int cs = world::kChunkSize;
+    const int cx = tile.x >= 0 ? tile.x / cs : -((-tile.x + cs - 1) / cs);
+    const int cy = tile.y >= 0 ? tile.y / cs : -((-tile.y + cs - 1) / cs);
+    for (const auto& ch : frame->chunks)
+        if (ch.coord.x == cx && ch.coord.y == cy) {
+            const int lx = tile.x - cx * cs, ly = tile.y - cy * cs;
+            return ch.samples[std::size_t(ly * cs + lx)];
+        }
+    return {};
+}
+}  // namespace
+
+TEST_CASE("§93 save_advantage on a form gives advantage on a real save roll") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(saver_goblin(), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+
+    auto run_save = [&](uint64_t seed, const char* form, const char* ability, bool expect_adv) {
+        world::Chunk chunk{};
+        chunk.coord = {6, 6, 0};
+        chunk.origin = world::Chunk::Origin::Handcrafted;
+        chunk.palette = {"", "floor"};
+        for (auto& cell : chunk.layers[0]) cell.tile = 1;
+        chunk.spawns.push_back({"test.monster.shifter", {4, 4}, world::spawn_stable_id(chunk.coord, 0), ""});
+        chunk.spawns.push_back({"test.monster.saver", {8, 4}, world::spawn_stable_id(chunk.coord, 1), "{\"team\":\"foes\"}"});
+        chunk.content_hash = world::compute_content_hash(chunk);
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, seed);
+        REQUIRE(combat);
+        const CombatantId self = chunk.spawns[0].stable_id;
+        const CombatantId foe = chunk.spawns[1].stable_id;
+        if (form) {
+            std::string err;
+            REQUIRE(combat->force_shape_form(self, form, &err));
+        }
+        advance_to(*combat, foe);
+        rng::Rng peek = combat->state().rng;
+        const int first = peek.d(20);
+        const int second = peek.d(20);
+        const auto rng_before = combat->state().rng.save();
+        const std::size_t ev0 = combat->events().size();
+        Command cast;
+        cast.request = {foe, ActionKind::CastSpell};
+        cast.request.spell_id = rules5e::spell_id_of(std::string("test.monster.saver#") + ability + "_gaze");
+        cast.request.target = self;
+        auto r = combat->submit(cast);
+        REQUIRE_MESSAGE(r.ok, r.error);
+        const auto* sv = last_save(*combat, ev0, self);
+        REQUIRE(sv);
+        if (expect_adv) {
+            CHECK(sv->a == std::max(first, second));
+            rng::Rng after = combat->state().rng;
+            rng::Rng expect = combat->state().rng;
+            expect.load(rng_before);
+            expect.d(20);
+            expect.d(20);
+            CHECK(after.save().state == expect.save().state);
+        } else {
+            CHECK(sv->a == first);
+            rng::Rng after = combat->state().rng;
+            rng::Rng expect = combat->state().rng;
+            expect.load(rng_before);
+            expect.d(20);
+            CHECK(after.save().state == expect.save().state);
+        }
+        return std::pair<int, int>{first, second};
+    };
+
+    bool saw_split = false;
+    for (uint64_t seed = 1; seed <= 40 && !saw_split; ++seed) {
+        const auto dice = run_save(seed, "mist", "str", true);
+        if (dice.first != dice.second) saw_split = true;
+        run_save(seed, "mist", "dex", true);
+        run_save(seed, "mist", "con", true);
+        run_save(seed, "mist", "int", false);
+        run_save(seed, "mist", "wis", false);
+        run_save(seed, "mist", "cha", false);
+        run_save(seed, nullptr, "str", false);
+        run_save(seed, "hybrid", "str", false);
+    }
+    CHECK(saw_split);
+}
+
+TEST_CASE("§93 in_sunlight reads a light_flags::kSunlight sample on the creature's tile") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    auto chunk = arena();
+    const CombatantId self = chunk.spawns[0].stable_id;
+    const Vec2i self_tile{4, 4};
+    const Vec2i other_tile{20, 20};
+
+    {
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, 2);
+        REQUIRE(combat);
+        LightProviderInputs in;
+        in.chunks = {&chunk};
+        in.ambient = Ambient{AmbientKind::Sun, Light::Bright};
+        LightDriver driver(std::move(in));
+        combat->attach_light_driver(&driver);
+        REQUIRE(driver.latest());
+        CHECK((sample_at(driver, self_tile).flags & light_flags::kSunlight) != 0);
+        CHECK(combat->in_sunlight(self));
+    }
+    {
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, 2);
+        REQUIRE(combat);
+        LightProviderInputs in;
+        in.chunks = {&chunk};
+        in.ambient = Ambient{AmbientKind::None, Light::Bright};
+        LightDriver driver(std::move(in));
+        combat->attach_light_driver(&driver);
+        REQUIRE(driver.latest());
+        CHECK(sample_at(driver, self_tile).level == Light::Bright);
+        CHECK((sample_at(driver, self_tile).flags & light_flags::kSunlight) == 0);
+        CHECK_FALSE(combat->in_sunlight(self));
+    }
+    {
+        auto lit = chunk;
+        world::Chunk::Light lamp;
+        lamp.tile = {20, 20};
+        lamp.bright_ft = 10;
+        lamp.dim_ft = 10;
+        lamp.flags = uint8_t(light_src::kMagical | light_src::kSunlight);
+        lamp.stable_id = world::chunk_light_stable_id(lit.coord, 0);
+        lit.lights.push_back(lamp);
+        lit.content_hash = world::compute_content_hash(lit);
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, lit, lib, 2);
+        REQUIRE(combat);
+        LightProviderInputs in;
+        in.chunks = {&lit};
+        in.ambient = Ambient{AmbientKind::None, Light::Dark};
+        LightDriver driver(std::move(in));
+        combat->attach_light_driver(&driver);
+        REQUIRE(driver.latest());
+        CHECK((sample_at(driver, other_tile).flags & light_flags::kSunlight) != 0);
+        CHECK((sample_at(driver, self_tile).flags & light_flags::kSunlight) == 0);
+        CHECK_FALSE(combat->in_sunlight(self));
+    }
+}
+
+TEST_CASE("§93 force_shape_form refuses dead, removed, locked, and unknown forms without events or RNG") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    auto chunk = arena();
+    const CombatantId self = chunk.spawns[0].stable_id;
+    const CombatantId goblin = chunk.spawns[1].stable_id;
+
+    auto refuse = [&](Combat& combat, CombatantId id, const char* form, const char* needle) {
+        const auto rng = combat.state().rng.save();
+        const std::size_t ev0 = combat.events().size();
+        const auto hash = combat.hash();
+        std::string err;
+        CHECK_FALSE(combat.force_shape_form(id, form, &err));
+        CHECK(err.find(needle) != std::string::npos);
+        CHECK(combat.state().rng.save().state == rng.state);
+        CHECK(combat.state().rng.save().inc == rng.inc);
+        CHECK_FALSE(saw_form_event(combat, ev0));
+        CHECK(combat.hash() == hash);
+        std::string err2;
+        CHECK_FALSE(combat.force_shape_form(id, form, &err2));
+        CHECK(err2 == err);
+    };
+
+    {
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, 2);
+        REQUIRE(combat);
+        for (auto& k : CombatTestAccess::state(*combat).combatants)
+            if (k.id == self) k.dead = true;
+        refuse(*combat, self, "hybrid", "dead");
+        CHECK(combat->in_true_form(self));
+    }
+    {
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, 2);
+        REQUIRE(combat);
+        CombatTestAccess::mark_gone(*combat, self);
+        refuse(*combat, self, "hybrid", "removed");
+        CHECK(combat->in_true_form(self));
+    }
+    {
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, 2);
+        REQUIRE(combat);
+        std::string err;
+        REQUIRE(combat->force_shape_form(self, "mist", &err));
+        for (auto& k : CombatTestAccess::state(*combat).combatants)
+            if (k.id == self) k.hp = 0;
+        refuse(*combat, self, "hybrid", "0 hit points");
+        refuse(*combat, self, "mist", "0 hit points");
+        CHECK(combat->current_shape_id(self) == "mist");
+    }
+    {
+        ecs::Registry reg;
+        auto combat = Combat::create(reg, chunk, lib, 2);
+        REQUIRE(combat);
+        refuse(*combat, self, "wolf", "unknown form");
+        refuse(*combat, goblin, "hybrid", "no shapechanger trait");
+        CHECK(combat->in_true_form(self));
+        CHECK(combat->in_true_form(goblin));
+    }
 }

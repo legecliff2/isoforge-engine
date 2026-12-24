@@ -499,11 +499,14 @@ public:
     std::string_view shape_form(CombatantId id) const { return current_shape_id(id); }
     // True only for a known combatant whose form is None. Unknown ids, Polymorph, and Wild Shape return false.
     bool in_true_form(CombatantId id) const;
-    // Sunlight only from a light_src::kSunlight sample on the creature's tile, or CombatOptions::sunlight.
+    // Sunlight only from a light_flags::kSunlight sample on the creature's tile, or CombatOptions::sunlight.
     // No light driver and sunlight false: false. Bright is not sunlight.
     bool in_sunlight(CombatantId id) const;
     // Forced free transformation into a named shapechanger form. Spends no action.
     // Refused while shape_refused holds (sunlight), same as the Shapechanger action.
+    // Also refused for a dead or removed creature, while the 0 HP cant_revert_at_zero lock holds,
+    // and for a named form that is not one of this creature's Shapechanger forms (or no Shapechanger trait).
+    // Those refusals emit no Transformed/Reverted events and do not draw RNG.
     bool force_shape_form(CombatantId id, std::string_view form_id, std::string* error = nullptr);
 
 private:

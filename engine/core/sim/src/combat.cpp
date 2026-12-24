@@ -5061,6 +5061,20 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
     for (auto& k : state_.combatants) if (k.id == id) c = &k;
     const Slot* sl = slot(id);
     if (!c || !sl) return fail("unknown combatant");
+    if (sl->gone) return fail("creature is removed");
+    if (c->dead) return fail("creature is dead");
+    if (c->form_cant_revert_at_zero && c->hp <= 0) return fail("can't revert at 0 hit points");
+    bool has_shapechanger = false;
+    bool known_form = false;
+    for (const auto& entry : sl->archetype->form_features) {
+        const auto& ff = entry.second;
+        if (ff.shapes.empty()) continue;
+        has_shapechanger = true;
+        for (const auto& sh : ff.shapes)
+            if (sh.id == form_id) known_form = true;
+    }
+    if (!has_shapechanger) return fail("no shapechanger trait");
+    if (!known_form) return fail("unknown form");
     install_hooks();   // shape_refused is empty until the first submit rebinds the hook table
     if (state_.hooks.shape_refused && state_.hooks.shape_refused(state_, *c))
         return fail("can't change shape in sunlight");
