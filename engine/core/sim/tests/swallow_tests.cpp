@@ -347,7 +347,7 @@ TEST_CASE("T3: a loaded swallow hit blinds, restrains, and ends the bite's grapp
     CHECK(hit);
 }
 
-TEST_CASE("TP1 invariants: schema 14, wyrmling digest, 0xED free, couatl pool 42") {
+TEST_CASE("TP1 invariants: schema 14, wyrmling digest, 0xEE free, couatl pool 42") {
     CHECK(kSimEventSchemaVersion == 14);
     {
         std::ifstream g(kRoot + "/scenarios/wyrmling_breath/golden.txt");
@@ -358,7 +358,8 @@ TEST_CASE("TP1 invariants: schema 14, wyrmling digest, 0xED free, couatl pool 42
     std::ifstream combat(kRoot + "/engine/core/sim/src/combat.cpp");
     std::string src((std::istreambuf_iterator<char>(combat)), std::istreambuf_iterator<char>());
     CHECK(src.find("byte(0xEC)") != std::string::npos);   // creature lights claim 0xEC
-    CHECK(src.find("byte(0xED)") == std::string::npos);
+    CHECK(src.find("byte(0xED)") != std::string::npos);   // §86 bonus Dash grant, folded only while held
+    CHECK(src.find("Next free is 0xEE") != std::string::npos);
     ContentLibrary l;
     REQUIRE(l.load(sample_set()).empty());
     const Archetype* couatl = l.find("srd51.monster.couatl");
@@ -372,12 +373,13 @@ TEST_CASE("TP1 invariants: schema 14, wyrmling digest, 0xED free, couatl pool 42
     CHECK(pool->forms.size() == 42);
 }
 
-TEST_CASE("TP2 invariants: schema 14, 0xED free, wyrmling digest, pool 42") {
+TEST_CASE("TP2 invariants: schema 14, 0xEE free, wyrmling digest, pool 42") {
     CHECK(kSimEventSchemaVersion == 14);
     std::ifstream combat(kRoot + "/engine/core/sim/src/combat.cpp");
     std::string src((std::istreambuf_iterator<char>(combat)), std::istreambuf_iterator<char>());
     CHECK(src.find("byte(0xEC)") != std::string::npos);   // creature lights claim 0xEC
-    CHECK(src.find("byte(0xED)") == std::string::npos);
+    CHECK(src.find("byte(0xED)") != std::string::npos);   // §86 bonus Dash grant, folded only while held
+    CHECK(src.find("Next free is 0xEE") != std::string::npos);
     std::ifstream golden(kRoot + "/scenarios/wyrmling_breath/golden.txt");
     REQUIRE(golden.good());
     std::string g((std::istreambuf_iterator<char>(golden)), std::istreambuf_iterator<char>());
