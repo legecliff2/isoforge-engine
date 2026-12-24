@@ -82,6 +82,7 @@ struct Archetype {
         bool illusory = false;          // visible figure: the built-in AI does not start or end it.
         bool passage = false;           // Invisible Passage: the built-in AI does not use it.
         bool healing_touch = false;     // Healing Touch: the built-in AI does not use it (it would heal the current foe).
+        bool create_zone = false;       // §86 Ink Cloud / Darkness Aura. The built-in AI does not choose these.
     };
     std::vector<SaveAction> save_actions;
     // resources[] (row 13): pools Combat::create registers (resolved against the archetype's level / abilities at load).
@@ -297,15 +298,36 @@ public:
     // Kit loaded from <pack>/art/clips.json. nullptr when this library has no kit with that id.
     const assets::ClipRegistry* clip_kit(std::string_view id) const;
     const std::map<std::string, Archetype>& all() const noexcept { return by_id_; }
-    // R-G12 summons: a Summon SpellDef (kind Summon) and its creature options. Until spell@1 has a `summon` arm (T&C) this is
-    // the way in; the def joins spells(). Errors: not a Summon def, empty or unknown archetypes, duplicate id, max_count 0.
+    // R-G12 summons: a Summon SpellDef (kind Summon) and its creature options. spell@1 `summon` (§90) also registers
+    // through add_spell. Errors: not a Summon def, empty or unknown archetypes, duplicate id, max_count 0.
     std::optional<std::string> add_summon_spell(const rules5e::SpellDef& def, SummonOptions options);
     const SummonOptions* summon_options(uint32_t spell_id) const;
+    // CONTENT_CONVENTIONS §90: optional slot cap from spell@1 summon.max_slot. Absent = no cap.
+    std::optional<uint8_t> summon_max_slot(uint32_t spell_id) const;
+    // Absent = true (existing summons keep the line-of-sight gate). Find Familiar sets false.
+    bool summon_requires_sight(uint32_t spell_id) const;
+    // Conjure Animals GM stand-in: count -> archetype index. Empty = this spell does not use options.
+    const std::map<uint8_t, uint8_t>* summon_gm_options(uint32_t spell_id) const;
     // Deterministic load-time diagnostics (registration order; e.g. a summon max_count clipping a CR band). Not hashed.
     const std::vector<std::string>& warnings() const { return warnings_; }
 
 private:
     std::map<uint32_t, SummonOptions> summons_;
+    struct PendingSummon {
+        uint32_t id = 0;
+        std::string content_id;
+        SummonOptions options;
+        std::optional<uint8_t> max_slot;
+        bool requires_sight = true;
+        std::map<uint8_t, std::string> gm_beasts;   // count -> beast id
+    };
+    std::vector<PendingSummon> pending_summons_;
+    std::map<uint32_t, uint8_t> summon_max_slot_;
+    std::map<uint32_t, bool> summon_requires_sight_;
+    std::map<uint32_t, std::map<uint8_t, uint8_t>> summon_gm_options_;
+    void resolve_ready_summons();
+    std::optional<std::string> summon_options_from_json(const assets::Json& doc, SummonOptions& out,
+                                                       std::optional<uint8_t>& max_slot) const;
     std::vector<std::string> warnings_;
     std::map<std::string, Archetype> by_id_;
     std::map<std::string, assets::ClipRegistry, std::less<>> clip_by_id_;

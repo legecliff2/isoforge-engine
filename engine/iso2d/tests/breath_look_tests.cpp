@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -146,7 +147,10 @@ TEST_CASE("breath palette: gas billows apart from energy, and the three motions 
         CHECK(gas.medium == BreathMedium::Gas);
         CHECK(gas.motion == BreathMotion::Billow);
         CHECK(breath_effective_motion(gas) == BreathMotion::Billow);
-        CHECK(gas.edge == ZoneEdge::Soft);
+        if (gas.key == "paralyzing_breath")
+            CHECK(gas.edge == ZoneEdge::Jagged);
+        else
+            CHECK(gas.edge == ZoneEdge::Soft);
         CHECK((gas.pattern == ZonePattern::Mottled || gas.pattern == ZonePattern::Specks ||
                gas.pattern == ZonePattern::Stripes));
         CHECK(gas.pattern != fire.pattern);
@@ -192,7 +196,14 @@ TEST_CASE("breath palette: secondary marks and the damage fallbacks") {
     const BreathLook& sleep = suffix("sleep_breath");
     CHECK(sleep.pattern == ZonePattern::Specks);
     CHECK_FALSE(sleep.secondary);
+    CHECK(sleep.edge == ZoneEdge::Soft);
     CHECK(poison.pattern != sleep.pattern);
+    const BreathLook& paralyzing = suffix("paralyzing_breath");
+    CHECK(paralyzing.pattern == ZonePattern::Specks);
+    CHECK_FALSE(paralyzing.secondary);
+    CHECK(paralyzing.edge == ZoneEdge::Jagged);
+    CHECK(paralyzing.motion == BreathMotion::Billow);
+    CHECK(paralyzing.edge != sleep.edge);
     const BreathLook& slowing = suffix("slowing_breath");
     CHECK(slowing.pattern == ZonePattern::Stripes);
     CHECK_FALSE(slowing.secondary);
@@ -238,4 +249,54 @@ TEST_CASE("breath palette: secondary marks and the damage fallbacks") {
     CHECK(&unknown == &breath_default_look());
     const BreathLook& bare = resolve_breath_look("", std::nullopt);
     CHECK(&bare == &breath_default_look());
+}
+
+TEST_CASE("breath palette: gas rows keep distinct fill, rim, and motion signatures") {
+    // Fill is the primary pattern plus the optional second mark. Exception: poison and
+    // steam share Mottled fill, Soft rim and Billow motion. They are separated by colour
+    // only, and PR #532 accepted that. The poison damage row reuses the poison suffix look.
+    const auto rows = breath_look_rows();
+    int gases = 0;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const BreathLook& a = rows[i];
+        if (a.medium != BreathMedium::Gas) continue;
+        ++gases;
+        for (std::size_t j = i + 1; j < rows.size(); ++j) {
+            const BreathLook& b = rows[j];
+            if (b.medium != BreathMedium::Gas) continue;
+            const bool same_fill = a.pattern == b.pattern && a.secondary == b.secondary;
+            const bool same = same_fill && a.edge == b.edge && a.motion == b.motion;
+            const bool poison_fallback =
+                (a.key == "poison_breath" && b.key == "poison") || (a.key == "poison" && b.key == "poison_breath");
+            const bool poison_steam =
+                (a.key == "poison_breath" && b.key == "steam_breath") ||
+                (a.key == "steam_breath" && b.key == "poison_breath") ||
+                (a.key == "poison" && b.key == "steam_breath") || (a.key == "steam_breath" && b.key == "poison");
+            if (poison_fallback || poison_steam) {
+                CHECK(same);
+                continue;
+            }
+            CHECK_FALSE(same);
+        }
+    }
+    CHECK(gases == 7);
+    CHECK(suffix("poison_breath").pattern == ZonePattern::Mottled);
+    CHECK_FALSE(suffix("poison_breath").secondary);
+    CHECK(suffix("poison_breath").edge == ZoneEdge::Soft);
+    CHECK(suffix("sleep_breath").pattern == ZonePattern::Specks);
+    CHECK_FALSE(suffix("sleep_breath").secondary);
+    CHECK(suffix("sleep_breath").edge == ZoneEdge::Soft);
+    CHECK(suffix("slowing_breath").pattern == ZonePattern::Stripes);
+    CHECK(suffix("slowing_breath").edge == ZoneEdge::Soft);
+    CHECK(suffix("weakening_breath").pattern == ZonePattern::Specks);
+    REQUIRE(suffix("weakening_breath").secondary);
+    CHECK(*suffix("weakening_breath").secondary == ZonePattern::Stripes);
+    CHECK(suffix("weakening_breath").edge == ZoneEdge::Soft);
+    CHECK(suffix("paralyzing_breath").pattern == ZonePattern::Specks);
+    CHECK_FALSE(suffix("paralyzing_breath").secondary);
+    CHECK(suffix("paralyzing_breath").edge == ZoneEdge::Jagged);
+    CHECK(suffix("paralyzing_breath").motion == BreathMotion::Billow);
+    CHECK(suffix("steam_breath").pattern == ZonePattern::Mottled);
+    CHECK_FALSE(suffix("steam_breath").secondary);
+    CHECK(suffix("steam_breath").edge == ZoneEdge::Soft);
 }

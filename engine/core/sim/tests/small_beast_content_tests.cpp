@@ -1,7 +1,7 @@
 // Wave 1 batch SM1: SRD 5.1 bat, lizard, weasel, spider, octopus and the diseased giant rat variant (content only).
 // Flat 1-damage bites carry their printed to-hit (rat shape). Keen Hearing / Keen Hearing and Smell / Keen Smell are
 // keen_senses. Echolocation is the §79 `echolocation` kind (echolocation_content_tests.cpp). Spider Climb, Web Sense, Web Walker, Hold Breath, Underwater Camouflage, Water Breathing,
-// Ink Cloud and the diseased rat's disease are description only: no engine state.
+// The diseased rat's disease is description only: no engine state. Ink Cloud is create_zone (§86).
 #include <doctest/doctest.h>
 
 #include <string>
@@ -121,7 +121,7 @@ TEST_CASE("SM1 spider loads a +4 flat bite with the DC 9 Constitution poison sav
     CHECK(arch.grapple_on_hit.empty());
 }
 
-TEST_CASE("SM1 octopus loads a +4 flat grappling Tentacles (DC 10, exclusive, no restrain) and no Ink Cloud action") {
+TEST_CASE("SM1 octopus loads a +4 flat grappling Tentacles (DC 10, exclusive, no restrain); Ink Cloud is not an attack") {
     auto lib = library();
     const auto& arch = *arch_of(lib, "octopus");
     const auto& c = arch.base;
@@ -132,7 +132,7 @@ TEST_CASE("SM1 octopus loads a +4 flat grappling Tentacles (DC 10, exclusive, no
     CHECK(c.swim_ft == 30);
     CHECK(c.darkvision_ft == 30);
     CHECK(c.keen_senses == 0);
-    REQUIRE(c.attacks.size() == 1);   // Ink Cloud is a description-only special action, not an attack
+    REQUIRE(c.attacks.size() == 1);   // Ink Cloud is create_zone, not an attack
     bite_of(c, "tentacles", 4, 5, 0, 0, 1, DamageType::Bludgeoning);
     CHECK(attack_index(c, "ink_cloud") == -1);
     REQUIRE(arch.grapple_on_hit.size() == 1);
