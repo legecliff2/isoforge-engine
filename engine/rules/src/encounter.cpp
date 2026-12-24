@@ -234,6 +234,10 @@ SaveResult save_roll_raw(EncounterState& s, const Combatant& t, Ability ab, int 
     }
     mod_modes(s, t.id, ModStat::Save, int(ab), adv, dis);
     if (t.squeezing && ab == Ability::Dex) dis = true;   // SRD Squeezing
+    if (t.form_save_advantage != 0) {   // §93: per-form advantage on Str / Dex / Con
+        const uint8_t bit = ab == Ability::Str ? 1 : ab == Ability::Dex ? 2 : ab == Ability::Con ? 4 : 0;
+        if (bit != 0 && (t.form_save_advantage & bit) != 0) adv = true;
+    }
     if (nonproficient_armor(t) && (ab == Ability::Str || ab == Ability::Dex)) dis = true;   // SRD p.62, possessed body only
     const RollMode m = combine_modes(adv, dis);
     SaveResult r = src ? saving_throw(s.rng, t, ab, dc, m, *src) : saving_throw(s.rng, t, ab, dc, m);
@@ -488,7 +492,7 @@ void stabilize(Combatant& t, std::vector<Event>& ev) {
 }
 
 // Everything that follows damage: dropping to 0, massive damage, death-save failures.
-void after_damage(Combatant& t, const DamageApplied& d, bool critical, std::vector<Event>& ev) {
+void after_damage(EncounterState& s, Combatant& t, const DamageApplied& d, bool critical, std::vector<Event>& ev) {
     if (d.dropped_to_zero && (t.form == FormKind::Polymorph || t.form == FormKind::WildShape)) {
         // R-G12: the form drops to 0 HP and the creature reverts; excess damage carries over to its normal form, where the drop,
         // massive damage (against the normal form's hp_max, D12) and death saves apply as usual. No massive damage in the form.
@@ -499,7 +503,7 @@ void after_damage(Combatant& t, const DamageApplied& d, bool critical, std::vect
         form_reverted(t, 2, overflow, ev);   // the carried DamageDealt below holds the overflow: the two sum to the hit
         if (overflow > 0) {
             const DamageApplied carried{int16_t(std::min(overflow, 32767)), t.temp_hp, t.hp, false, false, d.types_dealt};
-            after_damage(t, reduce_applied(t, carried, 0), critical, ev);
+            after_damage(s, t, reduce_applied(t, carried, 0), critical, ev);
         }
         return;
     }
@@ -508,6 +512,15 @@ void after_damage(Combatant& t, const DamageApplied& d, bool critical, std::vect
     emit(ev, EventKind::DamageDealt, 0, t.id, d.dealt, d.hp_after);
     if (t.regeneration.amount > 0 && (d.types_dealt & t.regeneration.suppressed_by)) t.regen_suppressed = true;
     if (d.instant_death) { kill(t, ev); return; }
+    if (d.dropped_to_zero && s.hooks.shape_zero_hp) {
+        const bool was_formed = t.form != FormKind::None;
+        const uint32_t old_src = t.form_source;
+        if (s.hooks.shape_zero_hp(s, t)) {
+            if (was_formed) emit(ev, EventKind::Reverted, t.id, 0, int32_t(old_src), 2, 0);
+            emit(ev, EventKind::Transformed, t.id, 0, int32_t(t.form_source), int32_t(t.form_archetype - 1), int32_t(t.form));
+            return;
+        }
+    }
     if (d.dropped_to_zero) {
         if (!t.uses_death_saves && t.regeneration.amount > 0) {   // regenerators die only at their next turn start
             t.regen_down = true;
@@ -1610,6 +1623,7 @@ const char* control_refuses(const EncounterState& s, const Combatant& a, const A
 }
 
 bool may_react(const EncounterState& s, const Combatant& c, ReactionTrigger t) {
+    if (c.form_no_actions) return false;   // §93: mist takes no reactions
     if (c.lethargy != 0 || (!s.modifiers.empty() && (has_marker(s, c.id, ModStat::Slow) || has_marker(s, c.id, ModStat::NoReactions))))
         return false;   // Haste ended / Slow / 7.2u Shocking Grasp
     if (std::any_of(s.effects.begin(), s.effects.end(), [&](const ActiveSpellEffect& e) {
@@ -2548,7 +2562,7 @@ void damage_creature(EncounterState& s, Combatant& t, const DamageApplied& d, bo
             if (s.effects[i].ends_on_damage && s.effects[i].target == t.id) end_effect(s, i, ev); else ++i;
         }
     }
-    after_damage(t, applied, critical, ev);
+    after_damage(s, t, applied, critical, ev);
     if (!t.dead && t.freeze.by != 0 && t.freeze.speed_sub != 0 && (applied.types_dealt & t.freeze.by)) {
         // B12 Freeze: one Speed row, refreshed (stack is false). EndOfTargetNextTurn: the acting creature's current
         // turn does not count. types_dealt is the regeneration signal (above 0 after mitigation, before temp HP).
@@ -3835,7 +3849,7 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
     } else if (c.possessing != 0 && find(s, c.possessing)) {
         Combatant& body = *find_mut(s, c.possessing);
         const bool act = can_act(body);
-        s.budget = TurnBudget{act, act, act, int16_t(body.hp > 0 ? modified_speed(s, body) : 0), 0, 0, 0};
+        s.budget = TurnBudget{act, act, act, int16_t((body.hp > 0 || body.form_cant_revert_at_zero) ? modified_speed(s, body) : 0), 0, 0, 0};
         if (body.lethargy != 0) {
             body.lethargy = 2;
             s.budget.action = s.budget.bonus_action = false;
@@ -3847,7 +3861,7 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
         s.budget.appearance_pending = !appearance_hits(s, body.id).empty();
     } else {
         const bool act = can_act(c);
-        s.budget = TurnBudget{act, act, act, int16_t(c.hp > 0 ? modified_speed(s, c) : 0), 0, 0, 0};
+        s.budget = TurnBudget{act, act, act, int16_t((c.hp > 0 || (!c.dead && c.form_cant_revert_at_zero)) ? modified_speed(s, c) : 0), 0, 0, 0};
         if (action_lost) { s.budget.action = false; s.budget.action_lost = true; }   // R-G11 PR 2 (D9): movement and bonus action remain
         if (c.lethargy != 0) {       // Haste ended: no move, action or bonus action this turn
             c.lethargy = 2;
@@ -6135,6 +6149,8 @@ std::optional<EncounterOutcome> default_end_condition(const EncounterState& s) {
         if (!present[c.team]) { present[c.team] = true; ++teams; }
         // D7: a possessed body does not count as conscious for its own team. `team` itself is not flipped.
         if (c.possessed_by == 0 && (is_conscious(c) || (c.regen_down && !c.dead))) conscious[c.team] = true;
+        // §93: mist at 0 HP is not destroyed, so the team is not finished while that form holds.
+        if (!c.dead && c.hp <= 0 && c.form_cant_revert_at_zero) conscious[c.team] = true;
     }
     if (teams < 2) return EncounterOutcome{EndReason::InvalidSetup, pc_statuses(s)};
     std::vector<uint8_t> down;
@@ -7199,7 +7215,11 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             return fail("possessed: no control of its body");
     }
     Combatant& a = *find_mut(s, req.actor);
-    if ((a.dead || a.hp <= 0) && req.kind != ActionKind::EndTurn) return fail("actor is down");
+    if (a.dead && req.kind != ActionKind::EndTurn) return fail("actor is down");
+    // §93: Misty Escape leaves the creature at 0 HP in mist. It can still move. Revert stays refused below.
+    if (a.hp <= 0 && req.kind != ActionKind::EndTurn &&
+        !(a.form_cant_revert_at_zero && req.kind == ActionKind::Move))
+        return fail("actor is down");
     if (req.kind == ActionKind::GazeResponse) return gaze_response(s, a, req);   // Petrifying Gaze (7.2p): also while surprised
     if (s.budget.gaze_pending) return fail("gaze pending: answer with GazeResponse first");
     if (req.kind == ActionKind::AppearanceResponse) return appearance_response(s, a, req);   // B15: also while surprised
@@ -7218,6 +7238,8 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
     if (awaits_command(a) && req.kind != ActionKind::EndTurn && req.kind != ActionKind::Dodge)
         return fail("summon not commanded: Dodge only");
     if (const char* why = control_refuses(s, a, req)) return fail(why);   // 7.2v control conditions
+    if (a.form_no_actions && req.kind != ActionKind::Move && req.kind != ActionKind::Revert && req.kind != ActionKind::EndTurn)
+        return fail("this form can take no actions");
     TurnBudget b = s.budget;               // mutate a copy; commit only on success
     StepResult out{true, {}, {}};
 
@@ -7442,6 +7464,8 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             // (no zone_contains hook: the lock stands). Leaving and zone end drop that zone themselves.
             if (held_in_form_lock(s, a))
                 return fail("can't assume a different form until you leave the light");
+            if (s.hooks.shape_refused && s.hooks.shape_refused(s, a))
+                return fail("can't change shape in sunlight");
             if (req.form_archetype == 0) return fail("form_archetype required");
             if (fs->form_choices != 0 && req.form_archetype > fs->form_choices) return fail("bad form_archetype");
             if (s.hooks.build_form) form_stats = s.hooks.build_form(s, a, FormKind(fs->form), req.feature_id, uint8_t(req.form_archetype - 1));
@@ -7630,6 +7654,9 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         }
         if (a.form == FormKind::None) return fail("not transformed");
         if (a.form == FormKind::Polymorph) return fail("polymorph ends with the spell, not by choice");
+        if (a.form == FormKind::Shapechanger && s.hooks.shape_refused && s.hooks.shape_refused(s, a))
+            return fail("can't change shape in sunlight");
+        if (a.form_cant_revert_at_zero && a.hp <= 0) return fail("can't revert at 0 hit points");
         if (is_incapacitated(a)) return fail("incapacitated");
         if (a.form == FormKind::WildShape) {
             if (!b.bonus_action) return fail("no bonus action available");
@@ -8547,6 +8574,15 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
         auto eq = equip_legal_actions(s);
         out.insert(out.end(), eq.begin(), eq.end());
     }
+    if (a.form_no_actions) {   // §93: mist may move, and revert only above 0 HP
+        std::erase_if(out, [&](const ActionRequest& r) {
+            if (r.kind == ActionKind::Move || r.kind == ActionKind::EndTurn) return false;
+            if (r.kind == ActionKind::Revert && a.hp > 0) return false;
+            return true;
+        });
+    }
+    if (a.form == FormKind::Shapechanger && s.hooks.shape_refused && s.hooks.shape_refused(s, a))
+        std::erase_if(out, [](const ActionRequest& r) { return r.kind == ActionKind::Revert; });
     return out;
 }
 
@@ -8890,7 +8926,7 @@ int mode_speed(const EncounterState& s, const Combatant& c, uint8_t mode) {
 
 int move_allowance(const EncounterState& s, const Combatant& c, uint8_t mode) {
     if (mode == 0) return s.budget.movement_ft;
-    if (c.hp <= 0 || c.lethargy == 2) return std::min<int>(s.budget.movement_ft, 0);   // no movement this turn at all
+    if ((c.hp <= 0 && !c.form_cant_revert_at_zero) || c.lethargy == 2) return std::min<int>(s.budget.movement_ft, 0);   // no movement this turn at all
     const int m = mode_speed(s, c, mode);
     if (m < 0) return -1;
     const int w = modified_speed(s, c);
@@ -9829,6 +9865,18 @@ bool apply_form(Combatant& c, FormKind kind, const FormStats& f) {
         c.legendary_pool = 0;
     }
     c.form = kind;
+    c.form_no_actions = f.form_no_actions;
+    c.form_cant_revert_at_zero = f.form_cant_revert_at_zero;
+    c.form_immune_nonmagical = f.form_immune_nonmagical;
+    c.form_save_advantage = f.form_save_advantage;
+    if (c.form_no_actions && c.la_max > 0) {   // mist: no legendary actions while the form lasts
+        c.la_saved_max = c.la_max;
+        c.la_saved_cur = c.la_cur;
+        c.la_saved = c.legendary;
+        c.la_max = 0;
+        c.la_cur = 0;
+        c.legendary.clear();
+    }
     // Wild Shape, or Change Shape MERGE (FormStats::own_actions_gate). A classic Shapechanger leaves the
     // gate false and the list empty, so existing forms are unchanged.
     c.form_blocked_features = (kind == FormKind::WildShape || f.own_actions_gate) ? f.blocked_features : std::vector<uint32_t>{};
@@ -9851,6 +9899,17 @@ bool revert_form(Combatant& c) {
         c.la_saved_cur = 0;
         c.la_saved_pool = 0;
     }
+    if (c.form_no_actions && c.la_saved_max > 0 && !c.la_suspended) {
+        c.la_max = c.la_saved_max;
+        c.la_cur = c.la_saved_cur;
+        c.legendary = std::move(c.la_saved);
+        c.la_saved_max = 0;
+        c.la_saved_cur = 0;
+    }
+    c.form_no_actions = false;
+    c.form_cant_revert_at_zero = false;
+    c.form_immune_nonmagical = false;
+    c.form_save_advantage = 0;
     if (c.form == FormKind::Shapechanger) {
         c.hp_max = b.hp_max; c.hp = std::min(c.hp, b.hp_max);
     } else {
@@ -9894,6 +9953,22 @@ uint64_t summons_digest(const EncounterState& s, uint64_t h) {
         mix(c.id, 4); mix(uint8_t(c.form), 1); mix(c.form_source, 4); mix(c.form_caster, 4); mix(c.form_archetype, 1);
         mix(c.form_end_round, 4);
         mix(uint16_t(c.base ? c.base->hp : 0), 2); mix(uint16_t(c.base ? c.base->hp_max : 0), 2);
+    }
+    // §93: per-form flags, only while one is set. A classic shapechanger form leaves them clear, so older digests stay.
+    bool shape_rules = false;
+    for (const auto& c : s.combatants)
+        if (c.form_no_actions || c.form_cant_revert_at_zero || c.form_immune_nonmagical || c.form_save_advantage != 0)
+            shape_rules = true;
+    if (shape_rules) {
+        mix(uint8_t(0x60), 1);   // sub-byte inside summons_digest, not a registry tag
+        for (const auto& c : s.combatants) {
+            if (!(c.form_no_actions || c.form_cant_revert_at_zero || c.form_immune_nonmagical || c.form_save_advantage != 0))
+                continue;
+            mix(c.id, 4);
+            mix(uint8_t((c.form_no_actions ? 1u : 0u) | (c.form_cant_revert_at_zero ? 2u : 0u) |
+                        (c.form_immune_nonmagical ? 4u : 0u)), 1);
+            mix(c.form_save_advantage, 1);
+        }
     }
     return h;
 }

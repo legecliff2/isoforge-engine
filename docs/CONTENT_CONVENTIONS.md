@@ -2788,7 +2788,7 @@ Deferred, with the spec disclosures:
 
 ## 91. Daylight (spell@1 zone flag `daylight`)
 
-Sections 87–89 are not used on main `4fed255a`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
+Sections 87–89 and 92 are not used on main `012a73d1`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. §93 is Shapechanger trait extensions on main. This section is §91.
 
 SRD 5.1 Daylight, quoted verbatim from 5e-bits/5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, index `daylight`):
 
@@ -2806,7 +2806,7 @@ The spell is a point-anchored sphere zone of `size_ft` 60 with the new flag `day
 
 The Darkness spell on main does not yet dispel overlapping light of 2nd level or lower. That clause stays deferred on Darkness. Daylight does not implement it.
 
-No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `4fed255a` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `012a73d1` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
 
 Deferred, with the spec disclosure text:
 
@@ -2816,3 +2816,27 @@ Deferred, with the spec disclosure text:
 * **D7.** "Daylight's light is not sunlight and does not trigger Sunlight Sensitivity."
 * **D8.** "Daylight's point must be in sight (engine limit)." Point targeting reuses `legal_zone_tiles`.
 * **#544 Darkness Aura.** Main includes the darkmantle Darkness Aura with `magical_darkness` and defers that aura's "dispels light spells of 2nd level or lower" clause. Daylight dispels only a darkness spell, so the aura is not dispelled. Daylight's sentence names "a spell of 3rd level or lower."
+
+## 93. Shapechanger trait extensions
+
+§58 `shapechanger` gains optional keys. Omitted keys keep the old meaning, so older files load unchanged. Monster schema stays 7. Event schema stays 14. No new `EventKind`, `ActionKind`, or hash registry tag.
+
+Per form, all optional and default off: `cant_revert_at_zero`, `no_actions`, `immune_nonmagical`, `save_advantage` (`str`, `dex`, `con`). On the effect: `refuse_in_sunlight` and `zero_hp_form`.
+
+`Combat::current_shape_id(id)` returns the content `Shape::id` while a fixed form is worn (`hybrid`, `mist`). It returns empty in true form. For a Change Shape pool form it returns the form's archetype id. `shape_form(id)` is the same string. `in_true_form(id)` is true only for a known combatant whose form is None. An unknown id, Polymorph, and Wild Shape return false. These reads are stable for the life of the `Combat` and safe every frame.
+
+`in_sunlight(id)` is true only when a light sample on the creature's tile carries `light_flags::kSunlight`, or `CombatOptions::sunlight` is set. No light driver and the option false: false. Bright light is not sunlight. `refuse_in_sunlight` refuses the Shapechanger action while that predicate holds. SRD 5.1 gates only the Shapechanger action itself on sunlight.
+
+`force_shape_form` assumes a named form and spends no action. It is refused while `refuse_in_sunlight` holds and the creature is in sunlight. A forced change from one form to another emits `Reverted` with `c` 0, then `Transformed` with `c` equal to `FormKind::Shapechanger`. `zero_hp_form` uses that path at 0 HP when the creature is not in sunlight, instead of dying. Sunlight at 0 HP does not take the form. A Shapechanger revert is also refused while that gate holds, and `legal_actions` omits Revert. Those three refusals — Revert, `force_shape_form`, and `zero_hp_form` not applying in sunlight — are a Producer reading. The behaviour is unchanged; this sentence only attributes it.
+
+Mist reasoning, for Design: at 0 HP the mist form cannot revert (`cant_revert_at_zero`), and it can still move. At positive HP it can revert with its Shapechanger action, unless the creature is in sunlight. That sunlight refusal of Revert is the Producer reading above. While mist it can move and takes no other actions, reactions, or legendary actions (`no_actions`). Nonmagical damage is not taken (`immune_nonmagical`); magical damage still is. Sunlight trait damage is a separate packet and is not this immunity. Str, Dex, and Con saves have advantage in that form.
+
+Mist form clauses that are not modelled stay deferred. Entering a hostile creature's space and stopping there is not modelled: the existing `enter_hostile_space` flag is base-trait only, from `air_form` / `water_form`, with no per-form key. Passing through spaces too small for anything but air without squeezing is not modelled. Not being able to pass through water is not modelled. "Can't speak" and "weightless" have no engine model.
+
+Misty Escape clauses that are not modelled stay deferred. It must reach its resting place within 2 hours or be destroyed. Once there it reverts to true form and is paralyzed until it regains at least 1 HP. After 1 hour in its resting place at 0 HP it regains 1 HP. The "outside its resting place" condition is not modelled: the engine has no resting-place concept.
+
+Lycanthrope size, AC, and attack rows already fit §58 (`size`, `armor_class`, `actions`). Bite only in beast or hybrid is an `actions` list. Statistics that stay the same, equipment that does not transform, and revert on death stay the §58 rules. "Not in running water" is treated as always true. Harmed by Running Water is deferred.
+
+Mimic object form is not a creature form the engine can wear, so mimic stays deferred. Doppelganger's "a humanoid it has seen" is not a fixed form list, so doppelganger stays deferred. Vampire and lycanthrope content is Rules' own PR.
+
+Hash: the new flags fold inside `summons_digest` (0xAF) behind sub-byte `0x60`, and only while one flag is set. A classic shapechanger form leaves them clear. Pins `0x40c5e7a2531bae06` and `0x67bca9677135717d` stay byte-identical.
