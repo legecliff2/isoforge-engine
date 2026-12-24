@@ -2135,8 +2135,16 @@ Deferred, not this section:
 * The mimic and the doppelganger. Their traits are not live, and neither file is authored here.
 * The imp and the quasit. They are not in the pack. The speed and `trait: false` keys can express them later. `srd51.monster.night_hag` is in the pack: Change Shape is this kind with `trait: false`, and the humanoid forms drop the claws.
 * The lycanthropy curse on a bite.
-* AI form choice, and form art.
+* AI form choice.
 * A form that gains a weapon attack the loadout has not linked. `align_loadout_attacks` still stores that fresh row with a word-matched weapon link, `WeaponUse::TwoHands` for every versatile weapon, and hit and damage adjusts of 0. Calibrating it the way `build_loadout` does cannot match SRD 5.1 Versatile, so the code is unchanged. The gap is the appendix in `docs/ARCHITECTURE.md` (shapechanger loadout gap). `build_loadout` itself matches `two_handed_grip` by attack id (§3.3).
+
+### Form art
+
+Stand-in kits for a live Shapechanger form use the directory slug `{creature}-{form}-form` under `content/art/monster_standins/srd/`. `{creature}` is `monster_art_dir` of the monster id (`werewolf`, `succubus-incubus`). `{form}` is the content form `id` with underscores written as hyphens. A werewolf in hybrid form looks up `werewolf-hybrid-form`. A succubus in the small humanoid form looks up `succubus-incubus-small-humanoid-form`.
+
+The renderer reads the live form from combatant state each frame: `Combatant::form`, `form_source`, and `form_archetype`. When `form` is `Shapechanger`, the form id is that feature's `shapes[form_archetype - 1].id`. Wild Shape, Polymorph, and Change Shape MERGE keep the current kit. The lookup does not follow `Transformed` or `Reverted` events.
+
+When `srd/{creature}-{form}-form/{bin}/` is missing, the lookup falls back to the base creature kit `srd/{creature}/{bin}/`, then to the shared bin kit. No active form uses that same base kit. Form art files themselves land in separate art PRs.
 
 ### Form tags
 
@@ -2410,7 +2418,7 @@ The built-in AI, when the grant is bound, submits it only against that creature 
 ]
 ```
 
-Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 296 authored and 4 deferred. Derived partials are 126.
+Warhorse keeps the grant on the trait `on_event` (the shape C-CHG shipped), beside the prone save, with the same `when` including `weapon melee`. Counts are 296 authored and 4 deferred. Derived partials are 124.
 
 ## 78. Blood Frenzy (monster trait `blood_frenzy`)
 
@@ -2449,7 +2457,7 @@ Limitations (not approximated):
 * **Sahuagin.** Shark Telepathy and Limited Amphibiousness stay description only, so the sahuagin row stays partial.
 * **Water Breathing.** It stays descriptive on quipper, swarm of quippers, hunter shark and giant shark: there is no suffocation or out-of-water model. Revisit it if one is added.
 
-`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 296 authored and 4 deferred. Derived partials are 126: 127 after the bone devil flip, minus the lemure (post-#537 ledger review in #543; Devil's Sight was its only other gap, and the BESTIARY_STALE_AUDIT §2.16 accept-as-final on Hellish Rejuvenation, Zach, Dec 1 2026, now applies). Prior: 127: 128 after the post-jump ledger review, minus the bone devil (post-#537 ledger review after Devil's Sight; Devil's Sight was its only partial reason). Prior: 128: 132 after the Phase 2.2 post-merge ledger review, minus giant toad, giant frog, lion and bulette (post-jump ledger review after #536, Rules' ruling on the jumping ledger as relayed by Producer). Prior: 132: 134 after the Phase 2.2 post-merge ledger review, minus grick and chimera (Rules ruling 6370577911). Prior: 134: 137 after the Parry ledger flip, minus wyvern, nalfeshnee, and tyrannosaurus rex (Phase 2.2 post-merge ledger review after #534). Prior: 137: 141 after the Phase 1.3 flip 2, minus noble, bandit captain, gladiator, and erinyes (Parry ledger flip after #533). Prior: 141: 147 after the Phase 1.3 flip 1, minus copper, bronze and gold dragon wyrmling and young copper, young bronze and young gold dragon (Phase 1.3 flip 2). Prior: 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2), plus octopus and giant rat (diseased) (SM1), plus remorhaz, tyrannosaurus rex, and behir (MN1), plus purple worm and dragon turtle (MNG), plus homunculus and assassin (MISC).
+`srd51.monster.quipper`, `srd51.monster.sahuagin`, `srd51.monster.swarm_of_quippers`, `srd51.monster.hunter_shark` and `srd51.monster.giant_shark` author this trait. Water Breathing stays descriptive. Counts are 296 authored and 4 deferred. Derived partials are 124: 126 after the post-#537 ledger review in #543, minus the giant octopus and the octopus (octopus ledger flip after #544; Ink Cloud is create_zone since #544, §86, and was the only partial reason on both rows). Prior: 126: 127 after the bone devil flip, minus the lemure (post-#537 ledger review in #543; Devil's Sight was its only other gap, and the BESTIARY_STALE_AUDIT §2.16 accept-as-final on Hellish Rejuvenation, Zach, Dec 1 2026, now applies). Prior: 127: 128 after the post-jump ledger review, minus the bone devil (post-#537 ledger review after Devil's Sight; Devil's Sight was its only partial reason). Prior: 128: 132 after the Phase 2.2 post-merge ledger review, minus giant toad, giant frog, lion and bulette (post-jump ledger review after #536, Rules' ruling on the jumping ledger as relayed by Producer). Prior: 132: 134 after the Phase 2.2 post-merge ledger review, minus grick and chimera (Rules ruling 6370577911). Prior: 134: 137 after the Parry ledger flip, minus wyvern, nalfeshnee, and tyrannosaurus rex (Phase 2.2 post-merge ledger review after #534). Prior: 137: 141 after the Phase 1.3 flip 2, minus noble, bandit captain, gladiator, and erinyes (Parry ledger flip after #533). Prior: 141: 147 after the Phase 1.3 flip 1, minus copper, bronze and gold dragon wyrmling and young copper, young bronze and young gold dragon (Phase 1.3 flip 2). Prior: 147: 151 after the MNG batch, plus homunculus and assassin (MISC), minus silver dragon wyrmling, young silver dragon, brass dragon wyrmling and young brass dragon (Phase 1.3 ledger flip). Prior: 97 after this section cleared quipper, swarm of quippers, hunter shark and giant shark, plus grimlock (Blind Senses), plus the five L3 ancient chromatic dragons, plus the base Veteran row (the shortsword is always equipped), plus cloud giant, storm giant, and treant, plus the five WY2 metallic dragon wyrmlings, plus the five L4 ancient metallic dragons, plus the five GL monsters (flesh, clay, stone and iron golems and the flying sword), plus the L5 tarrasque, plus young bronze dragon, young silver dragon, and young gold dragon (YD), plus deva, planetar, djinni, and efreeti (CE), plus bone devil, horned devil, and ice devil (DV), plus dretch, vrock, glabrezu, and nalfeshnee (DM1), plus marilith, balor, pit fiend, nightmare, and magmin (DM2), plus octopus and giant rat (diseased) (SM1), plus remorhaz, tyrannosaurus rex, and behir (MN1), plus purple worm and dragon turtle (MNG), plus homunculus and assassin (MISC).
 
 ## 79. Echolocation (monster trait `echolocation`)
 
@@ -2689,7 +2697,7 @@ What the sentence does:
 
 The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
 
-Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height. Darkmantle Darkness Aura is §86.
+Deferred: will-o'-wisp variable illumination, fire elemental illumination, the warlock invocation, and light by height. Darkmantle Darkness Aura is §86.
 
 ## 86. Monster zones and clouds (`create_zone`)
 
