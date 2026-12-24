@@ -2689,7 +2689,7 @@ What the sentence does:
 
 The flag stays on the creature. `FormStats` does not carry it. No authored devil is a shapechanger.
 
-Deferred: will-o'-wisp variable illumination, fire elemental illumination, darkmantle Darkness Aura, the warlock invocation, and light by height. Darkmantle Darkness Aura is §86.
+Deferred: will-o'-wisp variable illumination, fire elemental illumination, the warlock invocation, and light by height. Darkmantle Darkness Aura is §86.
 
 ## 86. Monster zones and clouds (`create_zone`)
 
