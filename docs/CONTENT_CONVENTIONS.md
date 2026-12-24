@@ -2135,8 +2135,16 @@ Deferred, not this section:
 * The mimic and the doppelganger. Their traits are not live, and neither file is authored here.
 * The imp and the quasit. They are not in the pack. The speed and `trait: false` keys can express them later. `srd51.monster.night_hag` is in the pack: Change Shape is this kind with `trait: false`, and the humanoid forms drop the claws.
 * The lycanthropy curse on a bite.
-* AI form choice, and form art.
+* AI form choice.
 * A form that gains a weapon attack the loadout has not linked. `align_loadout_attacks` still stores that fresh row with a word-matched weapon link, `WeaponUse::TwoHands` for every versatile weapon, and hit and damage adjusts of 0. Calibrating it the way `build_loadout` does cannot match SRD 5.1 Versatile, so the code is unchanged. The gap is the appendix in `docs/ARCHITECTURE.md` (shapechanger loadout gap). `build_loadout` itself matches `two_handed_grip` by attack id (§3.3).
+
+### Form art
+
+Stand-in kits for a live Shapechanger form use the directory slug `{creature}-{form}-form` under `content/art/monster_standins/srd/`. `{creature}` is `monster_art_dir` of the monster id (`werewolf`, `succubus-incubus`). `{form}` is the content form `id` with underscores written as hyphens. A werewolf in hybrid form looks up `werewolf-hybrid-form`. A succubus in the small humanoid form looks up `succubus-incubus-small-humanoid-form`.
+
+The renderer reads the live form from combatant state each frame: `Combatant::form`, `form_source`, and `form_archetype`. When `form` is `Shapechanger`, the form id is that feature's `shapes[form_archetype - 1].id`. Wild Shape, Polymorph, and Change Shape MERGE keep the current kit. The lookup does not follow `Transformed` or `Reverted` events.
+
+When `srd/{creature}-{form}-form/{bin}/` is missing, the lookup falls back to the base creature kit `srd/{creature}/{bin}/`, then to the shared bin kit. No active form uses that same base kit. Form art files themselves land in separate art PRs.
 
 ### Form tags
 
@@ -2780,7 +2788,7 @@ Deferred, with the spec disclosures:
 
 ## 91. Daylight (spell@1 zone flag `daylight`)
 
-Sections 87–89 are not used on main `cfa1a31d`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
+Sections 87–89 are not used on main `9ab79e71`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
 
 SRD 5.1 Daylight, quoted verbatim from 5e-bits/5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, index `daylight`):
 
@@ -2798,7 +2806,7 @@ The spell is a point-anchored sphere zone of `size_ft` 60 with the new flag `day
 
 The Darkness spell on main does not yet dispel overlapping light of 2nd level or lower. That clause stays deferred on Darkness. Daylight does not implement it.
 
-No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `cfa1a31d` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `9ab79e71` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
 
 Deferred, with the spec disclosure text:
 
