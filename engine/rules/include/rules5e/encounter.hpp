@@ -968,6 +968,10 @@ struct EncounterHooks {
     // replaced and what is kept. Empty = no forms: every transform is refused.
     std::function<std::optional<FormStats>(const EncounterState&, const Combatant& creature, FormKind kind, uint32_t source,
                                            uint8_t archetype_index)> build_form;
+    // §93: true refuses the Shapechanger action. Sim sets this from in_sunlight. Empty = not refused.
+    std::function<bool(const EncounterState&, const Combatant&)> shape_refused;
+    // §93: at 0 HP, true means the creature assumed its zero_hp_form and is not killed. Empty = no such form.
+    std::function<bool(EncounterState&, Combatant&)> shape_zero_hp;
     // R-G12 rules PR 2: the stat block of creature `archetype_index` (ActionRequest::summon_archetypes) of summon spell `def`
     // cast at `slot_level` by `summoner` (pure, content only; nullopt = not allowed). Rules sets the id, team and summon fields.
     // Empty = nothing can be summoned.

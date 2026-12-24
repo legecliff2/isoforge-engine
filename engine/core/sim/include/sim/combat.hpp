@@ -131,6 +131,8 @@ std::optional<std::string> spawn_team_name(const world::EntitySpawn& sp, const A
 //    HandOver in legal_actions(). Off: none of it (no loadout, no hook, no new fold).
 struct CombatOptions {
     bool equipment = false;
+    // §93: explicit encounter sunlight. Bright light alone is not sunlight. Default false.
+    bool sunlight = false;
 };
 
 // An equipped light item as a light producer (EQUIPMENT.md 6, LIGHTING 10.1 / #233): the light id is allocated once at setup
@@ -490,6 +492,19 @@ public:
     const Archetype* attack_archetype(CombatantId id) const;
     // Polymorph's choice list (beasts with a rating, id byte order), built at create.
     const std::vector<const Archetype*>& polymorph_forms() const noexcept { return beasts_; }
+    // §93 render and Rules APIs. Read-only, stable for the life of this Combat, safe every frame.
+    // current_shape_id: the content Shape::id ("hybrid", "mist") while a fixed shapechanger form is worn;
+    // the form's archetype id for a Change Shape pool form; empty in true form.
+    std::string_view current_shape_id(CombatantId id) const;
+    std::string_view shape_form(CombatantId id) const { return current_shape_id(id); }
+    // True only for a known combatant whose form is None. Unknown ids, Polymorph, and Wild Shape return false.
+    bool in_true_form(CombatantId id) const;
+    // Sunlight only from a light_src::kSunlight sample on the creature's tile, or CombatOptions::sunlight.
+    // No light driver and sunlight false: false. Bright is not sunlight.
+    bool in_sunlight(CombatantId id) const;
+    // Forced free transformation into a named shapechanger form. Spends no action.
+    // Refused while shape_refused holds (sunlight), same as the Shapechanger action.
+    bool force_shape_form(CombatantId id, std::string_view form_id, std::string* error = nullptr);
 
 private:
     bool derived_area_ = false;   // targets of the request being resolved came from area_targets (skips the per-target range check)
