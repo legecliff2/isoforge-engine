@@ -661,6 +661,11 @@ struct FormStats {
     // Change Shape REPLACE (CONTENT_CONVENTIONS §92): drop legendary actions, keep Legendary Resistance.
     // Not hashed. apply_form saves the live pool in la_saved_* and sets la_actions_dropped.
     bool drop_legendary_actions = false;
+    // §93. Copied onto the combatant by apply_form and cleared by revert_form. Not hashed here.
+    bool form_no_actions = false;
+    bool form_cant_revert_at_zero = false;
+    bool form_immune_nonmagical = false;
+    uint8_t form_save_advantage = 0;
 };
 
 // One legendary-action option. Static content: no per-option state. feature_id on a LegendaryAction request is the
@@ -963,6 +968,11 @@ struct Combatant {
     // REPLACE form: legendary actions are off, Legendary Resistance stays. Not hashed; replay
     // re-applies the form. Unused fights leave this false.
     bool la_actions_dropped = false;
+    // §93 per-form rules. Unused creatures leave these false / 0. Hashed only while one is set.
+    bool form_no_actions = false;
+    bool form_cant_revert_at_zero = false;
+    bool form_immune_nonmagical = false;
+    uint8_t form_save_advantage = 0;
     uint8_t fly_speed() const { return fly_ft > granted_fly_ft ? fly_ft : granted_fly_ft; }
 
     // Possession (SRD 5.1 Ghost). `possessing` is the body this creature controls (0 = none).

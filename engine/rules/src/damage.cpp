@@ -48,6 +48,12 @@ DamageApplied apply_damage(const Combatant& c, int16_t amount, DamageType type, 
         d.absorbed_heal = int16_t(heal);
         return d;
     }
+    // §93 mist: immune to nonmagical damage. Magical damage still applies. Sunlight trait damage is
+    // applied by the caller as a magical or untyped packet and is not this gate.
+    if (c.form_immune_nonmagical && (qualifiers & kAttackMagical) == 0) {
+        DamageApplied d = absorb(c, 0);
+        return d;
+    }
     const int m = modified(c, amount, type, qualifiers);
     DamageApplied d = absorb(c, m);
     if (m > 0) d.types_dealt = bit(type);

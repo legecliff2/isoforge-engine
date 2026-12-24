@@ -1341,6 +1341,33 @@ void Combat::install_hooks() {
     // (replayed) board only.
     state_.hooks.build_form = [this](const rules5e::EncounterState&, const rules5e::Combatant& who, rules5e::FormKind kind,
                                      uint32_t source, uint8_t index) { return build_form(who, kind, source, index); };
+    state_.hooks.shape_zero_hp = [this](rules5e::EncounterState& st, rules5e::Combatant& who) {
+        const Slot* sl = slot(who.id);
+        if (!sl || in_sunlight(who.id)) return false;
+        for (const auto& [fid, ff] : sl->archetype->form_features) {
+            if (ff.zero_hp_form.empty()) continue;
+            for (std::size_t i = 0; i < ff.shapes.size(); ++i) {
+                if (ff.shapes[i].id != ff.zero_hp_form) continue;
+                auto built = build_form(who, rules5e::FormKind::Shapechanger, fid, uint8_t(i));
+                if (!built) return false;
+                if (who.form != rules5e::FormKind::None) rules5e::revert_form(who);
+                if (!rules5e::apply_form(who, rules5e::FormKind::Shapechanger, *built)) return false;
+                who.form_source = fid;
+                who.form_archetype = uint8_t(i + 1);
+                st.transforms += 1;
+                return true;
+            }
+        }
+        return false;
+    };
+    state_.hooks.shape_refused = [this](const rules5e::EncounterState&, const rules5e::Combatant& who) {
+        const Slot* sl = slot(who.id);
+        if (!sl) return false;
+        bool gated = false;
+        for (const auto& [fid, ff] : sl->archetype->form_features)
+            if (ff.refuse_in_sunlight) gated = true;
+        return gated && in_sunlight(who.id);
+    };
     state_.hooks.feature_spec = [this](const rules5e::EncounterState&, const rules5e::Combatant& actor, uint32_t feature_id)
         -> std::optional<rules5e::FeatureSpec> {
         if (const Archetype* arch = archetype(actor.id))
@@ -3168,7 +3195,8 @@ SubmitResult Combat::walk_jump() {
         const CombatantId mover = rules5e::turn_body(state_);
         const auto* me = rules5e::find(state_, mover);
         const bool reached = pos(mover) == tile;
-        const bool down = !me || me->dead || me->hp <= 0 || rules5e::counts_as_incapacitated(*me);
+        const bool mist_move = me && !me->dead && me->form_cant_revert_at_zero;
+        const bool down = !me || me->dead || (me->hp <= 0 && !mist_move) || rules5e::counts_as_incapacitated(*me);
         if (!reached || down) { jump_course_.active = false; return r; }
         if (course.next >= course.tiles) { jump_course_.active = false; return r; }
         jump_course_.next = course.next + 1;
@@ -3184,7 +3212,8 @@ SubmitResult Combat::resume_jump(SubmitResult done) {
     const auto* me = rules5e::find(state_, mover);
     const Vec2i tile{course.origin.x + course.sx * course.next, course.origin.y + course.sy * course.next};
     const bool reached = pos(mover) == tile;
-    const bool down = !me || me->dead || me->hp <= 0 || rules5e::counts_as_incapacitated(*me);
+    const bool mist_move = me && !me->dead && me->form_cant_revert_at_zero;
+    const bool down = !me || me->dead || (me->hp <= 0 && !mist_move) || rules5e::counts_as_incapacitated(*me);
     if (!reached || down) { jump_course_.active = false; return done; }
     if (course.next >= course.tiles) { jump_course_.active = false; return done; }
     jump_course_.next = course.next + 1;
@@ -4967,6 +4996,10 @@ std::optional<rules5e::FormStats> Combat::build_form(const rules5e::Combatant& w
                 at.damage.count = static_cast<uint8_t>(std::min(n, 255));
             }
         }
+        f.form_cant_revert_at_zero = sh.cant_revert_at_zero;
+        f.form_no_actions = sh.no_actions;
+        f.form_immune_nonmagical = sh.immune_nonmagical;
+        f.form_save_advantage = sh.save_advantage;
         }   // classic shapechanger (shapes[] on the creature's own block)
     } else if (kind == rules5e::FormKind::WildShape || kind == rules5e::FormKind::Polymorph) {
         const Archetype* fa = form_archetype(who.id, kind, source, index);
@@ -5062,5 +5095,89 @@ bool Combat::set_altitude(CombatantId id, int16_t alt_ft, uint8_t cause) {
         return true;
     }
     return false;
+}
+
+std::string_view Combat::current_shape_id(CombatantId id) const {
+    const auto* c = rules5e::find(state_, id);
+    const Slot* sl = slot(id);
+    if (!c || !sl || c->form != rules5e::FormKind::Shapechanger || c->form_archetype == 0) return {};
+    const auto it = sl->archetype->form_features.find(c->form_source);
+    if (it == sl->archetype->form_features.end()) return {};
+    const std::size_t i = std::size_t(c->form_archetype - 1);
+    if (!it->second.shapes.empty()) {
+        if (i >= it->second.shapes.size()) return {};
+        return it->second.shapes[i].id;
+    }
+    if (i >= it->second.forms.size()) return {};
+    return it->second.forms[i];
+}
+
+bool Combat::in_true_form(CombatantId id) const {
+    const auto* c = rules5e::find(state_, id);
+    // Unknown ids are not in true form. Polymorph and Wild Shape are forms, so they are not true form either.
+    return c && c->form == rules5e::FormKind::None;
+}
+
+bool Combat::in_sunlight(CombatantId id) const {
+    if (options_.sunlight) return true;
+    if (!light_.d) return false;
+    const auto frame = light_.d->latest();
+    if (!frame) return false;
+    const Vec2i tile = pos(id);
+    const int cs = world::kChunkSize;
+    const int cx = tile.x >= 0 ? tile.x / cs : -((-tile.x + cs - 1) / cs);
+    const int cy = tile.y >= 0 ? tile.y / cs : -((-tile.y + cs - 1) / cs);
+    for (const auto& ch : frame->chunks)
+        if (ch.coord.x == cx && ch.coord.y == cy) {
+            const int lx = tile.x - cx * cs, ly = tile.y - cy * cs;
+            return (ch.samples[std::size_t(ly * cs + lx)].flags & light_flags::kSunlight) != 0;
+        }
+    return false;
+}
+
+bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::string* error) {
+    auto fail = [&](const char* why) { if (error) *error = why; return false; };
+    rules5e::Combatant* c = nullptr;
+    for (auto& k : state_.combatants) if (k.id == id) c = &k;
+    const Slot* sl = slot(id);
+    if (!c || !sl) return fail("unknown combatant");
+    install_hooks();   // shape_refused is empty until the first submit rebinds the hook table
+    if (state_.hooks.shape_refused && state_.hooks.shape_refused(state_, *c))
+        return fail("can't change shape in sunlight");
+    auto note = [&](rules5e::EventKind kind, uint32_t source, int index, int32_t carried) {
+        rules5e::Event e{};
+        e.kind = kind;
+        e.actor = id;
+        e.a = int32_t(source);
+        e.b = index;
+        e.c = carried;   // Reverted c is overflow damage (0 here). Transformed c is FormKind.
+        SimEvent se;
+        se.kind = SimEvent::Kind::Rules;
+        se.actor = id;
+        se.rules = e;
+        events_.push_back(se);
+        std::vector<SimEvent> fe;
+        form_footprint(e, fe);
+        events_.insert(events_.end(), fe.begin(), fe.end());
+    };
+    for (const auto& [fid, ff] : sl->archetype->form_features) {
+        for (std::size_t i = 0; i < ff.shapes.size(); ++i) {
+            if (ff.shapes[i].id != form_id) continue;
+            auto built = build_form(*c, rules5e::FormKind::Shapechanger, fid, uint8_t(i));
+            if (!built) return fail("form not available");
+            if (c->form != rules5e::FormKind::None) {
+                const uint32_t old_src = c->form_source;
+                rules5e::revert_form(*c);
+                note(rules5e::EventKind::Reverted, old_src, 3, 0);
+            }
+            if (!rules5e::apply_form(*c, rules5e::FormKind::Shapechanger, *built)) return fail("form refused");
+            c->form_source = fid;
+            c->form_archetype = uint8_t(i + 1);
+            state_.transforms += 1;
+            note(rules5e::EventKind::Transformed, fid, int(i), int32_t(rules5e::FormKind::Shapechanger));
+            return true;
+        }
+    }
+    return fail("unknown form");
 }
 } // namespace eng::sim

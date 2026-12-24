@@ -3,9 +3,11 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <string>
 
+#include "assets/content_migrations.hpp"
 #include "sample_set.hpp"
 #include "sim/combat.hpp"
 #include "sim/driver.hpp"
@@ -206,10 +208,20 @@ TEST_CASE("Conjure Animals: CR bands at slot 3, group initiative, verbal command
     auto dodge_only = submit(*d, {first, ActionKind::Attack, ch.spawns[1].stable_id, 0});
     CHECK_FALSE(dodge_only.ok);
     CHECK(dodge_only.error == "summon not commanded: Dodge only");
+    same_on_replay(*d, ch, 2);
+
+    // CommandSummons is the summoner's free verbal command. After it, the beast may act.
+    end_turn(*d);
+    to_actor(*d, w);
     rules5e::ActionRequest cmd{w, ActionKind::CommandSummons};
     cmd.command = 1;
-    // command is free and not a turn action of the summon; the caster issues it on any turn? Existing rules:
-    // CommandSummons is the summoner's. If it is not the caster's turn the request is refused. Issue on caster turn.
+    auto commanded = submit(*d, cmd);
+    REQUIRE_MESSAGE(commanded.ok, commanded.error);
+    CHECK(rules5e::find(d->state(), first)->commanded == 1);
+    end_turn(*d);
+    to_actor(*d, first);
+    auto acted = submit(*d, {first, ActionKind::Dodge});
+    CHECK_MESSAGE(acted.ok, acted.error);
     same_on_replay(*d, ch, 2);
 
     ecs::Registry r3;
@@ -220,10 +232,88 @@ TEST_CASE("Conjure Animals: CR bands at slot 3, group initiative, verbal command
     CHECK(up.error == "summon: choice not allowed");
 }
 
-TEST_CASE("§90 invariants: schema 14, no 0xF1 fold, pins untouched by a fight that never summons") {
+TEST_CASE("§90 invariants: schema 14, monster schema 7, no 0xF1 fold, pins untouched by a fight that never summons") {
     CHECK(kSimEventSchemaVersion == 14);
+    CHECK(assets::kMonsterSchemaVersion == 7u);
+    // A summon cast changes existing 0xAF / 0xBC state, so two fights that differ only by a summon
+    // cannot be hash-equal. 0xF1 is reserved and not folded; the source check is the honest test.
     std::ifstream src(kRoot + "/engine/core/sim/src/combat.cpp");
     REQUIRE(src.good());
     std::string text((std::istreambuf_iterator<char>(src)), std::istreambuf_iterator<char>());
     CHECK(text.find("byte(0xF1)") == std::string::npos);
+    CHECK(text.find("0xF1") == std::string::npos);
+
+    ContentLibrary plain;
+    REQUIRE(plain.load(sample_set()).empty());
+    world::Chunk ch{};
+    ch.coord = {5, 5, 0};
+    ch.origin = world::Chunk::Origin::Handcrafted;
+    ch.palette = {"", "floor"};
+    for (auto& cell : ch.layers[0]) cell.tile = 1;
+    ch.spawns.push_back({"srd51.character.fighter_1", Vec2i{4, 4}, world::spawn_stable_id(ch.coord, 0), ""});
+    ch.spawns.push_back({"srd51.monster.goblin", Vec2i{8, 4}, world::spawn_stable_id(ch.coord, 1), ""});
+    ch.content_hash = world::compute_content_hash(ch);
+    ecs::Registry reg;
+    auto fight = Combat::create(reg, ch, plain, 4);
+    REQUIRE(fight);
+    Command done;
+    done.request = {rules5e::current_actor(fight->state()), ActionKind::EndTurn};
+    REQUIRE(fight->submit(done).ok);
+    // The pin literal lives only in legendary_actions_tests.cpp. Read it from there; do not re-baseline.
+    std::ifstream pins(kRoot + "/engine/core/sim/tests/legendary_actions_tests.cpp");
+    REQUIRE(pins.good());
+    std::string pin_src((std::istreambuf_iterator<char>(pins)), std::istreambuf_iterator<char>());
+    const auto at = pin_src.find("plain_fight->hash() == 0x");
+    REQUIRE(at != std::string::npos);
+    const uint64_t pinned = std::stoull(pin_src.substr(at + std::strlen("plain_fight->hash() == 0x"), 16), nullptr, 16);
+    CHECK(fight->hash() == pinned);
+}
+
+TEST_CASE("Find Familiar placement succeeds when line of sight to the space is blocked") {
+    world::Chunk ch{};
+    ch.coord = {5, 5, 0};
+    ch.origin = world::Chunk::Origin::Handcrafted;
+    ch.palette = {"", "floor", "wall"};
+    for (auto& cell : ch.layers[0]) cell.tile = 1;
+    // Wall on {6,5} blocks sight from the caster at {5,5} to {7,5}, which is still within 10 feet.
+    ch.layers[0][std::size_t(5 * 32 + 6)].tile = 2;
+    ch.layers[2][std::size_t(5 * 32 + 6)].flags = world::tile_flags::kBlocksSight | world::tile_flags::kBlocksMove;
+    ch.spawns.push_back({kCaster, Vec2i{5, 5}, world::spawn_stable_id(ch.coord, 0), ""});
+    ch.spawns.push_back({"srd51.monster.goblin", Vec2i{4, 3}, world::spawn_stable_id(ch.coord, 1), ""});
+    ch.content_hash = world::compute_content_hash(ch);
+    const CombatantId w = ch.spawns[0].stable_id;
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib(), 3);
+    REQUIRE(c);
+    to_actor(*c, w);
+    // The same tile is refused for Conjure Animals, which keeps the sight gate.
+    const auto* beasts = lib().summon_options(kConjure);
+    REQUIRE(beasts);
+    auto blocked = summon(w, kConjure, {index_of(*beasts, "srd51.monster.brown_bear")}, 3);
+    blocked.summon_tiles = {rules5e::ActionRequest::SummonTile{7, 5}};
+    auto refused = submit(*c, blocked);
+    CHECK_FALSE(refused.ok);
+    const auto* opts = lib().summon_options(kFamiliarCast);
+    REQUIRE(opts);
+    auto req = summon(w, kFamiliarCast, {index_of(*opts, "srd51.monster.owl")}, 1);
+    req.summon_tiles = {rules5e::ActionRequest::SummonTile{7, 5}};
+    auto r = submit(*c, req);
+    REQUIRE_MESSAGE(r.ok, r.error);
+    const CombatantId fid = c->log().back().step.request.summon_ids.at(0);
+    CHECK(c->pos(fid) == Vec2i{7, 5});
+}
+
+TEST_CASE("§90 max_count defaults: omitted Find Familiar is 1; omitted Conjure Animals with max_slot 4 is 8") {
+    CHECK(lib().spells()->find(kFamiliar)->summon.max_count == 1);
+    CHECK(lib().spells()->find(kConjure)->summon.max_count == 8);
+    ContentLibrary bare;
+    REQUIRE(bare.load(sample_set()).empty());
+    Json ff = specimen("find_familiar");
+    ff["effects"][0].erase("max_count");
+    REQUIRE_FALSE(bare.add_spell(ff));
+    CHECK(bare.spells()->find(kFamiliar)->summon.max_count == 1);
+    Json ca = specimen("conjure_animals");
+    ca["effects"][0].erase("max_count");
+    REQUIRE_FALSE(bare.add_spell(ca));
+    CHECK(bare.spells()->find(kConjure)->summon.max_count == 8);
 }
