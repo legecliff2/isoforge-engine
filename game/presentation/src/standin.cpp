@@ -98,20 +98,57 @@ std::string monster_art_dir(std::string_view monster_id) {
     return dir;
 }
 
-StandinKitLoc resolve_standin_kit(const std::filesystem::path& standin_root, std::string_view monster_id,
-                                   std::string_view bin) {
-    StandinKitLoc loc;
-    loc.root = standin_root;
-    if (standin_canvas(bin).w == 0) return loc;
-    const std::string dir = monster_art_dir(monster_id);
-    if (dir.empty()) return loc;
-    const std::filesystem::path specific = standin_root / "srd" / dir / std::string(bin);
+namespace {
+
+std::string hyphen_slug(std::string_view raw) {
+    if (raw.empty() || raw == "." || raw == "..") return {};
+    std::string out;
+    out.reserve(raw.size());
+    for (char ch : raw) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+        if (!ok) return {};
+        out.push_back(ch == '_' ? '-' : ch);
+    }
+    return out;
+}
+
+bool kit_dir_exists(const std::filesystem::path& standin_root, const std::string& dir, std::string_view bin) {
+    if (dir.empty()) return false;
     std::error_code ec;
-    if (!std::filesystem::is_directory(specific, ec)) return loc;
+    return std::filesystem::is_directory(standin_root / "srd" / dir / std::string(bin), ec);
+}
+
+StandinKitLoc kit_at(const std::filesystem::path& standin_root, const std::string& dir) {
+    StandinKitLoc loc;
     loc.root = standin_root / "srd" / dir;
     loc.slug = dir;
     loc.per_monster = true;
     return loc;
+}
+
+} // namespace
+
+std::string shape_form_art_dir(std::string_view monster_id, std::string_view form_id) {
+    const std::string creature = monster_art_dir(monster_id);
+    const std::string form = hyphen_slug(form_id);
+    if (creature.empty() || form.empty()) return {};
+    return creature + "-" + form + "-form";
+}
+
+StandinKitLoc resolve_standin_kit(const std::filesystem::path& standin_root, std::string_view monster_id,
+                                   std::string_view bin, std::string_view form_id) {
+    StandinKitLoc loc;
+    loc.root = standin_root;
+    if (standin_canvas(bin).w == 0) return loc;
+    if (!form_id.empty()) {
+        const std::string form_dir = shape_form_art_dir(monster_id, form_id);
+        if (kit_dir_exists(standin_root, form_dir, bin)) return kit_at(standin_root, form_dir);
+    }
+    const std::string dir = monster_art_dir(monster_id);
+    if (dir.empty()) return loc;
+    if (!kit_dir_exists(standin_root, dir, bin)) return loc;
+    return kit_at(standin_root, dir);
 }
 
 std::size_t MonsterStandinKit::missing_count() const {
