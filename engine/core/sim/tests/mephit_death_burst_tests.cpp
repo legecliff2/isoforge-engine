@@ -10,6 +10,15 @@
 #include "sim/driver.hpp"
 #include "world/chunk_codec.hpp"
 
+namespace eng::sim {
+struct CombatTestAccess {
+    static rules5e::EncounterState& state(Combat& c) { return c.state_; }
+    static std::vector<LogEntry>& log(Combat& c) { return c.log_; }
+    static std::vector<Combat::MaterialUse>& materials(Combat& c) { return c.materials_used_; }
+    static std::shared_ptr<const rules5e::SpellBook>& spells(Combat& c) { return c.spells_; }
+};
+}  // namespace eng::sim
+
 using namespace eng;
 using namespace eng::sim;
 using Json = assets::Json;
@@ -116,6 +125,65 @@ struct BurstWant {
     OnSave on_save;
 };
 
+struct BurstRun {
+    bool dead = false, fired = false, saw_save = false, success = false;
+    int dealt = 0;       // DamageDealt to the adjacent fighter by the burst (0 when no packet)
+    int hp_loss = 0;
+    bool far_saw_save = false; int far_dealt = 0, far_hp_loss = 0;   // the fighter 20 ft away
+};
+
+// Kills a 1-HP copy of the mephit with the adjacent fighter. `dex` overrides the fighter's Dexterity
+// before its turn (30: +10, saves even on a 1; -12: -11, fails even on a 20), so the same seed rolls the same dice.
+// A second fighter stands 4 tiles (20 ft) away, outside the 5 ft sphere.
+BurstRun run_burst(ContentLibrary& lib, const BurstWant& w, uint64_t seed, int dex) {
+    BurstRun out;
+    auto ch = arena({{w.test_id, Vec2i{5, 5}}, {kFighter, Vec2i{6, 5}}, {kFighter, Vec2i{5, 9}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, seed);
+    REQUIRE(c);
+    const CombatantId meph = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id, far = ch.spawns[2].stable_id;
+    for (auto& k : CombatTestAccess::state(*c).combatants)
+        if (k.id == foe || k.id == far) k.abilities.score[std::size_t(Ability::Dex)] = int8_t(dex);
+    const int hp0 = rules5e::find(c->state(), foe)->hp;
+    const int far_hp0 = rules5e::find(c->state(), far)->hp;
+    for (int i = 0; i < 40 && !rules5e::find(c->state(), meph)->dead; ++i) {
+        if (rules5e::current_actor(c->state()) == foe) {
+            Command a;
+            a.request = {foe, ActionKind::Attack, meph};
+            a.request.attack_index = 0;
+            REQUIRE(c->submit(a).ok);
+            c->settle(nullptr);
+            if (rules5e::find(c->state(), meph)->dead) break;
+        }
+        end_turn(*c);
+    }
+    out.dead = rules5e::find(c->state(), meph)->dead;
+    bool burst_seen = false;
+    for (const auto& e : c->events()) {
+        if (e.kind != SimEvent::Kind::Rules) continue;
+        if (e.rules.kind == EventKind::FeatureTriggered && e.rules.actor == meph &&
+            e.rules.b == int32_t(TriggerOn::Death)) {
+            out.fired = true;
+            burst_seen = true;
+        }
+        if (e.rules.kind == EventKind::SavingThrowRolled && e.rules.actor == foe &&
+                e.rules.target == CombatantId(Ability::Dex)) {
+            out.saw_save = true;
+            out.success = (e.rules.c & 1) != 0;
+        }
+        if (burst_seen && e.rules.kind == EventKind::DamageDealt && e.rules.target == foe) out.dealt = e.rules.a;
+    }
+    out.hp_loss = hp0 - rules5e::find(c->state(), foe)->hp;
+    for (const auto& e : c->events()) {
+        if (e.kind != SimEvent::Kind::Rules) continue;
+        if (e.rules.kind == EventKind::SavingThrowRolled && e.rules.actor == far) out.far_saw_save = true;
+        if (e.rules.kind == EventKind::DamageDealt && e.rules.target == far) out.far_dealt += e.rules.a;
+    }
+    out.far_hp_loss = far_hp0 - rules5e::find(c->state(), far)->hp;
+    if (out.dead) CHECK(rules5e::find(c->state(), meph)->death_triggers_done);
+    return out;
+}
+
 void kill_and_check_burst(const BurstWant& w) {
     ContentLibrary lib = pack_lib();
     REQUIRE_FALSE(lib.add(one_hp(w.file, w.test_id), "monster"));
@@ -129,58 +197,55 @@ void kill_and_check_burst(const BurstWant& w) {
     CHECK(compiled->damage_type == w.type);
     CHECK(compiled->on_save == w.on_save);
 
-    int done = 0, failed = 0, saved = 0;
+    int failed = 0, saved = 0, halved_nonzero = 0;
     for (uint64_t seed = 0; seed < 40; ++seed) {
-        auto ch = arena({{w.test_id, Vec2i{5, 5}}, {kFighter, Vec2i{6, 5}}});
-        ecs::Registry reg;
-        auto c = Combat::create(reg, ch, lib, seed);
-        REQUIRE(c);
-        const CombatantId meph = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
-        for (int i = 0; i < 40 && !rules5e::find(c->state(), meph)->dead; ++i) {
-            if (rules5e::current_actor(c->state()) == foe) {
-                Command a;
-                a.request = {foe, ActionKind::Attack, meph};
-                a.request.attack_index = 0;
-                REQUIRE(c->submit(a).ok);
-                c->settle(nullptr);
-                if (rules5e::find(c->state(), meph)->dead) break;
-            }
-            end_turn(*c);
-        }
-        REQUIRE(rules5e::find(c->state(), meph)->dead);
-        bool fired = false, saw_save = false;
-        int dealt = -1;
-        bool success = false;
-        for (const auto& e : c->events()) {
-            if (e.kind != SimEvent::Kind::Rules) continue;
-            if (e.rules.kind == EventKind::FeatureTriggered && e.rules.actor == meph &&
-                e.rules.b == int32_t(TriggerOn::Death))
-                fired = true;
-            if (e.rules.kind == EventKind::SavingThrowRolled && e.rules.actor == foe &&
-                e.rules.target == CombatantId(Ability::Dex)) {
-                saw_save = true;
-                success = (e.rules.c & 1) != 0;
-            }
-            if (e.rules.kind == EventKind::DamageDealt && e.rules.target == foe) dealt = e.rules.a;
-        }
-        CHECK(fired);
-        CHECK(saw_save);
-        if (!saw_save) continue;
-        ++done;
-        if (success) {
-            ++saved;
-            if (w.on_save == OnSave::None) CHECK(dealt <= 0);
-            else CHECK(dealt >= -1);   // half of 1 is 0, and a 0-damage save may emit no DamageDealt
+        // Natural outcome: the fighter rolls its own save.
+        const BurstRun nat = run_burst(lib, w, seed, 14);
+        REQUIRE(nat.dead);
+        CHECK(nat.fired);
+        CHECK(nat.saw_save);
+        // Same seed, forced failure and forced success: the damage roll is shared.
+        const BurstRun fail = run_burst(lib, w, seed, -12);
+        const BurstRun save = run_burst(lib, w, seed, 30);
+        REQUIRE(fail.dead);
+        REQUIRE(save.dead);
+        CHECK(fail.saw_save);
+        CHECK(save.saw_save);
+        CHECK_FALSE(fail.success);
+        CHECK(save.success);
+        CHECK(fail.dealt > 0);
+        ++failed;
+        ++saved;
+        if (w.on_save == OnSave::None) {
+            CHECK(save.dealt == 0);
         } else {
-            ++failed;
-            CHECK(dealt > 0);
-            CHECK(rules5e::find(c->state(), foe)->hp < rules5e::find(c->state(), foe)->hp_max);
+            // Half as much damage on a successful save (rounded down).
+            CHECK(save.dealt == fail.dealt / 2);
+            if (save.dealt > 0) ++halved_nonzero;
         }
-        CHECK(rules5e::find(c->state(), meph)->death_triggers_done);
+        if (nat.saw_save) {
+            if (nat.success) {
+                if (w.on_save == OnSave::None) CHECK(nat.dealt == 0);
+                else CHECK(nat.dealt == fail.dealt / 2);
+            } else {
+                CHECK(nat.dealt == fail.dealt);
+            }
+        }
     }
-    CHECK(done > 0);
     CHECK(failed > 0);
-    (void)saved;
+    CHECK(saved > 0);   // at least one seed saves (forced), and the natural saves are checked above
+    if (w.on_save == OnSave::Half) CHECK(halved_nonzero > 0);
+
+    // Outside the 5 ft sphere: a second fighter 4 tiles (20 ft) away makes no save and takes no damage.
+    for (uint64_t seed = 0; seed < 5; ++seed) {
+        const BurstRun r = run_burst(lib, w, seed, 14);
+        REQUIRE(r.dead);
+        CHECK(r.fired);
+        CHECK(r.saw_save);   // the adjacent fighter is inside the sphere
+        CHECK_FALSE(r.far_saw_save);
+        CHECK(r.far_dealt == 0);
+        CHECK(r.far_hp_loss == 0);
+    }
 }
 }  // namespace
 

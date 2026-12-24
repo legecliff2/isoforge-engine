@@ -101,17 +101,13 @@ class LedgerTests(unittest.TestCase):
                     "srd51.monster.warhorse", "srd51.monster.elephant", "srd51.monster.triceratops",
                     "srd51.monster.mammoth"):
             self.assertNotIn(mid, partial_ids)
-        for mid in ("srd51.monster.gorgon", "srd51.monster.elk", "srd51.monster.giant_elk",
-                    "srd51.monster.grimlock", "srd51.monster.veteran",
-                    "srd51.monster.ancient_white_dragon", "srd51.monster.ancient_black_dragon",
-                    "srd51.monster.ancient_green_dragon", "srd51.monster.ancient_blue_dragon",
-                    "srd51.monster.ancient_red_dragon",
+        for mid in ("srd51.monster.grimlock",
                     "srd51.monster.cloud_giant", "srd51.monster.storm_giant", "srd51.monster.treant",
                     "srd51.monster.ancient_brass_dragon", "srd51.monster.ancient_copper_dragon",
                     "srd51.monster.ancient_bronze_dragon", "srd51.monster.ancient_silver_dragon",
                     "srd51.monster.ancient_gold_dragon",
                     "srd51.monster.flesh_golem", "srd51.monster.clay_golem", "srd51.monster.stone_golem",
-                    "srd51.monster.iron_golem", "srd51.monster.flying_sword",
+                    "srd51.monster.flying_sword",
                     "srd51.monster.tarrasque",
                     "srd51.monster.deva", "srd51.monster.planetar", "srd51.monster.djinni", "srd51.monster.efreeti",
                     "srd51.monster.horned_devil", "srd51.monster.ice_devil",
@@ -122,9 +118,9 @@ class LedgerTests(unittest.TestCase):
         self.assertIn("srd51.monster.giant_rat_diseased", partial_ids)   # SM1: the disease is description only
         for mid in ("srd51.monster.octopus", "srd51.monster.giant_octopus"):   # octopus ledger flip after #544: Ink Cloud is create_zone since #544 (§86) and was the only partial reason
             self.assertNotIn(mid, partial_ids)
-        for mid in ("srd51.monster.behir", "srd51.monster.remorhaz"):   # MN1: killed-by-bite swallow, and Heated Body. Tyrannosaurus rex is complete since the Phase 2.2 post-merge ledger review
+        for mid in ("srd51.monster.remorhaz",):   # MN1: Heated Body. Behir is complete since the Dec 23 2026 ruling batch (bite-kill swallow limit engine-wide, disclosed). Tyrannosaurus rex is complete since the Phase 2.2 post-merge ledger review
             self.assertIn(mid, partial_ids)
-        for mid in ("srd51.monster.purple_worm", "srd51.monster.dragon_turtle"):   # MNG: the swallow and Tunneler, and Amphibious and the underwater sentence, are description only
+        for mid in ("srd51.monster.purple_worm",):   # MNG: the swallow and Tunneler are description only. Dragon turtle is complete since the Dec 23 2026 ruling batch
             self.assertIn(mid, partial_ids)
         self.assertNotIn("srd51.monster.roc", partial_ids)   # MNG: the roc is fully authored
         for mid in ("srd51.monster.homunculus", "srd51.monster.assassin"):   # MISC: the fail-by-5 clause and Telepathic Bond, and Assassinate, are description only
@@ -135,7 +131,7 @@ class LedgerTests(unittest.TestCase):
             self.assertNotIn(mid, partial_ids)
         for mid in ("srd51.monster.brass_dragon_wyrmling", "srd51.monster.young_brass_dragon"):   # Phase 1.3, Rules ruling (b): complete, with the Sleep prone/drop engine-wide limit label kept
             self.assertNotIn(mid, partial_ids)
-        for mid in ("srd51.monster.adult_brass_dragon", "srd51.monster.adult_silver_dragon"):   # Phase 1.3: stay partial
+        for mid in ("srd51.monster.adult_silver_dragon",):   # Phase 1.3: stays partial. Adult brass is complete since the Dec 23 2026 ruling batch
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.copper_dragon_wyrmling", "srd51.monster.young_copper_dragon"):   # Phase 1.3 flip 2: Slowing Breath is mechanical (#530); nothing remains
             self.assertNotIn(mid, partial_ids)
@@ -143,7 +139,7 @@ class LedgerTests(unittest.TestCase):
             self.assertNotIn(mid, partial_ids)
         for mid in ("srd51.monster.gold_dragon_wyrmling", "srd51.monster.young_gold_dragon"):   # Phase 1.3 flip 2: Weakening Breath is mechanical (#530); Amphibious stays descriptive as on the complete black and green wyrmling rows
             self.assertNotIn(mid, partial_ids)
-        for mid in ("srd51.monster.adult_copper_dragon", "srd51.monster.adult_bronze_dragon", "srd51.monster.adult_gold_dragon"):   # Phase 1.3 flip 2: stay partial (lair and regional effects, Frightful Presence limit, Change Shape hold (bronze, gold); adult copper prints no Change Shape)
+        for mid in ("srd51.monster.adult_bronze_dragon", "srd51.monster.adult_gold_dragon"):   # Phase 1.3 flip 2: stay partial (Change Shape). Adult copper is complete since the Dec 23 2026 ruling batch
             self.assertIn(mid, partial_ids)
         for mid in ("srd51.monster.noble", "srd51.monster.bandit_captain", "srd51.monster.gladiator", "srd51.monster.erinyes"):   # Parry ledger flip after #533: Parry is live and nothing else remains
             self.assertNotIn(mid, partial_ids)
@@ -156,6 +152,17 @@ class LedgerTests(unittest.TestCase):
         for mid in ("srd51.monster.giant_toad", "srd51.monster.giant_frog", "srd51.monster.lion", "srd51.monster.bulette"):   # post-jump ledger review after #536: the leap is carried as data by the `leap` trait (§82); Rules' ruling on the jumping ledger as relayed by Producer. Amphibious stays descriptive; the AI notes are not partial reasons
             self.assertNotIn(mid, partial_ids)
         self.assertNotIn("srd51.monster.bone_devil", partial_ids)   # post-#537 ledger review: Devil's Sight is engine data since #537 (§85) and was the bone devil's only partial reason
+        for mid in ("srd51.monster.adult_white_dragon", "srd51.monster.adult_black_dragon", "srd51.monster.adult_green_dragon",
+                    "srd51.monster.adult_blue_dragon", "srd51.monster.adult_red_dragon", "srd51.monster.adult_brass_dragon",
+                    "srd51.monster.adult_copper_dragon", "srd51.monster.ancient_white_dragon", "srd51.monster.ancient_black_dragon",
+                    "srd51.monster.ancient_green_dragon", "srd51.monster.ancient_blue_dragon", "srd51.monster.ancient_red_dragon",
+                    "srd51.monster.dragon_turtle", "srd51.monster.behir", "srd51.monster.iron_golem", "srd51.monster.gorgon",
+                    "srd51.monster.veteran", "srd51.monster.half_red_dragon_veteran", "srd51.monster.elk", "srd51.monster.giant_elk"):
+            # Dec 23 2026 ruling batch
+            self.assertNotIn(mid, partial_ids)
+        for mid in ("srd51.monster.ancient_brass_dragon", "srd51.monster.basilisk", "srd51.monster.medusa", "srd51.monster.flesh_golem",
+                    "srd51.monster.clay_golem", "srd51.monster.stone_golem", "srd51.monster.flying_sword", "srd51.monster.darkmantle"):
+            self.assertIn(mid, partial_ids)   # Dec 23 2026 ruling batch: other gaps remain
         for mid in ("srd51.monster.barbed_devil", "srd51.monster.bearded_devil", "srd51.monster.horned_devil", "srd51.monster.ice_devil"):   # post-#537 ledger review: Devil's Sight is engine data since #537, but other SRD mechanics remain unmodelled
             self.assertIn(mid, partial_ids)
         self.assertNotIn("srd51.monster.lemure", partial_ids)   # post-#537 ledger review in #543: Devil's Sight is engine data since #537 and was the lemure's only other gap; Hellish Rejuvenation is the §2.16 accept-as-final (Zach, Dec 1 2026), an accepted description-only clause
