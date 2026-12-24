@@ -1539,6 +1539,9 @@ uint64_t timed_effects_digest(const EncounterState&, uint64_t seed = 0xCBF29CE48
 
 // ---- R-G11 zones ----
 const ActiveZone* find_zone(const EncounterState&, uint32_t zone_id);
+// Daylight (CONTENT_CONVENTIONS §91): end zone `zone_id` with ZoneEnded reason 3 (dispelled). If that was the owner's last
+// zone or effect of a concentration spell, concentration ends too. False when the zone is not live. No new EventKind.
+bool dispel_zone(EncounterState&, uint32_t zone_id, std::vector<Event>&);
 // Zone state (sim folds zones_digest under Combat::hash tag 0xAB, only when has_zone_state: a zone exists or has existed):
 // next_zone_id, every ActiveZone field in order, and the zone-bound effects (ActiveSpellEffect::zone_id != 0).
 // Sub-byte 0xF2 (not a registry tag) follows action_lost only when some ActiveZone::anchor_n is non-zero.

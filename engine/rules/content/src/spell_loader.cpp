@@ -183,7 +183,7 @@ std::string parse_zone(const Json& z, SpellDef& s) {
     if (z.contains("flags")) {
         static const std::map<std::string, uint8_t> kFlag{{"difficult", kZoneDifficult}, {"light_obscured", kZoneLightObscured},
             {"heavy_obscured", kZoneHeavyObscured}, {"magical_darkness", kZoneMagicalDarkness}, {"silence", kZoneSilence},
-            {"halve_speed", kZoneHalveSpeed}, {"opaque", kZoneOpaque}};
+            {"halve_speed", kZoneHalveSpeed}, {"opaque", kZoneOpaque}, {"daylight", kZoneDaylight}};
         const Json& f = z["flags"];
         if (!f.is_array() || f.empty()) return "zone.flags must be a non-empty array of flag names";
         for (const Json& x : f) {

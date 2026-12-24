@@ -290,7 +290,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Clairvoyance | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Conjure Animals | NEW | spell@1 `summon` is wired under CONTENT_CONVENTIONS §90. Still deferred: CA-2 "Conjured beasts keep the beast creature type; they are not treated as fey." CA-3 "You can command conjured beasts to act or to defend; you cannot give a specific order, target or destination." CA-4 "Frog, hawk and sea horse cannot be conjured yet." CA-6 "The caster chooses which of the four printed options appears. The encounter author supplies the beast for that option. A missing beast refuses the cast." Higher-slot scaling at 5th, 7th and 9th stays deferred under the D5 hold. | R-G12 (C5) |
 | 3 | Create Food and Water | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Daylight | NEW | Light/obscurement dispelling (R-G13). | R-G13 (C7) |
+| 3 | Daylight | NEW | Phase 3 specimen (§91): 60 ft sphere, bright 60 / dim +60 magical light (not sunlight), Darkness spell of 3rd level or lower dispelled on overlap of the bright sphere. Deferred: object carry and movement (D4), opaque covering (D5), Dispel Magic on Daylight (D6), and the in-sight limit on the point (D8; `legal_zone_tiles` requires line of sight). Pack pending (T&C). | R-G13 (C7) |
 | 3 | Gaseous Form | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Glyph of Warding | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Magic Circle | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
@@ -299,6 +299,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Nondetection | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Phantom Steed | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Plant Growth | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
+| 3 | Remove Curse | OOS | none (out of combat scope): SRD 5.1 casting time is 1 action. Ending curses, and breaking attunement to a cursed item, is not modelled. | - |
 | 3 | Remove Curse | OOS | Correction (2026-12-23, Rules Manager): the earlier reason, an out-of-encounter casting time of 1 minute or longer, was wrong. SRD 5.1 p.174 prints Casting Time: 1 action. Stays deferred, not in the pack; needs re-triage by Rules. | - |
 | 3 | Sending | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Sleet Storm | NEW | Phase 2.3 specimen (§83): existing zone mechanics. Dousing flames and the in-area concentration save deferred. Pack pending (T&C). | R-G11 (C4) |

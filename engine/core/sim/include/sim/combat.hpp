@@ -200,6 +200,18 @@ public:
     };
     std::vector<CreatureLightSource> creature_lights() const;
     bool ignited(CombatantId id) const;   // the ablaze bit; false when the creature has no toggle
+    // Daylight (CONTENT_CONVENTIONS §91): one tile source per live zone whose spell carries kZoneDaylight.
+    // Bright 60 / dim +60, magical light (not sunlight), spell_level = the cast slot. Ids are kDaylightLightIdBase + zone_id.
+    // Not hashed: the zone already folds under 0xAB. Replay rebuilds the source from the zone.
+    struct DaylightLightSource {
+        uint32_t id = 0;
+        uint32_t zone_id = 0;
+        Vec2i tile{};
+        uint16_t bright_ft = 60;
+        uint16_t dim_ft = 60;
+        uint8_t spell_level = 3;
+    };
+    std::vector<DaylightLightSource> daylight_lights() const;
     uint32_t recomputes() const noexcept { return recomputes_; }   // recompute_derived calls (diagnostics, never hashed)
     // Setup diagnostics (never hashed): rules5e::hands_overfull_error lines for creatures whose equipped holdables need more
     // hands than they have (the extra items start carried).
@@ -621,6 +633,9 @@ private:
     // Flip ignited_illumination after a successful UseFeature, then put the flame out on death or removal.
     // Unconscious does not clear the bit. Replay runs the same function.
     void sync_creature_lights(const rules5e::ActionRequest& q);
+    // After a committed step: Daylight's 60 ft sphere overlapping a Darkness spell of slot level 3 or lower ends that
+    // Darkness (ZoneEnded reason 3). Runs at cast and after a zone move. Not a hash tag: the zones are already 0xAB.
+    void dispel_daylight_darkness();
     // R-G12 summons: push one rules event (counting TurnStarted), spawning the summon of a Summoned event (+ TokenSpawned).
     void push_rules_event(const rules5e::Event& e, const rules5e::LoggedStep* ls);
     void spawn_summon(const rules5e::Event& summoned, const rules5e::LoggedStep& ls);

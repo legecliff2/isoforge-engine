@@ -150,7 +150,7 @@ Closed object, discriminated by `shape`; each arm is a propertyNames allow-list 
 | `size_ft` | integer 5..65530, multiple of 5 | `size_ft` | required (forbidden on `line`, 4.6). Sphere / cylinder radius, cube side |
 | `height_ft` | integer 5..65530, multiple of 5 | `height_ft` | required on `cylinder` and `line` (4.6), refused on the other shapes |
 | `anchor` | `point` \| `creature` | `ZoneAnchor::Point` / `Creature` | required. `creature` = an aura centred on the caster |
-| `flags` | non-empty array of unique names | `flags` bitmask, OR of `kZone*` | `difficult` 1, `light_obscured` 2, `heavy_obscured` 4, `magical_darkness` 8, `silence` 16, `halve_speed` 32, `opaque` 64. Named strings, never a raw integer. Omitted = 0 |
+| `flags` | non-empty array of unique names | `flags` bitmask, OR of `kZone*` | `difficult` 1, `light_obscured` 2, `heavy_obscured` 4, `magical_darkness` 8, `silence` 16, `halve_speed` 32, `opaque` 64, `daylight` 128 (§91). Named strings, never a raw integer. Omitted = 0 |
 | `move` | `{cost, feet}`, both required | `move_cost`, `move_ft` | `cost`: `action` = 1 (Moonbeam, D3), `bonus_action` = 2. `feet`: integer 5..65530, multiple of 5. Omitted = `move_cost` 0 (cannot move) |
 | `chooses_excluded` | boolean | `chooses_excluded` | Spirit Guardians. Default false |
 | `needs_conscious_owner` | boolean | `needs_conscious_owner` | the zone / aura only functions while its owner is conscious (D7; rules R-G11 PR 2). Default false. The Spirit Guardians fixture sets it |
@@ -2785,6 +2785,37 @@ Deferred, with the spec disclosures:
 * CA-9: none of the supplied CR 2 or lower beasts needs a feature aura note beyond the existing sim TODO.
 * Higher-slot scaling at 5th, 7th and 9th stays deferred under the D5 hold.
 * No shapechange. Encounter end still tears summons down (D15).
+
+## 91. Daylight (spell@1 zone flag `daylight`)
+
+Sections 87–89 and 92 are not used on main `22e529f4`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. §93 is Shapechanger trait extensions on main. This section is §91.
+
+SRD 5.1 Daylight, quoted verbatim from 5e-bits/5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, index `daylight`):
+
+> A 60-foot-radius sphere of light spreads out from a point you choose within range. The sphere is bright light and sheds dim light for an additional 60 feet.
+> If you chose a point on an object you are holding or one that isn't being worn or carried, the light shines from the object and moves with it. Completely covering the affected object with an opaque object, such as a bowl or a helm, blocks the light.
+> If any of this spell's area overlaps with an area of darkness created by a spell of 3rd level or lower, the spell that created the darkness is dispelled.
+
+Range 60 feet. Casting time 1 action. Components V, S. Duration 1 hour. No concentration. Level 3. School evocation. Classes: cleric, druid, paladin, ranger, sorcerer.
+
+The specimen is `tests/validate/fixtures/phase3_daylight/daylight.json`. Tools & Content packs `srd51.spell.daylight` after merge. The counts in `docs/SRD_SPELLS_DEFERRED.md` do not move in this change.
+
+The spell is a point-anchored sphere zone of `size_ft` 60 with the new flag `daylight` (`kZoneDaylight` = 128). The light driver publishes one tile source per live such zone: bright radius 12 tiles (60 ft), dim out to 24 tiles (120 ft), magical, `spell_level` equal to the cast slot. The source is created **without** `light_src::kSunlight`. SRD 5.1 Daylight never says sunlight. Daylight's light is not sunlight and does not trigger Sunlight Sensitivity. Light ids are `kDaylightLightIdBase` (`0x30000000`) plus the zone id. Distance is Chebyshev tiles times 5 ft. Lighting is 2D, so the sphere is a Chebyshev square on the plane. Walls block the light the way they block any other source. A level-3 magical source lights a level-2 Darkness zone by the existing level rule; the dispel below then ends that Darkness spell. The zone lasts 600 rounds (1 hour). It does not end when the caster casts another spell. There is no concentration.
+
+**D3 ruling.** "This spell's area" means the 60-foot-radius sphere only, which is the bright core (12 tiles Chebyshev). The additional 60 ft of dim light is light the spell sheds, not its area, so the dim ring does not dispel. This matches the mirror's `area_of_effect` of sphere 60. After a committed cast, and after a zone move, sim ends every live spell zone with `magical_darkness` whose slot level is 3 or lower and whose tiles share a tile with a live Daylight bright sphere. The end is `ZoneEnded` reason 3, which ends the whole darkness spell. If that Darkness was the caster's concentration and nothing else of that spell remains, concentration ends. Darkness cast at a 4th-level slot is a spell of 4th level and is not dispelled. A feature aura is not a spell and is not dispelled here.
+
+The Darkness spell on main does not yet dispel overlapping light of 2nd level or lower. That clause stays deferred on Darkness. Daylight does not implement it.
+
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `22e529f4` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
+
+Deferred, with the spec disclosure text:
+
+* **D4.** "Daylight can be cast only on a point; casting it on an object so the light moves with it is not modelled."
+* **D5.** "Covering a Daylight object to block its light is not modelled."
+* **D6.** Duration is modelled as the zone's 600-round timer. Dispel Magic ends effects and modifiers on a creature and does not end zones, so "Daylight's duration and dispelling are not modelled until spell lights exist" applies to Dispel Magic on Daylight, not to the 1-hour expiry.
+* **D7.** "Daylight's light is not sunlight and does not trigger Sunlight Sensitivity."
+* **D8.** "Daylight's point must be in sight (engine limit)." Point targeting reuses `legal_zone_tiles`.
+* **#544 Darkness Aura.** Main includes the darkmantle Darkness Aura with `magical_darkness` and defers that aura's "dispels light spells of 2nd level or lower" clause. Daylight dispels only a darkness spell, so the aura is not dispelled. Daylight's sentence names "a spell of 3rd level or lower."
 
 ## 93. Shapechanger trait extensions
 
