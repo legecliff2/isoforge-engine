@@ -111,7 +111,7 @@ TAG_TABLE["item@1"] = TagRow(False, frozenset(), frozenset(), frozenset(), froze
 _MONSTER_AT5_KEYS = frozenset({"derive", "equipment", "natural_armor", "ac_adjust", "weapon_dice_multiplier", "weapons", "hands",
                                "proficiency_bonus_reason", "emits_light", "passive_perception_reason"})
 # monster@5-local trait kinds (Rules decision on #247: no common@3): weapon_extra_dice (Brute), closed arm in monster@5 $defs.
-MONSTER_AT5_ACTION_KINDS = frozenset({"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch"})   # teleport: batch 3 blink dog; area_effect: monster area loader; pull: B5 Reel; deadly_leap: B8; whirlwind: B10; whelm: B11; etherealness: B19; illusory_appearance: visible figure §52; invisible_passage: §53; healing_touch: §56
+MONSTER_AT5_ACTION_KINDS = frozenset({"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch", "create_zone"})   # teleport: batch 3 blink dog; area_effect: monster area loader; pull: B5 Reel; deadly_leap: B8; whirlwind: B10; whelm: B11; etherealness: B19; illusory_appearance: visible figure §52; invisible_passage: §53; healing_touch: §56; create_zone: §86 monster zones
 MONSTER_AT5_EFFECT_KINDS = frozenset({"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity", "devils_sight", "ignited_illumination"})   # + batch 3 save_advantage (Magic Resistance), aura (ghast Stench), keen_senses (§30), regen (§31), regain (§55), freeze (§42), absorb (§43), innate_invisibility (§44), horrific_appearance (§45), bound (§50), sunlight_sensitivity (§73), devils_sight (§85), ignited_illumination (§84)
 _CHARACTER_AT5_KEYS = frozenset({"derive", "weapon_proficiencies", "armor_proficiencies"})
 for _typ, _extra in (("monster", _MONSTER_AT5_KEYS), ("character", _CHARACTER_AT5_KEYS)):
@@ -579,6 +579,7 @@ def check_stat_block_v4(typ: str, doc: dict, ctx: dict) -> tuple[list[str], list
     check_invisible_passage_actions(doc, errs)
     check_illusory_appearance_actions(doc, errs)
     check_healing_touch_actions(doc, errs)
+    check_create_zone_actions(doc, errs)
     check_untimed_save_condition_riders(doc, errs)
     check_save_max_size(doc, errs)
     check_refused_condition_durations(doc, errs, warns)
@@ -972,6 +973,85 @@ def check_healing_touch_actions(doc: dict, errs: list[str]) -> None:
         for k in a:
             if k not in ("id", "name", "kind", "description"):
                 errs.append(f"{where}: healing touch: unknown key '{k}'")
+
+
+_ZONE_FLAGS = ("difficult", "light_obscured", "heavy_obscured", "magical_darkness", "silence", "halve_speed", "opaque")
+
+
+def check_create_zone_actions(doc: dict, errs: list[str]) -> None:
+    """create_zone (CONTENT_CONVENTIONS §86). Loader wording from compile_create_zone."""
+    tag = str(doc.get("$schema") or "")
+    for i, a in enumerate(doc.get("actions") or []):
+        if not isinstance(a, dict) or a.get("kind") != "create_zone":
+            continue
+        path = f"/actions/{i}"
+        where = f"{path}: create_zone '{a.get('id', '')}'"
+        if not tag.startswith("monster"):
+            errs.append(f"{where}: create_zone: only valid on monsters")
+            continue
+        if tag not in MONSTER_SINCE_5:
+            errs.append(f"{where}: create_zone needs a monster@5 file")
+            continue
+        aid = a.get("id", "")
+        if not isinstance(aid, str) or not aid or "#" in aid:
+            errs.append(f"{where}: id must be non-empty and contain no '#'")
+        for k in a:
+            if k not in ("id", "name", "kind", "description", "zone", "duration_rounds", "concentration", "usage",
+                         "requires_water", "then_bonus_dash"):
+                errs.append(f"{where}: create_zone: unknown key '{k}'")
+        has_rounds = "duration_rounds" in a
+        has_conc = "concentration" in a
+        if has_rounds == has_conc:
+            errs.append(f"{where}: create_zone: duration_rounds or concentration, not both")
+        elif has_rounds:
+            n = a.get("duration_rounds")
+            if not isinstance(n, int) or isinstance(n, bool) or n < 1 or n > 65535:
+                errs.append(f"{where}: create_zone: duration must be 1..65535 rounds")
+        else:
+            c = a.get("concentration")
+            if not isinstance(c, dict) or set(c) - {"max_rounds"}:
+                errs.append(f"{where}: create_zone: bad concentration max_rounds")
+            else:
+                n = c.get("max_rounds")
+                if not isinstance(n, int) or isinstance(n, bool) or n < 1 or n > 65535:
+                    errs.append(f"{where}: create_zone: duration must be 1..65535 rounds")
+        zn = a.get("zone")
+        if not isinstance(zn, dict):
+            errs.append(f"{where}: create_zone: missing zone")
+        else:
+            for k in zn:
+                if k not in ("shape", "size_ft", "anchor", "flags", "footprint_fixed"):
+                    errs.append(f"{where}: create_zone: unknown zone key '{k}'")
+            if zn.get("shape") not in ("sphere", "cylinder", "cube"):
+                errs.append(f"{where}: create_zone: shape must be sphere, cylinder or cube")
+            size = zn.get("size_ft")
+            if not isinstance(size, int) or isinstance(size, bool) or size < 5 or size > 65530 or size % 5 != 0:
+                errs.append(f"{where}: create_zone: size_ft must be 5..65530, a multiple of 5")
+            if zn.get("anchor") not in ("point", "self"):
+                errs.append(f"{where}: create_zone: anchor must be point or self")
+            fixed = zn.get("footprint_fixed", False)
+            if "footprint_fixed" in zn and not isinstance(fixed, bool):
+                errs.append(f"{where}: create_zone: footprint_fixed must be a boolean")
+            elif fixed and (zn.get("anchor") != "point" or zn.get("shape") not in ("sphere", "cylinder")):
+                errs.append(f"{where}: create_zone: footprint_fixed needs a point sphere or cylinder")
+            flags = zn.get("flags")
+            if not isinstance(flags, list) or not flags:
+                errs.append(f"{where}: create_zone: flags must be a non-empty array")
+            else:
+                seen = set()
+                for fl in flags:
+                    if fl not in _ZONE_FLAGS:
+                        errs.append(f"{where}: create_zone: unknown flag")
+                    elif fl in seen:
+                        errs.append(f"{where}: create_zone: duplicate flag")
+                    seen.add(fl)
+                if "light_obscured" in seen and "heavy_obscured" in seen:
+                    errs.append(f"{where}: create_zone: flags light_obscured and heavy_obscured are exclusive")
+        for key in ("requires_water", "then_bonus_dash"):
+            if key in a and not isinstance(a[key], bool):
+                errs.append(f"{where}: create_zone: {key} must be a boolean")
+        if "usage" not in a:
+            errs.append(f"{where}: create_zone: missing usage")
 
 
 def check_deadly_leap_actions(doc: dict, errs: list[str]) -> None:
@@ -4393,4 +4473,97 @@ def check_shares_recharge(doc: dict, tag: str) -> list[str]:
         for i, act in enumerate(doc.get(key) or []):
             if isinstance(act, dict) and "shares_recharge_with" in act:
                 errs.append(f"/{key}/{i}: {did}: shares_recharge_with is an actions[] key")
+    return errs
+
+
+def check_summon_spell(doc: dict, ctx: dict) -> list[str]:
+    """spell@1 summon (CONTENT_CONVENTIONS §90). Same wording as the rules spell loader and ContentLibrary."""
+    errs: list[str] = []
+    effs = doc.get("effects") or []
+    for i, e in enumerate(effs[1:], 1):
+        if isinstance(e, dict) and e.get("kind") == "summon":
+            errs.append(f"effects[{i}]: summon is only allowed as the first effect")
+            return errs
+    if not effs or not isinstance(effs[0], dict) or effs[0].get("kind") != "summon":
+        return errs
+    e = effs[0]
+    ini = e.get("initiative")
+    if ini not in ("own", "group"):
+        errs.append("summon: initiative must be own or group")
+    ctl = e.get("control")
+    if ctl not in ("none", "verbal", "bonus_action", "telepathic"):
+        errs.append("summon: control must be none, verbal, bonus_action or telepathic")
+    table = e.get("table")
+    if table not in ("any", "cr_band"):
+        errs.append("summon: table must be any or cr_band")
+    if "max_count" in e:
+        mc = e["max_count"]
+        if not isinstance(mc, int) or isinstance(mc, bool) or mc < 1 or mc > 255:
+            errs.append("summon: max_count must be an integer 1..255")
+    if "max_slot" in e:
+        ms = e["max_slot"]
+        if not isinstance(ms, int) or isinstance(ms, bool) or ms < 1 or ms > 9:
+            errs.append("summon: max_slot must be an integer 1..9")
+    if "vanishes_at_zero_hp" in e and not isinstance(e["vanishes_at_zero_hp"], bool):
+        errs.append("summon: vanishes_at_zero_hp must be a boolean")
+    if "requires_sight" in e and not isinstance(e["requires_sight"], bool):
+        errs.append("summon: requires_sight must be a boolean")
+    arches = e.get("archetypes")
+    if not isinstance(arches, list) or not arches or len(arches) > 255:
+        errs.append("summon: archetypes must list 1..255 monster ids")
+        return errs
+    monsters = ctx.get("monsters") or {}
+    ext = ctx.get("external_ok") or (lambda _a: False)
+    seen = set()
+    for a in arches:
+        if not isinstance(a, str) or not a:
+            errs.append("summon: archetypes must list 1..255 monster ids")
+            continue
+        if a in seen:
+            errs.append(f"summon: duplicate archetype '{a}'")
+            continue
+        seen.add(a)
+        facts = monsters.get(a)
+        if facts is None:
+            if not ext(a):
+                errs.append(f"summon: unknown archetype '{a}'")
+            continue
+        if table == "cr_band" and facts[0] != "beast":
+            errs.append(f"summon: archetype '{a}' is not a beast")
+    if table == "cr_band":
+        opts = e.get("options")
+        if not isinstance(opts, list) or not opts:
+            errs.append("summon: cr_band needs options with a beast for each supplied count")
+            return errs
+        seen_count = set()
+        caps = {1: 16, 2: 8, 4: 4, 8: 2}
+        for opt in opts:
+            if not isinstance(opt, dict) or set(opt) - {"count", "beast"} or "count" not in opt or "beast" not in opt:
+                errs.append("summon: option must be {count, beast}")
+                continue
+            count = opt["count"]
+            if count not in caps:
+                errs.append("summon: option count must be 1, 2, 4 or 8")
+                continue
+            if count in seen_count:
+                errs.append("summon: duplicate option count")
+                continue
+            seen_count.add(count)
+            beast = opt["beast"]
+            if not isinstance(beast, str) or not beast:
+                errs.append("summon: option beast required")
+                continue
+            if beast not in seen:
+                errs.append("summon: option beast must be listed in archetypes")
+                continue
+            facts = monsters.get(beast)
+            if facts is None:
+                if not ext(beast):
+                    errs.append(f"summon: unknown archetype '{beast}'")
+                continue
+            c = cr8(facts[1])
+            if c is not None and c > caps[count]:
+                errs.append(f"summon: option beast '{beast}' is above the CR for count {count}")
+    elif "options" in e:
+        errs.append("summon: options are only for cr_band")
     return errs
