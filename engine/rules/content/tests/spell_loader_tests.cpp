@@ -1419,6 +1419,12 @@ TEST_CASE("loader §90: summon (Find Familiar, Conjure Animals) maps onto SpellE
     auto c = spell_from_json(ca); INFO(c.error); REQUIRE(c.def);
     CHECK(c.def->kind == SpellEffectKind::Summon);
     CHECK(c.def->summon.max_count == 8);
+    auto ff_default = ff; ff_default["effects"][0].erase("max_count");
+    auto fd = spell_from_json(ff_default); INFO(fd.error); REQUIRE(fd.def);
+    CHECK(fd.def->summon.max_count == 1);   // Find Familiar: one familiar at a time
+    auto ca_default = ca; ca_default["effects"][0].erase("max_count");
+    auto cd = spell_from_json(ca_default); INFO(cd.error); REQUIRE(cd.def);
+    CHECK(cd.def->summon.max_count == 8);   // Conjure Animals, max_slot 4: eight beasts
     CHECK(c.def->summon.initiative == SummonInitiative::Group);
     CHECK(c.def->summon.control == SummonControl::Verbal);
     CHECK(c.def->concentration);
