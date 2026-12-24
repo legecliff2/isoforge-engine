@@ -327,6 +327,9 @@ struct ActionRequest {
     // (no Strength check, no running start). 1 = long jump, 2 = high jump. Not a request for the running start
     // (the engine derives that). log_hash folds this byte inside 0xE4 only when it is non-zero.
     uint8_t jump_kind = 0;
+    // Enlarge/Reduce (CONTENT_CONVENTIONS §88). CastSpell only. 1 = Enlarge, 2 = Reduce. 0 = unset.
+    // log_hash folds 0xEF and this byte only when non-zero.
+    uint8_t size_choice = 0;
 };
 
 enum class EventKind : uint8_t {
@@ -859,6 +862,15 @@ struct LegendaryStepFacts {
     std::vector<ZoneChange> zone_changes;
 };
 
+// Enlarge/Reduce placement (§88). attained is the size the creature becomes. x/y are the anchor
+// after placement. placed false means the hook did not run.
+struct SizePlace {
+    Size attained = Size::Medium;
+    int32_t x = 0, y = 0;
+    bool placed = false;
+    bool moved = false;
+};
+
 // CONTENT_CONVENTIONS §86. Min corner of an n x n footprint, in tiles. n is at least 1.
 struct FootprintAnchor {
     int32_t x = 0;
@@ -1006,6 +1018,11 @@ struct EncounterHooks {
     // Empty = no lair (the default). Read-only: it cannot change rules state, draw RNG, or emit events.
     // Never serialized or hashed. Combat::install_hooks does not set it.
     std::function<void(const EncounterState&, const LairTurn&)> lair_turn;
+    // Enlarge/Reduce (§88). Sim places the footprint for `want` and returns the attained size and anchor.
+    // revert true: restore `want` (size_base); if the restored footprint does not fit, Polymorph's revert
+    // placement (nearest free anchor, Chebyshev ring to 8, row-major; else stay and overlap).
+    // Empty = rules changes the category with no grid test (rules-only encounters).
+    std::function<SizePlace(EncounterState&, CombatantId, Size want, bool revert)> size_place;
 };
 
 // R-G11: a live zone or aura (ZONES_AURAS.md §2.6). anchor_x / anchor_y: a point zone's sim tile, opaque to rules (Q1).
@@ -1370,6 +1387,13 @@ void recover_features(EncounterState&, bool long_rest);
 // ---- R-G8: conditions with a source, grapple and shove ----
 // SRD 5.1: a target can be grappled / shoved only if it is at most one size larger than the creature.
 bool size_within_one(Size grappler, Size target);
+// Enlarge/Reduce weapon damage (§88). `rolled` is the d4 total already doubled on a critical hit.
+// Enlarge adds it. Reduce subtracts it and floors the result at 1. steps 0 leaves `weapon` unchanged.
+int size_adjusted_weapon_damage(int weapon, int8_t steps, int rolled);
+Size size_step(Size from, int delta);
+// §88: Enlarge/Reduce alters form. Immutable Form (Combatant::immutable_form) refuses it.
+bool spell_alters_form(SpellEffectKind kind);
+bool immune_to_form_alteration(const Combatant& target);
 // Applies `c` to `target` and records `source` (replaces an entry for the same condition, target and source). False (nothing
 // happens) when the target is missing, dead, immune, or (Grappled) too large.
 bool apply_sourced_condition(EncounterState&, CombatantId source, CombatantId target, Condition c, int escape_dc, std::vector<Event>&);

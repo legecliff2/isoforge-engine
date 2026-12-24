@@ -2734,6 +2734,36 @@ The built-in AI does not choose a `create_zone` action.
 
 Deferred, not this section: a significant current dispersing Ink Cloud; Darkness Aura dispelling a light spell of 2nd level or lower (`dispels_light` is not a sim flag); sight in a combat with no light driver (those fights stay Bright and clear, so a zone does not block sight there). Ledger rows are not flipped. Darkmantle stays partial for attach. The counts on `docs/SRD_MONSTERS_DEFERRED.md` are 296 authored, 4 deferred, 126 partial.
 
+## 88. Enlarge/Reduce (spell@1 effect `size_change`)
+
+SRD 5.1 Enlarge/Reduce, 5e-database commit `a6212be`. §86 is #544. §87 is #557 Gust of Wind. This section is §88.
+
+```json
+{ "kind": "size_change" }
+```
+
+The spell is `srd51.spell.enlarge_reduce`: 2nd level, transmutation, action, range 30 ft, V S M (a pinch of powdered iron), concentration up to 1 minute. `ActionRequest::size_choice` is 1 for Enlarge and 2 for Reduce. One creature. The caster, or a target on the caster's team with `ActionRequest::target_willing`, is willing and makes no save. Any other target makes a Constitution save against the caster's spell save DC. A success means the spell has no effect.
+
+`Combatant::size` is the live category. `size_base` is the category before the spell. `size_steps` is +1, -1, or 0. Grapple, Heavy, and footprint read the live size.
+
+Enlarge never shrinks. The target grows toward one category larger, to the largest size that fits, and stays at the current size when nothing larger fits. Huge stays Huge when Gargantuan does not fit. Gargantuan Enlarge keeps Gargantuan and still gains the other Enlarge effects. Reduce drops one category. Tiny stays Tiny and still gains the other Reduce effects. Tiny, Small, and Medium share the 1x1 footprint the engine already uses.
+
+Fit: every tile of the new footprint is walkable and free of other creatures. The new footprint must contain the old footprint. The old side is the unsqueezed footprint of the live size (`natural_footprint`), not the squeezed side. Candidate anchors use offsets `dx`, `dy` in `[0, delta]`, where `delta` is the side increase in tiles. Order: `(dx+dy)` ascending, then `dx` descending, then `dy` descending. The new anchor is `(old.x - dx, old.y - dy)`. The current min corner is first, then -x, then -y, then -x-y. The first anchor that fits wins, and the creature's position becomes that anchor. Absolute height stays elevation × 5 + `alt_ft`. There is no ceiling test.
+
+Weapon attacks, including monster natural weapons, change damage. Enlarge adds 1d4. Reduce subtracts 1d4 and the damage cannot go below 1. A critical hit doubles the d4: Enlarge +2d4, Reduce -2d4, still floored at 1. The d4 is rolled after the weapon dice. Spell attacks are unchanged. Strength checks and Strength saving throws have advantage while Enlarged and disadvantage while Reduced, via the existing AbilityCheck and Save modifiers scoped to Strength.
+
+Losing concentration, or the spell ending, restores `size_base`. A restore that shrinks always fits. A restore that grows and does not fit reuses Polymorph's revert placement (`form_footprint`): nearest free anchor on a Chebyshev ring out to 8 tiles, row-major ties; if none fits, the creature stays and the overlap is tolerated, which is how the sim already leaves an unresolved overlap. That restore rule is an engine choice. Design owns the ruling.
+
+A footprint side change emits the existing `Footprint` sim event. An anchor move emits `TileMoved`. No new `EventKind`. `kSimEventSchemaVersion` stays 14.
+
+Immutable Form is a Design reading, not SRD text: the SRD does not define "form". Ruling file `ruling-iron-golem-immutable-form.md` (Dec 23 2026): Iron Golem Immutable Form, "The golem is immune to any spell or effect that would alter its form" (SRD 5.1, 5e-database `a6212be`). Design reads Enlarge/Reduce as altering form (dimensions, weight, size category), in both modes, whether the caster is an ally or an enemy. `spell_alters_form` marks `SizeChange`. The check is `Combatant::immutable_form`, set from the existing trait id `immutable_form` the same way Flyby sets `flyby`. It runs before the Constitution save and before any size change. The spell has no effect, no save is rolled, and the slot is spent. Concentration does not start, because nothing was applied. This applies to every holder of that trait. Polymorph still refuses only the shapechanger fact; this section does not change that refusal. The refused cast leaves `size_steps` at 0, so `Combat::hash` gains no 0xEF fold.
+
+`Combat::hash` tag **0xEF** folds only while some `size_steps` is non-zero: u32 count, then per such combatant in `combatants` order id u32, `size_steps` byte, the stored live `size` byte, and `size_base` byte. The live size is the stored value, not recomputed from base and steps. `log_hash` folds **0xEF** and `size_choice` only when `size_choice` is non-zero. A fight that never casts the spell hashes as before. 0xED is #544, on main. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
+
+#544, now on main, snapshots `footprint_anchor` at cast for `footprint_fixed` zones. Enlarge/Reduce reads that hook for the live min corner. The side stays `natural_footprint`, because the hook's side is `footprint_size` and shrinks while squeezing. The zone snapshot itself stays #544's.
+
+Deferred, not approximated: object targets; weight and carrying capacity; worn and carried gear changing size, and a dropped item returning to normal size; ceiling and vertical clearance. See `docs/SRD_SPELLS_DEFERRED.md`.
+
 ## 90. Creature summons (`summon`: Find Familiar, Conjure Animals)
 
 SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`). Specimens live in `tests/validate/fixtures/phase3_summons` until Tools & Content packs them. Event schema stays 14. Monster schema stays 7. No new `EventKind` or `ActionKind`. Existing summon state stays on `Combat::hash` 0xAF and `log_hash` 0xBC. Hash tag **0xF1** is reserved for §90 Summons and is not folded: these spells set no new hashed field. 0xED is used by #544's bonus Dash. Next free on this branch is **0xEE**. In-flight claims still open: 0xEE (Gust of Wind #557), 0xEF (Enlarge/Reduce #552), 0xF0 (Bestow Curse #565). 0xF2 is a gated sub-byte inside 0xAB from #544, not a registry tag. Daylight claims no tag.
