@@ -94,6 +94,10 @@ struct TurnBudget {
     uint8_t jump_leg = 0;
     bool jump_leg_running = false;
     uint16_t jump_leg_ft = 0;
+    // CONTENT_CONVENTIONS §86. Set when a create_zone action with then_bonus_dash resolves. The creature
+    // may take Dash as a bonus action for the rest of this turn. The next turn's budget replaces this,
+    // so the grant is gone. Combat::hash tag 0xED folds it only while set. Next free is 0xEE.
+    bool bonus_dash_grant = false;
 };
 // Phase 2.2: forget the attacks of the previous multiattack (a new one starts or an action arms one).
 inline void reset_multiattack_progress(TurnBudget& b) {
@@ -855,6 +859,13 @@ struct LegendaryStepFacts {
     std::vector<ZoneChange> zone_changes;
 };
 
+// CONTENT_CONVENTIONS §86. Min corner of an n x n footprint, in tiles. n is at least 1.
+struct FootprintAnchor {
+    int32_t x = 0;
+    int32_t y = 0;
+    uint8_t n = 1;
+};
+
 struct EncounterHooks {
     // Checked after every state change. Empty = default_end_condition.
     EndConditionFn end_condition;
@@ -930,6 +941,11 @@ struct EncounterHooks {
     // Is `creature` in zone `zone_id` now (any footprint tile covered), or completely within it (every tile) when `completely`?
     // Pure and synchronous, from sim's positions. Answers Appear, StartTurn and EndTurn. Empty = nobody is in any zone.
     std::function<bool(const EncounterState&, uint32_t zone_id, CombatantId creature, bool completely)> zone_contains;
+    // CONTENT_CONVENTIONS §86. True when every footprint tile is water and the creature's feet are at or
+    // below the surface. Empty means false, so a requires_water action is refused. Sim installs Combat::underwater.
+    std::function<bool(const EncounterState&, CombatantId)> underwater;
+    // The footprint at the cast: min corner and side in tiles. Empty means a footprint_fixed zone cannot be placed.
+    std::function<std::optional<FootprintAnchor>(const EncounterState&, CombatantId)> footprint_anchor;
     // R-G11 rules PR 2 (appended): is `creature` within the damaging side of a sided zone (Wall of Fire: within side_ft of a
     // wall tile on the chosen side, wall tiles excluded; Q4)? Asked only by region 1 rows. Empty = nobody is.
     std::function<bool(const EncounterState&, uint32_t zone_id, CombatantId creature)> zone_side_contains;
@@ -940,6 +956,10 @@ struct EncounterHooks {
     // replaced and what is kept. Empty = no forms: every transform is refused.
     std::function<std::optional<FormStats>(const EncounterState&, const Combatant& creature, FormKind kind, uint32_t source,
                                            uint8_t archetype_index)> build_form;
+    // §93: true refuses the Shapechanger action. Sim sets this from in_sunlight. Empty = not refused.
+    std::function<bool(const EncounterState&, const Combatant&)> shape_refused;
+    // §93: at 0 HP, true means the creature assumed its zero_hp_form and is not killed. Empty = no such form.
+    std::function<bool(EncounterState&, Combatant&)> shape_zero_hp;
     // R-G12 rules PR 2: the stat block of creature `archetype_index` (ActionRequest::summon_archetypes) of summon spell `def`
     // cast at `slot_level` by `summoner` (pure, content only; nullopt = not allowed). Rules sets the id, team and summon fields.
     // Empty = nothing can be summoned.
@@ -1001,6 +1021,11 @@ struct ActiveZone {
     bool concentration = false; Timed timed{};
     uint32_t cast_stamp = 0;                   // round << 16 | turn_index of the cast (no move on that turn)
     bool has_anchor_tile = false; int32_t anchor_x = 0, anchor_y = 0;
+    // CONTENT_CONVENTIONS §86. 0: a point zone is one tile (anchor_x, anchor_y), the historical reading.
+    // 1 or more: an n x n footprint whose min corner is the anchor, snapshotted at the cast. The zone
+    // does not follow a later move. zones_digest appends sub-byte 0xF2 (not a registry tag) only when
+    // some zone has a non-zero anchor_n, then one anchor_n byte per zone in zone order.
+    uint8_t anchor_n = 0;
     std::vector<CombatantId> excluded{};       // ascending; unaffected creatures (Spirit Guardians)
     std::vector<ZoneFired> fired{};
     // appended (R-G11 rules PR 2): size_ft after upcasting (ZoneSpec::size_ft + upcast_size_ft per slot level above; a
@@ -1516,6 +1541,7 @@ uint64_t timed_effects_digest(const EncounterState&, uint64_t seed = 0xCBF29CE48
 const ActiveZone* find_zone(const EncounterState&, uint32_t zone_id);
 // Zone state (sim folds zones_digest under Combat::hash tag 0xAB, only when has_zone_state: a zone exists or has existed):
 // next_zone_id, every ActiveZone field in order, and the zone-bound effects (ActiveSpellEffect::zone_id != 0).
+// Sub-byte 0xF2 (not a registry tag) follows action_lost only when some ActiveZone::anchor_n is non-zero.
 bool has_zone_state(const EncounterState&);
 uint64_t zones_digest(const EncounterState&, uint64_t seed = 0xCBF29CE484222325ull);
 // R-G11 rules PR 2 (D7 model): a feature aura (no cast, no concentration, no timer) of `spell_id`'s ZoneSpec centred on `owner`

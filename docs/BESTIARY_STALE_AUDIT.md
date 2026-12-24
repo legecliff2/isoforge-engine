@@ -158,7 +158,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 
 * SRD: "A lemure that dies in the Nine Hells comes back to life with all its hit points in 1d10 days." The plane and the multi-day timescale are outside any encounter. It is non-combat text.
 * Verdict: accept-as-final for this clause, as Zach approved. The row is partial for other reasons (`lemure.json:61` Devil's Sight), so the ledger text is left as is. Apply when the other gaps close.
-* Correction (post-#537 ledger review, Dec 17 2026): Devil's Sight is engine data since #537 (`devils_sight`, CONTENT_CONVENTIONS §85), so Hellish Rejuvenation is the lemure row's only remaining listed gap. The row stays partial until Rules rules on applying this accept-as-final.
+* Correction (post-#537 ledger review, Dec 17 2026): Devil's Sight is engine data since #537 (`devils_sight`, CONTENT_CONVENTIONS §85), so Hellish Rejuvenation is the lemure row's only remaining listed gap. The row stays partial until Rules rules on applying this accept-as-final. Superseded by the next line (:162) (2026-12-23): on Producer's direction, the §2.16 accept-as-final now applies after #537, and the lemure is complete in #543.
 * 2026-12-17: on Producer's direction, the §2.16 accept-as-final now applies after #537, and the lemure is complete in #543. Hellish Rejuvenation stays an accepted description-only clause, not modelled.
 
 ### 2.17 Water Elemental 1-inch gap and squeeze (L228): 1-inch accept-as-final (clause); squeeze is a real gap; ledger row later updated
