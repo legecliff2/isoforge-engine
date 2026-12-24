@@ -1483,6 +1483,19 @@ SpellLoad spell_from_json(const Json& j) {
             int mc = 1;
             if (e.contains("max_count") && !small_int(e["max_count"], 1, 255, mc))
                 return ("summon: max_count must be an integer 1..255");
+            const std::string table_for_cap = e.value("table", "");
+            if (!e.contains("max_count")) {
+                // SRD 5.1: Find Familiar is one familiar. Conjure Animals is the chosen option's count;
+                // absent cr_band uses the largest option count the allowed slots permit.
+                if (table_for_cap == "cr_band") {
+                    int hi = 9;
+                    if (e.contains("max_slot") && e["max_slot"].is_number_integer()) hi = e["max_slot"].get<int>();
+                    const int mult = hi >= 9 ? 4 : hi >= 7 ? 3 : hi >= 5 ? 2 : 1;
+                    mc = 8 * mult;
+                } else {
+                    mc = 1;
+                }
+            }
             s.summon.max_count = uint8_t(mc);
             const std::string ini = e.value("initiative", "");
             if (ini == "own") s.summon.initiative = SummonInitiative::Own;
