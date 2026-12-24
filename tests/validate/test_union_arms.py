@@ -103,6 +103,8 @@ SPELL_EFFECT_RG9 = {"forced_move": (S({"kind", "feet"}), S({"mode", "up_to", "ma
 # R-G12 transforms (VERSION_BUMP_BATCH 7.2q; docs/CONTENT_CONVENTIONS.md section 9): closed objects with a propertyNames
 # allow-list. spell@1 polymorph is an arm of the file's if/then effect union; the common@2 ones are $defs of their own.
 SPELL_EFFECT_RG12 = {"polymorph": (S({"kind", "forms"}), S({"max_cr", "save"}))}
+SPELL_EFFECT_SUMMON = {"summon": (S({"kind", "initiative", "control", "table", "archetypes"}),
+                                 S({"max_count", "vanishes_at_zero_hp", "max_slot", "requires_sight", "options", "description"}))}
 COMMON2_RG12 = {"wild_shape_effect": (S({"kind", "pool", "forms", "max_cr_by_level"}),
                                       S({"cost", "class", "no_fly_below", "no_swim_below"})),
                 "wild_shape_level_row": (S({"level", "max_cr"}), S()),
@@ -259,6 +261,16 @@ class TransformArmsRG12(unittest.TestCase):
         for k, then in found.items():
             with self.subTest(k):
                 self.check_closed(then, *SPELL_EFFECT_RG12[k])
+                self.assertIn(k, eff["properties"]["kind"]["enum"])
+
+    def test_spell_summon_arm(self):
+        eff = load("spell/v1.schema.json")["$defs"]["effect"]
+        found = {sub["if"]["properties"]["kind"]["const"]: sub["then"] for sub in eff["allOf"]
+                 if sub["if"]["properties"]["kind"]["const"] in SPELL_EFFECT_SUMMON}
+        self.assertEqual(set(found), set(SPELL_EFFECT_SUMMON))
+        for k, then in found.items():
+            with self.subTest(k):
+                self.check_closed(then, *SPELL_EFFECT_SUMMON[k])
                 self.assertIn(k, eff["properties"]["kind"]["enum"])
 
     def test_common2_transform_defs(self):
