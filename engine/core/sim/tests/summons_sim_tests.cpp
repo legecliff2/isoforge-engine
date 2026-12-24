@@ -385,13 +385,13 @@ TEST_CASE("turn key: a summon joining before the current actor shifts turn_index
     same_on_replay(*c, ch, lib, 9);
 }
 
-TEST_CASE("summon max_count: absent = no cap (SRD multipliers in full); a present cap that clips a band warns, unhashed") {
+TEST_CASE("summon max_count: absent cr_band = 32 (SRD slot-9 maximum); a present cap that clips a band warns, unhashed") {
     {
         auto lib = make_lib();
         CHECK(lib.warnings().empty());
         const auto* d = lib.spells()->find(kConjure);
         REQUIRE(d);
-        CHECK(d->summon.max_count == 255);
+        CHECK(d->summon.max_count == 32);
         const auto ch = arena({{kWizard, Vec2i{10, 10}}, {"srd51.monster.goblin", Vec2i{25, 10}}});
         const CombatantId w = ch.spawns[0].stable_id;
         ecs::Registry reg;
