@@ -985,6 +985,127 @@ std::optional<std::string> compile_healing_touch(const std::string& arch, const 
     return std::nullopt;
 }
 
+// create_zone (CONTENT_CONVENTIONS §86). A synthetic Zone spell (is_spell false). Not Counterspellable.
+// anchor point stays where it was released. footprint_fixed snapshots the footprint (Engine Core seam).
+// anchor self moves with the creature. The built-in AI does not choose it.
+std::optional<std::string> compile_create_zone(const std::string& arch, const Json& act, uint32_t declared,
+                                               const std::string& schema_type, const Json& doc, rules5e::SpellDef& d,
+                                               Archetype::SaveAction& sa) {
+    const std::string aid = act.value("id", "");
+    const std::string where = arch + ": create_zone '" + aid + "'";
+    if (schema_type != "monster") return where + ": create_zone: only valid on monsters";
+    if (declared != 0 && declared < 5) return where + ": create_zone needs a monster@5 file";
+    if (aid.empty() || aid.find('#') != std::string::npos) return where + ": id must be non-empty and contain no '#'";
+    for (auto it = act.begin(); it != act.end(); ++it) {
+        const std::string k = it.key();
+        if (k != "id" && k != "name" && k != "kind" && k != "description" && k != "zone" && k != "duration_rounds" &&
+            k != "concentration" && k != "usage" && k != "requires_water" && k != "then_bonus_dash")
+            return where + ": create_zone: unknown key '" + k + "'";
+    }
+    const bool has_rounds = act.contains("duration_rounds");
+    const bool has_conc = act.contains("concentration");
+    if (has_rounds == has_conc) return where + ": create_zone: duration_rounds or concentration, not both";
+    int rounds = 0;
+    bool concentrating = false;
+    if (has_rounds) {
+        if (!act["duration_rounds"].is_number_integer()) return where + ": create_zone: bad duration_rounds";
+        rounds = act["duration_rounds"].get<int>();
+    } else {
+        const Json& c = act["concentration"];
+        if (!c.is_object()) return where + ": create_zone: concentration must be an object";
+        for (auto it = c.begin(); it != c.end(); ++it)
+            if (it.key() != "max_rounds") return where + ": create_zone: unknown concentration key '" + it.key() + "'";
+        if (!c.contains("max_rounds") || !c["max_rounds"].is_number_integer())
+            return where + ": create_zone: bad concentration max_rounds";
+        rounds = c["max_rounds"].get<int>();
+        concentrating = true;
+    }
+    if (rounds < 1 || rounds > 65535) return where + ": create_zone: duration must be 1..65535 rounds";
+    const auto zn = act.find("zone");
+    if (zn == act.end() || !zn->is_object()) return where + ": create_zone: missing zone";
+    for (auto it = zn->begin(); it != zn->end(); ++it) {
+        const std::string k = it.key();
+        if (k != "shape" && k != "size_ft" && k != "anchor" && k != "flags" && k != "footprint_fixed")
+            return where + ": create_zone: unknown zone key '" + k + "'";
+    }
+    static const std::map<std::string, rules5e::AreaShape> kShape{
+        {"sphere", rules5e::AreaShape::Sphere}, {"cylinder", rules5e::AreaShape::Cylinder},
+        {"cube", rules5e::AreaShape::Cube}, {"line", rules5e::AreaShape::Line}};
+    const auto sh = kShape.find(zn->value("shape", ""));
+    if (sh == kShape.end() || sh->second == rules5e::AreaShape::Line)
+        return where + ": create_zone: shape must be sphere, cylinder or cube";
+    if (!(*zn).contains("size_ft") || !(*zn)["size_ft"].is_number_integer())
+        return where + ": create_zone: bad size_ft";
+    const int size = (*zn)["size_ft"].get<int>();
+    if (size < 5 || size > 65530 || size % 5 != 0) return where + ": create_zone: size_ft must be 5..65530, a multiple of 5";
+    const std::string anchor = zn->value("anchor", "");
+    if (anchor != "point" && anchor != "self") return where + ": create_zone: anchor must be point or self";
+    bool footprint = false;
+    if (zn->contains("footprint_fixed")) {
+        if (!(*zn)["footprint_fixed"].is_boolean()) return where + ": create_zone: footprint_fixed must be a boolean";
+        footprint = (*zn)["footprint_fixed"].get<bool>();
+    }
+    if (footprint && (anchor != "point" || (sh->second != rules5e::AreaShape::Sphere && sh->second != rules5e::AreaShape::Cylinder)))
+        return where + ": create_zone: footprint_fixed needs a point sphere or cylinder";
+    static const std::map<std::string, uint8_t> kFlag{
+        {"difficult", rules5e::kZoneDifficult}, {"light_obscured", rules5e::kZoneLightObscured},
+        {"heavy_obscured", rules5e::kZoneHeavyObscured}, {"magical_darkness", rules5e::kZoneMagicalDarkness},
+        {"silence", rules5e::kZoneSilence}, {"halve_speed", rules5e::kZoneHalveSpeed}, {"opaque", rules5e::kZoneOpaque}};
+    const auto fl = zn->find("flags");
+    if (fl == zn->end() || !fl->is_array() || fl->empty()) return where + ": create_zone: flags must be a non-empty array";
+    uint8_t flags = 0;
+    for (const Json& x : *fl) {
+        if (!x.is_string()) return where + ": create_zone: bad flag";
+        const auto bit = kFlag.find(x.get<std::string>());
+        if (bit == kFlag.end()) return where + ": create_zone: unknown flag";
+        if (flags & bit->second) return where + ": create_zone: duplicate flag";
+        flags = uint8_t(flags | bit->second);
+    }
+    if ((flags & rules5e::kZoneLightObscured) && (flags & rules5e::kZoneHeavyObscured))
+        return where + ": create_zone: flags light_obscured and heavy_obscured are exclusive";
+    auto flag_bool = [&](const char* key, bool& out) -> std::optional<std::string> {
+        if (!act.contains(key)) return std::nullopt;
+        if (!act[key].is_boolean()) return where + ": create_zone: " + key + " must be a boolean";
+        out = act[key].get<bool>();
+        return std::nullopt;
+    };
+    bool needs_water = false, bonus_dash = false;
+    if (auto e = flag_bool("requires_water", needs_water)) return e;
+    if (auto e = flag_bool("then_bonus_dash", bonus_dash)) return e;
+    if (!act.contains("usage") || !act["usage"].is_object()) return where + ": create_zone: missing usage";
+    d = rules5e::SpellDef{};
+    d.content_id = arch + "#" + aid;
+    d.id = rules5e::spell_id_of(d.content_id);
+    d.level = 0;
+    d.casting_time = rules5e::CastingTime::Action;
+    d.kind = rules5e::SpellEffectKind::Zone;
+    d.is_spell = false;
+    d.magical = false;
+    d.components = 0;
+    d.targets = 1;
+    d.range_ft = 0;
+    d.zone.shape = sh->second;
+    d.zone.size_ft = uint16_t(size);
+    d.zone.anchor = anchor == "self" ? rules5e::ZoneAnchor::Creature : rules5e::ZoneAnchor::Point;
+    d.zone.flags = flags;
+    d.zone.footprint_fixed = footprint;
+    d.concentration = concentrating;
+    d.expiry = uint8_t(rules5e::Expiry::Rounds);
+    d.duration_rounds = uint16_t(rounds);
+    d.requires_water = needs_water;
+    d.then_bonus_dash = bonus_dash;
+    bool unsupported = false;
+    if (auto e = compile_action_usage(where, act, doc, d, sa, unsupported)) return e;
+    if (unsupported) return where + ": create_zone: pool usage is not supported";
+    if (d.usage_kind == 0 && act.contains("usage") && act["usage"].value("kind", "") != "at_will")
+        return where + ": create_zone: bad usage";
+    sa.id = aid;
+    sa.spell_id = d.id;
+    sa.range_ft = 0;
+    sa.create_zone = true;
+    return std::nullopt;
+}
+
 // B8 Deadly Leap (CONTENT_CONVENTIONS §38). Its own action. Not a multiattack rider.
 // {kind: deadly_leap, jump_ft, save: {ability, dc}, save_alt, damage: [two], push_ft}.
 // One save, the higher of the two abilities (tie: save.ability). Fail: both damages and prone.
@@ -4072,7 +4193,8 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
             const std::string ak = act.value("kind", "");
             if (ak != "save_effect" && ak != "attack_effect" && ak != "teleport" && ak != "area_effect" && ak != "pull" &&
                 ak != "deadly_leap" && ak != "whirlwind" && ak != "whelm" && ak != "etherealness" &&
-                ak != "illusory_appearance" && ak != "invisible_passage" && ak != "healing_touch") continue;
+                ak != "illusory_appearance" && ak != "invisible_passage" && ak != "healing_touch" &&
+                ak != "create_zone") continue;
             rules5e::SpellDef d;
             Archetype::SaveAction sa;
             bool unsupported = false;
@@ -4098,6 +4220,15 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
                 if (auto e = compile_invisible_passage(a.id, act, declared, schema_type, d, sa)) return e;
                 for (const auto& prev : synth)
                     if (prev.id == d.id) return a.id + ": invisible passage ids '" + prev.content_id + "' and '" + d.content_id + "' collide";
+                c.spells_known.push_back(d.id);
+                a.save_actions.push_back(sa);
+                synth.push_back(std::move(d));
+                continue;
+            }
+            if (ak == "create_zone") {
+                if (auto e = compile_create_zone(a.id, act, declared, schema_type, doc, d, sa)) return e;
+                for (const auto& prev : synth)
+                    if (prev.id == d.id) return a.id + ": create_zone ids '" + prev.content_id + "' and '" + d.content_id + "' collide";
                 c.spells_known.push_back(d.id);
                 a.save_actions.push_back(sa);
                 synth.push_back(std::move(d));
@@ -4522,14 +4653,126 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
     note_possession_class_base(c, a.features, doc, schema_type, declared, *features_, attack_actions);
     by_id_[a.id] = std::move(a);
     commit_change_shape_pools();
+    resolve_ready_summons();
     return std::nullopt;
+}
+
+std::optional<std::string> ContentLibrary::summon_options_from_json(const Json& doc, SummonOptions& out,
+                                                                  std::optional<uint8_t>& max_slot) const {
+    if (!doc.contains("effects") || !doc["effects"].is_array() || doc["effects"].empty())
+        return std::string("summon: archetypes must list 1..255 monster ids");
+    const Json& e = doc["effects"][0];
+    if (!e.is_object() || e.value("kind", "") != "summon") return std::string("not a Summon spell");
+    out = SummonOptions{};
+    if (!e.contains("archetypes") || !e["archetypes"].is_array() || e["archetypes"].empty() || e["archetypes"].size() > 255)
+        return doc.value("id", std::string("spell")) + ": summon needs 1..255 archetypes";
+    for (const Json& a : e["archetypes"]) {
+        if (!a.is_string() || a.get<std::string>().empty())
+            return doc.value("id", std::string("spell")) + ": summon needs 1..255 archetypes";
+        out.archetypes.push_back(a.get<std::string>());
+    }
+    const std::string table = e.value("table", "");
+    if (table == "any") out.table = SummonOptions::Table::Any;
+    else if (table == "cr_band") out.table = SummonOptions::Table::CrBand;
+    else return doc.value("id", std::string("spell")) + ": summon: table must be any or cr_band";
+    if (e.contains("max_count")) {
+        if (!e["max_count"].is_number_integer()) return doc.value("id", std::string("spell")) + ": summon max_count must be 1..255";
+        const int mc = e["max_count"].get<int>();
+        if (mc < 1 || mc > 255) return doc.value("id", std::string("spell")) + ": summon max_count must be 1..255";
+        out.max_count = uint8_t(mc);
+    }
+    max_slot.reset();
+    if (e.contains("max_slot")) {
+        if (!e["max_slot"].is_number_integer()) return doc.value("id", std::string("spell")) + ": summon: max_slot must be an integer 1..9";
+        const int ms = e["max_slot"].get<int>();
+        if (ms < 1 || ms > 9) return doc.value("id", std::string("spell")) + ": summon: max_slot must be an integer 1..9";
+        max_slot = uint8_t(ms);
+    }
+    return std::nullopt;
+}
+
+bool summon_requires_sight_of(const Json& doc) {
+    if (!doc.contains("effects") || !doc["effects"].is_array() || doc["effects"].empty()) return true;
+    const Json& e = doc["effects"][0];
+    if (!e.is_object() || !e.contains("requires_sight") || !e["requires_sight"].is_boolean()) return true;
+    return e["requires_sight"].get<bool>();
+}
+
+std::optional<std::string> summon_gm_beasts_of(const Json& doc, std::map<uint8_t, std::string>& out) {
+    out.clear();
+    if (!doc.contains("effects") || !doc["effects"].is_array() || doc["effects"].empty()) return std::nullopt;
+    const Json& e = doc["effects"][0];
+    if (!e.is_object() || !e.contains("options")) return std::nullopt;
+    if (!e["options"].is_array()) return std::string("summon: cr_band needs options with a beast for each supplied count");
+    for (const Json& opt : e["options"]) {
+        if (!opt.is_object() || !opt.contains("count") || !opt.contains("beast") || !opt["beast"].is_string())
+            return std::string("summon: option must be {count, beast}");
+        out[uint8_t(opt["count"].get<int>())] = opt["beast"].get<std::string>();
+    }
+    return std::nullopt;
+}
+
+void ContentLibrary::resolve_ready_summons() {
+    std::vector<PendingSummon> keep;
+    for (auto& p : pending_summons_) {
+        bool ready = true;
+        for (const auto& id : p.options.archetypes)
+            if (!find(id)) { ready = false; break; }
+        if (!ready) { keep.push_back(std::move(p)); continue; }
+        if (p.options.max_count && p.options.table == SummonOptions::Table::CrBand) {
+            const rules5e::SpellDef* d = spells_->find(p.id);
+            const unsigned level = d ? std::max<unsigned>(d->level, 1) : 1;
+            const unsigned hi = p.max_slot ? *p.max_slot : 9;
+            for (unsigned lvl = level; lvl <= hi; ++lvl) {
+                const unsigned mult = lvl >= 9 ? 4 : lvl >= 7 ? 3 : lvl >= 5 ? 2 : 1;
+                for (unsigned n : {1u, 2u, 4u, 8u})
+                    if (n * mult > *p.options.max_count)
+                        warnings_.push_back(p.content_id + ": summon max_count " + std::to_string(*p.options.max_count) +
+                                            " clips the CR band count " + std::to_string(n * mult) + " at slot level " +
+                                            std::to_string(lvl));
+            }
+        }
+        summons_[p.id] = std::move(p.options);
+        if (p.max_slot) summon_max_slot_[p.id] = *p.max_slot;
+        summon_requires_sight_[p.id] = p.requires_sight;
+        if (!p.gm_beasts.empty()) {
+            std::map<uint8_t, uint8_t> idx;
+            for (const auto& [count, beast] : p.gm_beasts) {
+                uint8_t k = 0;
+                bool found = false;
+                for (; k < summons_[p.id].archetypes.size(); ++k)
+                    if (summons_[p.id].archetypes[k] == beast) { found = true; break; }
+                if (!found) continue;
+                idx[count] = k;
+            }
+            summon_gm_options_[p.id] = std::move(idx);
+        }
+    }
+    pending_summons_ = std::move(keep);
 }
 
 std::optional<std::string> ContentLibrary::add_spell(const Json& doc) {
     auto r = rules5e_content::spell_from_json(doc);
     if (!r.def) return r.error;
+    const bool summon = r.def->kind == rules5e::SpellEffectKind::Summon;
+    SummonOptions opts;
+    std::optional<uint8_t> max_slot;
+    bool requires_sight = true;
+    std::map<uint8_t, std::string> gm_beasts;
+    if (summon) {
+        if (auto e = summon_options_from_json(doc, opts, max_slot)) return e;
+        requires_sight = summon_requires_sight_of(doc);
+        if (auto e = summon_gm_beasts_of(doc, gm_beasts)) return e;
+        if (spells_->find(r.def->id) || summons_.count(r.def->id)) return r.def->content_id + ": duplicate spell id";
+    }
     std::string e;
+    const uint32_t id = r.def->id;
+    const std::string cid = r.def->content_id;
     if (!rules5e_content::add_spell(*spells_, std::move(*r.def), e)) return e;
+    if (summon) {
+        pending_summons_.push_back(PendingSummon{id, cid, std::move(opts), max_slot, requires_sight, std::move(gm_beasts)});
+        resolve_ready_summons();
+    }
     return std::nullopt;
 }
 
@@ -4606,6 +4849,14 @@ std::vector<std::string> ContentLibrary::load(const assets::PackSet& packs) {
                 if (by_id_.find(form) == by_id_.end())
                     errors.push_back(a.pack_id + ":" + id + ": change_shape: unknown form '" + form + "'");
         }
+    // Summon archetypes resolve after every monster is loaded (same order as Change Shape forms).
+    resolve_ready_summons();
+    for (const auto& p : pending_summons_) {
+        for (const auto& id : p.options.archetypes)
+            if (!find(id))
+                errors.push_back(p.content_id + ": unknown summon archetype '" + id + "'");
+    }
+    pending_summons_.clear();
     // Spellcasting references must resolve to a loaded spell@1 (same rule as the validator).
     for (const auto& [id, a] : by_id_)
         {
@@ -4651,6 +4902,22 @@ std::optional<std::string> ContentLibrary::add_summon_spell(const rules5e::Spell
 const SummonOptions* ContentLibrary::summon_options(uint32_t spell_id) const {
     auto it = summons_.find(spell_id);
     return it == summons_.end() ? nullptr : &it->second;
+}
+
+std::optional<uint8_t> ContentLibrary::summon_max_slot(uint32_t spell_id) const {
+    auto it = summon_max_slot_.find(spell_id);
+    if (it == summon_max_slot_.end()) return std::nullopt;
+    return it->second;
+}
+
+bool ContentLibrary::summon_requires_sight(uint32_t spell_id) const {
+    auto it = summon_requires_sight_.find(spell_id);
+    return it == summon_requires_sight_.end() ? true : it->second;
+}
+
+const std::map<uint8_t, uint8_t>* ContentLibrary::summon_gm_options(uint32_t spell_id) const {
+    auto it = summon_gm_options_.find(spell_id);
+    return it == summon_gm_options_.end() ? nullptr : &it->second;
 }
 
 const Archetype* ContentLibrary::find(const std::string& id) const {
