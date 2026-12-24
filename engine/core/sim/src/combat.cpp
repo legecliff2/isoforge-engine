@@ -3919,6 +3919,7 @@ uint64_t Combat::log_hash() const {
         if (q.command_word != 0) { h.byte(0xC4); h.byte(q.command_word); }   // 7.2v Command's word on a CastSpell: folded only when set
         if (q.has_guess) { h.byte(0xC6); h.i32(q.guess_x); h.i32(q.guess_y); }   // vision 7.2x: guessed tile of a hidden target
         if (q.object_use != 0) { h.byte(0xCB); h.byte(q.object_use); h.i16(q.dc); }   // 7.2y UseObject (Fast Hands): folded only when set
+        if (q.curse_option != 0) { h.byte(0xF0); h.byte(q.curse_option); }   // Phase 3 Bestow Curse chooser: only when non-zero
         if (q.mark_ability != 0 || q.move_mark) { h.byte(0xCC); h.byte(q.mark_ability); h.byte(q.move_mark ? 1 : 0); }   // 7.2zc mark: only when set
         if (q.ward_alternate != 0) { h.byte(0xCD); h.u32(q.ward_alternate); }   // 7.2zd Sanctuary ward resolution: only when set
         if (!q.heal_split.empty()) {   // 7.2zd Preserve Life split: only when set

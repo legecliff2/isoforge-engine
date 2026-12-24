@@ -703,7 +703,13 @@ TEST_CASE("loader 7.2zc: ends_on, scope target marked, ability chosen, move_mark
     j = chosen; j["effects"][0]["modifier"] = {{"stat", "attack_roll"}, {"bonus", 1}, {"applies_to", "self"}, {"duration", {{"kind", "concentration"}}}};
     bad(j, "effect scope target marked: damage or ability_check modifiers only");
     j = chosen; j["effects"][1].erase("scope"); bad(j, "effect modifier ability chosen needs scope target marked");
-    j = chosen; j["effects"][1]["modifier"]["stat"] = "save"; bad(j, "effect modifier ability chosen: ability_check modifiers only");
+    // Phase 3 Bestow Curse: a save modifier may use ability chosen (unmarked spell: the cast's own choice).
+    j = chosen; j["effects"][1]["modifier"]["stat"] = "save";
+    j.erase("move_mark"); j["effects"][0].erase("scope"); j["effects"][1].erase("scope");
+    { auto ok = spell_from_json(j); INFO(ok.error); REQUIRE(ok.def); REQUIRE(ok.def->extra_effects.size() == 1); CHECK(ok.def->extra_effects[0].modifier.chosen_ability); }
+    // ability chosen is still rejected on any other stat (halve_weapon_damage allows an ability key).
+    j = chosen; j["effects"][1]["modifier"] = {{"stat", "halve_weapon_damage"}, {"ability", "chosen"}, {"applies_to", "target"}, {"duration", {{"kind", "concentration"}}}};
+    bad(j, "effect modifier ability chosen: ability_check and save modifiers only");
     j = chosen; j["effects"][1]["modifier"]["applies_to"] = "allies_within_30"; bad(j, "effect scope target marked: applies_to self or target");
     j = chosen; j["duration"].erase("concentration"); bad(j, "move_mark needs a concentration spell");
     j = chosen; j["move_mark"] = {{"action", "action"}}; bad(j, "move_mark must be {action: bonus_action}");

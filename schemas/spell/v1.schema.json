@@ -416,6 +416,10 @@
       },
       "description": "VERSION_BUMP_BATCH 7.2zc generic mark: once the marked creature drops to 0 hit points, the caster may move the mark to a new creature with a bonus action (ActionRequest::move_mark: no slot, no recast); the same modifier rows follow it. Concentration spells with a scope {target: marked} apply_modifier only."
     },
+    "curse_options": {
+      "const": true,
+      "description": "Phase 3 (Bestow Curse; docs/CONTENT_CONVENTIONS.md section 89, provisional): the caster chooses one of the four printed curse options at cast (ActionRequest::curse_option, 1..4; option 1 also names an ability score with ActionRequest::mark_ability). Needs a concentration spell whose first effect is an apply_modifier with save {ability: wis, dc: caster}."
+    },
     "repeat": {
       "type": "object",
       "additionalProperties": false,

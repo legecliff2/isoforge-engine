@@ -726,6 +726,13 @@ struct SpellDef {
     // then_bonus_dash: after the zone resolves, TurnBudget::bonus_dash_grant is set for the rest of that turn.
     bool requires_water = false;
     bool then_bonus_dash = false;
+    // appended (Phase 3 Bestow Curse, CONTENT_CONVENTIONS §89, provisional). Static content. Not hashed.
+    // curse_options: "curse_options: true": the caster chooses one of the four printed curse options at cast
+    // (ActionRequest::curse_option). curse_choice: the option of this cast, copied from the request onto the cast's SpellDef;
+    // curse_ability: option 1's chosen ability score (ActionRequest::mark_ability - 1), else 0.
+    bool curse_options = false;
+    uint8_t curse_choice = 0;
+    uint8_t curse_ability = 0;
 };
 
 // B10 Whirlwind and B11 Whelm name creatures already in the user's space. Rules does not see tiles.

@@ -540,7 +540,8 @@ std::string parse_modifier(const Json& m, ModifierSpec& out, const Json** table)
     } else if (out.stat == ModStat::Resistance) return "resistance modifier needs damage_type";
     if (m.contains("ability")) {
         if (m["ability"].is_string() && m["ability"].get<std::string>() == "chosen") {   // 7.2zc: the caster's cast-time choice
-            if (out.stat != ModStat::AbilityCheck) return "modifier ability chosen: ability_check modifiers only";
+            if (out.stat != ModStat::AbilityCheck && out.stat != ModStat::Save)   // Phase 3: saving throws made with the chosen ability
+                return "modifier ability chosen: ability_check and save modifiers only";
             out.chosen_ability = true;
         } else {
             if (!lookup(kAbility, m["ability"], out.ability)) return "modifier ability invalid";
@@ -1715,6 +1716,18 @@ SpellLoad spell_from_json(const Json& j) {
             if (!s.concentration) return err("repeat needs a concentration spell");
             if (s.kind != SpellEffectKind::SpellAttack) return err("repeat needs a spell_attack as the first effect");
             s.repeat_action = true;
+        }
+        if (j.contains("curse_options")) {   // Phase 3 Bestow Curse: the caster chooses the nature of the curse at cast
+            if (j["curse_options"] != Json(true)) return err("curse_options must be true");
+            if (!s.concentration) return err("curse_options needs a concentration spell");
+            if (s.kind != SpellEffectKind::ApplyModifier) return err("curse_options needs an apply_modifier as the first effect");
+            if (!s.has_modifier_save || s.modifier_save != Ability::Wis) return err("curse_options needs save {ability: wis, dc: caster}");
+            s.curse_options = true;
+            int rounds = 0;   // "for the duration of the spell": the spell's duration ends it
+            if (s.duration == SpellDuration::Rounds) rounds = int(s.duration_amount);
+            else if (s.duration == SpellDuration::Minutes) rounds = int(s.duration_amount) * 10;
+            else if (s.duration == SpellDuration::Hours) rounds = int(s.duration_amount) * 600;
+            if (rounds >= 1 && rounds <= 32767) { s.expiry = 1; s.duration_rounds = uint16_t(rounds); }
         }
         // Phase 2.3: range self with a melee spell attack "against a creature within your reach" reaches like touch (5 ft).
         if (s.kind == SpellEffectKind::SpellAttack && s.melee && s.range_ft == 0) s.range_ft = 5;
