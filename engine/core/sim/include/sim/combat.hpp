@@ -466,6 +466,8 @@ public:
     // Every tile zone_covers reports for `z`, in row-scan order (y, then x) over the shape's bounding box.
     // Empty for rings and shapes that cover nothing (walls). The renderer's zone overlay uses this list.
     std::vector<Vec2i> zone_tiles(const rules5e::ActiveZone& z) const;
+    // §87: while a blast line is active, disperse overlapping zones whose own text says gas, vapor, vapour, or fog.
+    void apply_gust(std::vector<rules5e::Event>& ev);
     // Is creature `id` standing at `at` in zone `z` (any footprint tile, or every tile when `completely`)?
     bool zone_holds(const rules5e::ActiveZone& z, CombatantId id, Spot at, bool completely, const Spot* owner_at = nullptr,
                     const Vec2i* anchor_at = nullptr) const;

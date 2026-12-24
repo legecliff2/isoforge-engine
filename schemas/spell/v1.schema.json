@@ -2718,7 +2718,23 @@
           "minimum": 5,
           "maximum": 65530,
           "multipleOf": 5,
-          "description": "line only (required): the wall's length (ZoneSpec::length_ft)."
+          "description": "line only (required): the wall's length, or a blast line's length (ZoneSpec::length_ft)."
+        },
+        "width_ft": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 65530,
+          "multipleOf": 5,
+          "description": "§87 blast line only: width in feet (Gust of Wind 10). Absent on a wall line."
+        },
+        "redirect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cost"],
+          "properties": {
+            "cost": { "const": "bonus_action" }
+          },
+          "description": "§87: a bonus action changes a blast line's direction (ZoneSpec::redirect_cost 2)."
         },
         "upcast_size_ft": {
           "type": "integer",
@@ -2855,17 +2871,18 @@
           },
           "then": {
             "required": [
-              "length_ft",
-              "height_ft"
+              "length_ft"
             ],
             "propertyNames": {
               "enum": [
                 "shape",
                 "length_ft",
                 "height_ft",
+                "width_ft",
                 "anchor",
                 "flags",
                 "move",
+                "redirect",
                 "chooses_excluded",
                 "triggers",
                 "needs_conscious_owner",
@@ -2878,6 +2895,28 @@
                 "aura_allies_only"
               ]
             }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "shape"
+            ],
+            "properties": {
+              "shape": {
+                "const": "line"
+              }
+            },
+            "not": {
+              "required": [
+                "width_ft"
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "height_ft"
+            ]
           }
         }
       ]
@@ -3000,6 +3039,16 @@
         "condition": {
           "$ref": "../common/v1.schema.json#/$defs/condition"
         },
+        "forced_move": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "feet"],
+          "properties": {
+            "mode": { "const": "line" },
+            "feet": { "type": "integer", "minimum": 5, "maximum": 65530, "multipleOf": 5 }
+          },
+          "description": "§87: on a failed save, push this many feet along the blast line."
+        },
         "description": {
           "type": "string"
         }
@@ -3030,6 +3079,11 @@
                 "required": [
                   "condition"
                 ]
+              },
+              {
+                "required": [
+                  "forced_move"
+                ]
               }
             ],
             "dependentRequired": {
@@ -3047,6 +3101,7 @@
                 "damage",
                 "on_success",
                 "condition",
+                "forced_move",
                 "description"
               ]
             }

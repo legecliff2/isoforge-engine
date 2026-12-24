@@ -751,6 +751,24 @@ bool held_in_form_lock(const EncounterState& s, const Combatant& a) {
 }
 
 // Removes zone `i`: ZoneEnded{owner, a = zone id, b = reason}, then its "while in the zone" effects end.
+void end_zone(EncounterState& s, std::size_t i, int32_t reason, std::vector<Event>& ev);
+void disperse_zone_impl(EncounterState& s, uint32_t zone_id, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.zones.size(); ++i) {
+        if (s.zones[i].zone_id != zone_id) continue;
+        const CombatantId owner = s.zones[i].owner;
+        const uint32_t spell = s.zones[i].spell_id;
+        const bool conc = s.zones[i].concentration;
+        end_zone(s, i, 3, ev);
+        if (conc) {
+            bool left = false;
+            for (const auto& z : s.zones) if (z.owner == owner && z.spell_id == spell) left = true;
+            for (const auto& e : s.effects) if (e.caster == owner && e.spell_id == spell) left = true;
+            if (!left) end_concentration(s, owner, ev);
+        }
+        return;
+    }
+}
+
 void end_zone(EncounterState& s, std::size_t i, int32_t reason, std::vector<Event>& ev) {
     const ActiveZone z = s.zones[i];
     s.zones.erase(s.zones.begin() + std::ptrdiff_t(i));
@@ -1244,6 +1262,7 @@ struct Ctx {
     bool forced_resolved = false;
     // R-G11: the cast's zone choices (set by cast_spell around resolve_spell only).
     bool has_zone_dest = false; int32_t zone_x = 0, zone_y = 0;
+    int32_t zone_dir_x = 0, zone_dir_y = 0;
     // §86: footprint snapshot taken before the action is spent. Not a request field.
     bool has_footprint_anchor = false; int32_t footprint_x = 0, footprint_y = 0; uint8_t footprint_n = 0;
     const std::vector<CombatantId>* zone_excluded = nullptr;
@@ -3330,6 +3349,8 @@ bool zone_affects(const ActiveZone& z, const SpellDef& def, const Combatant& c) 
 // FeatureTriggered{owner, who, a = spell id, b = TriggerOn::Zone*, c = 0 saved / 1 no save / 3 failed}, then the save,
 // damage and condition exactly as a Save / ApplyCondition effect would. Nothing is copied by pointer: damage can end the
 // owner's concentration and with it the zone.
+void zone_membership(EncounterState& s, Ctx* ctx, CombatantId who, const std::vector<uint32_t>& entered,
+                     const std::vector<uint32_t>& left, const std::vector<uint32_t>& within, std::vector<Event>& ev);
 void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_index, CombatantId who, bool hook_membership,
               std::vector<Event>& ev, bool explicit_look = false) {
     const ActiveZone* zp = find_zone(s, zone_id);
@@ -3447,6 +3468,25 @@ void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_ind
                                 make_timed(Expiry::StartOfTargetNextTurn, 1, current_actor(s) == who), z.slot_level, false};
             x.no_condition = untracked_prior;   // the instance is keyed (spell_id, owner); it clears only what it owns
             s.effects.push_back(x);
+        }
+    }
+    // §87 Gust of Wind: a failed Strength save pushes 15 ft along the line, away from the caster.
+    if (failed && e.forced.feet != 0 && e.forced.mode == 3 && !t->dead) {
+        ForcedMoveQuery q;
+        q.mover = who; q.source = z.owner; q.mode = 3; q.feet = e.forced.feet;
+        q.dir_x = int8_t((z.dir_x > 0) - (z.dir_x < 0));
+        q.dir_y = int8_t((z.dir_y > 0) - (z.dir_y < 0));
+        if (q.dir_x == 0 && q.dir_y == 0) q.dir_x = 1;
+        if (ctx) {
+            ctx->forced_queue.push_back(q);
+        } else if (s.hooks.forced_move) {
+            const ForcedMoveResult res = s.hooks.forced_move(s, q);
+            emit(ev, EventKind::Moved, who, z.owner, int32_t(res.feet_moved), 0, kMovedForced);
+            Combatant* moved = find_mut(s, who);
+            if (res.fell_ft > 0 && moved && !moved->dead) land_fall(s, who, int(res.fell_ft), ev, true);
+            for (CombatantId other : res.out_of_reach_of) end_grapple_pair(s, who, other, ev);
+            if (moved && !moved->dead && (!res.zones_entered.empty() || !res.zones_left.empty() || !res.zones_within.empty()))
+                zone_membership(s, nullptr, who, res.zones_entered, res.zones_left, res.zones_within, ev);
         }
     }
 }
@@ -4947,6 +4987,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             z.has_anchor_tile = true; z.anchor_x = ctx.zone_x; z.anchor_y = ctx.zone_y;
             if (def.zone.footprint_fixed) z.anchor_n = ctx.footprint_n;
         }
+        if (zone_blast_line(def.zone)) { z.dir_x = int8_t(ctx.zone_dir_x); z.dir_y = int8_t(ctx.zone_dir_y); }
         // PR 2: the size after upcasting (Fog Cloud), or the ring's; a wall's end tile, side and form
         z.ring = ctx.zone_ring;
         if (z.ring) z.size_ft = def.zone.ring_size_ft;
@@ -5441,20 +5482,23 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         if (req.sustain) return fail("zone_move: not with sustain");
         const ActiveZone* z = find_zone(s, req.zone_move);
         if (!z || z->owner != a.id || z->spell_id != def.id) return fail("zone_move: not a zone of this spell of yours");
-        if (def.zone.move_cost == 0 || def.zone.anchor != ZoneAnchor::Point) return fail("zone_move: this zone cannot be moved");
-        if (z->cast_stamp == turn_stamp(s)) return fail("zone_move: not on the turn it was cast");
+        const bool redirect = zone_blast_line(def.zone) && def.zone.redirect_cost == 2;
+        if (!redirect && (def.zone.move_cost == 0 || def.zone.anchor != ZoneAnchor::Point)) return fail("zone_move: this zone cannot be moved");
+        if (!redirect && z->cast_stamp == turn_stamp(s)) return fail("zone_move: not on the turn it was cast");
         if (is_incapacitated(a)) return fail("incapacitated");
-        if (req.zone_move_ft % 5 != 0 || req.zone_move_ft > def.zone.move_ft) return fail("zone_move: beyond the zone's move distance");
+        if (!redirect && (req.zone_move_ft % 5 != 0 || req.zone_move_ft > def.zone.move_ft)) return fail("zone_move: beyond the zone's move distance");
+        if (redirect && (req.zone_dir_x == 0 && req.zone_dir_y == 0)) return fail("zone: a blast line needs a direction");
         if (!req.zone_excluded.empty()) return fail("zone_move: zone_excluded is chosen at the cast");
         if (req.has_zone_end || req.zone_side != 0 || req.zone_ring) return fail("zone_move: wall choices are made at the cast");
         if (req.metamagic != 0 || !req.spared.empty() || req.innate) return fail("zone_move: not a cast");
-        if (def.zone.move_cost == 2) {
+        if (redirect || def.zone.move_cost == 2) {
             if (!b.bonus_action) return fail("no bonus action available");
             b.bonus_action = false;
         } else if (!spend_action(b, a, ActionKind::CastSpell, false)) return fail("no action available");
         s.budget = b;
         ActiveZone* zm = find_zone_mut(s, req.zone_move);
-        if (req.has_zone_dest) { zm->has_anchor_tile = true; zm->anchor_x = req.zone_x; zm->anchor_y = req.zone_y; }
+        if (redirect) { zm->dir_x = int8_t(req.zone_dir_x); zm->dir_y = int8_t(req.zone_dir_y); }
+        else if (req.has_zone_dest) { zm->has_anchor_tile = true; zm->anchor_x = req.zone_x; zm->anchor_y = req.zone_y; }
         StepResult out{true, {}, {}};
         emit(out.events, EventKind::ZoneMoved, a.id, 0, int32_t(req.zone_move), int32_t(req.zone_move_ft));
         zone_changes(s, &ctx, req.zone_changes, out.events);   // only the final position counts (Q10)
@@ -5695,7 +5739,10 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         break;
     case SpellEffectKind::Zone:   // R-G11: cast at a point (zone_x / zone_y) or on the caster; no creature targets
         if (T.size() != 1 || T[0] != &a) return fail("zone: no creature targets");
-        if (req.has_zone_dest && def.zone.anchor == ZoneAnchor::Creature) return fail("zone: an aura has no destination");
+        if (req.has_zone_dest && def.zone.anchor == ZoneAnchor::Creature && !zone_blast_line(def.zone))
+            return fail("zone: an aura has no destination");
+        if (zone_blast_line(def.zone) && !req.has_zone_dest) return fail("zone: a blast line needs a direction");
+        if (zone_blast_line(def.zone) && req.zone_dir_x == 0 && req.zone_dir_y == 0) return fail("zone: a blast line needs a direction");
         break;
     case SpellEffectKind::Descriptive:   // text-only: refused before a target is considered (also the switch's case)
         return fail("descriptive spells cannot be cast");
@@ -5945,6 +5992,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         ctx.forced_feet = req.forced_feet; ctx.teleport_feet = req.teleport_feet;
         ctx.has_teleport_dest = req.has_teleport_dest; ctx.teleport_x = req.teleport_x; ctx.teleport_y = req.teleport_y;
         ctx.has_zone_dest = req.has_zone_dest; ctx.zone_x = req.zone_x; ctx.zone_y = req.zone_y;
+        ctx.zone_dir_x = req.zone_dir_x; ctx.zone_dir_y = req.zone_dir_y;
         if (def.zone.footprint_fixed && ctx.has_footprint_anchor) {
             ctx.has_zone_dest = true;
             ctx.zone_x = ctx.footprint_x;
@@ -5965,7 +6013,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         ctx.ranged_disadvantage = false;
         ctx.spared = nullptr; ctx.spared_no_damage = false; ctx.heighten = 0; ctx.empower = 0;
         ctx.forced_feet = 0; ctx.teleport_feet = 0; ctx.has_teleport_dest = false; ctx.teleport_x = 0; ctx.teleport_y = 0;
-        ctx.has_zone_dest = false; ctx.zone_x = 0; ctx.zone_y = 0; ctx.zone_excluded = nullptr;
+        ctx.has_zone_dest = false; ctx.zone_x = 0; ctx.zone_y = 0; ctx.zone_dir_x = 0; ctx.zone_dir_y = 0; ctx.zone_excluded = nullptr;
         ctx.has_zone_end = false; ctx.zone_x2 = 0; ctx.zone_y2 = 0; ctx.zone_side = 0; ctx.zone_ring = false;
         ctx.form_archetype = 0; ctx.command_word = 0; ctx.summon_archetypes = nullptr; ctx.summon_tiles = nullptr;
         ctx.heat_item = 0;
@@ -6166,6 +6214,10 @@ std::optional<EncounterOutcome> end_when_no_pc_or_no_opponent(const EncounterSta
 }
 
 // ---- Driving ----
+
+void disperse_zone(EncounterState& s, uint32_t zone_id, std::vector<Event>& ev) {
+    disperse_zone_impl(s, zone_id, ev);
+}
 
 EncounterState begin_encounter(std::vector<Combatant> cs, uint64_t seed, std::vector<Event>* out,
                                EncounterHooks hooks) {
@@ -8523,8 +8575,10 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
     if (s.hooks.spells && !is_incapacitated(a))   // R-G11: move a zone (Moonbeam); sim adds the destination (legal_zone_tiles)
         for (const auto& z : s.zones) {
             const SpellDef* d = s.hooks.spells->find(z.spell_id);
-            if (z.owner != a.id || !d || spell_blocked(d->id) || d->zone.move_cost == 0 || d->zone.anchor != ZoneAnchor::Point || z.cast_stamp == turn_stamp(s)) continue;
-            if (d->zone.move_cost == 2 ? !b.bonus_action : !can_act) continue;
+            const bool redirect = d && zone_blast_line(d->zone) && d->zone.redirect_cost == 2;
+            if (z.owner != a.id || !d || spell_blocked(d->id)) continue;
+            if (!redirect && (d->zone.move_cost == 0 || d->zone.anchor != ZoneAnchor::Point || z.cast_stamp == turn_stamp(s))) continue;
+            if (redirect ? !b.bonus_action : (d->zone.move_cost == 2 ? !b.bonus_action : !can_act)) continue;
             ActionRequest r{a.id, ActionKind::CastSpell, a.id};
             r.spell_id = z.spell_id; r.spell_level = z.slot_level; r.zone_move = z.zone_id;
             out.push_back(r);
@@ -8670,6 +8724,12 @@ uint64_t zones_digest(const EncounterState& s, uint64_t h) {
         // PR 2: size, wall end tile, side, ring, feature aura
         u32(z.size_ft); byte(uint8_t(z.has_end_tile)); u32(uint32_t(z.end_x)); u32(uint32_t(z.end_y));
         byte(uint8_t(z.side)); byte(uint8_t(z.ring)); byte(uint8_t(z.feature));
+    }
+    // §87: gust exposure, only once some zone has been covered by a blast line. A fight with no such exposure hashes as before.
+    {
+        bool any = false;
+        for (const auto& z : s.zones) if (z.gust_round != 0) any = true;
+        if (any) for (const auto& z : s.zones) { byte(uint8_t(z.gust_round)); byte(uint8_t(z.gust_round >> 8)); }
     }
     for (const auto& e : s.effects) {   // the zone-bound effects (Web's restraint), in application order
         if (e.zone_id == 0) continue;

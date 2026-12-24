@@ -271,7 +271,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Find Traps | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Pack pending (T&C). | R-G11, R-G12 (C4, C5) |
 | 2 | Gentle Repose | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
-| 2 | Gust of Wind | NEW | Line + push (R-G9, R-G10). | R-G9, R-G10 (C2, C3) |
+| 2 | Gust of Wind | NEW | Phase 3 §87 rules landed: the 60 ft by 10 ft line, the start-of-turn Strength save and 15 ft push, the closer-movement cost, the bonus-action redirect, concentration, and dispersal of Fog Cloud and Stinking Cloud. zones have no tile mask, so if the line touches any tile of a gas zone, the whole zone disperses on that zone's own timing. Aiming is limited to the eight grid rays. The any-footprint-tile rule refuses a few near-footprint aims (8 for Large, 12 for Huge, 16 for Gargantuan). Flames stay deferred: no flame light-source driver. Pack authored; counts unchanged until T&C. | R-G9, R-G10 (C2, C3) |
 | 2 | Knock | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Levitate | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Locate Animals or Plants | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
