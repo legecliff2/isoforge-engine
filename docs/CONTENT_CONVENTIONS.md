@@ -2841,3 +2841,27 @@ Deferred, with the spec disclosures:
 * CA-9: none of the supplied CR 2 or lower beasts needs a feature aura note beyond the existing sim TODO.
 * Higher-slot scaling at 5th, 7th and 9th stays deferred under the D5 hold.
 * No shapechange. Encounter end still tears summons down (D15).
+
+## 93. Shapechanger trait extensions
+
+§58 `shapechanger` gains optional keys. Omitted keys keep the old meaning, so older files load unchanged. Monster schema stays 7. Event schema stays 14. No new `EventKind`, `ActionKind`, or hash registry tag.
+
+Per form, all optional and default off: `cant_revert_at_zero`, `no_actions`, `immune_nonmagical`, `save_advantage` (`str`, `dex`, `con`). On the effect: `refuse_in_sunlight` and `zero_hp_form`.
+
+`Combat::current_shape_id(id)` returns the content `Shape::id` while a fixed form is worn (`hybrid`, `mist`). It returns empty in true form. For a Change Shape pool form it returns the form's archetype id. `shape_form(id)` is the same string. `in_true_form(id)` is true only for a known combatant whose form is None. An unknown id, Polymorph, and Wild Shape return false. These reads are stable for the life of the `Combat` and safe every frame.
+
+`in_sunlight(id)` is true only when a light sample on the creature's tile carries `light_flags::kSunlight`, or `CombatOptions::sunlight` is set. No light driver and the option false: false. Bright light is not sunlight. `refuse_in_sunlight` refuses the Shapechanger action while that predicate holds. SRD 5.1 gates only the Shapechanger action itself on sunlight.
+
+`force_shape_form` assumes a named form and spends no action. It is refused while `refuse_in_sunlight` holds and the creature is in sunlight. A forced change from one form to another emits `Reverted` with `c` 0, then `Transformed` with `c` equal to `FormKind::Shapechanger`. `zero_hp_form` uses that path at 0 HP when the creature is not in sunlight, instead of dying. Sunlight at 0 HP does not take the form. A Shapechanger revert is also refused while that gate holds, and `legal_actions` omits Revert. Those three refusals — Revert, `force_shape_form`, and `zero_hp_form` not applying in sunlight — are a Producer reading. The behaviour is unchanged; this sentence only attributes it.
+
+Mist reasoning, for Design: at 0 HP the mist form cannot revert (`cant_revert_at_zero`), and it can still move. At positive HP it can revert with its Shapechanger action, unless the creature is in sunlight. That sunlight refusal of Revert is the Producer reading above. While mist it can move and takes no other actions, reactions, or legendary actions (`no_actions`). Nonmagical damage is not taken (`immune_nonmagical`); magical damage still is. Sunlight trait damage is a separate packet and is not this immunity. Str, Dex, and Con saves have advantage in that form.
+
+Mist form clauses that are not modelled stay deferred. Entering a hostile creature's space and stopping there is not modelled: the existing `enter_hostile_space` flag is base-trait only, from `air_form` / `water_form`, with no per-form key. Passing through spaces too small for anything but air without squeezing is not modelled. Not being able to pass through water is not modelled. "Can't speak" and "weightless" have no engine model.
+
+Misty Escape clauses that are not modelled stay deferred. It must reach its resting place within 2 hours or be destroyed. Once there it reverts to true form and is paralyzed until it regains at least 1 HP. After 1 hour in its resting place at 0 HP it regains 1 HP. The "outside its resting place" condition is not modelled: the engine has no resting-place concept.
+
+Lycanthrope size, AC, and attack rows already fit §58 (`size`, `armor_class`, `actions`). Bite only in beast or hybrid is an `actions` list. Statistics that stay the same, equipment that does not transform, and revert on death stay the §58 rules. "Not in running water" is treated as always true. Harmed by Running Water is deferred.
+
+Mimic object form is not a creature form the engine can wear, so mimic stays deferred. Doppelganger's "a humanoid it has seen" is not a fixed form list, so doppelganger stays deferred. Vampire and lycanthrope content is Rules' own PR.
+
+Hash: the new flags fold inside `summons_digest` (0xAF) behind sub-byte `0x60`, and only while one flag is set. A classic shapechanger form leaves them clear. Pins `0x40c5e7a2531bae06` and `0x67bca9677135717d` stay byte-identical.
