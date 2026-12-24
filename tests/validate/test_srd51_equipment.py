@@ -306,6 +306,58 @@ GEAR_BACKFILL = [
     ("priests_pack", "Priest's Pack", "19 gp", "—", "Includes a backpack, a blanket, 10 candles, a tinderbox, an alms box, 2 blocks of incense, a censer, vestments, 2 days of rations, and a waterskin."),
     ("scholars_pack", "Scholar's Pack", "40 gp", "—", "Includes a backpack, a book of lore, a bottle of ink, an ink pen, 10 sheets of parchment, a little bag of sand, and a small knife."),
 ]
+# SRD 5.1 mundane equipment gaps: Mounts and Vehicles (Tack, Harness, and Drawn Vehicles; Waterborne Vehicles) and Trade Goods,
+# item@2 'gear' with passive data only (docs/SRD_EQUIPMENT_DEFERRED.md). Values are the printed SRD 5.1 tables.
+# Barding is printed as cost x4 / weight x2 of the equivalent armor, so it has no cost_cp / weight_oz. The waterborne table
+# prints cost and speed, no weight; the rowboat's 100 lb is from the Rowed Vessels text. Trade goods are named by their printed
+# goods phrase; "1 lb. of X" weighs 16 oz, a square yard or an animal prints no weight.
+# (local_id, printed name, printed cost | None, printed weight | None, SRD sentence the description must contain | None).
+MUNDANE_GAPS = [
+    ("barding", "Barding", None, None, "The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."),
+    ("bit_and_bridle", "Bit and bridle", "2 gp", "1 lb.", None),
+    ("carriage", "Carriage", "100 gp", "600 lb.", None),
+    ("cart", "Cart", "15 gp", "200 lb.", None),
+    ("chariot", "Chariot", "250 gp", "100 lb.", None),
+    ("feed_per_day", "Feed (per day)", "5 cp", "10 lb.", None),
+    ("saddle_exotic", "Saddle, Exotic", "60 gp", "40 lb.", "An exotic saddle is required for riding any aquatic or flying mount."),
+    ("saddle_military", "Saddle, Military", "20 gp", "30 lb.", "It gives you advantage on any check you make to remain mounted."),
+    ("saddle_pack", "Saddle, Pack", "5 gp", "15 lb.", None),
+    ("saddle_riding", "Saddle, Riding", "10 gp", "25 lb.", None),
+    ("saddlebags", "Saddlebags", "4 gp", "8 lb.", None),
+    ("sled", "Sled", "20 gp", "300 lb.", None),
+    ("wagon", "Wagon", "35 gp", "400 lb.", None),
+    ("galley", "Galley", "30,000 gp", None, None),
+    ("keelboat", "Keelboat", "3,000 gp", None, "Keelboats and rowboats are used on lakes and rivers."),
+    ("longship", "Longship", "10,000 gp", None, None),
+    ("rowboat", "Rowboat", "50 gp", "100 lb.", "A rowboat weighs 100 pounds, in case adventurers carry it over land."),
+    ("sailing_ship", "Sailing ship", "10,000 gp", None, None),
+    ("warship", "Warship", "25,000 gp", None, None),
+    ("wheat_1_lb", "1 lb. of wheat", "1 cp", "1 lb.", None),
+    ("flour_1_lb", "1 lb. of flour", "2 cp", "1 lb.", None),
+    ("chicken", "Chicken", "2 cp", None, None),
+    ("salt_1_lb", "1 lb. of salt", "5 cp", "1 lb.", None),
+    ("iron_1_lb", "1 lb. of iron", "1 sp", "1 lb.", None),
+    ("canvas_1_sq_yd", "1 sq. yd. of canvas", "1 sp", None, None),
+    ("copper_1_lb", "1 lb. of copper", "5 sp", "1 lb.", None),
+    ("cotton_cloth_1_sq_yd", "1 sq. yd. of cotton cloth", "5 sp", None, None),
+    ("ginger_1_lb", "1 lb. of ginger", "1 gp", "1 lb.", None),
+    ("goat", "Goat", "1 gp", None, None),
+    ("cinnamon_1_lb", "1 lb. of cinnamon", "2 gp", "1 lb.", None),
+    ("pepper_1_lb", "1 lb. of pepper", "2 gp", "1 lb.", None),
+    ("sheep", "Sheep", "2 gp", None, None),
+    ("cloves_1_lb", "1 lb. of cloves", "3 gp", "1 lb.", None),
+    ("pig", "Pig", "3 gp", None, None),
+    ("silver_1_lb", "1 lb. of silver", "5 gp", "1 lb.", None),
+    ("linen_1_sq_yd", "1 sq. yd. of linen", "5 gp", None, None),
+    ("silk_1_sq_yd", "1 sq. yd. of silk", "10 gp", None, None),
+    ("cow", "Cow", "10 gp", None, None),
+    ("saffron_1_lb", "1 lb. of saffron", "15 gp", "1 lb.", None),
+    ("ox", "Ox", "15 gp", None, None),
+    ("gold_1_lb", "1 lb. of gold", "50 gp", "1 lb.", None),
+    ("platinum_1_lb", "1 lb. of platinum", "500 gp", "1 lb.", None),
+]
+
+
 COST_CP = {'cp': 1, 'sp': 10, 'gp': 100}
 BACKFILL_KEYS = {"$schema", "id", "name", "source", "category", "cost_cp", "weight_oz", "description"}
 
@@ -353,10 +405,13 @@ class Srd51Equipment(unittest.TestCase):
         self.assertEqual(len(TOOLS), 31)
         self.assertEqual(len(GEAR_BACKFILL), 66)
         self.assertEqual(len({g[0] for g in GEAR_BACKFILL}), 66)
+        self.assertEqual(len(MUNDANE_GAPS), 42)
+        self.assertEqual(len({g[0] for g in MUNDANE_GAPS}), 42)
         self.assertEqual(files, sorted([w[0] for w in WEAPONS] + [a[0] for a in ARMOR] + [v[0] for v in VALUABLES]
                                        + [a[0] for a in AMMUNITION] + [g[0] for g in LIGHT_GEAR] + [c[0] for c in CONTAINERS]
                                        + [g[0] for g in UTILITY_GEAR] + [f[0] for f in FOCI]
-                                       + [t[0] for t in TOOLS] + [g[0] for g in GEAR_BACKFILL]),
+                                       + [t[0] for t in TOOLS] + [g[0] for g in GEAR_BACKFILL]
+                                       + [g[0] for g in MUNDANE_GAPS]),
                          "no extra or missing item files")
 
     def test_manifest_lists_every_item(self):
@@ -572,6 +627,26 @@ class Srd51Equipment(unittest.TestCase):
         self.assertNotIn("potion_of_healing", by)   # a magic item: out of scope
         self.assertTrue(all("weight_oz" not in load(g[0]) for g in GEAR_BACKFILL if g[3] == "—"))
         self.assertTrue(all(g[3] == "—" for g in GEAR_BACKFILL if g[0].endswith("_pack")))
+
+    def test_mundane_gaps(self):
+        for lid, name, cost, weight, sentence in MUNDANE_GAPS:
+            with self.subTest(lid):
+                d = load(lid)
+                self.assertEqual((d["$schema"], d["id"], d["name"], d["category"]), ("item@2", f"srd51.item.{lid}", name, "gear"))
+                self.assertEqual(d["source"], {"ref": "SRD 5.1", "license": "CC-BY-4.0"})
+                self.assertEqual(d.get("cost_cp"), None if cost is None else printed_cost_cp(cost))
+                self.assertEqual(d.get("weight_oz"), None if weight is None else printed_weight_oz(weight))
+                if sentence is None:
+                    self.assertNotIn("description", d)
+                else:
+                    self.assertIn(sentence, d["description"])
+                self.assertLessEqual(set(d), BACKFILL_KEYS)   # data-only: no tool_kind, focus, light, container, art or other mechanic key
+
+    def test_mundane_gaps_not_authored(self):
+        stems = {p.stem for p in ITEMS.glob("*.json")}
+        for lid in ("camel", "donkey", "mule", "elephant", "draft_horse", "riding_horse", "horse_draft", "horse_riding",
+                    "mastiff", "pony", "warhorse", "stabling_per_day", "potion_of_healing", "barding_plate"):
+            self.assertNotIn(lid, stems)   # mounts are blocked; stabling is a service; the potion is magic; barding is one printed row
 
     def test_frozen_fl1_has_no_items(self):
         self.assertEqual(list((ROOT / "tests/compat").glob("fl*/**/items")), [])
