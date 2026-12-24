@@ -1,6 +1,7 @@
 // Phase 3 §87: SRD 5.1 Gust of Wind.
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <fstream>
 #include <string>
 
@@ -22,6 +23,7 @@ const char* kCaster = "test.character.gust_caster";
 const char* kWeak = "test.monster.gust_weak";
 const char* kStrong = "test.monster.gust_strong";
 const char* kLarge = "test.monster.gust_large";
+const char* kHuge = "test.monster.gust_huge";
 const uint32_t kGust = spell_id_of("srd51.spell.gust_of_wind");
 const uint32_t kFog = spell_id_of("srd51.spell.fog_cloud");
 
@@ -57,6 +59,12 @@ ContentLibrary make_lib(int dc) {
     o["spellcasting"] = {{"ability", "int"}, {"caster_level", 3}, {"dc", dc}, {"slots", {{"2", 3}}},
                          {"spells", {"srd51.spell.gust_of_wind"}}};
     REQUIRE_FALSE(lib.add(o, "monster"));
+    Json h = load_json("content/packs/srd51.core/monsters/hill_giant.json");
+    h["id"] = kHuge;
+    h["hit_points"]["average"] = 80;
+    h["spellcasting"] = {{"ability", "int"}, {"caster_level", 3}, {"dc", dc}, {"slots", {{"2", 3}}},
+                         {"spells", {"srd51.spell.gust_of_wind"}}};
+    REQUIRE_FALSE(lib.add(h, "monster"));
     return lib;
 }
 
@@ -431,6 +439,60 @@ TEST_CASE("Gust of Wind: a Large caster aiming east from its footprint stores th
     REQUIRE(south.gust());
     CHECK(south.gust()->dir_x == 1);
     CHECK(south.gust()->dir_y == 0);
+}
+
+TEST_CASE("Gust of Wind: a Huge caster aiming east from its footprint stores that ray") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {2, 2}}, {kHuge, {8, 10}}, {kStrong, {24, 24}}});
+    f.advance_to(f.id(1));
+    // The Huge footprint is 3x3 at (8, 10). {16, 11} is due east of the middle row.
+    auto aimed = f.cast_toward({16, 11});
+    INFO(aimed.error);
+    REQUIRE(aimed.ok);
+    REQUIRE(f.gust());
+    CHECK(f.gust()->dir_x == 1);
+    CHECK(f.gust()->dir_y == 0);
+
+    Fight near(lib, {{kCaster, {2, 2}}, {kHuge, {8, 10}}, {kStrong, {24, 24}}});
+    near.advance_to(near.id(1));
+    // One step north of the footprint. The north-row tiles name north, northeast, and northwest.
+    auto refused = near.cast_toward({9, 9});
+    CHECK_FALSE(refused.ok);
+    CHECK(near.c->state().zones.empty());
+}
+
+TEST_CASE("Gust of Wind: near-footprint aims that name two rays are refused") {
+    auto refused_near = [](int n) {
+        int refused = 0;
+        for (int ay = -1; ay <= n; ++ay) {
+            for (int ax = -1; ax <= n; ++ax) {
+                const int dx0 = ax < 0 ? -ax : (ax >= n ? ax - (n - 1) : 0);
+                const int dy0 = ay < 0 ? -ay : (ay >= n ? ay - (n - 1) : 0);
+                if (std::max(dx0, dy0) != 1) continue;
+                bool found = false;
+                int dir_x = 0, dir_y = 0;
+                bool conflict = false;
+                for (int y = 0; y < n; ++y) {
+                    for (int x = 0; x < n; ++x) {
+                        const int dx = ax - x, dy = ay - y;
+                        const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+                        const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
+                        if (!ray) continue;
+                        const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
+                        if (found && (sx != dir_x || sy != dir_y)) conflict = true;
+                        found = true;
+                        dir_x = sx;
+                        dir_y = sy;
+                    }
+                }
+                if (conflict) ++refused;
+            }
+        }
+        return refused;
+    };
+    CHECK(refused_near(2) == 8);   // Large
+    CHECK(refused_near(3) == 12);  // Huge
+    CHECK(refused_near(4) == 16);  // Gargantuan
 }
 
 TEST_CASE("Gust of Wind: event schema 14 and monster schema 7 stay put") {

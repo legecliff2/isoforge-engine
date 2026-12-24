@@ -96,7 +96,7 @@ struct TurnBudget {
     uint16_t jump_leg_ft = 0;
     // CONTENT_CONVENTIONS §86. Set when a create_zone action with then_bonus_dash resolves. The creature
     // may take Dash as a bonus action for the rest of this turn. The next turn's budget replaces this,
-    // so the grant is gone. Combat::hash tag 0xED folds it only while set. Next free is 0xEE.
+    // so the grant is gone. Combat::hash tag 0xED folds it only while set. 0xEE is Gust of Wind.
     bool bonus_dash_grant = false;
 };
 // Phase 2.2: forget the attacks of the previous multiattack (a new one starts or an action arms one).
