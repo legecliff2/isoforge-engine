@@ -1504,6 +1504,73 @@ SpellLoad spell_from_json(const Json& j) {
                 seen = uint16_t(seen | bitv);
                 s.restore_options.push_back(opt);
             }
+        } else if (kind == "summon") {   // CONTENT_CONVENTIONS §90: Find Familiar, Conjure Animals
+            s.kind = SpellEffectKind::Summon;
+            std::string bad;
+            if (!only_keys(e, {"kind", "max_count", "initiative", "control", "vanishes_at_zero_hp", "table", "max_slot",
+                               "requires_sight", "options", "archetypes", "description"}, bad))
+                return ("summon effect: unknown key '" + bad + "'");
+            int mc = 1;
+            if (e.contains("max_count") && !small_int(e["max_count"], 1, 255, mc))
+                return ("summon: max_count must be an integer 1..255");
+            s.summon.max_count = uint8_t(mc);
+            const std::string ini = e.value("initiative", "");
+            if (ini == "own") s.summon.initiative = SummonInitiative::Own;
+            else if (ini == "group") s.summon.initiative = SummonInitiative::Group;
+            else return ("summon: initiative must be own or group");
+            const std::string ctl = e.value("control", "");
+            if (ctl == "none") s.summon.control = SummonControl::None;
+            else if (ctl == "verbal") s.summon.control = SummonControl::Verbal;
+            else if (ctl == "bonus_action") s.summon.control = SummonControl::BonusAction;
+            else if (ctl == "telepathic") s.summon.control = SummonControl::Telepathic;
+            else return ("summon: control must be none, verbal, bonus_action or telepathic");
+            if (e.contains("vanishes_at_zero_hp") && !e["vanishes_at_zero_hp"].is_boolean())
+                return ("summon: vanishes_at_zero_hp must be a boolean");
+            s.summon.vanishes_at_zero_hp = e.value("vanishes_at_zero_hp", true);
+            const std::string table = e.value("table", "");
+            if (table != "any" && table != "cr_band") return ("summon: table must be any or cr_band");
+            if (e.contains("max_slot")) {
+                int ms = 0;
+                if (!small_int(e["max_slot"], 1, 9, ms)) return ("summon: max_slot must be an integer 1..9");
+            }
+            if (e.contains("requires_sight") && !e["requires_sight"].is_boolean())
+                return ("summon: requires_sight must be a boolean");
+            if (!e.contains("archetypes") || !e["archetypes"].is_array() || e["archetypes"].empty() ||
+                e["archetypes"].size() > 255)
+                return ("summon: archetypes must list 1..255 monster ids");
+            std::vector<std::string> seen;
+            for (const Json& a : e["archetypes"]) {
+                if (!a.is_string() || a.get<std::string>().empty())
+                    return ("summon: archetypes must list 1..255 monster ids");
+                const std::string id = a.get<std::string>();
+                if (std::find(seen.begin(), seen.end(), id) != seen.end())
+                    return ("summon: duplicate archetype '" + id + "'");
+                seen.push_back(id);
+            }
+            if (table == "cr_band") {
+                if (!e.contains("options") || !e["options"].is_array() || e["options"].empty())
+                    return ("summon: cr_band needs options with a beast for each supplied count");
+                std::vector<int> seen_count;
+                for (const Json& opt : e["options"]) {
+                    std::string obad;
+                    if (!opt.is_object() || !only_keys(opt, {"count", "beast"}, obad))
+                        return ("summon: option must be {count, beast}");
+                    int count = 0;
+                    if (!opt.contains("count") || !small_int(opt["count"], 1, 8, count) ||
+                        (count != 1 && count != 2 && count != 4 && count != 8))
+                        return ("summon: option count must be 1, 2, 4 or 8");
+                    if (std::find(seen_count.begin(), seen_count.end(), count) != seen_count.end())
+                        return ("summon: duplicate option count");
+                    seen_count.push_back(count);
+                    if (!opt.contains("beast") || !opt["beast"].is_string() || opt["beast"].get<std::string>().empty())
+                        return ("summon: option beast required");
+                    const std::string beast = opt["beast"].get<std::string>();
+                    if (std::find(seen.begin(), seen.end(), beast) == seen.end())
+                        return ("summon: option beast must be listed in archetypes");
+                }
+            } else if (e.contains("options")) {
+                return ("summon: options are only for cr_band");
+            }
         } else return ("effect kind invalid");
         return "";
     };
@@ -1521,6 +1588,8 @@ SpellLoad spell_from_json(const Json& j) {
         if (xe.is_object() && xe.value("kind", "") == "descriptive")
             return err("descriptive effect must be the spell's only effect");
         if (xe.is_object() && xe.value("kind", "") == "polymorph") return err("polymorph: primary effect only");
+        if (xe.is_object() && xe.value("kind", "") == "summon")
+            return err("effects[" + std::to_string(i) + "]: summon is only allowed as the first effect");
         if (xe.is_object() && xe.value("kind", "") == "zone")   // the cast refuses an extra effect of kind Zone
             return err("zone must be the primary effect (effects[" + std::to_string(i) + "] is a zone)");
         if (xe.is_object() && (xe.value("kind", "") == zg::kHaste || xe.value("kind", "") == zg::kSlow ||
