@@ -2780,7 +2780,7 @@ Deferred, with the spec disclosures:
 
 ## 91. Daylight (spell@1 zone flag `daylight`)
 
-Sections 86–89 are not used on main `d28218b4`. §86 is claimed by open PR #544, §87 by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
+Sections 87–89 are not used on main `cfa1a31d`. §86 is Monster zones on main, §87 is claimed by Gust of Wind, §88 by Enlarge/Reduce, and §89 by Bestow Curse. §90 is Creature summons on main. This section is §91.
 
 SRD 5.1 Daylight, quoted verbatim from 5e-bits/5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, index `daylight`):
 
@@ -2798,7 +2798,7 @@ The spell is a point-anchored sphere zone of `size_ft` 60 with the new flag `day
 
 The Darkness spell on main does not yet dispel overlapping light of 2nd level or lower. That clause stays deferred on Darkness. Daylight does not implement it.
 
-No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `d28218b4` the registry's next free tag is **0xED**. 0xED is claimed by open PR #544, 0xEE by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from #544, not a registry tag. 0xF3 is free and is not claimed.
+No new `EventKind`, `ActionKind`, `Combat::hash` tag, or `SIM_EVENTS` tag. The zone folds under the existing 0xAB while zone state exists. The light source is derived from that zone and is not hashed. Replay re-runs the cast and the dispel. `kSimEventSchemaVersion` stays 14. `kMonsterSchemaVersion` stays 7. Tag **0xF3** is unused. At `cfa1a31d` the registry's next free tag is **0xEE**. 0xED is used by monster zones §86. 0xEE is claimed by Gust of Wind, 0xEF by Enlarge/Reduce, and 0xF0 by Bestow Curse. 0xF1 is reserved by summons §90 and is not folded. 0xF2 is a gated sub-byte inside 0xAB from monster zones §86, not a registry tag. Daylight claims no tag. 0xF3 is free and is not claimed.
 
 Deferred, with the spec disclosure text:
 
@@ -2807,4 +2807,4 @@ Deferred, with the spec disclosure text:
 * **D6.** Duration is modelled as the zone's 600-round timer. Dispel Magic ends effects and modifiers on a creature and does not end zones, so "Daylight's duration and dispelling are not modelled until spell lights exist" applies to Dispel Magic on Daylight, not to the 1-hour expiry.
 * **D7.** "Daylight's light is not sunlight and does not trigger Sunlight Sensitivity."
 * **D8.** "Daylight's point must be in sight (engine limit)." Point targeting reuses `legal_zone_tiles`.
-* **#544 Darkness Aura.** Open PR #544 adds a darkmantle Darkness Aura with `magical_darkness` and defers that aura's "dispels light spells of 2nd level or lower" clause. This change does not depend on #544. Daylight's sentence names "a spell of 3rd level or lower."
+* **#544 Darkness Aura.** Main includes the darkmantle Darkness Aura with `magical_darkness` and defers that aura's "dispels light spells of 2nd level or lower" clause. Daylight dispels only a darkness spell, so the aura is not dispelled. Daylight's sentence names "a spell of 3rd level or lower."
