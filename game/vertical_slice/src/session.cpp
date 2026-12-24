@@ -833,6 +833,16 @@ ViewModel Session::view() const {
             o.spell_id = z.spell_id;
             o.content_id = d->content_id;
             o.tiles = std::move(tiles);
+            // Gust of Wind: stored ray, caster footprint, and the spell's line size. Read only.
+            o.dir_x = z.dir_x;
+            o.dir_y = z.dir_y;
+            o.owner = z.owner;
+            o.length_ft = d->zone.length_ft;
+            o.width_ft = d->zone.width_ft;
+            if (rules5e::find(c.state(), z.owner)) {
+                o.owner_tile = c.pos(z.owner);
+                o.owner_footprint = c.footprint_size(z.owner);
+            }
             v.zones.push_back(std::move(o));
         }
     }

@@ -255,11 +255,19 @@ struct BreathBurstView {
 // One live spell zone, as the renderer should draw it. `content_id` selects the iso2d look
 // ("srd51.spell.fog_cloud"); `spell_id` is the rules id that rode with it (spell_id_of). Tiles are
 // the world tiles Combat::zone_tiles reported. Unknown content ids draw nothing.
+// Gust of Wind (§87) also copies the stored blast ray, the caster footprint, and the spell's
+// length and width. Those fields stay 0 on every other zone. Presentation only; never written
+// back into sim.
 struct ZoneOverlayView {
     uint32_t zone_id = 0;
     uint32_t spell_id = 0;
     std::string content_id;
     std::vector<eng::Vec2i> tiles;
+    int8_t dir_x = 0, dir_y = 0;
+    uint32_t owner = 0;
+    eng::Vec2i owner_tile{};
+    int owner_footprint = 1;
+    uint16_t length_ft = 0, width_ft = 0;
 };
 
 struct ViewModel {
