@@ -2809,3 +2809,18 @@ Lycanthrope size, AC, and attack rows already fit §58 (`size`, `armor_class`, `
 Mimic object form is not a creature form the engine can wear, so mimic stays deferred. Doppelganger's "a humanoid it has seen" is not a fixed form list, so doppelganger stays deferred. Vampire and lycanthrope content is Rules' own PR.
 
 Hash: the new flags fold inside `summons_digest` (0xAF) behind sub-byte `0x60`, and only while one flag is set. A classic shapechanger form leaves them clear. Pins `0x40c5e7a2531bae06` and `0x67bca9677135717d` stay byte-identical.
+
+## 94. Innate Spellcasting caster level (`spellcasting.caster_level`)
+
+SRD 5.1 Innate Spellcasting:
+
+> If a monster has a cantrip where its level matters and no level is given, use the monster's challenge rating.
+
+A monster `spellcasting` block that has only innate spells (`innate` present, no `slots`, no `pact`, and no prepared or known `spells`) may omit `caster_level` and `spells`. The loader already treats `spells` as optional from monster@4 on. When `caster_level` is omitted, the loader sets `Combatant::caster_level` from the monster's challenge rating. The omitted level is non-zero when CR is known and at least 1. Cantrip scaling (`scaled_dice` / `scaled_beams`) reads that value.
+
+**Rounding.** Challenge rating is stored as `cr_x8`. The effective caster level is `cr_x8 / 8`, integer floor. CR 0 through 1/2 floors to 0, so a scaling cantrip keeps its base dice. CR 1 resolves to 1. CR 5 resolves to 5, so Fire Bolt deals 2d10. CR 21 through 30 resolve to 21 through 30; authored `caster_level` stays 1 through 20.
+
+A block with slot spellcasting (`slots` or `pact`) or a non-empty `spells` list still requires `caster_level` in 1 through 20. An authored `caster_level` wins over challenge rating. Characters have no challenge rating, so they still require `caster_level`. `common@2` `$defs/spellcasting` carries the same rule. `kMonsterSchemaVersion` stays 7. `kSimEventSchemaVersion` stays 14. No new `EventKind`, `ActionKind`, or hash tag.
+
+Tools & Content authors innate blocks on mephits, the drider, and the green hag after this change merges. This section does not change those files or the ledger headline counts in `docs/SRD_MONSTERS_DEFERRED.md`.
+

@@ -7,6 +7,7 @@
 #include <fstream>
 #include <string>
 
+#include "rules5e/spells.hpp"
 #include "sim/driver.hpp"
 #include "world/chunk_codec.hpp"
 
@@ -245,4 +246,107 @@ TEST_CASE("descriptive innate spell stays listed and the AI never selects it") {
     CHECK(c->log_hash() == log);
     CHECK(rules5e::find(c->state(), m)->innate[0].at_will());
     CHECK(c->state().budget.action);
+}
+
+TEST_CASE("innate-only spellcasting may omit caster_level; the loader uses challenge rating") {
+    auto innate_only = [](const std::string& id, const char* cr) {
+        Json m = mage(id, Json{{"ability", "cha"},
+                               {"innate", {{"ability", "cha"}, {"at_will", Json::array({"srd51.spell.fire_bolt"})}}}});
+        m["challenge"] = {{"rating", cr}, {"xp", 10}};
+        return m;
+    };
+
+    ContentLibrary lib;
+    for (const char* n : kSpellFiles) REQUIRE_FALSE(lib.add_spell(load_json(std::string("content/packs/srd51.core/spells/") + n + ".json")));
+    REQUIRE_FALSE(lib.add(load_json("content/packs/sample.vertical_slice/characters/fighter_1.json"), "character"));
+
+    REQUIRE_FALSE(lib.add(innate_only("t.cr5", "5"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr3", "3"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr1", "1"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr_half", "1/2"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr_quarter", "1/4"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr_eighth", "1/8"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr0", "0"), "monster"));
+    REQUIRE_FALSE(lib.add(innate_only("t.cr30", "30"), "monster"));
+
+    CHECK(lib.find("t.cr5")->base.caster_level == 5);
+    CHECK(lib.find("t.cr3")->base.caster_level == 3);
+    CHECK(lib.find("t.cr1")->base.caster_level == 1);   // omitted level is non-zero when CR is at least 1
+    CHECK(lib.find("t.cr_half")->base.caster_level == 0);
+    CHECK(lib.find("t.cr_quarter")->base.caster_level == 0);
+    CHECK(lib.find("t.cr_eighth")->base.caster_level == 0);
+    CHECK(lib.find("t.cr0")->base.caster_level == 0);
+    CHECK(lib.find("t.cr30")->base.caster_level == 30);   // resolved CR may exceed authored 1..20
+
+    const auto* fire = lib.spells()->find(spell_id_of("srd51.spell.fire_bolt"));
+    REQUIRE(fire);
+    CHECK(rules5e::scaled_dice(*fire, 0, lib.find("t.cr5")->base.caster_level).count == 2);
+    CHECK(rules5e::scaled_dice(*fire, 0, lib.find("t.cr3")->base.caster_level).count == 1);
+    CHECK(rules5e::scaled_dice(*fire, 0, lib.find("t.cr_half")->base.caster_level).count == 1);
+
+    // Spawned combatants keep the resolved level, so cantrip scaling reads CR.
+    auto ch = arena({{"t.cr5", Vec2i{5, 5}}, {kFighter, Vec2i{8, 5}}});
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, ch, lib, 4);
+    REQUIRE(combat);
+    const auto* spawned = rules5e::find(combat->state(), ch.spawns[0].stable_id);
+    REQUIRE(spawned);
+    CHECK(spawned->caster_level == 5);
+    CHECK(rules5e::scaled_dice(*fire, 0, spawned->caster_level).count == 2);
+
+    // Authored caster_level still wins over CR.
+    Json authored = innate_only("t.authored", "5");
+    authored["spellcasting"]["caster_level"] = 1;
+    REQUIRE_FALSE(lib.add(authored, "monster"));
+    CHECK(lib.find("t.authored")->base.caster_level == 1);
+}
+
+TEST_CASE("spellcasting still requires caster_level when the block has slot or prepared spells") {
+    ContentLibrary lib;
+    for (const char* n : kSpellFiles) REQUIRE_FALSE(lib.add_spell(load_json(std::string("content/packs/srd51.core/spells/") + n + ".json")));
+
+    Json slot = mage("t.slot", Json{{"ability", "int"}, {"slots", {{"1", 2}}}, {"spells", Json::array({"srd51.spell.magic_missile"})}});
+    auto e_slot = lib.add(slot, "monster");
+    REQUIRE(e_slot);
+    CHECK(e_slot->find("caster_level") != std::string::npos);
+
+    Json prepared = mage("t.prep", Json{{"ability", "int"}, {"spells", Json::array({"srd51.spell.fire_bolt"})}});
+    auto e_prep = lib.add(prepared, "monster");
+    REQUIRE(e_prep);
+    CHECK(e_prep->find("caster_level") != std::string::npos);
+
+    Json mixed = mage("t.mixed", Json{{"ability", "cha"},
+                                      {"spells", Json::array({"srd51.spell.fire_bolt"})},
+                                      {"innate", {{"ability", "cha"}, {"at_will", Json::array({"srd51.spell.fire_bolt"})}}}});
+    auto e_mixed = lib.add(mixed, "monster");
+    REQUIRE(e_mixed);
+    CHECK(e_mixed->find("caster_level") != std::string::npos);
+
+    Json pact = mage("t.pact", Json{{"ability", "cha"}, {"pact", {{"level", 1}, {"slots", 1}}},
+                                    {"innate", {{"ability", "cha"}, {"at_will", Json::array({"srd51.spell.fire_bolt"})}}}});
+    auto e_pact = lib.add(pact, "monster");
+    REQUIRE(e_pact);
+    CHECK(e_pact->find("caster_level") != std::string::npos);
+
+    // Characters have no challenge rating, so an omitted level is still a load error.
+    Json pc = load_json("content/packs/sample.vertical_slice/characters/fighter_1.json");
+    pc["id"] = "t.innate_pc";
+    pc["spellcasting"] = {{"ability", "cha"}, {"innate", {{"ability", "cha"}, {"at_will", Json::array({"srd51.spell.fire_bolt"})}}}};
+    auto e_pc = lib.add(pc, "character");
+    REQUIRE(e_pc);
+    CHECK(e_pc->find("caster_level") != std::string::npos);
+
+    Json zero = mage("t.zero", Json{{"ability", "int"}, {"caster_level", 0}, {"slots", {{"1", 1}}},
+                                    {"spells", Json::array({"srd51.spell.magic_missile"})}});
+    auto e_zero = lib.add(zero, "monster");
+    REQUIRE(e_zero);
+    CHECK(e_zero->find("caster_level") != std::string::npos);
+
+    // Pre-@4 cannot omit caster_level, even with an innate block the schema would refuse.
+    Json old = mage("t.pre4", Json{{"ability", "cha"}, {"spells", Json::array()},
+                                   {"innate", {{"ability", "cha"}, {"at_will", Json::array({"srd51.spell.fire_bolt"})}}}},
+                    "monster@3");
+    auto e_old = lib.add(old, "monster", "", 3);
+    REQUIRE(e_old);
+    CHECK(e_old->find("caster_level") != std::string::npos);
 }

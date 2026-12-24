@@ -3448,9 +3448,28 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         bool ok = false;
         for (int i = 0; i < 6; ++i) if (sc_ab == sc_abil[i]) { c.spellcasting_ability = rules5e::Ability(i); ok = true; }
         if (!ok) return a.id + ": bad spellcasting ability";
-        const int lvl = geti(*sc, "caster_level");
-        if (lvl < 1 || lvl > 20) return a.id + ": bad caster_level";
-        c.caster_level = uint8_t(lvl);
+        // Innate-only: innate present, no slots, no pact, and no prepared / known `spells`.
+        // SRD 5.1 Innate Spellcasting: "If a monster has a cantrip where its level matters and no
+        // level is given, use the monster's challenge rating." Omitted caster_level on that shape
+        // resolves from CR, rounded down (cr_x8 / 8). The omitted level is non-zero when CR is
+        // known and at least 1. CR 0 through 1/2 floors to 0. Authored caster_level stays 1..20.
+        // CONTENT_CONVENTIONS §94.
+        // The CR fallback is a monster@4 / character@4 rule. A pre-@4 document cannot omit caster_level.
+        const bool v4 = declared == 0 || declared >= 4;
+        const bool has_caster_level = sc->contains("caster_level");
+        if (has_caster_level) {
+            if (!(*sc)["caster_level"].is_number_integer()) return a.id + ": bad caster_level";
+            const int lvl = (*sc)["caster_level"].get<int>();
+            if (lvl < 1 || lvl > 20) return a.id + ": bad caster_level";
+            c.caster_level = uint8_t(lvl);
+        } else {
+            bool prepared = false;
+            if (auto sp = sc->find("spells"); sp != sc->end() && sp->is_array() && !sp->empty()) prepared = true;
+            const bool innate_only = v4 && sc->contains("innate") && !sc->contains("slots") && !sc->contains("pact") && !prepared;
+            if (!innate_only) return a.id + ": bad caster_level";
+            if (schema_type != "monster" || a.cr_x8 < 0) return a.id + ": bad caster_level";
+            c.caster_level = uint8_t(a.cr_x8 / 8);   // floor; fractional CR stays below 1
+        }
         if (auto sl = sc->find("slots"); sl != sc->end())
             for (auto it = sl->begin(); it != sl->end(); ++it) {
                 const int level = std::atoi(it.key().c_str());
@@ -3466,7 +3485,6 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         // monster@4 / character@4 `spellcasting` (VERSION_BUMP_BATCH row 8): `spells` is optional (an innate-only caster),
         // `dc` / `attack_bonus` override the derived values, `innate` lists spells cast without slots. A file that
         // declared < 4 cannot carry them (its schema refuses them); they are ignored, never half-applied.
-        const bool v4 = declared == 0 || declared >= 4;
         if (auto sp = sc->find("spells"); sp != sc->end()) {
             if (!sp->is_array()) return a.id + ": bad spell id";
             for (const Json& e : *sp) {
