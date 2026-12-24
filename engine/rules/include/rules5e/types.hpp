@@ -658,6 +658,9 @@ struct FormStats {
     // stat block, then applies the shape's overrides (an explicit 0 removes that sense).
     bool set_senses = false;
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
+    // Change Shape REPLACE (CONTENT_CONVENTIONS §92): drop legendary actions, keep Legendary Resistance.
+    // Not hashed. apply_form saves the live pool in la_saved_* and sets la_actions_dropped.
+    bool drop_legendary_actions = false;
     // §93. Copied onto the combatant by apply_form and cleared by revert_form. Not hashed here.
     bool form_no_actions = false;
     bool form_cant_revert_at_zero = false;
@@ -962,6 +965,9 @@ struct Combatant {
     uint8_t la_saved_cur = 0;
     uint32_t la_saved_pool = 0;
     std::vector<LegendaryOption> la_saved;
+    // REPLACE form: legendary actions are off, Legendary Resistance stays. Not hashed; replay
+    // re-applies the form. Unused fights leave this false.
+    bool la_actions_dropped = false;
     // §93 per-form rules. Unused creatures leave these false / 0. Hashed only while one is set.
     bool form_no_actions = false;
     bool form_cant_revert_at_zero = false;

@@ -4637,8 +4637,8 @@
           "const": "change_shape"
         },
         "profile": {
-          "const": "merge",
-          "description": "MERGE keeps the creature's size and creature type (D5) and one hit point pool."
+          "enum": ["merge", "replace"],
+          "description": "MERGE keeps the creature's size and creature type (D5) and one hit point pool. REPLACE is the dragon sentence (CONTENT_CONVENTIONS §92): size, type, and the form's other statistics replace the creature's, while hit points, proficiencies, and Intelligence, Wisdom, and Charisma stay."
         },
         "cost": {
           "$ref": "../common/v1.schema.json#/$defs/effect_cost",

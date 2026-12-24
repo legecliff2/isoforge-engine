@@ -177,7 +177,7 @@ struct Archetype {
     // no new FormKind, ActionKind, EventKind, or hash byte. Shapechanger is the existing fixed-form trait.
     // ChangeShapeMerge is the couatl sentence (AC, movement, Str, Dex, and attacks from the form; size and
     // creature type stay the creature's own).
-    enum class FormSubKind : uint8_t { Shapechanger = 0, ChangeShapeMerge = 1 };
+    enum class FormSubKind : uint8_t { Shapechanger = 0, ChangeShapeMerge = 1, ChangeShapeReplace = 2 };
 
     // Transform features (effect kinds wild_shape / shapechanger / change_shape), by feature_id. Form choice i
     // (ActionRequest::form_archetype = i + 1) is forms[i] (Wild Shape beast id, or a Change Shape pool entry) or
