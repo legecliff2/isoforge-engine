@@ -51,7 +51,7 @@ const ContentLibrary& lib() {
             REQUIRE_FALSE(x.add(sized(s), "monster"));
         Json caster = load_json("content/packs/srd51.core/characters/cleric_level_2.json");
         caster["id"] = "test.character.enlarge_caster";
-        caster["spellcasting"]["spells"] = Json::array({"srd51.spell.enlarge_reduce"});
+        caster["spellcasting"]["spells"] = Json::array({"srd51.spell.enlarge_reduce", "srd51.spell.sanctuary"});
         caster["spellcasting"]["slots"] = {{"1", 4}, {"2", 4}, {"3", 2}};
         REQUIRE_FALSE(x.add(caster, "character"));
         Json flat = sized("medium");
@@ -484,28 +484,96 @@ TEST_CASE("critical hit doubles the enlarge and reduce d4") {
         REQUIRE(f.attack(1).ok);
         return std::pair<int, bool>{last_damage(*f.c, f.id(1)), last_crit(*f.c)};
     };
-    bool saw_enlarge = false, saw_reduce = false;
-    for (uint64_t seed = 1; seed < 80 && !(saw_enlarge && saw_reduce); ++seed) {
-        const auto plain = hit(seed, 0);
-        if (!plain.second || plain.first <= 0) continue;
-        if (!saw_enlarge) {
-            const auto up = hit(seed, 1);
-            REQUIRE(up.second);
-            CHECK(up.first >= plain.first + 2);
-            CHECK(up.first <= plain.first + 8);
-            saw_enlarge = true;
-        }
-        if (!saw_reduce) {
-            const auto down = hit(seed, 2);
-            REQUIRE(down.second);
-            CHECK(down.first >= 1);
-            CHECK(down.first <= std::max(1, plain.first - 2));
-            CHECK(down.first >= std::max(1, plain.first - 8));
-            saw_reduce = true;
-        }
+    // Seed 24: the plain wolf crit deals 14. Enlarge adds 2d4 and lands on 21. Reduce subtracts 2d4 and lands on 7.
+    const auto plain = hit(24, 0);
+    REQUIRE(plain.second);
+    CHECK(plain.first == 14);
+    const auto up = hit(24, 1);
+    REQUIRE(up.second);
+    CHECK(up.first == 21);
+    const auto down = hit(24, 2);
+    REQUIRE(down.second);
+    CHECK(down.first == 7);
+}
+
+int ward_saves(const Combat& c) {
+    int n = 0;
+    for (const auto& e : c.events())
+        if (e.kind == SimEvent::Kind::Rules && e.rules.kind == rules5e::EventKind::SavingThrowRolled && (e.rules.c & 4) != 0)
+            ++n;
+    return n;
+}
+
+TEST_CASE("sanctuary allows enlarge and meets reduce") {
+    const uint32_t sanct = rules5e::spell_id_of("srd51.spell.sanctuary");
+    auto ward_then = [&](uint8_t choice) {
+        Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"},
+                 {"test.monster.tiny", 20, 20, "monsters"}}, {}, 11);
+        f.advance_to(f.id(0));
+        Command w;
+        w.request = {f.id(0), ActionKind::CastSpell, f.id(1)};
+        w.request.spell_id = sanct;
+        w.request.spell_level = 1;
+        w.request.targets = {f.id(1)};
+        REQUIRE(f.settle(f.c->submit(w)).ok);
+        f.advance_to(f.id(0));
+        auto r = f.cast(1, choice, true);
+        return std::pair<SubmitResult, int>{r, ward_saves(*f.c)};
+    };
+    auto up = ward_then(1);
+    REQUIRE(up.first.ok);
+    CHECK(up.second == 0);
+
+    Fight grown({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"},
+                 {"test.monster.tiny", 20, 20, "monsters"}}, {}, 11);
+    grown.advance_to(grown.id(0));
+    Command w;
+    w.request = {grown.id(0), ActionKind::CastSpell, grown.id(1)};
+    w.request.spell_id = sanct;
+    w.request.spell_level = 1;
+    w.request.targets = {grown.id(1)};
+    REQUIRE(grown.settle(grown.c->submit(w)).ok);
+    grown.advance_to(grown.id(0));
+    REQUIRE(grown.cast(1, 1, true).ok);
+    CHECK(grown.who(1).size == Size::Large);
+    CHECK(ward_saves(*grown.c) == 0);
+
+    auto down = ward_then(2);
+    REQUIRE(down.first.ok);
+    CHECK(down.second == 1);
+}
+
+TEST_CASE("squeezing large enlarged to huge uses the unsqueezed footprint") {
+    // Walls leave a 1-tile gap. The Large squeezes to side 1, but its size is still Large (side 2).
+    // A wall on the +x edge of that 2x2 blocks Huge if placement contains the unsqueezed footprint,
+    // and would not block a Huge that only had to contain the squeezed 1x1.
+    std::vector<Vec2i> walls{{6, 3}, {6, 5}, {7, 4}, {7, 5}};
+    Fight f({{"test.character.enlarge_caster", 1, 1, "party"}, {"test.monster.large", 4, 4, "party"},
+             {"test.monster.tiny", 20, 20, "monsters"}}, walls);
+    f.advance_to(f.id(1));
+    Command sq;
+    sq.kind = CommandKind::Step;
+    sq.to = {5, 4};
+    sq.request.squeeze = 1;
+    REQUIRE(f.settle(f.c->submit(sq)).ok);
+    REQUIRE(f.who(1).squeezing);
+    CHECK(f.c->footprint_size(f.id(1)) == 1);
+    CHECK(f.c->natural_footprint(f.id(1)) == 2);
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast(1, 1, true).ok);
+    CHECK(f.who(1).size_steps == 1);
+    // Unsqueezed Large occupies x 5..6. Huge must contain that square, so the wall at (7,4) matters.
+    // A squeezed-side placement could slide the 3x3 left and miss the wall.
+    const Vec2i p = f.c->pos(f.id(1));
+    const int side = f.c->footprint_size(f.id(1));
+    const bool covers_wall = p.x <= 7 && 7 < p.x + side && p.y <= 4 && 4 < p.y + side;
+    CHECK_FALSE(covers_wall);
+    if (f.who(1).size == Size::Huge) {
+        CHECK(p.x <= 5);
+        CHECK(p.x + side > 6);
+    } else {
+        CHECK(f.who(1).size == Size::Large);
     }
-    CHECK(saw_enlarge);
-    CHECK(saw_reduce);
 }
 
 TEST_CASE("enlarge/reduce pins: never-cast stays put, casts change and match pins") {
@@ -531,7 +599,8 @@ TEST_CASE("enlarge/reduce pins: never-cast stays put, casts change and match pin
     // Existing pins stay byte-identical when the spell is never cast.
     // Runtime equality is asserted by legendary_actions_tests, the wyrmling golden, and the slow replay pin.
     // The source grep stays because those literals must remain in those files.
-    CHECK(run(0) == base);
+    CHECK(base.first == 0xa2b8e7775ea0efebull);
+    CHECK(base.second == 0x8c0414201f902295ull);
     std::ifstream pins(kRoot + "/engine/core/sim/tests/legendary_actions_tests.cpp");
     REQUIRE(pins.good());
     std::string pin_src((std::istreambuf_iterator<char>(pins)), std::istreambuf_iterator<char>());

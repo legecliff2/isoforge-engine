@@ -3747,7 +3747,7 @@ uint64_t Combat::hash() const {
     // 0xEC (creature lights, CONTENT_CONVENTIONS §84): the magmin's ablaze bit. Folded only while some
     // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
     // Always-on emits_light is static. A fight that never lights a magmin hashes as before.
-    // Enlarge/Reduce claims 0xEF (§88). 0xED is #544. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
+    // Enlarge/Reduce claims 0xEF (§88). 0xED is #544, on main. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
     {
         auto ablaze_toggle = [&](const rules5e::Combatant& c) {
             if (c.dead) return false;
@@ -3776,7 +3776,7 @@ uint64_t Combat::hash() const {
     // 0xEF (Enlarge/Reduce, CONTENT_CONVENTIONS §88): live size, size_base, and size_steps.
     // Folded only while some size_steps != 0. The live size is the value stored on the combatant,
     // not recomputed from base+steps, so drift is detectable. A fight that never casts the spell
-    // hashes as before. 0xED is #544. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
+    // hashes as before. 0xED is #544, on main. 0xEE is reserved for Gust of Wind (#557). 0xF0 is provisional for Bestow Curse.
     {
         uint32_t n = 0;
         for (const auto& c : state_.combatants) if (c.size_steps != 0) ++n;
@@ -4956,7 +4956,12 @@ rules5e::SizePlace Combat::place_size(CombatantId id, rules5e::Size want, bool r
     const auto* k = rules5e::find(state_, id);
     if (!sl || !k) return out;
     out.placed = true;
-    const Vec2i at = pos(id);
+    // #544's footprint_anchor is the live min corner. Its side is footprint_size, which shrinks
+    // while squeezing, so the side used here stays natural_footprint.
+    Vec2i at = pos(id);
+    if (state_.hooks.footprint_anchor) {
+        if (const auto fa = state_.hooks.footprint_anchor(state_, id)) at = Vec2i{fa->x, fa->y};
+    }
     out.x = at.x;
     out.y = at.y;
     // Unsqueezed side of the live size. footprint_size is one smaller while squeezing, but the
