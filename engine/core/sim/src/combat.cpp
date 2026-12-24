@@ -5007,13 +5007,16 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
     for (auto& k : state_.combatants) if (k.id == id) c = &k;
     const Slot* sl = slot(id);
     if (!c || !sl) return fail("unknown combatant");
-    auto note = [&](rules5e::EventKind kind, uint32_t source, int index) {
+    install_hooks();   // shape_refused is empty until the first submit rebinds the hook table
+    if (state_.hooks.shape_refused && state_.hooks.shape_refused(state_, *c))
+        return fail("can't change shape in sunlight");
+    auto note = [&](rules5e::EventKind kind, uint32_t source, int index, int32_t carried) {
         rules5e::Event e{};
         e.kind = kind;
         e.actor = id;
         e.a = int32_t(source);
         e.b = index;
-        e.c = int32_t(rules5e::FormKind::Shapechanger);
+        e.c = carried;   // Reverted c is overflow damage (0 here). Transformed c is FormKind.
         SimEvent se;
         se.kind = SimEvent::Kind::Rules;
         se.actor = id;
@@ -5031,13 +5034,13 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
             if (c->form != rules5e::FormKind::None) {
                 const uint32_t old_src = c->form_source;
                 rules5e::revert_form(*c);
-                note(rules5e::EventKind::Reverted, old_src, 3);
+                note(rules5e::EventKind::Reverted, old_src, 3, 0);
             }
             if (!rules5e::apply_form(*c, rules5e::FormKind::Shapechanger, *built)) return fail("form refused");
             c->form_source = fid;
             c->form_archetype = uint8_t(i + 1);
             state_.transforms += 1;
-            note(rules5e::EventKind::Transformed, fid, int(i));
+            note(rules5e::EventKind::Transformed, fid, int(i), int32_t(rules5e::FormKind::Shapechanger));
             return true;
         }
     }

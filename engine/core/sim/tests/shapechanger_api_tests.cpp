@@ -11,6 +11,12 @@
 #include "sim/events.hpp"
 #include "world/chunk_codec.hpp"
 
+namespace eng::sim {
+struct CombatTestAccess {
+    static CombatOptions& options(Combat& c) { return c.options_; }
+};
+}  // namespace eng::sim
+
 using namespace eng;
 using namespace eng::sim;
 using rules5e::ActionKind;
@@ -369,21 +375,93 @@ TEST_CASE("§93 sunlight refuses a Shapechanger revert") {
     REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
     REQUIRE_FALSE(lib.add(loaded.data, "monster"));
     auto chunk = arena();
-    CombatOptions sun;
-    sun.sunlight = true;
     ecs::Registry reg;
-    auto combat = Combat::create(reg, chunk, lib, 2, sun);
+    auto combat = Combat::create(reg, chunk, lib, 2);
     REQUIRE(combat);
     const CombatantId self = chunk.spawns[0].stable_id;
     std::string err;
     REQUIRE(combat->force_shape_form(self, "hybrid", &err));
+    CombatTestAccess::options(*combat).sunlight = true;
+    CHECK_FALSE(combat->force_shape_form(self, "mist", &err));
+    CHECK(err.find("sunlight") != std::string::npos);
+    CHECK(combat->current_shape_id(self) == "hybrid");
     advance_to(*combat, self);
+    for (const auto& row : combat->legal_actions()) CHECK(row.kind != ActionKind::Revert);
     Command rev;
     rev.request = {self, ActionKind::Revert};
     auto refused = combat->submit(rev);
     CHECK_FALSE(refused.ok);
     CHECK(refused.error.find("sunlight") != std::string::npos);
     CHECK(combat->current_shape_id(self) == "hybrid");
+}
+
+TEST_CASE("§93 forcing hybrid then mist emits Reverted with no overflow, then Transformed") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    auto chunk = arena();
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, chunk, lib, 2);
+    REQUIRE(combat);
+    const CombatantId self = chunk.spawns[0].stable_id;
+    std::string err;
+    REQUIRE(combat->force_shape_form(self, "hybrid", &err));
+    const auto* before = rules5e::find(combat->state(), self);
+    REQUIRE(before);
+    const uint32_t source = before->form_source;
+    const std::size_t ev0 = combat->events().size();
+    REQUIRE(combat->force_shape_form(self, "mist", &err));
+    const rules5e::Event* reverted = nullptr;
+    const rules5e::Event* transformed = nullptr;
+    for (std::size_t i = ev0; i < combat->events().size(); ++i) {
+        const auto& se = combat->events()[i];
+        if (se.kind != SimEvent::Kind::Rules) continue;
+        if (se.rules.kind == rules5e::EventKind::Reverted && !reverted) reverted = &se.rules;
+        if (se.rules.kind == rules5e::EventKind::Transformed && reverted && !transformed) transformed = &se.rules;
+    }
+    REQUIRE(reverted);
+    REQUIRE(transformed);
+    CHECK(reverted->a == int32_t(source));
+    CHECK(reverted->b == 3);
+    CHECK(reverted->c == 0);
+    CHECK(transformed->c == int32_t(rules5e::FormKind::Shapechanger));
+}
+
+TEST_CASE("§93 mist cannot take an opportunity attack") {
+    assets::SchemaRegistry sreg;
+    assets::register_content_schemas(sreg);
+    auto loaded = sreg.load(shifter());
+    REQUIRE(loaded.ok);
+    ContentLibrary lib;
+    REQUIRE_FALSE(lib.add(load_json("content/packs/srd51.core/monsters/goblin.json"), "monster"));
+    REQUIRE_FALSE(lib.add(loaded.data, "monster"));
+    world::Chunk chunk{};
+    chunk.coord = {6, 6, 0};
+    chunk.origin = world::Chunk::Origin::Handcrafted;
+    chunk.palette = {"", "floor"};
+    for (auto& cell : chunk.layers[0]) cell.tile = 1;
+    chunk.spawns.push_back({"test.monster.shifter", {5, 5}, world::spawn_stable_id(chunk.coord, 0), ""});
+    chunk.spawns.push_back({"srd51.monster.goblin", {6, 5}, world::spawn_stable_id(chunk.coord, 1), "{\"team\":\"foes\"}"});
+    chunk.content_hash = world::compute_content_hash(chunk);
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, chunk, lib, 7);
+    REQUIRE(combat);
+    const CombatantId self = chunk.spawns[0].stable_id;
+    const CombatantId goblin = chunk.spawns[1].stable_id;
+    std::string err;
+    REQUIRE(combat->force_shape_form(self, "mist", &err));
+    advance_to(*combat, goblin);
+    Command step;
+    step.kind = CommandKind::Step;
+    step.to = {7, 5};
+    auto moved = combat->submit(step);
+    REQUIRE_MESSAGE(moved.ok, moved.error);
+    CHECK(moved.status != StepStatus::NeedsDecision);
+    CHECK(combat->pos(goblin) == Vec2i{7, 5});
 }
 
 TEST_CASE("§93 form flags fold in 0xAF only while one is set") {
@@ -408,10 +486,17 @@ TEST_CASE("§93 form flags fold in 0xAF only while one is set") {
     };
     const uint64_t plain = hash_of(nullptr);
     const uint64_t hybrid = hash_of("hybrid");
-    const uint64_t mist = hash_of("mist");
-    CHECK(hybrid != plain);
-    CHECK(mist != hybrid);   // positive: the 0x60 flag bytes change the hash
-    CHECK(hash_of("hybrid") == hybrid);   // gate: a form with no §93 flag hashes the same way twice
+    CHECK(plain == 0xd6d6d1a20c871437ull);    // no form, no §93 flags
+    CHECK(hybrid == 0x0c6bdd57a35cb695ull);   // hybrid form, flags still clear
+    ecs::Registry reg_flag;
+    auto flagged = Combat::create(reg_flag, chunk, lib, 2);
+    REQUIRE(flagged);
+    const CombatantId self_flag = chunk.spawns[0].stable_id;
+    std::string err;
+    REQUIRE(flagged->force_shape_form(self_flag, "hybrid", &err));
+    rules5e::EncounterState& st = const_cast<rules5e::EncounterState&>(flagged->state());
+    for (auto& k : st.combatants) if (k.id == self_flag) k.form_no_actions = true;
+    CHECK(flagged->hash() != hybrid);   // same form, only form_no_actions differs
     ecs::Registry reg;
     auto combat = Combat::create(reg, chunk, lib, 2);
     REQUIRE(combat);

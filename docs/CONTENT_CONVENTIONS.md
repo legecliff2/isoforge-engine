@@ -2701,7 +2701,7 @@ Per form, all optional and default off: `cant_revert_at_zero`, `no_actions`, `im
 
 `in_sunlight(id)` is true only when a light sample on the creature's tile carries `light_src::kSunlight`, or `CombatOptions::sunlight` is set. No light driver and the option false: false. Bright light is not sunlight. `refuse_in_sunlight` refuses the Shapechanger action while that predicate holds.
 
-`force_shape_form` assumes a named form and spends no action. `zero_hp_form` uses that path at 0 HP when the creature is not in sunlight, instead of dying. Sunlight at 0 HP does not take the form.
+`force_shape_form` assumes a named form and spends no action. It is refused while `refuse_in_sunlight` holds and the creature is in sunlight. A forced change from one form to another emits `Reverted` with `c` 0, then `Transformed` with `c` equal to `FormKind::Shapechanger`. `zero_hp_form` uses that path at 0 HP when the creature is not in sunlight, instead of dying. Sunlight at 0 HP does not take the form.
 
 Mist reasoning, for Design: at 0 HP the mist form cannot revert (`cant_revert_at_zero`), and it can still move. At positive HP it can revert with its Shapechanger action, unless the creature is in sunlight. While mist it can move and takes no other actions, reactions, or legendary actions (`no_actions`). Nonmagical damage is not taken (`immune_nonmagical`); magical damage still is. Sunlight trait damage is a separate packet and is not this immunity. Str, Dex, and Con saves have advantage in that form.
 

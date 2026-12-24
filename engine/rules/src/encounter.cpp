@@ -8530,6 +8530,8 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
             return true;
         });
     }
+    if (a.form == FormKind::Shapechanger && s.hooks.shape_refused && s.hooks.shape_refused(s, a))
+        std::erase_if(out, [](const ActionRequest& r) { return r.kind == ActionKind::Revert; });
     return out;
 }
 

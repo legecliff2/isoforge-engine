@@ -498,7 +498,8 @@ public:
     // Sunlight only from a light_src::kSunlight sample on the creature's tile, or CombatOptions::sunlight.
     // No light driver and sunlight false: false. Bright is not sunlight.
     bool in_sunlight(CombatantId id) const;
-    // Forced free transformation into a named shapechanger form. Spends no action. Used by Misty Escape.
+    // Forced free transformation into a named shapechanger form. Spends no action.
+    // Refused while shape_refused holds (sunlight), same as the Shapechanger action.
     bool force_shape_form(CombatantId id, std::string_view form_id, std::string* error = nullptr);
 
 private:
