@@ -1,0 +1,13 @@
+{
+  "$schema": "item@2",
+  "id": "srd51.item.saddle_exotic",
+  "name": "Saddle, Exotic",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "category": "gear",
+  "cost_cp": 6000,
+  "weight_oz": 640,
+  "description": "An exotic saddle is required for riding any aquatic or flying mount."
+}
