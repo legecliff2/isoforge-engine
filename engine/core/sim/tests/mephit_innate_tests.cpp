@@ -3,10 +3,12 @@
 #include <doctest/doctest.h>
 
 #include <fstream>
+#include <algorithm>
 #include <optional>
 #include <string>
 
 #include "sample_set.hpp"
+#include "rules5e/spells.hpp"
 #include "sim/driver.hpp"
 #include "world/chunk_codec.hpp"
 
@@ -184,7 +186,8 @@ TEST_CASE("authored SRD mephits cast their innate spell once per day without an 
         CHECK(a->innate[0].as_listed);
         CHECK(a->caster_level == 0);   // #556: floor(CR 1/4 or 1/2)
         CHECK(a->spell_dc_override == m.dc);
-        CHECK(a->spells_known.empty());
+        CHECK(library().find(m.id)->spell_ids.empty());   // innate spell is not also authored as a prepared spell
+        CHECK(std::find(a->spells_known.begin(), a->spells_known.end(), sid) == a->spells_known.end());
 
         std::optional<Command> chosen;
         for (const auto& q : c->legal_actions()) {
@@ -234,7 +237,9 @@ TEST_CASE("authored SRD mephits cast their innate spell once per day without an 
             for (const auto& e : c->state().effects)
                 if (e.spell_id == sid && e.caster == me && e.target == foe && e.damage_when == 2) {
                     heated = true;
-                    CHECK(e.dc == 10);
+                    const auto* hdef = library().spells()->find(sid);   // Heat Metal saves with the caster's spell DC
+                    REQUIRE(hdef);
+                    CHECK(rules5e::spell_save_dc(*a, *hdef) == 10);
                 }
             CHECK(heated);
         }
