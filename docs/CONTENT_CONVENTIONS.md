@@ -2142,7 +2142,7 @@ Deferred, not this section:
 
 Stand-in kits for a live Shapechanger form use the directory slug `{creature}-{form}-form` under `content/art/monster_standins/srd/`. `{creature}` is `monster_art_dir` of the monster id (`werewolf`, `succubus-incubus`). `{form}` is the content form `id` with underscores written as hyphens. A werewolf in hybrid form looks up `werewolf-hybrid-form`. A succubus in the small humanoid form looks up `succubus-incubus-small-humanoid-form`.
 
-The renderer reads the live form from combatant state each frame: `Combatant::form`, `form_source`, and `form_archetype`. When `form` is `Shapechanger`, the form id is that feature's `shapes[form_archetype - 1].id`. Wild Shape, Polymorph, and Change Shape MERGE keep the current kit. The lookup does not follow `Transformed` or `Reverted` events.
+The renderer reads `Combat::current_shape_id` each frame. That accessor returns the content `Shape::id` while a fixed Shapechanger form is worn. Wild Shape, Polymorph, and Change Shape MERGE keep the current kit. For a Change Shape pool form, `current_shape_id` returns the form's archetype id; the kit lookup ignores that string and stays on the current kit. The lookup does not follow `Transformed` or `Reverted` events.
 
 When `srd/{creature}-{form}-form/{bin}/` is missing, the lookup falls back to the base creature kit `srd/{creature}/{bin}/`, then to the shared bin kit. No active form uses that same base kit. Form art files themselves land in separate art PRs.
 
