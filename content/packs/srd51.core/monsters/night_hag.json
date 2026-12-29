@@ -81,7 +81,7 @@
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The hag's innate spellcasting ability is Charisma (spell save DC 14, +6 to hit with spell attacks). She can innately cast the following spells, requiring no material components:\nAt will: detect magic, magic missile\n2/day each: plane shift (self only), ray of enfeeblement, sleep\n(Descriptive only: a6212be prints no caster level. spellcasting.innate requires one. No invented level, no innate block, and no fake slots. Not a spellcasting entry. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The hag's innate spellcasting ability is Charisma (spell save DC 14, +6 to hit with spell attacks). She can innately cast the following spells, requiring no material components:\nAt will: detect magic, magic missile\n2/day each: plane shift (self only), ray of enfeeblement, sleep\n(Descriptive only: a6212be prints no caster level. Since #556, an innate-only spellcasting.innate block may omit caster_level, and the loader uses floor(CR) (CONTENT_CONVENTIONS §94). This innate list is not authored yet. No invented level, no innate block, and no fake slots. Not a spellcasting entry. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "magic_resistance",

@@ -63,7 +63,7 @@
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The hag's innate spellcasting ability is Charisma (spell save DC 12). She can innately cast the following spells, requiring no material components:\nAt will: dancing lights, minor illusion, vicious mockery\n(Descriptive only: dancing lights, minor illusion, and vicious mockery are in srd51.core/spells. a6212be prints no caster level. spellcasting.innate requires one, and that level scales vicious mockery. No invented level, no innate block, and no fake slots. Not a spellcasting entry. Not Illusory Appearance.)"
+      "description": "The hag's innate spellcasting ability is Charisma (spell save DC 12). She can innately cast the following spells, requiring no material components:\nAt will: dancing lights, minor illusion, vicious mockery\n(Descriptive only: dancing lights, minor illusion, and vicious mockery are in srd51.core/spells. a6212be prints no caster level. Since #556, an innate-only spellcasting.innate block may omit caster_level, and the loader uses floor(CR) (CONTENT_CONVENTIONS §94); that level scales vicious mockery. This innate list is not authored yet. No invented level, no innate block, and no fake slots. Not a spellcasting entry. Not Illusory Appearance.)"
     },
     {
       "id": "mimicry",

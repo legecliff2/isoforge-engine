@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <fstream>
+#include <optional>
 #include <string>
 
 #include "sample_set.hpp"
@@ -155,4 +156,103 @@ TEST_CASE("magma mephit: target holds only a wooden club -> Heat Metal is not li
         CHECK_FALSE((q.kind == ActionKind::CastSpell && q.spell_id == spell_id_of("srd51.spell.heat_metal")));
     const Command cmd = next_command(*c, foe);
     CHECK_FALSE((cmd.request.kind == ActionKind::CastSpell && cmd.request.innate));
+}
+
+TEST_CASE("authored SRD mephits cast their innate spell once per day without an authored caster level") {
+    struct Authored { const char* id; const char* spell; int dc; };
+    const Authored cases[] = {{"srd51.monster.steam_mephit", "blur", 0},
+                              {"srd51.monster.ice_mephit", "fog_cloud", 0},
+                              {"srd51.monster.magma_mephit", "heat_metal", 10}};
+    for (const Authored& m : cases) {
+        CAPTURE(m.id);
+        const std::string spell = m.spell;
+        const uint32_t sid = spell_id_of("srd51.spell." + spell);
+        auto ch = arena({{m.id, Vec2i{5, 5}}, {kKitted, Vec2i{7, 5}}});
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, library(), 4, CombatOptions{true});
+        REQUIRE(c);
+        const CombatantId me = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
+        to_turn(*c, me);
+        const auto* a = rules5e::find(c->state(), me);
+        REQUIRE(a);
+        REQUIRE(a->innate.size() == 1);
+        CHECK(a->innate[0].spell_id == sid);
+        CHECK(a->innate[0].uses_max == 1);
+        CHECK(a->innate[0].uses_left == 1);
+        CHECK(a->innate[0].has_ability);
+        CHECK(a->innate[0].ability == rules5e::Ability::Cha);
+        CHECK(a->innate[0].as_listed);
+        CHECK(a->caster_level == 0);   // #556: floor(CR 1/4 or 1/2)
+        CHECK(a->spell_dc_override == m.dc);
+        CHECK(a->spells_known.empty());
+
+        std::optional<Command> chosen;
+        for (const auto& q : c->legal_actions()) {
+            if (q.kind != ActionKind::CastSpell || !q.innate || q.spell_id != sid) continue;
+            if (spell == "blur" && q.target != me) continue;
+            if (spell == "heat_metal" && (q.target != foe || q.equip_item == 0)) continue;
+            Command cmd;
+            cmd.request = q;
+            chosen = cmd;
+            break;
+        }
+        REQUIRE(chosen.has_value());
+        Command cmd = *chosen;
+        if (spell == "fog_cloud" && !cmd.request.has_zone_dest) {
+            const Vec2i at = c->pos(foe);
+            cmd.request.has_zone_dest = true;
+            cmd.request.zone_x = at.x;
+            cmd.request.zone_y = at.y;
+        }
+        const auto slots = a->spell_slots;
+        auto r = c->submit(cmd);
+        while (r.ok && r.needs) r = c->decide({r.needs->window_seq, false, 0});
+        REQUIRE_MESSAGE(r.ok, r.error);
+        c->settle(nullptr);
+
+        a = rules5e::find(c->state(), me);
+        REQUIRE(a);
+        REQUIRE(a->innate.size() == 1);
+        CHECK(a->innate[0].uses_left == 0);
+        CHECK(a->spell_slots == slots);
+        CHECK(a->concentration_spell == sid);
+        if (spell == "blur") {
+            bool on_self = false;
+            for (const auto& mod : c->state().modifiers)
+                on_self = on_self || (mod.target == me && mod.spec.source == sid);
+            CHECK(on_self);
+        } else if (spell == "fog_cloud") {
+            bool fog = false;
+            for (const auto& z : c->state().zones)
+                if (z.spell_id == sid && z.owner == me) {
+                    fog = true;
+                    CHECK(z.size_ft == 20);
+                }
+            CHECK(fog);
+        } else if (spell == "heat_metal") {
+            bool heated = false;
+            for (const auto& e : c->state().effects)
+                if (e.spell_id == sid && e.caster == me && e.target == foe && e.damage_when == 2) {
+                    heated = true;
+                    CHECK(e.dc == 10);
+                }
+            CHECK(heated);
+        }
+
+        // On the next turn the daily use is still spent and a second cast is refused.
+        Command end;
+        end.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+        REQUIRE(c->submit(end).ok);
+        to_turn(*c, me);
+        for (const auto& q : c->legal_actions())
+            CHECK_FALSE((q.kind == ActionKind::CastSpell && q.innate && q.spell_id == sid));
+        const auto again = c->submit(cmd);
+        CHECK_FALSE(again.ok);
+
+        ecs::Registry reg2;
+        std::string rerr;
+        auto rep = replay(reg2, ch, library(), 4, CombatOptions{true}, c->log(), &rerr);
+        REQUIRE_MESSAGE(rep, rerr);
+        CHECK(rep->hash() == c->hash());
+    }
 }

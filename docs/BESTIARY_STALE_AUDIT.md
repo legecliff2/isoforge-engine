@@ -34,7 +34,7 @@ A row is cleared only when no real gap remains and a test exercises the mechanic
 | 11 | Vampire Spawn Claws (L90) | stale | None (vampire hold lifted 2026-12-23; waits on Rules lycanthropy/vampire work). Memo only |
 | 12 | Greater Restoration vs the Lesser-only pack | real gap | None |
 | 13 | "No innate kind" (Drow L131, Deep Gnome L153, Dryad L160, Lamia L198, Drider L214, Oni L217) | stale | None (open row). Memo only |
-| 14 | Death Burst "no on-death area construct" (Mephits L134-137) | stale | None (rows also carry the open innate caster level). Memo only |
+| 14 | Death Burst "no on-death area construct" (Mephits L134-137) | stale | None (rows also carried unauthored innate spells; since #556 an innate-only block may omit `caster_level`). Memo only |
 | 15 | Erinyes Parry (L238), and Parry on rows not marked partial | real gap | None in #474 (flagged for Producer). Follow-up after #474: knight/gladiator notes record Parry; noble and bandit captain marked partial (see §2.15 and §7) |
 | 16 | Lemure Hellish Rejuvenation (L234) | accept-as-final (clause only) | None; row has other gaps |
 | 17 | Water Elemental 1-inch gap and squeeze (L228) | accept-as-final (sub-tile 1-inch gap); real gap (squeeze in `plan_step`) | Ledger row not edited in #474 or the follow-up; squeeze gap recorded in §2.17 |
@@ -114,7 +114,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * Ledger said: Regeneration is description only, "so it is not troll `regen`".
 * Mechanic exists: section 55 `regain` (`docs/CONTENT_CONVENTIONS.md:1959`, oni text at `:1989`; loader `engine/core/sim/src/features.cpp:1547`, hook `:1803`; tests `engine/core/sim/tests/regain_content_tests.cpp:103,135`). The shield guardian ships it (`shield_guardian.json:75`). SRD oni text: "regains 10 hit points at the start of its turn if it has at least 1 hit point", with no suppression, which is exactly `regain` (not section 31 `regen`).
 * Not authored: `oni.json:84` still has Regeneration as a description-only trait.
-* Verdict: stale. Oni is HELD (high-spell hold) and also open (innate caster level), so I did not touch the row. When the hold lifts, Regeneration is content-only.
+* Verdict: stale. Oni is HELD (high-spell hold) and its innate spells were also unauthored (caster level no longer blocks since #556), so I did not touch the row. When the hold lifts, Regeneration is content-only.
 
 ### 2.10 Death Dog disease, section 36 (L91): real gap (content only), note correct
 
@@ -138,14 +138,14 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 ### 2.13 "No innate kind" notes: stale
 
 * Rows: Drow L131, Deep Gnome L153, Dryad L160, Lamia L198, Drider L214, Oni L217.
-* Code: common@2 `spellcasting.innate` exists in the schema (`schemas/common/v2.schema.json:4943`, with `ability`, `caster_level` and `spells` required on the parent `spellcasting` block at `:4872-4876`; the `innate` block itself (`:4943`) requires only `ability`, so `caster_level` is parent-only). The loader reads it at `engine/core/sim/src/content.cpp:3486`. Tests: `engine/core/sim/tests/innate_tests.cpp:82` and `engine/core/sim/tests/mephit_innate_tests.cpp:92` (mephit 1/day).
-* Still open (unchanged): innate caster level (the schema requires `caster_level`, which the SRD does not print for these monsters), and the missing spells: descriptive spells (CONTENT_CONVENTIONS section 28) are uncastable. Those are the open rows Zach excluded.
-* Verdict: the "no innate kind" wording is stale. These rows are open or held, so I did not touch them. When the caster-level decision lands, replace the clause with the real blocker.
+* Code: common@2 `spellcasting.innate` exists in the schema (`schemas/common/v2.schema.json:4943`, with only `ability` always required on the parent `spellcasting` block; since #556, a monster's innate-only block may omit `caster_level` and `spells`, and the loader uses floor(CR) (CONTENT_CONVENTIONS §94); slot, pact and prepared casters and characters still require `caster_level`; the `innate` block itself requires only `ability`, so `caster_level` is parent-only). The loader reads it at `engine/core/sim/src/content.cpp:3486`. Tests: `engine/core/sim/tests/innate_tests.cpp:82` and `engine/core/sim/tests/mephit_innate_tests.cpp:92` (mephit 1/day).
+* No longer a blocker: innate caster level (since #556, a monster's innate-only block may omit `caster_level`, which the SRD does not print for these monsters; CONTENT_CONVENTIONS §94). Still open: unauthored innate blocks and the missing spells: descriptive spells (CONTENT_CONVENTIONS section 28) are uncastable. Those are the open rows Zach excluded.
+* Verdict: the "no innate kind" wording is stale. These rows are open or held, so I did not touch them. The caster-level decision landed in #556: replace the clause with the real blocker, such as unauthored innate blocks or missing spells.
 
 ### 2.14 Death Burst "no on-death area construct" (Mephits L134-137): stale
 
 * Code: `on_event` death with `area_save` (`engine/core/sim/src/content.cpp:221`, trigger `DropToZero` at `:579`). Tests: `engine/rules/tests/trigger_events_tests.cpp:217` ("Death Burst: death trigger") and `engine/core/sim/tests/trigger_9b_tests.cpp:122`. Coverage doc: `docs/SRD_COMBAT_COVERAGE.md:483`.
-* Verdict: stale for the Death Burst clause. The mephit rows also carry the open innate caster level and the blur spell, so they stay partial and untouched.
+* Verdict: stale for the Death Burst clause. The mephit rows also carried unauthored innate spells; since #556 the missing caster level is not a blocker. In that audit they stayed partial and untouched.
 
 ### 2.15 Parry is not compiled (Erinyes L238 and others): real gap, flag for Producer
 
@@ -175,7 +175,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 ## 3. Rows deliberately not touched
 
 * Excluded by Zach: giant toad, giant frog, kobold, wight, the Charge/prone-gate rows, and every HELD row. Vampire spawn stays in the vampire hold. Oni, lamia, night hag, couatl, the lycanthropes and the shield guardian are held.
-* Open rows left alone: innate caster level, missing spells, basilisk and medusa reflection, item corrosion.
+* Open rows left alone: unauthored innate blocks (caster level may be omitted since #556), missing spells, basilisk and medusa reflection, item corrosion.
 * Headline count cells (L16 and neighbors): never edited. Authored 221 and deferred 4 do not change. The partial count moves 116 to 112.
 
 ## 4. The remaining singletons
@@ -200,8 +200,8 @@ The plan listed 13 SNG rows: Shrieker, Knight, Priest, Ghast, Blink Dog, Bulette
 `/workspace/contracts/bestiary-partial-sequencing-plan.md` was wrong on these points. Update the lane plan accordingly.
 
 * FLY group: Flyby is live. The three owl and snake rows are cleared (2.2), not a work group.
-* DBU group: Death Burst is live (2.14). The remaining mephit gap is the innate caster level.
-* INN group: innate casting is live and tested for the mephits (2.13). The blocker is the caster-level decision and the missing spells, not a contract.
+* DBU group: Death Burst is live (2.14). Since #556 an innate-only block may omit `caster_level`; the remaining gap was authoring the mephits' innate spells (and dust mephit's blinding Death Burst).
+* INN group: innate casting is live and tested for the mephits (2.13). The caster-level decision landed in #556 (CONTENT_CONVENTIONS §94). The remaining blockers are unauthored innate blocks and the missing spells, not a contract.
 * BLD group: the rules construct exists (2.8). The missing piece is a content loader hook, which needs a Rules contract.
 * Bugbear (W0): stale, cleared (2.1).
 * Ghast: Turn Undead exists (2.7). The gap is Turning Defiance: advantage for the ghast and any ghouls within 30 feet.

@@ -110,5 +110,75 @@ class InnateCasterLevelSchema(unittest.TestCase):
         self.assertTrue(any("caster_level" in e for e in errs), errs)
 
 
+class MephitInnateContent(unittest.TestCase):
+    # SRD 5.1 print, pp. 331-332: Innate Spellcasting (1/Day), Charisma, no material components.
+    CASES = {
+        "steam_mephit": ("blur", None, {"v": True},
+                         "The mephit can innately cast blur, requiring no material components. Its innate spellcasting ability is Charisma."),
+        "ice_mephit": ("fog_cloud", None, {"v": True, "s": True},
+                       "The mephit can innately cast fog cloud, requiring no material components. Its innate spellcasting ability is Charisma."),
+        "magma_mephit": ("heat_metal", 10, {"v": True, "s": True, "m": {"text": "a piece of iron and a flame"}},
+                         "The mephit can innately cast heat metal (spell save DC 10), requiring no material components. Its innate spellcasting ability is Charisma."),
+    }
+    PACK = ROOT / "content" / "packs" / "srd51.core"
+
+    def monster(self, name):
+        return json.loads((self.PACK / "monsters" / (name + ".json")).read_text(encoding="utf-8"))
+
+    def test_mephits_follow_the_printed_innate_spellcasting(self):
+        v = spellcasting_validator()
+        for name, (spell, dc, _, printed) in self.CASES.items():
+            with self.subTest(monster=name):
+                doc = self.monster(name)
+                expected = {"ability": "cha"}
+                if dc is not None:
+                    expected["dc"] = dc
+                expected["innate"] = {"ability": "cha", "components": "as_listed",
+                                      "per_day": {"1": ["srd51.spell." + spell]}}
+                self.assertEqual(doc["spellcasting"], expected)
+                for key in ("caster_level", "slots", "pact", "spells"):
+                    self.assertNotIn(key, doc["spellcasting"])
+                self.assertTrue(v.is_valid(doc["spellcasting"]), list(v.iter_errors(doc["spellcasting"])))
+                errs, _ = h.validate_in_memory(doc)
+                self.assertEqual(errs, [], errs)
+                trait = next(t for t in doc["traits"] if t["id"] == "innate_spellcasting")
+                self.assertTrue(trait["description"].startswith(printed))
+                self.assertNotIn("Descriptive only", trait["description"])
+
+    def test_mephit_innate_spells_exist_and_keep_their_components(self):
+        for name, (spell, dc, components, _) in self.CASES.items():
+            with self.subTest(monster=name):
+                d = json.loads((self.PACK / "spells" / (spell + ".json")).read_text(encoding="utf-8"))
+                self.assertEqual(d["id"], "srd51.spell." + spell)
+                self.assertEqual(d["components"], components)
+                self.assertFalse(any(e.get("kind") == "descriptive" for e in d["effects"]))
+                if dc is not None:
+                    cha = self.monster(name)["abilities"]["cha"]
+                    self.assertEqual(dc, 8 + self.monster(name)["proficiency_bonus"] + (cha - 10) // 2)
+
+    def test_mephit_innate_blocks_reject_invalid_changes(self):
+        def slots(sc):
+            sc["slots"] = {"1": 1}
+        def pact(sc):
+            sc["pact"] = {"level": 1, "slots": 1}
+        def prepared(sc):
+            sc["spells"] = ["srd51.spell.magic_missile"]
+        def zero(sc):
+            sc["innate"]["per_day"] = {"0": sc["innate"]["per_day"]["1"]}
+        def components(sc):
+            sc["innate"]["components"] = "no_material"
+        def ability(sc):
+            del sc["innate"]["ability"]
+        v = spellcasting_validator()
+        for name in self.CASES:
+            for change in (slots, pact, prepared, zero, components, ability):
+                with self.subTest(monster=name, change=change.__name__):
+                    doc = self.monster(name)
+                    change(doc["spellcasting"])
+                    self.assertFalse(v.is_valid(doc["spellcasting"]))
+                    errs, _ = h.validate_in_memory(doc)
+                    self.assertTrue(errs)
+
+
 if __name__ == "__main__":
     unittest.main()
