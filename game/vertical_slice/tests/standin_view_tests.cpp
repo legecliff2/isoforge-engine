@@ -6,8 +6,16 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
+
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "assets/clip_registry.hpp"
 #include "footprint_visuals.hpp"
@@ -693,9 +701,18 @@ TEST_CASE("draws_standin agrees with body_for on a fixture kit") {
     CHECK(count_sized(blank_qs, 48.f, 64.f) == 0);
 }
 
+std::string form_test_suffix() {
+#ifdef _WIN32
+    return std::to_string(_getpid());
+#else
+    return std::to_string(getpid());
+#endif
+}
+
 TEST_CASE("kit_for form branch picks the form kit, then the base kit, then the shared bin") {
-    const auto root = std::filesystem::temp_directory_path() / "isoforge-form-kit-view";
-    std::filesystem::remove_all(root);
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-form-kit-view-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
     const auto shipped = std::filesystem::path(SLICE_STANDIN_ROOT);
     auto place = [&](const std::filesystem::path& dir, const char* name, const char* src) {
         std::filesystem::create_directories(dir);
@@ -706,7 +723,9 @@ TEST_CASE("kit_for form branch picks the form kit, then the base kit, then the s
           "frames/medium/se/mon_medium_se_attack_01.png");
     place(root / "srd" / "werewolf-hybrid-form" / "medium" / "se", "mon_werewolf-hybrid-form_medium_se_idle_00.png",
           "frames/medium/se/mon_medium_se_attack_02.png");
-    std::ofstream(root / "clips.json") << R"({
+    {
+        std::ofstream clips(root / "clips.json");
+        clips << R"({
   "kits": [{
     "id": "standin.medium",
     "kind": "standin",
@@ -714,6 +733,7 @@ TEST_CASE("kit_for form branch picks the form kit, then the base kit, then the s
     "clips": [{"id": "idle", "frames": 1, "fps": 6, "mode": "loop"}]
   }]
 })";
+    }
 
     CHECK(presentation::resolve_standin_kit(root, "srd51.monster.werewolf", "medium", "hybrid").slug ==
           "werewolf-hybrid-form");
@@ -764,24 +784,34 @@ TEST_CASE("kit_for form branch picks the form kit, then the base kit, then the s
           "werewolf-hybrid-form");
     CHECK(presentation::resolve_standin_kit(root, "srd51.monster.werewolf", "medium", "wolf").slug == "werewolf");
     CHECK_FALSE(presentation::resolve_standin_kit(root, "srd51.monster.wererat", "medium", "hybrid").per_monster);
-    std::filesystem::remove_all(root);
+    std::filesystem::remove_all(root, ec);
 }
 
 TEST_CASE("session view copies the live Shapechanger form id") {
-    const auto root = std::filesystem::temp_directory_path() / "isoforge-form-id-session";
-    std::filesystem::remove_all(root);
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-form-id-session-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
     std::filesystem::create_directories(root);
     const auto pack = root / "test.form";
     std::filesystem::copy(std::filesystem::path(SLICE_PACK_ROOT) / SLICE_PACK, pack,
                           std::filesystem::copy_options::recursive);
-    std::ifstream man_in(pack / "manifest.json");
-    REQUIRE(man_in.good());
-    std::string man((std::istreambuf_iterator<char>(man_in)), std::istreambuf_iterator<char>());
+    std::string man;
+    {
+        std::ifstream man_in(pack / "manifest.json");
+        REQUIRE(man_in.good());
+        man.assign(std::istreambuf_iterator<char>(man_in), std::istreambuf_iterator<char>());
+    }
     man.replace(man.find("\"sample.vertical_slice\""), 23, "\"test.form\"");
-    std::ofstream(pack / "manifest.json") << man;
-    std::ifstream chunk_in(pack / "chunks" / "0_0_0.json");
-    REQUIRE(chunk_in.good());
-    std::string chunk((std::istreambuf_iterator<char>(chunk_in)), std::istreambuf_iterator<char>());
+    {
+        std::ofstream man_out(pack / "manifest.json");
+        man_out << man;
+    }
+    std::string chunk;
+    {
+        std::ifstream chunk_in(pack / "chunks" / "0_0_0.json");
+        REQUIRE(chunk_in.good());
+        chunk.assign(std::istreambuf_iterator<char>(chunk_in), std::istreambuf_iterator<char>());
+    }
     const auto gob = chunk.find("srd51.monster.goblin");
     REQUIRE(gob != std::string::npos);
     chunk.replace(gob, std::string("srd51.monster.goblin").size(), "srd51.monster.werewolf");
@@ -789,24 +819,30 @@ TEST_CASE("session view copies the live Shapechanger form id") {
     REQUIRE(hash != std::string::npos);
     const auto line_end = chunk.find('\n', hash);
     chunk.erase(hash, line_end - hash + 1);
-    std::ofstream(pack / "chunks" / "0_0_0.json") << chunk;
+    {
+        std::ofstream chunk_out(pack / "chunks" / "0_0_0.json");
+        chunk_out << chunk;
+    }
 
-    Session::Options opt{{root.string(), SLICE_PACK_ROOT}, {"test.form"}, 1, true};
-    std::string err;
-    auto session = Session::open(opt, &err);
-    REQUIRE_MESSAGE(session, err);
-    const ViewModel before = session->view();
-    const ActorView* wolf = nullptr;
-    for (const ActorView& a : before.actors)
-        if (a.content_id == "srd51.monster.werewolf") wolf = &a;
-    REQUIRE(wolf);
-    CHECK(wolf->form_id.empty());
-    REQUIRE(session->force_shape_form(wolf->id, "hybrid", &err));
-    const ViewModel after = session->view();
-    const ActorView* shaped = nullptr;
-    for (const ActorView& a : after.actors)
-        if (a.id == wolf->id) shaped = &a;
-    REQUIRE(shaped);
-    CHECK(shaped->form_id == "hybrid");
-    std::filesystem::remove_all(root);
+    {
+        Session::Options opt{{root.string(), SLICE_PACK_ROOT}, {"test.form"}, 1, true};
+        std::string err;
+        auto session = Session::open(opt, &err);
+        REQUIRE_MESSAGE(session, err);
+        const ViewModel before = session->view();
+        const ActorView* wolf = nullptr;
+        for (const ActorView& a : before.actors)
+            if (a.content_id == "srd51.monster.werewolf") wolf = &a;
+        REQUIRE(wolf);
+        CHECK(wolf->form_id.empty());
+        const uint32_t wolf_id = wolf->id;
+        REQUIRE(session->force_shape_form(wolf_id, "hybrid", &err));
+        const ViewModel after = session->view();
+        const ActorView* shaped = nullptr;
+        for (const ActorView& a : after.actors)
+            if (a.id == wolf_id) shaped = &a;
+        REQUIRE(shaped);
+        CHECK(shaped->form_id == "hybrid");
+    }
+    std::filesystem::remove_all(root, ec);
 }
