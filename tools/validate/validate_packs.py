@@ -435,8 +435,8 @@ FIRST_EFFECT_ONLY = ("hp_pool", "dispel", "revive", "end_condition", "sustained_
                      c4.ZG_KEYS["haste"], c4.ZG_KEYS["slow"], c4.ZG_KEYS["summon_weapon"], c4.ZG_KEYS["temp_hp"],   # 7.2zg
                      c4.ZH_KEYS["weapon_smite"],   # 7.2zh
                      c4.ZI_KEYS["stabilize"],   # 7.2zi
-                     c4.ZJ_KEYS["grant_fly"], c4.ZJ_KEYS["restore"],
-                     "size_change")   # 7.2zj; §88
+                     c4.ZJ_KEYS["grant_fly"], c4.ZJ_KEYS["restore"],   # 7.2zj
+                     "size_change", "summon")   # §88; CONTENT_CONVENTIONS §90
 TIMED_BY_DURATION = ("hp_pool", "sustained_damage")   # their timer is the spell's duration in rounds
 
 
@@ -517,6 +517,7 @@ def check_spell(doc, errs, ctx):
         errs.append(f"{kind} needs a rounds, minutes or hours duration")
     check_spell_zone(doc, errs)
     errs += c4.check_polymorph_spell(doc, ctx)
+    errs += c4.check_summon_spell(doc, ctx)   # CONTENT_CONVENTIONS §90
     refs = [("effect blocks_spell", eff.get("blocks_spell"))] + \
            [("casting_time.trigger.or_targeted_by", r) for r in ct.get("trigger", {}).get("or_targeted_by", [])]
     for where, ref in refs:

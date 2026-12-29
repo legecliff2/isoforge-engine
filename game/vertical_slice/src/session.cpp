@@ -5,6 +5,7 @@
 #include "debug_cover.hpp"
 #include "event_feed.hpp"
 #include "jump_recover.hpp"
+#include "shape_form.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -786,6 +787,7 @@ ViewModel Session::view() const {
             a.down = !cb.dead && !rules5e::is_conscious(cb);
             a.invisible = cb.has(rules5e::Condition::Invisible);
             copy_visual(arch, a);
+            a.form_id = active_shape_id(cb, arch);   // live Shapechanger form; renderer never writes this back
             a.body_size = body_size_from(static_cast<uint8_t>(cb.size));
             // Enlarge/Reduce: live steps and the category before the spell. Read only.
             a.size_steps = cb.size_steps;

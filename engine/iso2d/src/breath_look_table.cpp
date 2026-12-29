@@ -73,8 +73,9 @@ BreathLook from(BreathSlot slot, std::string_view key, std::optional<BreathDamag
 }
 
 // Cold's rim is Jagged (frost shards). Acid keeps a Solid rim. Fire stays Jagged.
-// Lightning and repulsion stay Solid. Gases are Soft. Wash is the stepped core/mid/edge
-// fill. Poison is a Mottled fill with no second mark. Sleep is a Specks fill with no
+// Lightning and repulsion stay Solid. Gases are Soft, except paralyzing which is Jagged
+// so it reads apart from sleep. Wash is the stepped core/mid/edge fill. Poison is a
+// Mottled fill with no second mark. Sleep is a Specks fill with a Soft rim and no
 // second mark. Slowing's fill is Stripes (sluggish bands). Steam stays a Mottled soft
 // billow. Weakening stays Specks under Stripes: under Machado 2009 deuteranopia at
 // severity 1.0 the CIEDE2000 of the core / mid / edge pairs is 10.488 / 28.725 / 38.109,
@@ -196,7 +197,7 @@ const Spec kParalyzing{BreathMedium::Gas,
                        0.75f,
                        ZonePattern::Specks,
                        std::nullopt,
-                       ZoneEdge::Soft,
+                       ZoneEdge::Jagged,
                        BreathMotion::Billow,
                        kGasBurstMs,
                        kGasFadeMs};
