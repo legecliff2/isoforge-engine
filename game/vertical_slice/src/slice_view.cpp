@@ -20,6 +20,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace slice {
@@ -217,7 +218,8 @@ struct SliceView::StandinCache {
         std::vector<TextureId> tex;
     };
     // nullopt: this bin was looked up and is not on disk. Map nodes stay put, so a Bin* is stable.
-    // A per-monster key is "{content_id}|{bin}". shared_fallback remembers a monster whose
+    // A per-monster key is "{content_id}|{bin}", or "{content_id}|{form_id}|{bin}" while a
+    // Shapechanger form kit is in use. shared_fallback remembers a monster whose
     // srd/{slug}/{bin} directory is missing, so the next frame uses the shared bin kit.
     // mutable: a const focus / label query fills the same cache the draw uses.
     mutable std::map<std::string, std::optional<Bin>, std::less<>> bins;
@@ -302,10 +304,26 @@ struct SliceView::StandinCache {
 
     Bin* bin_for(const std::string& name) const { return load_bin(name, root, name, {}); }
 
-    // Per-monster kit when srd/{slug}/{bin} exists, otherwise the shared bin kit.
+    // Shapechanger form kit when srd/{creature}-{form}-form/{bin} exists, else the
+    // per-monster kit when srd/{slug}/{bin} exists, otherwise the shared bin kit.
     // The per-monster kit loads se/sw/ne/nw files. It does not mirror se/ne.
-    Bin* kit_for(std::string_view monster_id, const std::string& bin_name) const {
+    Bin* kit_for(std::string_view monster_id, const std::string& bin_name, std::string_view form_id) const {
         if (monster_id.empty()) return bin_for(bin_name);
+        if (!form_id.empty()) {
+            const std::string form_dir = presentation::shape_form_art_dir(monster_id, form_id);
+            if (!form_dir.empty()) {
+                const std::string form_key = std::string(monster_id) + "|" + std::string(form_id) + "|" + bin_name;
+                if (const auto it = bins.find(form_key); it != bins.end()) {
+                    if (it->second) return &*it->second;
+                } else {
+                    const presentation::StandinKitLoc loc =
+                        presentation::resolve_standin_kit(root, monster_id, bin_name, form_id);
+                    if (loc.per_monster && loc.slug == form_dir)
+                        return load_bin(form_key, loc.root, bin_name, loc.slug);
+                    bins.try_emplace(form_key, std::nullopt);
+                }
+            }
+        }
         const std::string specific = std::string(monster_id) + "|" + bin_name;
         if (shared_fallback.find(specific) != shared_fallback.end()) return bin_for(bin_name);
         if (const auto it = bins.find(specific); it != bins.end()) return it->second ? &*it->second : nullptr;
@@ -344,7 +362,7 @@ struct SliceView::StandinCache {
         if (a.visual_kind != "standin") return std::nullopt;
         const std::string name = a.standin_bin.empty() ? std::string("medium") : a.standin_bin;
         const assets::ClipRegistry* reg = registry(name);
-        Bin* bin = kit_for(a.content_id, name);
+        Bin* bin = kit_for(a.content_id, name, a.form_id);
         if (!reg || !bin) return std::nullopt;
         std::string clip = a.clip.empty() ? std::string("idle") : a.clip;
         if (a.dead) clip = "death";
