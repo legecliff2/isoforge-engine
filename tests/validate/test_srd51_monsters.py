@@ -2119,7 +2119,7 @@ class MonsterTable(unittest.TestCase):
         # Spider Climb, Corrosive Form contact acid, and armor/weapon corrosion stay description only.
         # Deafened follows the SRD line; a6212be omits it. Elephant Stomp is description only.
         # Trampling Charge is the gore's on_hit (lion / elk), not any melee hit. Ettin weapons are naturals.
-        # Chuul and ghost were new deferrals. Ghost left when the stat block was authored (test_ghost). The standing four stay deferred.
+        # Chuul and ghost were new deferrals. Ghost left when the stat block was authored (test_ghost). The standing two stay deferred.
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
@@ -2416,7 +2416,7 @@ class MonsterTable(unittest.TestCase):
         # CR 5 batch Q. Triceratops follows elephant (Stomp description only). Giant crocodile
         # follows crocodile (bite grapple) plus a tail prone save; the not-grappled clause stays
         # in the text. Giant shark follows hunter shark (Blood Frenzy is blood_frenzy, §78; swim-only).
-        # Bulette left this list (test_bulette). Otyugh left this list (test_otyugh). Troll left this list (test_troll_regen_content). The standing seven stay deferred.
+        # Bulette left this list (test_bulette). Otyugh left this list (test_otyugh). Troll left this list (test_troll_regen_content). The standing two stay deferred.
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]
@@ -2521,7 +2521,7 @@ class MonsterTable(unittest.TestCase):
 
     def test_cr5_batch_r(self):
         # CR 5 batch R. Earth, fire and salamander are honest partials. Xorn stays green.
-        # Air elemental left this list (test_air_elemental). Water elemental left this list (test_water_elemental). The standing five stay deferred.
+        # Air elemental left this list (test_air_elemental). Water elemental left this list (test_water_elemental). The standing two stay deferred.
         # Xorn Claw is the printed 1d6 + 3 (a6212be), not 1d3.
 
         def trait(idx, tid):
@@ -5045,7 +5045,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual([a["name"] for a in TABLE["erinyes"]["attacks"]], ["Longsword", "Longbow"])
 
     def test_devil_batch(self):
-        # Azer, lemure, barbed devil, and bearded devil. Honest partials. The standing four stay deferred.
+        # Azer, lemure, barbed devil, and bearded devil. Honest partials. The standing two stay deferred.
 
         def trait(idx, tid):
             return {t["id"]: t for t in load(idx)["traits"]}[tid]

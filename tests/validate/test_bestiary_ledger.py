@@ -28,7 +28,7 @@ EDITOR = ROOT / "tools" / "bestiary_editor"
 PACK = ROOT / "content" / "packs" / "srd51.core"
 VALIDATOR = ROOT / "tools" / "validate" / "validate_packs.py"
 
-# Deferred table ids after shield guardian left Deferred (## Deferred (4)).
+# Deferred table ids after shield guardian left Deferred (## Deferred (2)).
 PARKED_IDS = (
     "srd51.monster.unicorn",
     "srd51.monster.mage",
