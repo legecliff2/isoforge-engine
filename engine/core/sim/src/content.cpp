@@ -226,6 +226,15 @@ std::optional<std::string> compile_rider(const std::string& where, const Json& r
         return where + ": bonus_attack names unknown attack_id '" + aid + "'";
     }
     if (k == "area_save") {   // Death Burst: a synthetic Save SpellDef (fixed DC, is_spell false) the rules resolve over the hook's targets
+        const bool has_dmg = r.contains("damage") && r["damage"].is_array() && !r["damage"].empty();
+        const bool has_apply = r.contains("apply") && r["apply"].is_array() && !r["apply"].empty();
+        if (!has_dmg && !has_apply) return where + ": area_save needs damage[] or apply[]";
+        if (has_dmg) {
+            const std::string os = r.value("on_success", "");
+            if (os != "half" && os != "none") return where + ": area_save damage needs on_success half or none";
+        } else if (r.contains("on_success")) {
+            return where + ": area_save on_success needs damage[]";
+        }
         Json act = r;
         act["kind"] = "save_effect";
         act["id"] = "area_save." + std::to_string(rc.synth.size());
@@ -233,7 +242,7 @@ std::optional<std::string> compile_rider(const std::string& where, const Json& r
         rules5e::SpellDef d;
         Archetype::SaveAction sa;
         bool unsupported = false;
-        if (auto er = compile_save_action(rc.arch, act, d, sa, doc, unsupported)) return er;
+        if (auto er = compile_save_action(rc.arch, act, d, sa, doc, unsupported, false, "area_save")) return er;
         if (unsupported) return where + ": area_save uses an unsupported usage or condition duration";
         if (!sa.area) return where + ": area_save needs an area";
         d.content_id = rc.arch + "#" + act["id"].get<std::string>();

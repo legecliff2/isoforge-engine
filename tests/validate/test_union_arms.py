@@ -53,7 +53,7 @@ RIDER = {("extra_damage",): (S({"kind", "damage"}), S({"scale", "when"})),
          ("heal_self", "temp_hp"): (S({"kind"}), S({"dice", "amount", "amount_from", "when"})),
          ("set_hp",): (S({"kind", "value"}), S({"when"})),
          ("bonus_attack",): (S({"kind", "attack_id"}), S({"when", "if_target_prone"})),   # C-PG hit-position grant
-         ("area_save",): (S({"kind", "area", "save", "damage", "on_success"}), S({"when"})),
+         ("area_save",): (S({"kind", "area", "save"}), S({"damage", "on_success", "apply", "when"})),
          ("spend",): (S({"kind"}), S({"pool", "cost", "slot", "when"})),
          ("forced_move",): (S({"kind", "mode", "feet"}), S({"save", "when", "up_to", "then_prone"})),   # 7.2zb Open Hand; C-CHG up_to / then_prone
          ("apply_modifier",): (S({"kind", "modifier"}), S({"when"})),            # 7.2zb Open Hand

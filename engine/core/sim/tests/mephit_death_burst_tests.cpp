@@ -1,5 +1,5 @@
-// B1 / B4 content: Steam, Ice and Magma Mephit Death Burst as a death-event area_save, and Ankheg
-// bite grapple max_size large. Dust Mephit stays descriptive (blinded-only burst). No new hash tag.
+// B1 / B4 content: Steam, Ice and Magma Mephit Death Burst as a death-event area_save, Dust Mephit
+// Death Burst as a blinded-only area_save, and Ankheg bite grapple max_size large. No new hash tag.
 #include <doctest/doctest.h>
 
 #include <fstream>
@@ -255,7 +255,7 @@ void kill_and_check_burst(const BurstWant& w) {
 }
 }  // namespace
 
-TEST_CASE("B1 mephit Death Burst: steam, ice and magma compile the printed area_save; dust stays descriptive") {
+TEST_CASE("B1 mephit Death Burst: steam, ice and magma compile the printed area_save; dust compiles blinded apply") {
     auto lib = pack_lib();
     const auto* steam = burst_of(lib, kSteam);
     CHECK(steam->fixed_dc == 10);
@@ -272,10 +272,29 @@ TEST_CASE("B1 mephit Death Burst: steam, ice and magma compile the printed area_
     CHECK(magma->dice == rules5e::DiceExpr{2, 6, 0});
     CHECK(magma->damage_type == DamageType::Fire);
     CHECK(magma->on_save == OnSave::Half);
-    const auto* dust = lib.find(kDust);
+    const auto* dust_arch = lib.find(kDust);
+    REQUIRE(dust_arch);
+    REQUIRE(dust_arch->base.triggers.size() == 1);
+    CHECK(dust_arch->base.triggers[0].on == TriggerOn::Death);
+    REQUIRE(dust_arch->trigger_spell_ids.size() == 1);
+    const auto* dust = lib.spells()->find(dust_arch->trigger_spell_ids[0]);
     REQUIRE(dust);
-    CHECK(dust->base.triggers.empty());
-    CHECK(dust->trigger_spell_ids.empty());
+    CHECK(dust->kind == rules5e::SpellEffectKind::Save);
+    CHECK_FALSE(dust->is_spell);
+    CHECK(dust->area == AreaShape::Sphere);
+    CHECK(dust->area_size_ft == 5);
+    CHECK(dust->save_ability == Ability::Con);
+    CHECK(dust->fixed_dc == 10);
+    CHECK(dust->dice.count == 0);
+    CHECK(dust->dice.bonus == 0);
+    CHECK(dust->applies_condition);
+    CHECK(dust->condition == Condition::Blinded);
+    CHECK(dust->repeat_save == rules5e::RepeatSave::StartOfTurn);
+    CHECK(dust->duration_rounds == 10);
+    REQUIRE(dust_arch->base.innate.size() == 1);
+    CHECK(dust_arch->base.innate[0].spell_id == rules5e::spell_id_of("srd51.spell.sleep"));
+    CHECK(dust_arch->base.innate[0].uses_max == 1);
+    CHECK(dust_arch->base.caster_level == 0);   // CR 1/2 floors to 0; no authored caster_level
 }
 
 TEST_CASE("B1 steam mephit Death Burst fires on death: Dex DC 10, 1d8 fire, no half on success") {
@@ -288,6 +307,123 @@ TEST_CASE("B1 ice mephit Death Burst fires on death: Dex DC 10, 1d8 slashing, ha
 
 TEST_CASE("B1 magma mephit Death Burst fires on death: Dex DC 11, 2d6 fire, half on success") {
     kill_and_check_burst({kMagma, "magma_mephit.json", "t.magma_burst", 11, 2, 6, DamageType::Fire, OnSave::Half});
+}
+
+TEST_CASE("B2 dust mephit Death Burst: failed Con save blinds, success does not, outside 5 ft is untouched, repeat save ends it, no damage") {
+    ContentLibrary lib = pack_lib();
+    REQUIRE_FALSE(lib.add(one_hp("dust_mephit.json", "t.dust_burst"), "monster"));
+    Json fighter = load_json("content/packs/sample.vertical_slice/characters/fighter_1.json");
+    fighter["hit_points"]["average"] = 2000;
+    REQUIRE_FALSE(lib.add(fighter, "character"));
+
+    auto run = [&](uint64_t seed, int con) {
+        struct Out {
+            bool dead = false, fired = false, saw_save = false, success = false, blinded = false;
+            bool far_saw_save = false, far_blinded = false;
+            int hp_loss = 0, far_hp_loss = 0, dealt = 0;
+        } out;
+        auto ch = arena({{"t.dust_burst", Vec2i{5, 5}}, {kFighter, Vec2i{6, 5}}, {kFighter, Vec2i{5, 9}}});
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, lib, seed);
+        REQUIRE(c);
+        const CombatantId meph = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id, far = ch.spawns[2].stable_id;
+        for (auto& k : CombatTestAccess::state(*c).combatants)
+            if (k.id == foe || k.id == far) k.abilities.score[std::size_t(Ability::Con)] = int8_t(con);
+        const int hp0 = rules5e::find(c->state(), foe)->hp;
+        const int far_hp0 = rules5e::find(c->state(), far)->hp;
+        for (int i = 0; i < 40 && !rules5e::find(c->state(), meph)->dead; ++i) {
+            if (rules5e::current_actor(c->state()) == foe) {
+                Command a;
+                a.request = {foe, ActionKind::Attack, meph};
+                a.request.attack_index = 0;
+                REQUIRE(c->submit(a).ok);
+                c->settle(nullptr);
+                if (rules5e::find(c->state(), meph)->dead) break;
+            }
+            end_turn(*c);
+        }
+        out.dead = rules5e::find(c->state(), meph)->dead;
+        bool burst_seen = false;
+        for (const auto& e : c->events()) {
+            if (e.kind != SimEvent::Kind::Rules) continue;
+            if (e.rules.kind == EventKind::FeatureTriggered && e.rules.actor == meph &&
+                e.rules.b == int32_t(TriggerOn::Death)) {
+                out.fired = true;
+                burst_seen = true;
+            }
+            if (!out.saw_save && burst_seen && e.rules.kind == EventKind::SavingThrowRolled && e.rules.actor == foe &&
+                    e.rules.target == CombatantId(Ability::Con)) {
+                out.saw_save = true;
+                out.success = (e.rules.c & 1) != 0;
+            }
+            if (burst_seen && e.rules.kind == EventKind::DamageDealt && e.rules.target == foe) out.dealt += e.rules.a;
+            if (e.rules.kind == EventKind::SavingThrowRolled && e.rules.actor == far) out.far_saw_save = true;
+        }
+        out.blinded = has(*c, foe, Condition::Blinded);
+        out.far_blinded = has(*c, far, Condition::Blinded);
+        out.hp_loss = hp0 - rules5e::find(c->state(), foe)->hp;
+        out.far_hp_loss = far_hp0 - rules5e::find(c->state(), far)->hp;
+        return out;
+    };
+
+    for (uint64_t seed = 0; seed < 8; ++seed) {
+        const auto fail = run(seed, -20);   // Con save proficient: -20 keeps 20 + mod + PB below DC 10
+        REQUIRE(fail.dead);
+        CHECK(fail.fired);
+        CHECK(fail.saw_save);
+        CHECK_FALSE(fail.success);
+        CHECK(fail.blinded);
+        CHECK(fail.dealt == 0);
+        CHECK(fail.hp_loss == 0);
+        CHECK_FALSE(fail.far_saw_save);
+        CHECK_FALSE(fail.far_blinded);
+        CHECK(fail.far_hp_loss == 0);
+
+        const auto save = run(seed, 30);
+        REQUIRE(save.dead);
+        CHECK(save.fired);
+        CHECK(save.saw_save);
+        CHECK(save.success);
+        CHECK_FALSE(save.blinded);
+        CHECK(save.dealt == 0);
+        CHECK(save.hp_loss == 0);
+        CHECK_FALSE(save.far_blinded);
+    }
+
+    // Repeat save at the start of the blinded fighter's next turn ends the effect on a success.
+    {
+        // A living goblin keeps the encounter open after the mephit dies, so the blinded fighter gets another turn.
+        auto ch = arena({{"t.dust_burst", Vec2i{5, 5}}, {kFighter, Vec2i{6, 5}}, {"srd51.monster.goblin", Vec2i{8, 8}}});
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, lib, 4);
+        REQUIRE(c);
+        const CombatantId meph = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
+        for (auto& k : CombatTestAccess::state(*c).combatants)
+            if (k.id == foe) k.abilities.score[std::size_t(Ability::Con)] = int8_t(-20);
+        for (int i = 0; i < 40 && !rules5e::find(c->state(), meph)->dead; ++i) {
+            if (rules5e::current_actor(c->state()) == foe) {
+                Command a;
+                a.request = {foe, ActionKind::Attack, meph};
+                a.request.attack_index = 0;
+                REQUIRE(c->submit(a).ok);
+                c->settle(nullptr);
+                if (rules5e::find(c->state(), meph)->dead) break;
+            }
+            end_turn(*c);
+        }
+        REQUIRE(rules5e::find(c->state(), meph)->dead);
+        REQUIRE(has(*c, foe, Condition::Blinded));
+        const int hp_after_burst = rules5e::find(c->state(), foe)->hp;
+        CHECK(hp_after_burst == rules5e::find(c->state(), foe)->hp_max);
+        for (auto& e : CombatTestAccess::state(*c).effects)
+            if (e.target == foe) e.dc = 1;
+        for (auto& k : CombatTestAccess::state(*c).combatants)
+            if (k.id == foe) k.abilities.score[std::size_t(Ability::Con)] = 30;
+        if (rules5e::current_actor(c->state()) == foe) end_turn(*c);
+        to_turn(*c, foe);
+        CHECK_FALSE(has(*c, foe, Condition::Blinded));
+        CHECK(hp_after_burst == rules5e::find(c->state(), foe)->hp_max);
+    }
 }
 
 TEST_CASE("B4 ankheg grapple: max_size large accepts a Large target and rejects a Huge one") {

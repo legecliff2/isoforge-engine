@@ -119,6 +119,38 @@ TEST_CASE("9b content: save predicate, bonus_attack and area_save riders compile
     CHECK_FALSE(lib.find("t.bad3"));
 }
 
+TEST_CASE("9b content: a condition-only area_save compiles apply blinded with a start-of-turn repeat") {
+    Json blind = {{"kind", "on_event"}, {"on", "death"}, {"effects", Json::array({{{"kind", "area_save"},
+            {"area", {{"shape", "sphere"}, {"size_ft", 5}}}, {"save", {{"ability", "con"}, {"dc", 10}}},
+            {"apply", Json::array({{{"condition", "blinded"}, {"duration", {{"kind", "rounds"}, {"n", 10}}},
+                                    {"repeat_save", "start_of_turn"}}})}}})}};
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    REQUIRE_FALSE(lib.add(goblin("t.blindburst", {blind}), "monster"));
+    const auto& tr = lib.find("t.blindburst")->base.triggers;
+    REQUIRE(tr.size() == 1);
+    CHECK(tr[0].on == rules5e::TriggerOn::Death);
+    REQUIRE(tr[0].effects.size() == 1);
+    CHECK(tr[0].effects[0].kind == RiderKind::AreaSave);
+    const auto* d = lib.spells()->find(tr[0].effects[0].spell_id);
+    REQUIRE(d);
+    CHECK(d->kind == rules5e::SpellEffectKind::Save);
+    CHECK_FALSE(d->is_spell);
+    CHECK(d->fixed_dc == 10);
+    CHECK(d->save_ability == rules5e::Ability::Con);
+    CHECK(d->area == rules5e::AreaShape::Sphere);
+    CHECK(d->area_size_ft == 5);
+    CHECK(d->dice.count == 0);
+    CHECK(d->dice.bonus == 0);
+    CHECK(d->applies_condition);
+    CHECK(d->condition == rules5e::Condition::Blinded);
+    CHECK(d->repeat_save == rules5e::RepeatSave::StartOfTurn);
+    CHECK(d->duration_rounds == 10);
+    Json nodmg = blind;
+    nodmg["effects"][0].erase("apply");
+    REQUIRE(lib.add(goblin("t.badburst", {nodmg}), "monster"));
+}
+
 TEST_CASE("9b in a fight: Death Burst hits the neighbour of a dead creature; Rampage grant is spent by the AI") {
     auto lib = lib_with({goblin("t.burst", {burst()}, 1), goblin("t.ramp", {{{"kind", "on_event"}, {"on", "damage_dealt"},
                          {"effects", Json::array({{{"kind", "bonus_attack"}, {"attack_id", "scimitar"}}})}}})});

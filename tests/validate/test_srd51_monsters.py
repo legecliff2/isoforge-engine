@@ -888,7 +888,8 @@ class MonsterTable(unittest.TestCase):
 
     def test_cr_half_batch_e(self):
         # Bestiary v0.1 CR 1/2 batch E. Ice and magma Death Burst are death area_save riders.
-        # Dust Death Burst stays descriptive (blinded-only; area_save requires damage). Innate stays descriptive.
+        # Dust Death Burst is a death area_save that applies blinded (no damage). Dust innate sleep is
+        # spellcasting.innate 1/day with no caster_level. Ice and magma innate stay descriptive.
         # Dust Blinding Breath is a real save_effect apply (no damage). Cockatrice petrify is not an on_hit
         # stand-in: escalates is gaze-only. Sahuagin Blood Frenzy is blood_frenzy (§78, as quipper).
 
@@ -899,11 +900,19 @@ class MonsterTable(unittest.TestCase):
             return {a["id"]: a for a in load(idx)["actions"]}[aid]
 
         minute = {"condition": "blinded", "duration": {"kind": "rounds", "n": 10}, "repeat_save": "end_of_turn"}
-        for idx in ("ice-mephit", "dust-mephit", "magma-mephit"):
+        for idx in ("ice-mephit", "magma-mephit"):
             meph = load(idx)
             self.assertEqual(meph["hands"], 0)
             self.assertNotIn("spellcasting", meph)
             self.assertNotIn("effect", trait(idx, "innate_spellcasting"))
+        dust = load("dust-mephit")
+        self.assertEqual(dust["hands"], 0)
+        self.assertEqual(dust["spellcasting"], {
+            "ability": "cha",
+            "innate": {"ability": "cha", "per_day": {"1": ["srd51.spell.sleep"]}}})
+        self.assertNotIn("caster_level", dust["spellcasting"])
+        self.assertNotIn("dc", dust["spellcasting"])
+        self.assertNotIn("effect", trait("dust-mephit", "innate_spellcasting"))
         self.assertEqual(trait("ice-mephit", "death_burst")["effect"], {
             "kind": "on_event", "on": "death",
             "effects": [{"kind": "area_save", "area": {"shape": "sphere", "size_ft": 5},
@@ -914,7 +923,12 @@ class MonsterTable(unittest.TestCase):
             "effects": [{"kind": "area_save", "area": {"shape": "sphere", "size_ft": 5},
                          "save": {"ability": "dex", "dc": 11},
                          "damage": [{"dice": "2d6", "type": "fire"}], "on_success": "half"}]})
-        self.assertNotIn("effect", trait("dust-mephit", "death_burst"))
+        self.assertEqual(trait("dust-mephit", "death_burst")["effect"], {
+            "kind": "on_event", "on": "death",
+            "effects": [{"kind": "area_save", "area": {"shape": "sphere", "size_ft": 5},
+                         "save": {"ability": "con", "dc": 10},
+                         "apply": [{"condition": "blinded", "duration": {"kind": "rounds", "n": 10},
+                                    "repeat_save": "start_of_turn"}]}]})
         self.assertNotIn("effect", trait("ice-mephit", "false_appearance"))
         self.assertNotIn("effect", trait("magma-mephit", "false_appearance"))
         self.assertNotIn("false_appearance", {t["id"] for t in load("dust-mephit")["traits"]})

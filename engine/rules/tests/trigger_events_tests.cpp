@@ -255,6 +255,75 @@ TEST_CASE("Death Burst: death trigger runs an area_save through hooks.area_targe
     }
 }
 
+TEST_CASE("Death Burst: a condition-only area_save blinds on a failed save, deals no damage, and a start-of-turn repeat ends it") {
+    const uint32_t kBlind = spell_id_of("test.bomber#dust_burst");
+    auto blind_burst = [&](int dc) {
+        SpellDef d; d.id = kBlind; d.content_id = "test.bomber#dust_burst"; d.level = 0; d.range_ft = 10;
+        d.kind = SpellEffectKind::Save; d.save_ability = Ability::Con; d.fixed_dc = int8_t(dc); d.on_save = OnSave::None;
+        d.applies_condition = true; d.condition = Condition::Blinded; d.repeat_save = RepeatSave::StartOfTurn;
+        d.expiry = uint8_t(Expiry::Rounds); d.duration_rounds = 10;
+        d.is_spell = false; d.magical = false;
+        return d;
+    };
+    auto bomber = [&](CombatantId id) {
+        auto b = target(id, 1);
+        b.triggers = {trig(32, TriggerOn::Death, {}, {eff(RiderKind::AreaSave, 0, {0, 0, 0}, kBlind)})};
+        return b;
+    };
+    auto kill_bomber = [&](EncounterState& s) {
+        end_turns_until(s, 1);
+        for (int i = 0; i < 20 && !s.combatants[1].dead; ++i) {
+            auto r = step(s, stab(1, 2));
+            REQUIRE(r.ok);
+            if (!s.combatants[1].dead) { (void)step(s, end_turn(1)); end_turns_until(s, 1); }
+        }
+        REQUIRE(s.combatants[1].dead);
+    };
+
+    // Failed save (DC 30): both survivors are blinded and take no damage.
+    int failed = 0;
+    for (uint64_t seed = 0; seed < 20; ++seed) {
+        auto s = begin_encounter({striker(1), bomber(2), target(3)}, seed, nullptr, hooks_with({blind_burst(30)}));
+        const int hp1 = s.combatants[0].hp, hp3 = s.combatants[2].hp;
+        kill_bomber(s);
+        ++failed;
+        CHECK(s.combatants[0].has(Condition::Blinded));
+        CHECK(s.combatants[2].has(Condition::Blinded));
+        CHECK(s.combatants[0].hp == hp1);
+        CHECK(s.combatants[2].hp == hp3);
+    }
+    CHECK(failed > 0);
+
+    // Successful save (DC 1, Con 30): no blinded, no damage.
+    {
+        auto who = target(3);
+        who.abilities.score[std::size_t(Ability::Con)] = 30;
+        auto s = begin_encounter({striker(1), bomber(2), who}, 3, nullptr, hooks_with({blind_burst(1)}));
+        s.combatants[0].abilities.score[std::size_t(Ability::Con)] = 30;
+        const int hp1 = s.combatants[0].hp, hp3 = s.combatants[2].hp;
+        kill_bomber(s);
+        CHECK_FALSE(s.combatants[0].has(Condition::Blinded));
+        CHECK_FALSE(s.combatants[2].has(Condition::Blinded));
+        CHECK(s.combatants[0].hp == hp1);
+        CHECK(s.combatants[2].hp == hp3);
+    }
+
+    // Repeat save at the start of the blinded creature's turn ends the effect on a success.
+    {
+        auto s = begin_encounter({striker(1), bomber(2), target(3)}, 5, nullptr, hooks_with({blind_burst(30)}));
+        s.combatants[0].abilities.score[std::size_t(Ability::Con)] = 1;
+        s.combatants[2].abilities.score[std::size_t(Ability::Con)] = 1;
+        kill_bomber(s);
+        REQUIRE(s.combatants[0].has(Condition::Blinded));
+        for (auto& e : s.effects) if (e.target == 1) e.dc = 1;
+        s.combatants[0].abilities.score[std::size_t(Ability::Con)] = 30;
+        if (current_actor(s) == 1) (void)step(s, end_turn(1));
+        end_turns_until(s, 1);
+        CHECK_FALSE(s.combatants[0].has(Condition::Blinded));
+        CHECK(s.combatants[0].hp == 50);
+    }
+}
+
 TEST_CASE("Death Burst chain: one burst killing another bomber triggers its burst, each exactly once") {
     auto bomber = [&](CombatantId id, uint32_t tid) {
         auto b = target(id, 1);

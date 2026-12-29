@@ -1478,10 +1478,28 @@
           "then": {
             "required": [
               "area",
-              "save",
-              "damage",
-              "on_success"
+              "save"
             ],
+            "anyOf": [
+              {
+                "required": [
+                  "apply"
+                ]
+              },
+              {
+                "required": [
+                  "damage"
+                ]
+              }
+            ],
+            "dependentRequired": {
+              "damage": [
+                "on_success"
+              ],
+              "on_success": [
+                "damage"
+              ]
+            },
             "propertyNames": {
               "enum": [
                 "kind",
@@ -1489,6 +1507,7 @@
                 "save",
                 "damage",
                 "on_success",
+                "apply",
                 "when"
               ]
             }

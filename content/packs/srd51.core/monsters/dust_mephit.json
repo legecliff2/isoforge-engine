@@ -60,12 +60,39 @@
     {
       "id": "death_burst",
       "name": "Death Burst",
-      "description": "When the mephit dies, it explodes in a burst of dust. Each creature within 5 ft. of it must then succeed on a DC 10 Constitution saving throw or be blinded for 1 minute. A blinded creature can repeat the saving throw on each of its turns, ending the effect on itself on a success. (Descriptive only: not authored yet. `on_event` `death` with `area_save` exists, but `area_save` requires `damage` and `on_success` and cannot carry `apply`, so this burst, which only blinds (Con DC 10, blinded 1 minute, repeat save), cannot be authored with it. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "When the mephit dies, it explodes in a burst of dust. Each creature within 5 feet of it must then succeed on a DC 10 Constitution saving throw or be blinded for 1 minute. A blinded creature can repeat the saving throw on each of its turns, ending the effect on itself on a success. (Death Burst is on_event death with an area_save rider: sphere 5 ft, Con DC 10, apply blinded for 10 rounds with repeat_save start_of_turn, no damage. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "effect": {
+        "kind": "on_event",
+        "on": "death",
+        "effects": [
+          {
+            "kind": "area_save",
+            "area": {
+              "shape": "sphere",
+              "size_ft": 5
+            },
+            "save": {
+              "ability": "con",
+              "dc": 10
+            },
+            "apply": [
+              {
+                "condition": "blinded",
+                "duration": {
+                  "kind": "rounds",
+                  "n": 10
+                },
+                "repeat_save": "start_of_turn"
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The mephit can innately cast sleep, requiring no material components. Its innate spellcasting ability is Charisma. (Descriptive only: the 2014 block lists sleep 1/day. Monster spellcasting is slot-based, so innate sleep is not a spellcasting entry; see docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The mephit can innately cast sleep, requiring no material components. Its innate spellcasting ability is Charisma."
     }
   ],
   "actions": [
@@ -119,5 +146,16 @@
         "min": 6
       }
     }
-  ]
+  ],
+  "spellcasting": {
+    "ability": "cha",
+    "innate": {
+      "ability": "cha",
+      "per_day": {
+        "1": [
+          "srd51.spell.sleep"
+        ]
+      }
+    }
+  }
 }
