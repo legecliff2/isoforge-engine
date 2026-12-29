@@ -159,6 +159,10 @@ if(ENGINE_BUILD_TESTS AND ENGINE_CONTENT_VALIDATE)
         add_test(NAME content_validate_swallow
                  COMMAND "${_venv_py}" "${_ut_runner}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/validate/test_swallow_schema.py"
                  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+        # common@2 spellcasting: innate-only blocks may omit caster_level (CONTENT_CONVENTIONS §94).
+        add_test(NAME content_validate_innate_caster_level
+                 COMMAND "${_venv_py}" "${_ut_runner}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/validate/test_innate_caster_level_schema.py"
+                 WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
         # item@2 / monster@5 / character@5 (docs/proposals/EQUIPMENT.md 7): identity re-stamps, new shapes, structural checks.
         add_test(NAME content_validate_equip_v5
                  COMMAND "${_venv_py}" "${_ut_runner}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/validate/test_equip_schemas_v5.py"
@@ -234,6 +238,7 @@ if(ENGINE_BUILD_TESTS AND ENGINE_CONTENT_VALIDATE)
                              content_validate_srd51_monsters content_validate_dm1_demons content_validate_mn1_swallow content_validate_srd51_classes
                              content_validate_srd51_spells content_validate_v4 content_validate_equipment
                              content_validate_spell_batch3 content_validate_spell_batch_zg content_validate_spell_batch_zi content_validate_spell_batch_zj content_validate_spell_phase2_3 content_validate_spell_phase3_summons content_validate_spell_imbue_mirror
+                             content_validate_innate_caster_level
                              PROPERTIES LABELS python_only)
         # Procedurally generated chunks must pass the same validator (schema + content_hash).
         if(TARGET procgen_dump)

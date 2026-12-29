@@ -97,7 +97,7 @@
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The deva's spellcasting ability is Charisma (spell save DC 17). The deva can innately cast the following spells, requiring only verbal components:\nAt will: detect evil and good\n1/day each: commune, raise dead\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (commune and raise dead are 5th level; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The deva's spellcasting ability is Charisma (spell save DC 17). The deva can innately cast the following spells, requiring only verbal components:\nAt will: detect evil and good\n1/day each: commune, raise dead\n(Descriptive only: The SRD 5.1 print gives no caster level, and since #556 an innate-only spellcasting.innate block may omit caster_level (CONTENT_CONVENTIONS §94), but this innate list is not authored yet. The list includes spells of 4th level or higher (commune and raise dead are 5th level; Z2: description-only, as oni, night hag and lamia). No partial spell list. Not in the pack: detect evil and good, commune, raise dead. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "magic_resistance",
