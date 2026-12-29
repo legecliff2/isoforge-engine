@@ -250,6 +250,29 @@ TEST_CASE("stand-in kit: per-monster directory, then the shared bin") {
     CHECK_FALSE(resolve_standin_kit(root(), "srd51.monster.wolf", "medium").per_monster);
     CHECK_FALSE(resolve_standin_kit(root(), "srd51.monster.ogre", "huge").per_monster);
 
+    // Shapechanger form kits: {creature}-{form}-form, then the base creature kit.
+    const auto werewolf = base / "srd" / "werewolf" / "medium";
+    const auto hybrid = base / "srd" / "werewolf-hybrid-form" / "medium";
+    std::filesystem::create_directories(werewolf);
+    std::filesystem::create_directories(hybrid);
+    CHECK(shape_form_art_dir("srd51.monster.werewolf", "hybrid") == "werewolf-hybrid-form");
+    CHECK(shape_form_art_dir("srd51.monster.succubus", "small_humanoid") == "succubus-incubus-small-humanoid-form");
+    const StandinKitLoc hybrid_present =
+        resolve_standin_kit(base, "srd51.monster.werewolf", "medium", "hybrid");
+    CHECK(hybrid_present.per_monster);
+    CHECK(hybrid_present.slug == "werewolf-hybrid-form");
+    CHECK(hybrid_present.root == base / "srd" / "werewolf-hybrid-form");
+    const StandinKitLoc hybrid_missing =
+        resolve_standin_kit(base, "srd51.monster.werewolf", "medium", "wolf");
+    CHECK(hybrid_missing.per_monster);
+    CHECK(hybrid_missing.slug == "werewolf");
+    CHECK(hybrid_missing.root == base / "srd" / "werewolf");
+    const StandinKitLoc no_form = resolve_standin_kit(base, "srd51.monster.werewolf", "medium");
+    CHECK(no_form.per_monster);
+    CHECK(no_form.slug == "werewolf");
+    CHECK(no_form.root == base / "srd" / "werewolf");
+    CHECK(resolve_standin_kit(base, "srd51.monster.werewolf", "medium", "").slug == "werewolf");
+
     const KitClip idle[] = {{"idle", 1, 6, ClipMode::Loop}};
     const auto wolf_kit = MonsterStandinKit::load(wolf_loc.root, "medium", idle, wolf_loc.slug);
     const auto gob_kit = MonsterStandinKit::load(gob_loc.root, "medium", idle, gob_loc.slug);
