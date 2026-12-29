@@ -214,16 +214,22 @@ void kill_and_check_burst(const BurstWant& w) {
         CHECK_FALSE(fail.success);
         CHECK(save.success);
         CHECK(fail.dealt > 0);
+        CHECK(fail.hp_loss == fail.dealt);   // the mephit only ends its turns, so the burst is the sole HP loss
         ++failed;
         ++saved;
         if (w.on_save == OnSave::None) {
             CHECK(save.dealt == 0);
+            CHECK(save.hp_loss == 0);
         } else {
             // Half as much damage on a successful save (rounded down).
             CHECK(save.dealt == fail.dealt / 2);
+            CHECK(save.hp_loss == fail.dealt / 2);
             if (save.dealt > 0) ++halved_nonzero;
         }
         if (nat.saw_save) {
+            if (!nat.success) CHECK(nat.hp_loss == fail.dealt);
+            else if (w.on_save == OnSave::None) CHECK(nat.hp_loss == 0);
+            else CHECK(nat.hp_loss == fail.dealt / 2);
             if (nat.success) {
                 if (w.on_save == OnSave::None) CHECK(nat.dealt == 0);
                 else CHECK(nat.dealt == fail.dealt / 2);
