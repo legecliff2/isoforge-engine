@@ -155,12 +155,17 @@ class Mn1Swallow(unittest.TestCase):
         by_id = {row.monster_id: row for row in book.authored}
         behir = by_id["srd51.monster.behir"]
         rem = by_id["srd51.monster.remorhaz"]
-        self.assertTrue(behir.partial)   # the killed-by-bite swallow limit is the partial reason
+        self.assertFalse(behir.partial)   # Dec 23 2026 ruling batch: Design released the #512 override; the bite-kill swallow limit is engine-wide and disclosed
         self.assertTrue(rem.partial)       # still Heated Body only
-        self.assertIn("**partial**", behir.notes)
+        self.assertNotIn("**partial**", behir.notes)
+        self.assertIn("Engine-wide limit, disclosed", behir.notes)
+        self.assertIn("CONTENT_CONVENTIONS §62", behir.notes)
         self.assertIn("a target the bite kills is not swallowed", behir.notes)
         self.assertIn(
-            "A target the bite kills is not swallowed: the swallow rider runs only on a live target.",
+            "a target the bite kills is not swallowed: the swallow rider runs only on a live target.",
+            act(load("behir"), "swallow")["description"])
+        self.assertIn(
+            "Engine-wide limit, disclosed (bite-kill swallow limit, all swallowers; CONTENT_CONVENTIONS §62)",
             act(load("behir"), "swallow")["description"])
         self.assertIn(
             "A target the bite kills is not swallowed: the swallow rider runs only on a live target.",
