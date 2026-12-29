@@ -1353,8 +1353,12 @@ void Combat::install_hooks() {
                 if (ff.shapes[i].id != ff.zero_hp_form) continue;
                 auto built = build_form(who, rules5e::FormKind::Shapechanger, fid, uint8_t(i));
                 if (!built) return false;
-                if (who.form != rules5e::FormKind::None) rules5e::revert_form(who);
+                if (who.form != rules5e::FormKind::None) {
+                    rules5e::revert_form(who);
+                    if (who.size_steps != 0) rules5e::adopt_natural_size(who, who.size_base, &st);
+                }
                 if (!rules5e::apply_form(who, rules5e::FormKind::Shapechanger, *built)) return false;
+                if (who.size_steps != 0) rules5e::adopt_natural_size(who, who.size_base, &st);
                 who.form_source = fid;
                 who.form_archetype = uint8_t(i + 1);
                 st.transforms += 1;
@@ -5223,9 +5227,11 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
             if (c->form != rules5e::FormKind::None) {
                 const uint32_t old_src = c->form_source;
                 rules5e::revert_form(*c);
+                if (c->size_steps != 0) rules5e::adopt_natural_size(*c, c->size_base, &state_);
                 note(rules5e::EventKind::Reverted, old_src, 3, 0);
             }
             if (!rules5e::apply_form(*c, rules5e::FormKind::Shapechanger, *built)) return fail("form refused");
+            if (c->size_steps != 0) rules5e::adopt_natural_size(*c, c->size_base, &state_);
             c->form_source = fid;
             c->form_archetype = uint8_t(i + 1);
             state_.transforms += 1;

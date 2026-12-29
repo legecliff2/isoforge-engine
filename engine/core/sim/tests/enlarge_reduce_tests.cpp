@@ -619,3 +619,144 @@ TEST_CASE("enlarge/reduce pins: never-cast stays put, casts change and match pin
     CHECK(s.find("0x2d92e256d65f9a70") != std::string::npos);
     CHECK(sim::kSimEventSchemaVersion == 14);
 }
+
+namespace {
+Json size_shifter() {
+    Json m = load_json("content/packs/srd51.core/monsters/goblin.json");
+    m["$schema"] = "monster@5";
+    m["id"] = "test.monster.size_shifter";
+    m["size"] = "medium";
+    m["hit_points"]["average"] = 40;
+    m["shapechanger"] = true;
+    m["traits"] = Json::array({Json{{"id", "shapechanger"}, {"name", "Shapechanger"}, {"description", "x"},
+        {"effect", Json{{"kind", "shapechanger"},
+                        {"forms", Json::array({Json{{"id", "hybrid"}, {"name", "Hybrid"}, {"size", "large"}}})}}}}});
+    m.erase("behavior");
+    return m;
+}
+
+struct ShapeFight {
+    ContentLibrary lib;
+    world::Chunk chunk;
+    ecs::Registry reg;
+    std::optional<Combat> c;
+    ShapeFight() {
+        REQUIRE(lib.load(sample_set()).empty());
+        Json caster = load_json("content/packs/srd51.core/characters/cleric_level_2.json");
+        caster["id"] = "test.character.enlarge_caster";
+        caster["spellcasting"]["spells"] = Json::array({"srd51.spell.enlarge_reduce"});
+        caster["spellcasting"]["slots"] = {{"1", 4}, {"2", 4}, {"3", 2}};
+        REQUIRE_FALSE(lib.add(caster, "character"));
+        REQUIRE_FALSE(lib.add(size_shifter(), "monster"));
+        chunk.coord = {5, 5, 0};
+        chunk.origin = world::Chunk::Origin::Handcrafted;
+        chunk.palette = {"", "floor"};
+        for (auto& cell : chunk.layers[0]) cell.tile = 1;
+        chunk.spawns.push_back({"test.character.enlarge_caster", {2, 2}, world::spawn_stable_id(chunk.coord, 0), "{\"team\":\"party\"}"});
+        chunk.spawns.push_back({"test.monster.size_shifter", {6, 6}, world::spawn_stable_id(chunk.coord, 1), "{\"team\":\"party\"}"});
+        chunk.spawns.push_back({"test.monster.size_shifter", {22, 22}, world::spawn_stable_id(chunk.coord, 2), "{\"team\":\"monsters\"}"});
+        chunk.content_hash = world::compute_content_hash(chunk);
+        c = Combat::create(reg, chunk, lib, 11);
+        REQUIRE(c);
+    }
+    CombatantId id(std::size_t i) const { return chunk.spawns[i].stable_id; }
+    rules5e::Combatant& who() {
+        for (auto& k : CombatTestAccess::state(*c).combatants) if (k.id == id(1)) return k;
+        FAIL("missing");
+        return CombatTestAccess::state(*c).combatants.front();
+    }
+    SubmitResult settle(SubmitResult r) {
+        while (r.needs) r = c->decide({r.needs->window_seq, false, 0});
+        return r;
+    }
+    void advance_to(CombatantId actor) {
+        for (int i = 0; i < 16 && rules5e::current_actor(c->state()) != actor; ++i) {
+            Command e;
+            e.request = {rules5e::current_actor(c->state()), ActionKind::EndTurn};
+            REQUIRE(settle(c->submit(e)).ok);
+        }
+        REQUIRE(rules5e::current_actor(c->state()) == actor);
+    }
+    void cast(uint8_t choice) {
+        advance_to(id(0));
+        Command q;
+        q.request = {id(0), ActionKind::CastSpell, id(1)};
+        q.request.spell_id = kSpell;
+        q.request.spell_level = 2;
+        q.request.targets = {id(1)};
+        q.request.size_choice = choice;
+        q.request.target_willing = true;
+        const SubmitResult r = settle(c->submit(q));
+        REQUIRE(r.ok);
+    }
+    void shape(const char* form) {
+        std::string err;
+        REQUIRE(c->force_shape_form(id(1), form, &err));
+    }
+    void revert_shape() {
+        advance_to(id(1));
+        Command q;
+        q.request = {id(1), ActionKind::Revert};
+        REQUIRE(settle(c->submit(q)).ok);
+    }
+    void end_spell() {
+        advance_to(id(0));
+        Command q;
+        q.request = {id(0), ActionKind::EndConcentration, 0};
+        REQUIRE(settle(c->submit(q)).ok);
+    }
+};
+}  // namespace
+
+TEST_CASE("enlarged shapechanger transform and revert keep size stepped to the form") {
+    ShapeFight f;
+    f.cast(1);
+    CHECK(f.who().size == Size::Large);
+    CHECK(f.who().size_base == Size::Medium);
+    CHECK(f.who().size_steps == 1);
+    CHECK(f.c->footprint_size(f.id(1)) == 2);
+    const uint64_t before = f.c->hash();
+    f.shape("hybrid");
+    CHECK(f.who().size_base == Size::Large);
+    CHECK(f.who().size == Size::Huge);
+    CHECK(f.who().size_steps == 1);
+    CHECK(f.c->footprint_size(f.id(1)) == 3);
+    CHECK(f.c->hash() != before);
+    f.revert_shape();
+    CHECK(f.who().size_base == Size::Medium);
+    CHECK(f.who().size == Size::Large);
+    CHECK(f.who().size_steps == 1);
+    CHECK(f.c->footprint_size(f.id(1)) == 2);
+}
+
+TEST_CASE("reduced shapechanger transform and revert keep size stepped to the form") {
+    ShapeFight f;
+    f.cast(2);
+    CHECK(f.who().size == Size::Small);
+    CHECK(f.who().size_base == Size::Medium);
+    CHECK(f.who().size_steps == -1);
+    CHECK(f.c->footprint_size(f.id(1)) == 1);
+    f.shape("hybrid");
+    CHECK(f.who().size_base == Size::Large);
+    CHECK(f.who().size == Size::Medium);
+    CHECK(f.who().size_steps == -1);
+    CHECK(f.c->footprint_size(f.id(1)) == 1);
+    f.revert_shape();
+    CHECK(f.who().size_base == Size::Medium);
+    CHECK(f.who().size == Size::Small);
+    CHECK(f.who().size_steps == -1);
+    CHECK(f.c->footprint_size(f.id(1)) == 1);
+}
+
+TEST_CASE("ending enlarge while shapechanged returns the current form natural size") {
+    ShapeFight f;
+    f.cast(1);
+    f.shape("hybrid");
+    REQUIRE(f.who().size == Size::Huge);
+    REQUIRE(f.who().size_base == Size::Large);
+    f.end_spell();
+    CHECK(f.who().size == Size::Large);
+    CHECK(f.who().size_steps == 0);
+    CHECK(f.c->footprint_size(f.id(1)) == 2);
+    CHECK(f.who().form == rules5e::FormKind::Shapechanger);
+}

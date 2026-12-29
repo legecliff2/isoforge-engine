@@ -51,14 +51,17 @@ void emit(std::vector<Event>& ev, EventKind k, CombatantId actor, CombatantId ta
 }
 
 // R-G12: a transform ends (Reverted{actor, a = source, b = reason, c = overflow}); no-op when not transformed.
-void form_reverted(Combatant& c, int reason, int overflow, std::vector<Event>& ev) {
+void form_reverted(EncounterState& s, Combatant& c, int reason, int overflow, std::vector<Event>& ev) {
     const uint32_t src = c.form_source;
     if (!revert_form(c)) return;
+    if (c.size_steps != 0) adopt_natural_size(c, c.size_base, &s);
     emit(ev, EventKind::Reverted, c.id, 0, int32_t(src), reason, overflow);
 }
 
 void kill(Combatant& c, std::vector<Event>& ev) {
-    form_reverted(c, 4, 0, ev);   // R-G12: a creature that dies in a form reverts (shapechanger: "reverts on death")
+    // Death has no encounter here. revert_form still resteps the category from the restored natural size.
+    const uint32_t src = c.form_source;
+    if (revert_form(c)) emit(ev, EventKind::Reverted, c.id, 0, int32_t(src), 4, 0);
     c.dead = true;
     c.hp = 0;
     c.form_lock_zones.clear();   // a corpse cannot leave the light; keeping the lock would fold 0xEA until the zone ends
@@ -484,7 +487,7 @@ void check_end(EncounterState& s, std::vector<Event>& ev) {
         std::vector<CombatantId> ids;
         for (const auto& c : s.combatants) if (c.form != FormKind::None) ids.push_back(c.id);
         std::sort(ids.begin(), ids.end());
-        for (CombatantId id : ids) form_reverted(*find_mut(s, id), 5, 0, ev);
+        for (CombatantId id : ids) form_reverted(s, *find_mut(s, id), 5, 0, ev);
     }
     emit(ev, EventKind::EncounterEnded, 0, 0, int32_t(o->reason));
     s.outcome = std::move(*o);
@@ -504,7 +507,7 @@ void after_damage(EncounterState& s, Combatant& t, const DamageApplied& d, bool 
         const int overflow = std::max(0, to_hp - int(t.hp));
         commit_damage(t, d);
         emit(ev, EventKind::DamageDealt, 0, t.id, int32_t(d.dealt) - overflow, 0);   // what the form (and temp HP) absorbed
-        form_reverted(t, 2, overflow, ev);   // the carried DamageDealt below holds the overflow: the two sum to the hit
+        form_reverted(s, t, 2, overflow, ev);   // the carried DamageDealt below holds the overflow: the two sum to the hit
         if (overflow > 0) {
             const DamageApplied carried{int16_t(std::min(overflow, 32767)), t.temp_hp, t.hp, false, false, d.types_dealt};
             after_damage(s, t, reduce_applied(t, carried, 0), critical, ev);
@@ -555,7 +558,7 @@ void after_damage(EncounterState& s, Combatant& t, const DamageApplied& d, bool 
 void drop_to_zero_hp(EncounterState& s, Combatant& t, std::vector<Event>& ev) {
     if (t.dead || t.hp <= 0) return;
     if (t.form == FormKind::Polymorph || t.form == FormKind::WildShape) {
-        form_reverted(t, 2, 0, ev);
+        form_reverted(s, t, 2, 0, ev);
         return;
     }
     t.hp = 0;
@@ -773,7 +776,7 @@ void end_concentration(EncounterState& s, CombatantId caster, std::vector<Event>
     c->concentration_spell = 0;
     emit(ev, EventKind::ConcentrationEnded, caster, 0, int32_t(sp));
     for (auto& t : s.combatants)   // R-G12: Polymorph ends with its caster's concentration (Reverted b = 1)
-        if (t.form == FormKind::Polymorph && t.form_caster == caster && t.form_source == sp) form_reverted(t, 1, 0, ev);
+        if (t.form == FormKind::Polymorph && t.form_caster == caster && t.form_source == sp) form_reverted(s, t, 1, 0, ev);
     // TODO(R-G12 D5): Conjure Elemental's elemental turns hostile (its own turn, not controlled) instead of ending; later PR.
     for (auto& t : s.combatants)   // R-G12 PR 2 (D10): concentration summons end with it (SummonEnded b = 1), ascending order
         if (t.summoner == caster && t.summon_source == sp && t.summon_concentration && !t.gone) end_summon(s, t, 1, ev);
@@ -1053,7 +1056,7 @@ void tick_effects_turn_end(EncounterState& s, CombatantId cid, std::vector<Event
 void sweep_concentration(EncounterState& s, std::vector<Event>& ev) {
     if (s.transforms != 0 && !s.ended) {
         for (auto& c : s.combatants)   // R-G12: Wild Shape also ends when the druid falls unconscious (Reverted b = 2)
-            if (c.form == FormKind::WildShape && c.has(Condition::Unconscious)) form_reverted(c, 2, 0, ev);
+            if (c.form == FormKind::WildShape && c.has(Condition::Unconscious)) form_reverted(s, c, 2, 0, ev);
         for (const auto& c : s.combatants) {   // a Polymorph whose target reverted (0 HP, death) ends: the caster's concentration
             if (c.concentration_spell == 0 || !s.hooks.spells) continue;
             const SpellDef* d = s.hooks.spells->find(c.concentration_spell);
@@ -3414,7 +3417,7 @@ void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_ind
         // "Instantly reverts" only when it is in a Shapechanger form; a true form still takes the lock.
         // trait:false (no shapechanger fact), Wild Shape, and Polymorph are not this sentence. Reason 6 is not a new EventKind.
         if (failed && row.shapechanger_disadvantage && t->shapechanger) {
-            if (t->form == FormKind::Shapechanger) form_reverted(*t, 6, 0, ev);
+            if (t->form == FormKind::Shapechanger) form_reverted(s, *t, 6, 0, ev);
             if (!t->dead) add_form_lock(*t, zone_id);
         }
         if (!failed && row.success_immunity_hours != 0)   // batch 3: "immune to the ghast's Stench for 24 hours"
@@ -3723,7 +3726,7 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
     if (!c.dead) disease_checks(s, c, ev);   // B6: the 24-hour disease save, before the rest of the turn
     for (auto& e : s.effects)   // 7.2zh Heat Metal: disadvantage lasts until the start of the caster's next turn
         if (e.caster == c.id) e.while_held = false;
-    if (c.form != FormKind::None && c.form_end_round != 0 && s.round >= c.form_end_round) form_reverted(c, 0, 0, ev);   // R-G12
+    if (c.form != FormKind::None && c.form_end_round != 0 && s.round >= c.form_end_round) form_reverted(s, c, 0, 0, ev);   // R-G12
     for (std::size_t k = 0; k < s.summon_weapons.size();) {   // R-G12 PR 3: a Spiritual Weapon's minute ends (SummonEnded b = 0)
         const ActiveSummonWeapon w = s.summon_weapons[k];
         if (w.owner != c.id || w.end_round == 0 || s.round < w.end_round) { ++k; continue; }
@@ -5004,6 +5007,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             const auto f = s.hooks.build_form ? s.hooks.build_form(s, *t, FormKind::Polymorph, def.id, uint8_t(ctx.form_archetype - 1))
                                               : std::optional<FormStats>{};
             if (!f || !apply_form(*t, FormKind::Polymorph, *f)) continue;
+            if (t->size_steps != 0) adopt_natural_size(*t, t->size_base, &s);
             t->form_source = def.id; t->form_caster = a.id; t->form_archetype = ctx.form_archetype; t->form_end_round = 0;
             ++s.transforms;
             emit(ev, EventKind::Transformed, t->id, 0, int32_t(def.id), int32_t(ctx.form_archetype - 1), int32_t(FormKind::Polymorph));
@@ -7561,8 +7565,9 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         s.budget = b;
         if (fu && fu->max > 0) ++fu->used;
         emit(out.events, EventKind::FeatureUsed, a.id, 0, int32_t(req.feature_id), req.as_bonus_action ? 1 : 0);
-        if (form_stats && switch_shape) form_reverted(a, 3, 0, out.events);   // B4: Reverted b = 3, then Transformed
+        if (form_stats && switch_shape) form_reverted(s, a, 3, 0, out.events);   // B4: Reverted b = 3, then Transformed
         if (form_stats && apply_form(a, FormKind(fs->form), *form_stats)) {   // R-G12: Transformed after FeatureUsed
+            if (a.size_steps != 0) adopt_natural_size(a, a.size_base, &s);
             a.form_source = req.feature_id; a.form_caster = 0; a.form_archetype = req.form_archetype;
             a.form_end_round = fs->form_rounds != 0 ? uint32_t(s.round) + fs->form_rounds : 0u;
             ++s.transforms;
@@ -7701,7 +7706,7 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             b.bonus_action = false;
         } else if (!spend_action(b, a, req.kind, false)) return fail("no action available");
         s.budget = b;
-        form_reverted(a, 3, 0, out.events);
+        form_reverted(s, a, 3, 0, out.events);
         check_end(s, out.events);
         return out;
     }
@@ -9056,6 +9061,22 @@ void drop_size_modifiers(EncounterState& s, CombatantId target, uint32_t spell, 
     }
 }
 
+void adopt_natural_size(Combatant& c, Size natural, EncounterState* s) {
+    if (c.size_steps == 0) {
+        c.size = natural;
+        return;
+    }
+    c.size_base = natural;
+    c.size = natural;
+    const Size want = size_step(natural, c.size_steps);
+    Size attained = want;
+    if (s && s->hooks.size_place) {
+        const SizePlace p = s->hooks.size_place(*s, c.id, want, c.size_steps < 0);
+        if (p.placed) attained = p.attained;
+    }
+    c.size = attained;
+}
+
 void revert_size(EncounterState& s, Combatant& t, std::vector<Event>& ev) {
     if (t.size_steps == 0) return;
     const Size back = t.size_base;
@@ -9948,6 +9969,14 @@ bool apply_form(Combatant& c, FormKind kind, const FormStats& f) {
     }
     c.base = own;
     put_stats(c, n);
+    // §88: the spell stays up. The snapshot keeps the unstepped natural size, so revert can restore it.
+    // A form that writes its own size makes that size the new natural size. MERGE keeps the creature's own size.
+    if (c.size_steps != 0) {
+        const Size true_base = c.size_base;
+        c.base->size = true_base;
+        const Size form_base = f.own_actions_gate ? true_base : c.size;
+        adopt_natural_size(c, form_base);
+    }
     if (kind == FormKind::Shapechanger) {   // one HP pool: hp / hp_max stay
     } else {
         c.hp_max = n.hp_max; c.hp = n.hp_max;   // a fresh pool (temp HP stay on the creature, D8)
@@ -9990,6 +10019,8 @@ bool revert_form(Combatant& c) {
     const FormStats b = *c.base;
     const bool poly = c.form == FormKind::Polymorph;
     put_stats(c, b);
+    // §88: the snapshot holds the unstepped true-form size. Restore that natural size, then step it again.
+    if (c.size_steps != 0) adopt_natural_size(c, c.size);
     if (poly && c.la_suspended) {   // the value at transformation, not a refill
         c.la_max = c.la_saved_max;
         c.la_cur = c.la_saved_cur;
