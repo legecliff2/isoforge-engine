@@ -1633,6 +1633,7 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
     RunResult rr;
     std::optional<Combat::TurnKey> turn;   // R-G12 (§3.4): (round, current actor, TurnStarted count), not (round, turn_index)
     std::optional<CombatantId> target;
+    IActorPolicy* actor_policy = nullptr;
     // Sync adapter: answer each NeedsDecision with the reactor's policy.
     const ReactionDeciderFn decider = [&](const Combat& cc, const NeedsDecision& n) {
         IActorPolicy* p = policy_for(rules5e::controller_of(cc.state(), n.reactor));
@@ -1658,10 +1659,14 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
             turn = c.turn_key();
             const CombatantId who = rules5e::controller_of(c.state(), self);
             IActorPolicy* p = policy_for(who);
+            actor_policy = p;
             target = p ? p->choose_target(c, rules5e::turn_body(c.state())) : std::nullopt;   // sticky for this turn; a dead or downed one is retargeted only to spend a bonus_attack grant
         }
         const auto sc = summon_turn_command(c, self);
-        const Command cmd = sc ? *sc : next_command(c, target);
+        std::optional<Command> injected;
+        if (!sc && actor_policy)
+            injected = actor_policy->choose_command(c, rules5e::turn_body(c.state()), target);
+        const Command cmd = sc ? *sc : injected ? *injected : next_command(c, target);
         auto r = c.submit(cmd);
         if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
         ++rr.commands;
