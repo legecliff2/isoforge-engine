@@ -100,6 +100,11 @@ struct ActorView {
     // reads for the display name. Empty when that archetype is missing. Stand-in art
     // looks up srd/{slug}/{bin} from this id, then the shared bin kit. Not a sim field.
     std::string content_id;
+    // Active Shapechanger Shape::id ("hybrid"). Empty in the true form, and for Wild
+    // Shape, Polymorph, and Change Shape MERGE. Stand-in art tries
+    // srd/{creature}-{form}-form/{bin} from this id, then the base creature kit.
+    // Copied from live combatant state each frame. Not a sim field.
+    std::string form_id;
     bool        size_short = false;   // authored; plates and scale are not applied in M0
     // Live SRD size. A fight copies Combatant::size (a form change included). A static
     // spawn copies the archetype size. Small maps to the short paperdoll body when the

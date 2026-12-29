@@ -4446,7 +4446,11 @@
           "creature_type",
           "traits",
           "senses",
-          "weapon_dice_multiplier"
+          "weapon_dice_multiplier",
+          "cant_revert_at_zero",
+          "no_actions",
+          "immune_nonmagical",
+          "save_advantage"
         ]
       },
       "properties": {
@@ -4456,6 +4460,24 @@
         "name": {
           "type": "string",
           "minLength": 1
+        },
+        "cant_revert_at_zero": {
+          "type": "boolean",
+          "description": "§93. Default false. True: this form cannot revert while the creature is at 0 hit points."
+        },
+        "no_actions": {
+          "type": "boolean",
+          "description": "§93. Default false. True: the form can move and, at positive hit points, revert, and takes no other actions or legendary actions."
+        },
+        "immune_nonmagical": {
+          "type": "boolean",
+          "description": "§93. Default false. True: nonmagical damage is not taken. Magical damage still applies."
+        },
+        "save_advantage": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["str", "dex", "con"] },
+          "description": "§93. Default empty. Advantage on the named saving throws while this form is worn."
         },
         "size": {
           "$ref": "../common/v1.schema.json#/$defs/size"
@@ -4523,7 +4545,9 @@
           "cost",
           "forms",
           "trait",
-          "true_form"
+          "true_form",
+          "refuse_in_sunlight",
+          "zero_hp_form"
         ]
       },
       "description": "R-G12 shapechanger trait, extended in place (CONTENT_CONVENTIONS §58). One HP pool. trait defaults true and then the #141 creature fact shapechanger: true is required and set. trait false (monster@5+) neither requires nor sets that fact. true_form (monster@5+) lists the actions and traits the creature has before it changes. Loader: Engine Core build_form (FeatureSpec form 3).",
@@ -4547,6 +4571,14 @@
         "trait": {
           "type": "boolean",
           "description": "monster@5+. Default true: the feature requires and sets shapechanger: true. false: Change Shape without the shapechanger fact (oni). Moonbeam and Polymorph still read only that fact."
+        },
+        "refuse_in_sunlight": {
+          "type": "boolean",
+          "description": "§93. Default false. True: the Shapechanger action is refused while in_sunlight. Bright light is not sunlight."
+        },
+        "zero_hp_form": {
+          "$ref": "../common/v1.schema.json#/$defs/local_id",
+          "description": "§93. Form id assumed for free at 0 hit points when not in sunlight. Omitted: no such form."
         },
         "true_form": {
           "type": "object",
