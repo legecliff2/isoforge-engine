@@ -2274,7 +2274,7 @@ Frightful Presence and Wing Attack. The five adult chromatic dragons are authore
 
 ## 62. Swallow (monster@5 weapon-attack variant)
 
-Extends 7.2w. No tarrasque JSON is authored here. The keys are static content and are not hashed. No new `EventKind`. No new hash tag. `kSimEventSchemaVersion` stays 14. `ContainExit` kind 4 is rules output, cleared each step, not an event. The corpse flag is `no_condition`, already bit 1 of the 0xAC flags byte. The container's death is already state.
+Extends 7.2w. No tarrasque JSON is authored here. The keys are static content and are not hashed. No new `EventKind`. No new hash tag. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEE**. `ContainExit` kind 4 is rules output, cleared each step, not an event. The corpse flag is `no_condition`, already bit 1 of the 0xAC flags byte. The container's death is already state.
 
 **`variant_of` (T1).** On a monster@5 weapon attack, the row copies `to_hit`, reach, the natural block and `damage` from the named attack of the same creature. It does not copy that row's `on_hit`. Its own keys are `id`, `name`, `kind`, `description`, `variant_of`, `target_requires_any`, `target_max_size` and `on_hit`. A copied key named again is `variant_of copies <key> from <id>`. Loader errors: `variant_of names no attack of this creature`, `variant_of can't name a variant`, `variant_of needs a monster@5 file`. It is a weapon attack. A critical hit uses the existing weapon path: the bite's dice double and the modifier does not.
 
@@ -2347,7 +2347,7 @@ What the sentence fixes:
 * **Wisdom (Perception) checks that rely on sight.** A `perception_senses` check that names sight (§30) is at disadvantage. With a target the viewer tile comes from `sight(actor, target)`. With no target the creature's own tile is read (`sight(actor, actor)`), because the sentence needs only where the creature stands. A check that names no sight (hearing or smell only) is not affected, and a check that names no sense (`perception_senses` 0) is not a named sight check and is not affected. Passive Perception on the Hide path already takes the same -5 (`passive_sight_penalty`) and does not stack with dim light.
 * **No sunlight, no effect.** With no light driver (everyone is lit and nothing is sunlit) there is no sunlight fact and the creature rolls normally. A scenario must configure sunlight (an `Ambient` of kind `Sun`, or a `kSunlight` source such as Daylight).
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Replay re-runs the attack and the check.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEE**. Replay re-runs the attack and the check.
 
 Limitations (not approximated):
 
@@ -2407,7 +2407,7 @@ At the hit, while the owner is the turn body, the bonus action is free, the atta
 
 The prone check on a bound grant is at declaration, not at the grant. The grant is applied in `fire_hit_triggers`, before `riders.after` resolves the Strength save that may knock the target prone. When the bonus attack is declared, rules refuse it unless the target is the bound creature (`the bonus attack is against the creature just hit`) and that creature is prone (`the bonus attack needs a prone target`). A refusal leaves the grant set. There is no retarget. A dead target is still `target is dead`. Spending the grant clears it and spends the bonus action before the bonus attack's own hit, so that hit cannot grant again.
 
-The built-in AI, when the grant is bound, submits it only against that creature and only while it is prone, and does not retarget. The AI's choice of the first melee attack is unchanged: the cats list Bite before Claw, so the AI never selects Claw and never Pounces; Stomp is used only as the granted bonus attack. That is a note, not a partial (Rampage precedent). No new `EventKind`, hash tag or `ActionKind`. `kSimEventSchemaVersion` stays 14.
+The built-in AI, when the grant is bound, submits it only against that creature and only while it is prone, and does not retarget. The AI's choice of the first melee attack is unchanged: the cats list Bite before Claw, so the AI never selects Claw and never Pounces; Stomp is used only as the granted bonus attack. That is a note, not a partial (Rampage precedent). No new `EventKind`, hash tag or `ActionKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEE**.
 
 ```json
 "on_hit": [
@@ -2449,7 +2449,7 @@ What the sentence fixes:
 
 Rules correction in the same change: `attack_trait_modes` compared the target's `hp` to raw `hp_max` for `kWhenTargetDamaged`; it now compares to `effective_hp_max`. No content used that predicate before this section, so no golden or pin moves.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Next free hash tag stays **0xEE**.
 
 Limitations (not approximated):
 
@@ -2489,7 +2489,7 @@ What the sentence fixes:
 * **Other senses are untouched.** Sight, truesight, tremorsense and darkvision work as before; Deafened still only removes hearing (`Sight::perceives`).
 * **Not a condition on the print.** The sentence is conditional on the creature's own Deafened condition. A Silence zone does apply Deafened to a creature completely inside it (`silence_deafen`, `engine/rules/src/encounter.cpp`; a Deafened-immune creature is skipped), so a bat inside Silence loses its blindsight while it stays in the zone. Spells that prevent sound without applying Deafened, and the "unable to smell" clause of Blind Senses, are not modelled.
 
-No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§84) claim **0xEC**. Content is static, so no golden or pin moves.
+No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSimEventSchemaVersion` stays 14. Creature lights (§84) claim **0xEC**. Next free is **0xEE**. Content is static, so no golden or pin moves.
 
 Limitations:
 
@@ -2583,7 +2583,7 @@ A checked jump uses the normal hostile-space rule on middle and landing tiles: i
 
 **Leap.** Optional `leap` on a trait: `{long_ft, high_ft, needs_run}`. Added in place (monster schema unchanged, event schema 14). A set distance replaces the Strength limit. `needs_run` false applies it with or without a running start. `needs_run` true applies it only to that running jump; the other jumps stay on Strength. Omitted distance means Strength. Authored from 5e-database `a6212be`: bulette Standing Leap 30 / 15, `needs_run` false; giant toad 20 / 10, `needs_run` false; giant frog 20 / 10, `needs_run` false (the file was already authored); lion Running Leap long 25, `needs_run` true. The frog (10 / 5) is not authored.
 
-**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§84).
+**Events.** `Moved.c` bit3 is `kMovedJump` (8), set only when `jump_kind` is not 0. No new `EventKind`. No new hash tag: `jump_kind` is a trailing byte of 0xE4 only when non-zero. `kSimEventSchemaVersion` stays 14. `0xEC` is creature lights (§84). Next free is **0xEE**.
 
 **Rendering.** R&P recovers the hop from the existing stream. A run is the maximal sequence of depth-0 `Moved` events for one actor with bit3 set, and another logged request by that actor ends it. Dodge is such a request: it emits no `Moved`, and a renderer that keeps only `Moved` events would otherwise join the jump before it to the jump after it. Take-off is the actor's tile before the first `TileMoved` of that run (the tile occupied when the first jump `Moved` was logged; the previous log `to` for that actor, or the spawn tile). Landing is the tile of the last `TileMoved` of the run, which is also the `to` of the last jump Move in the log. A high jump logs no `TileMoved`; take-off and landing are that same tile. Intermediate tiles are the crossed path. A second long jump cannot start while the leg is open (`land first`), so one run is one jump.
 
