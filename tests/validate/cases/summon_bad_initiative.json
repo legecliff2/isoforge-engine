@@ -1,0 +1,42 @@
+{
+  "$schema": "spell@1",
+  "id": "test.neg.spell.a",
+  "name": "Find Familiar",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "description": "x",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+    "wizard"
+  ],
+  "casting_time": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 10
+  },
+  "components": {
+    "v": true,
+    "s": true
+  },
+  "duration": {
+    "kind": "instantaneous"
+  },
+  "effects": [
+    {
+      "kind": "summon",
+      "max_count": 1,
+      "initiative": "shared",
+      "control": "telepathic",
+      "vanishes_at_zero_hp": true,
+      "table": "any",
+      "archetypes": [
+        "srd51.monster.cat"
+      ]
+    }
+  ]
+}
