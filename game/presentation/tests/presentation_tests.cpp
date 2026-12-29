@@ -272,6 +272,12 @@ TEST_CASE("stand-in kit: per-monster directory, then the shared bin") {
     CHECK(no_form.slug == "werewolf");
     CHECK(no_form.root == base / "srd" / "werewolf");
     CHECK(resolve_standin_kit(base, "srd51.monster.werewolf", "medium", "").slug == "werewolf");
+    // Form id with neither a form kit nor a base kit falls through to the shared bin kit.
+    const StandinKitLoc no_kits =
+        resolve_standin_kit(base, "srd51.monster.wererat", "medium", "hybrid");
+    CHECK_FALSE(no_kits.per_monster);
+    CHECK(no_kits.root == base);
+    CHECK(no_kits.slug.empty());
 
     const KitClip idle[] = {{"idle", 1, 6, ClipMode::Loop}};
     const auto wolf_kit = MonsterStandinKit::load(wolf_loc.root, "medium", idle, wolf_loc.slug);
