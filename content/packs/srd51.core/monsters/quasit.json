@@ -219,7 +219,7 @@
         "kind": "per_day",
         "uses": 1
       },
-      "description": "One creature of the quasit's choice within 20 feet of it must succeed on a DC 10 Wisdom saving throw or be frightened for 1 minute. The target can repeat the saving throw at the end of each of its turns, with disadvantage if the quasit is within line of sight, ending the effect on itself on a success. (save_effect: range 20, Wisdom DC 10, frightened 10 rounds, repeat_save end_of_turn, repeat_disadvantage_in_sight, usage per_day 1. The print does not say magically, so magical stays off pending a Rules ruling. No 24-hour immunity is printed.)"
+      "description": "One creature of the quasit's choice within 20 feet of it must succeed on a DC 10 Wisdom saving throw or be frightened for 1 minute. The target can repeat the saving throw at the end of each of its turns, with disadvantage if the quasit is within line of sight, ending the effect on itself on a success. (save_effect: range 20, Wisdom DC 10, frightened 10 rounds, repeat_save end_of_turn, repeat_disadvantage_in_sight, usage per_day 1. The print does not say magically, so magical stays off: Rules ruled Scare is not magical, the same as Horrifying Visage (CONTENT_CONVENTIONS §49). No 24-hour immunity is printed.)"
     },
     {
       "id": "invisibility",
