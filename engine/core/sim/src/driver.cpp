@@ -1054,13 +1054,19 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
             if (!reach_ok) return special(4, holder);
         }
         if (attack_open && adjacent && rules5e::is_conscious(*t) && s.budget.sequence == 0) {
-            for (CombatantId held : rules5e::grappled_by(s, t->id))
-                if (held != self && !c.hostile(self, held)) return special(3, t->id);
-            // A shove is not a Multiattack slot (special_action refuses one while a multiattack is declared
-            // or in progress). Taking it would drop the rest of the Multiattack, including Swallow.
-            if (rules5e::condition_source(s, t->id, rules5e::Condition::Grappled) == self &&
-                !(t->conditions & rules5e::bit(rules5e::Condition::Prone)) && !legal_swallow_target())
-                return special(2, t->id);
+            // SRD 5.1: Grapple / Shove only if the target is at most one size larger. Same predicate as
+            // special_action (encounter.cpp: size_within_one); a refused shove would otherwise stall the driver.
+            // This chooser never emits special 1 (plain Grapple); Grapple is grapple_instead, gated below.
+            const bool shove_ok = rules5e::size_within_one(me->size, t->size);
+            if (shove_ok) {
+                for (CombatantId held : rules5e::grappled_by(s, t->id))
+                    if (held != self && !c.hostile(self, held)) return special(3, t->id);
+                // A shove is not a Multiattack slot (special_action refuses one while a multiattack is declared
+                // or in progress). Taking it would drop the rest of the Multiattack, including Swallow.
+                if (rules5e::condition_source(s, t->id, rules5e::Condition::Grappled) == self &&
+                    !(t->conditions & rules5e::bit(rules5e::Condition::Prone)) && !legal_swallow_target())
+                    return special(2, t->id);
+            }
         }
     }
     // R-G6 bonus-action attack options: finish the option in progress (Flurry's second strike), else start the first one that is
@@ -1363,6 +1369,7 @@ bool choose_grapple_instead(const Combat& c, const rules5e::ActionRequest& q) {
     const auto* me = rules5e::find(s, q.actor);
     const auto* t = rules5e::find(s, q.target);
     if (!me || !t || t->dead || q.attack_index >= me->attacks.size() || !me->attacks[q.attack_index].grapple_instead_ok) return false;
+    if (!rules5e::size_within_one(me->size, t->size)) return false;   // SRD 5.1: same predicate as special_action
     // special_action refuses Grapple (special 1) and grapple_instead when the actor counts as incapacitated.
     // A possessed body does. Shove (special 2 prone, special 3 five feet) is not refused, and this function
     // does not choose a shove: next_command returns a special request before this flag is set.
@@ -1450,6 +1457,59 @@ std::optional<Command> summon_turn_command(const Combat& c, CombatantId self) {
     }
     return std::nullopt;
 }
+
+// Defense in depth: a refused command must not end the encounter. Candidates are deterministic and
+// draw no RNG of their own (submit of a successful fallback draws that action's ordinary rolls).
+// Order: a plain Attack against `target` if one is in reach, else Dodge, else EndTurn. A candidate
+// that matches the refused command is skipped so the same refusal cannot loop.
+std::optional<Command> fallback_after_refusal(const Combat& c, std::optional<CombatantId> target, const Command& refused) {
+    const auto& s = c.state();
+    const CombatantId slot = rules5e::current_actor(s);
+    const CombatantId self = rules5e::turn_body(s);
+    const auto* me = rules5e::find(s, self);
+    auto same_rules = [&](ActionKind k) {
+        return refused.kind == CommandKind::Rules && refused.request.kind == k && refused.request.special == 0 &&
+               !refused.request.as_bonus_action;
+    };
+    const bool refused_plain_attack = refused.kind == CommandKind::Rules && refused.request.kind == ActionKind::Attack &&
+                                      refused.request.special == 0 && !refused.request.grapple_instead &&
+                                      !refused.request.as_bonus_action;
+    if (!refused_plain_attack && me && target) {
+        const auto* t = rules5e::find(s, *target);
+        const bool can_attack = s.budget.action || s.budget.extra_actions > 0 || s.budget.attacks_remaining > 0;
+        if (t && !t->dead && !t->gone && rules5e::is_conscious(*t) && can_attack && c.hostile(self, t->id)) {
+            int ai = -1;
+            for (uint8_t i = 0; i < me->attacks.size() && i < 255; ++i) {
+                if (me->attacks[i].ranged) continue;
+                if (c.distance_tiles(self, t->id) <= reach_tiles(me->attacks[i].reach_or_range_ft)) { ai = int(i); break; }
+            }
+            if (ai < 0) {
+                for (uint8_t i = 0; i < me->attacks.size() && i < 255; ++i) {
+                    if (!me->attacks[i].ranged || !c.can_shoot(self, i, t->id)) continue;
+                    ai = int(i);
+                    break;
+                }
+            }
+            if (ai >= 0) {
+                Command a;
+                a.request = {self, ActionKind::Attack, t->id};
+                a.request.attack_index = uint8_t(ai);
+                return a;
+            }
+        }
+    }
+    if (!same_rules(ActionKind::Dodge) && me && s.budget.action && !rules5e::counts_as_incapacitated(*me)) {
+        Command d;
+        d.request = {self, ActionKind::Dodge};
+        return d;
+    }
+    if (!same_rules(ActionKind::EndTurn)) {
+        Command e;
+        e.request = {slot, ActionKind::EndTurn};
+        return e;
+    }
+    return std::nullopt;
+}
 }  // namespace
 
 RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_commands) {
@@ -1468,7 +1528,12 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
             auto r = c.submit(pass);
             if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
             ++rr.commands;
-            if (!r.ok) { rr.error = r.error; return rr; }
+            if (!r.ok) {
+                ++rr.refusals;
+                if (rr.first_refusal.empty()) rr.first_refusal = r.error;
+                rr.error = r.error;
+                return rr;
+            }
             continue;
         }
         const CombatantId self = rules5e::current_actor(c.state());
@@ -1484,8 +1549,30 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
         if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
         ++rr.commands;
         if (!r.ok) {
-            rr.error = r.error;
-            return rr;
+            // A policy (or the built-in chooser) submitted a command the rules refused. Fall back
+            // instead of aborting: plain attack, else Dodge, else EndTurn. No extra RNG draws.
+            ++rr.refusals;
+            if (rr.first_refusal.empty()) rr.first_refusal = r.error;
+            Command refused = cmd;
+            const std::string first_error = r.error;
+            bool recovered = false;
+            for (int n = 0; n < 3 && !c.ended() && rr.commands < max_commands; ++n) {
+                auto fb = fallback_after_refusal(c, target, refused);
+                if (!fb) break;
+                refused = *fb;
+                r = c.submit(*fb);
+                if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
+                ++rr.commands;
+                if (!r.ok) {
+                    ++rr.refusals;
+                    if (rr.first_refusal.empty()) rr.first_refusal = r.error;
+                }
+                if (r.ok) { recovered = true; break; }
+            }
+            if (!recovered) {
+                rr.error = first_error;
+                return rr;
+            }
         }
     }
     rr.ended = c.ended();

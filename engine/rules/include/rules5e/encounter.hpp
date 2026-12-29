@@ -1477,6 +1477,10 @@ uint64_t heat_metal_digest(const EncounterState&, uint64_t seed = 0xCBF29CE48422
 // transformed or kind is None; revert_form returns false when not transformed). They emit no events.
 bool apply_form(Combatant& c, FormKind kind, const FormStats& f);
 bool revert_form(Combatant& c);
+// §88. Set the natural size, then derive the live size from size_base and size_steps.
+// A null state changes only the categories. A state re-checks the footprint with the existing size_place search.
+// Change Shape can call this when a form's natural size changes. No new hashed field.
+void adopt_natural_size(Combatant& c, Size natural, EncounterState* s = nullptr);
 bool has_leftover_state(const EncounterState&);
 uint64_t leftover_digest(const EncounterState&, uint64_t seed = 0xCBF29CE484222325ull);
 

@@ -1100,3 +1100,54 @@ TEST_CASE("SetLightState hashing: state folds into 0xD0 only when non-default; 0
     CHECK(run(EquipOp::Drop, 0, 1).first == run(EquipOp::Drop, 7, 1).first);   // not folded for other ops
     CHECK(run(EquipOp::Drop, 0, 1).second == run(EquipOp::Drop, 7, 1).second);
 }
+
+TEST_CASE("Dec 23 ruling batch: a veteran's stowed shortsword refuses only the shortsword attack") {
+    ContentLibrary& l = library();
+    const char* veterans[] = {"srd51.monster.veteran", "srd51.monster.half_red_dragon_veteran"};
+    for (const char* vid : veterans) {
+        world::Chunk ch{};
+        ch.coord = {5, 5, 0};
+        ch.origin = world::Chunk::Origin::Handcrafted;
+        ch.palette = {"", "floor"};
+        for (auto& cell : ch.layers[0]) cell.tile = 1;
+        ch.spawns.push_back({vid, Vec2i{5, 5}, world::spawn_stable_id(ch.coord, 0), ""});
+        ch.spawns.push_back({"srd51.monster.goblin", Vec2i{6, 5}, world::spawn_stable_id(ch.coord, 1), "{\"team\":\"prey\"}"});
+        ch.content_hash = world::compute_content_hash(ch);
+        ecs::Registry reg;
+        auto c = Combat::create(reg, ch, l, 11, CombatOptions{true});
+        REQUIRE(c);
+        const CombatantId vet = ch.spawns[0].stable_id, foe = ch.spawns[1].stable_id;
+        const rules5e::Loadout* lo = c->loadout(vet);
+        REQUIRE(lo);
+        const ItemDefTable& t = *c->item_defs();
+        const rules5e::Combatant& k = *rules5e::find(c->state(), vet);
+        auto idx = [&](const char* id) {
+            for (std::size_t i = 0; i < k.attacks.size(); ++i) if (k.attacks[i].id == id) return int(i);
+            return -1;
+        };
+        const int ls = idx("longsword"), ls2 = idx("longsword_two_handed"), ss = idx("shortsword");
+        REQUIRE(ls >= 0); REQUIRE(ls2 >= 0); REQUIRE(ss >= 0);
+        // Setup: longsword in one hand, shortsword in the other, so both are drawn.
+        uint32_t shortsword = item_of(t, lo->view.main, "srd51.item.shortsword");
+        if (!shortsword) shortsword = item_of(t, lo->view.off, "srd51.item.shortsword");
+        REQUIRE(shortsword != 0);
+        CHECK(rules5e::attack_refusal(c->state(), vet, uint8_t(ss)).empty());
+        CHECK(rules5e::attack_refusal(c->state(), vet, uint8_t(ls)).empty());
+
+        until_turn(*c, vet);
+        REQUIRE(c->submit(rules(equip(vet, EquipOp::Stow, shortsword))).ok);
+        lo = c->loadout(vet);
+        CHECK(item_of(t, lo->view.main, "srd51.item.shortsword") == 0);
+        CHECK(item_of(t, lo->view.off, "srd51.item.shortsword") == 0);
+        // Only the shortsword attack is refused; the longsword attacks are unaffected.
+        CHECK(rules5e::attack_refusal(c->state(), vet, uint8_t(ss)) == "attack: the weapon is not in hand");
+        CHECK(rules5e::attack_refusal(c->state(), vet, uint8_t(ls)).empty());
+        auto bad = c->submit(rules({vet, ActionKind::Attack, foe, uint8_t(ss)}));
+        CHECK_FALSE(bad.ok);
+        CHECK(bad.error == "attack: the weapon is not in hand");
+        CHECK(c->state().budget.action);   // a refused attack spends nothing
+        auto good = c->submit(rules({vet, ActionKind::Attack, foe, uint8_t(ls)}));
+        CHECK_MESSAGE(good.ok, good.error);
+        c->settle(nullptr);
+    }
+}
