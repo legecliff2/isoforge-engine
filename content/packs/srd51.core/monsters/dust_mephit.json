@@ -60,7 +60,7 @@
     {
       "id": "death_burst",
       "name": "Death Burst",
-      "description": "When the mephit dies, it explodes in a burst of dust. Each creature within 5 ft. of it must then succeed on a DC 10 Constitution saving throw or be blinded for 1 minute. A blinded creature can repeat the saving throw on each of its turns, ending the effect on itself on a success. (Descriptive only: no on-death area construct; see docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "When the mephit dies, it explodes in a burst of dust. Each creature within 5 ft. of it must then succeed on a DC 10 Constitution saving throw or be blinded for 1 minute. A blinded creature can repeat the saving throw on each of its turns, ending the effect on itself on a success. (Descriptive only: not authored yet. `on_event` `death` with `area_save` exists, but `area_save` requires `damage` and `on_success` and cannot carry `apply`, so this burst, which only blinds (Con DC 10, blinded 1 minute, repeat save), cannot be authored with it. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "innate_spellcasting",
