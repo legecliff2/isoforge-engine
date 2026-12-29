@@ -870,7 +870,7 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("spellcasting", load("sprite"))
         meph = load("steam-mephit")
         self.assertEqual(meph["hands"], 0)
-        self.assertNotIn("spellcasting", meph)
+        self.assertEqual(meph["spellcasting"]["innate"]["per_day"], {"1": ["srd51.spell.blur"]})
         self.assertEqual(trait("steam-mephit", "death_burst")["effect"], {
             "kind": "on_event", "on": "death",
             "effects": [{"kind": "area_save", "area": {"shape": "sphere", "size_ft": 5},
@@ -888,7 +888,7 @@ class MonsterTable(unittest.TestCase):
 
     def test_cr_half_batch_e(self):
         # Bestiary v0.1 CR 1/2 batch E. Ice and magma Death Burst are death area_save riders.
-        # Dust Death Burst stays descriptive (blinded-only; area_save requires damage). Innate stays descriptive.
+        # Dust Death Burst stays descriptive (blinded-only; area_save requires damage). Dust Innate Spellcasting stays descriptive; ice and magma Innate Spellcasting are authored.
         # Dust Blinding Breath is a real save_effect apply (no damage). Cockatrice petrify is not an on_hit
         # stand-in: escalates is gaze-only. Sahuagin Blood Frenzy is blood_frenzy (§78, as quipper).
 
@@ -902,7 +902,11 @@ class MonsterTable(unittest.TestCase):
         for idx in ("ice-mephit", "dust-mephit", "magma-mephit"):
             meph = load(idx)
             self.assertEqual(meph["hands"], 0)
-            self.assertNotIn("spellcasting", meph)
+            if idx == "dust-mephit":
+                self.assertNotIn("spellcasting", meph)
+            else:
+                spell = {"ice-mephit": "fog_cloud", "magma-mephit": "heat_metal"}[idx]
+                self.assertEqual(meph["spellcasting"]["innate"]["per_day"], {"1": ["srd51.spell." + spell]})
             self.assertNotIn("effect", trait(idx, "innate_spellcasting"))
         self.assertEqual(trait("ice-mephit", "death_burst")["effect"], {
             "kind": "on_event", "on": "death",
