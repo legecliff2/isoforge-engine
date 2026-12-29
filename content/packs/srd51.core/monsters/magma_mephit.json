@@ -60,7 +60,31 @@
     {
       "id": "death_burst",
       "name": "Death Burst",
-      "description": "When the mephit dies, it explodes in a burst of lava. Each creature within 5 ft. of it must make a DC 11 Dexterity saving throw, taking 7 (2d6) fire damage on a failed save, or half as much damage on a successful one. (Descriptive only: no on-death area construct; see docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "When the mephit dies, it explodes in a burst of lava. Each creature within 5 ft. of it must make a DC 11 Dexterity saving throw, taking 7 (2d6) fire damage on a failed save, or half as much damage on a successful one. (Death Burst is on_event death with an area_save rider: sphere 5 ft, Dex DC 11, 2d6 fire, on_success half. See docs/SRD_MONSTERS_DEFERRED.md.)",
+      "effect": {
+        "kind": "on_event",
+        "on": "death",
+        "effects": [
+          {
+            "kind": "area_save",
+            "area": {
+              "shape": "sphere",
+              "size_ft": 5
+            },
+            "save": {
+              "ability": "dex",
+              "dc": 11
+            },
+            "damage": [
+              {
+                "dice": "2d6",
+                "type": "fire"
+              }
+            ],
+            "on_success": "half"
+          }
+        ]
+      }
     },
     {
       "id": "false_appearance",

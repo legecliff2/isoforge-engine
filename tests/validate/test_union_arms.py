@@ -103,12 +103,17 @@ SPELL_EFFECT_RG9 = {"forced_move": (S({"kind", "feet"}), S({"mode", "up_to", "ma
 # R-G12 transforms (VERSION_BUMP_BATCH 7.2q; docs/CONTENT_CONVENTIONS.md section 9): closed objects with a propertyNames
 # allow-list. spell@1 polymorph is an arm of the file's if/then effect union; the common@2 ones are $defs of their own.
 SPELL_EFFECT_RG12 = {"polymorph": (S({"kind", "forms"}), S({"max_cr", "save"}))}
+SPELL_EFFECT_SUMMON = {"summon": (S({"kind", "initiative", "control", "table", "archetypes"}),
+                                 S({"max_count", "vanishes_at_zero_hp", "max_slot", "requires_sight", "options", "description"}))}
 COMMON2_RG12 = {"wild_shape_effect": (S({"kind", "pool", "forms", "max_cr_by_level"}),
                                       S({"cost", "class", "no_fly_below", "no_swim_below"})),
                 "wild_shape_level_row": (S({"level", "max_cr"}), S()),
-                "shapechanger_effect": (S({"kind", "forms"}), S({"cost", "trait", "true_form"})),
+                "shapechanger_effect": (S({"kind", "forms"}), S({"cost", "trait", "true_form",
+                                                                "refuse_in_sunlight", "zero_hp_form"})),
                 "shapechanger_form": (S({"id", "name"}), S({"size", "armor_class", "speed", "actions", "creature_type",
-                                                           "traits", "senses", "weapon_dice_multiplier"}))}
+                                                           "traits", "senses", "weapon_dice_multiplier",
+                                                           "cant_revert_at_zero", "no_actions", "immune_nonmagical",
+                                                           "save_advantage"}))}
 _ICOMMON = {"source", "cost_cp", "weight_oz", "description", "visual"}   # visual: presentation only (LIGHTING.md 10.1)
 _IBASE = S({"$schema", "id", "name", "category"})
 _IMAT = {"material"}   # weapon / armor / shield. Absent keeps the category rule (CONTENT_CONVENTIONS section 22). Appended on item@1 and item@2.
@@ -259,6 +264,16 @@ class TransformArmsRG12(unittest.TestCase):
         for k, then in found.items():
             with self.subTest(k):
                 self.check_closed(then, *SPELL_EFFECT_RG12[k])
+                self.assertIn(k, eff["properties"]["kind"]["enum"])
+
+    def test_spell_summon_arm(self):
+        eff = load("spell/v1.schema.json")["$defs"]["effect"]
+        found = {sub["if"]["properties"]["kind"]["const"]: sub["then"] for sub in eff["allOf"]
+                 if sub["if"]["properties"]["kind"]["const"] in SPELL_EFFECT_SUMMON}
+        self.assertEqual(set(found), set(SPELL_EFFECT_SUMMON))
+        for k, then in found.items():
+            with self.subTest(k):
+                self.check_closed(then, *SPELL_EFFECT_SUMMON[k])
                 self.assertIn(k, eff["properties"]["kind"]["enum"])
 
     def test_common2_transform_defs(self):
