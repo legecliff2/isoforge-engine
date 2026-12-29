@@ -31,7 +31,7 @@ A row is cleared only when no real gap remains and a test exercises the mechanic
 | 8 | Blood Frenzy: Quipper (L115), Sahuagin (L139), Hunter Shark (L176), Giant Shark (L202) (and Swarm of Quippers, L164) | resolved (C-BF, CONTENT_CONVENTIONS §78) | C-BF wired Blood Frenzy (`blood_frenzy`); Quipper, Swarm of Quippers, Hunter Shark and Giant Shark rows clear; Sahuagin stays partial (Shark Telepathy and Limited Amphibiousness) |
 | 9 | Oni Regeneration (L217) vs section 55 `regain` | stale | None (HELD row). Memo only |
 | 10 | Death Dog disease (L91) | real gap (content only), note correct | None |
-| 11 | Vampire Spawn Claws (L90) | stale | None (vampire hold). Memo only |
+| 11 | Vampire Spawn Claws (L90) | stale | None (vampire hold lifted 2026-12-23; waits on Rules lycanthropy/vampire work). Memo only |
 | 12 | Greater Restoration vs the Lesser-only pack | real gap | None |
 | 13 | "No innate kind" (Drow L131, Deep Gnome L153, Dryad L160, Lamia L198, Drider L214, Oni L217) | stale | None (open row). Memo only |
 | 14 | Death Burst "no on-death area construct" (Mephits L134-137) | stale | None (rows also carry the open innate caster level). Memo only |
@@ -65,7 +65,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 
 ### 2.3 Air Elemental 1-inch gap and squeeze (L222): 1-inch accept-as-final; squeeze is a real gap; row stays partial
 
-* Air Form (SRD 5.1 p.306): "It can move through a space as narrow as 1 inch wide without squeezing." The hostile-space half of Air Form is live (CONTENT_CONVENTIONS section 39, line 1201) and Whirlwind is authored (section 40, line 1229); `air_elemental.json` carries both. The trait id only sets `enter_hostile_space` (`engine/core/sim/src/content.cpp:2947`).
+* Air Form (SRD 5.1 p.306): "It can move through a space as narrow as 1 inch wide without squeezing." The hostile-space half of Air Form is live (CONTENT_CONVENTIONS section 39, line 1201) and Whirlwind is authored (section 40, line 1229); `air_elemental.json` carries both. The trait id only sets `enter_hostile_space` (`engine/core/sim/src/content.cpp:3302`).
 * Sub-tile 1-inch gap: the sim is tile-granular. There are no sub-tile openings, so no 1-inch gap exists to pass through. It is a permanent grid-model limit. Zach accepted this clause as final (Dec 1 2026, 3:50 PM CT, Producer widget t871s3469).
 * Squeeze gap (real, modelled): Air Form's "without squeezing" exemption is not modelled in `Combat::plan_step` (`engine/core/sim/src/combat.cpp:642` and following). A Large (2×2) air elemental that meets a 1-tile opening still Squeezes: movement cost is doubled, attacks against it have advantage, and it has disadvantage on Dexterity saving throws. There is no `air_form` / `enter_hostile_space` exemption on that path. This is a combat-relevant approximation, not a permanent grid-model limit, so the row stays `**partial**`.
 * The second clause in the old note ("the built-in AI does not use Whirlwind") is an AI-policy choice, not an SRD rule. It does not hold the row open.
@@ -123,11 +123,11 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 * Death dog: `content/packs/srd51.core/monsters/death_dog.json:100` has the poisoned `save_condition` but no `disease` object.
 * Verdict: real gap, content-only. The note is correct as written. Not edited. Two-Headed's Perception half stays a real gap (`CONTENT_CONVENTIONS.md:941`).
 
-### 2.11 Vampire Spawn Claws (L90): stale, vampire hold
+### 2.11 Vampire Spawn Claws (L90): stale, vampire hold (lifted 2026-12-23)
 
 * Ledger said: Claws "grapple instead of dealing damage" not carried.
 * Code: `instead_of_damage` is shipped (`CONTENT_CONVENTIONS.md:898` section 27; `vampire_spawn.json:181`; driver choice `engine/core/sim/src/driver.cpp:1256`; test `engine/core/sim/tests/tierA_grapple_tests.cpp:101`).
-* Verdict: stale. Vampire Spawn stays in the vampire hold, so the ledger row is untouched. Regeneration (sunlight and running water suppression), Spider Climb, and Vampire Weaknesses stay real gaps.
+* Verdict: stale. Vampire Spawn stayed in the vampire hold when this was written, so the ledger row was untouched. The hold was lifted 2026-12-23; the row waits on Rules lycanthropy/vampire work. Regeneration (sunlight and running water suppression), Spider Climb, and Vampire Weaknesses stay real gaps.
 
 ### 2.12 Greater Restoration vs the Lesser-only pack: real gap
 
@@ -138,7 +138,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 ### 2.13 "No innate kind" notes: stale
 
 * Rows: Drow L131, Deep Gnome L153, Dryad L160, Lamia L198, Drider L214, Oni L217.
-* Code: common@2 `spellcasting.innate` exists in the schema (`schemas/common/v2.schema.json:4832`, with `ability`, `caster_level` and `spells` required at `:4757-4764`). The loader reads it at `engine/core/sim/src/content.cpp:3110`. Tests: `engine/core/sim/tests/innate_tests.cpp:82` and `engine/core/sim/tests/mephit_innate_tests.cpp:92` (mephit 1/day).
+* Code: common@2 `spellcasting.innate` exists in the schema (`schemas/common/v2.schema.json:4832`, with `ability`, `caster_level` and `spells` required on the parent `spellcasting` block at `:4840-4844`; the `innate` block itself (`:4911`) requires only `ability`, so `caster_level` is parent-only). The loader reads it at `engine/core/sim/src/content.cpp:3486`. Tests: `engine/core/sim/tests/innate_tests.cpp:82` and `engine/core/sim/tests/mephit_innate_tests.cpp:92` (mephit 1/day).
 * Still open (unchanged): innate caster level (the schema requires `caster_level`, which the SRD does not print for these monsters), and the missing spells: descriptive spells (CONTENT_CONVENTIONS section 28) are uncastable. Those are the open rows Zach excluded.
 * Verdict: the "no innate kind" wording is stale. These rows are open or held, so I did not touch them. When the caster-level decision lands, replace the clause with the real blocker.
 
