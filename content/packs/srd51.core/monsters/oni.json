@@ -83,7 +83,7 @@
     {
       "id": "regeneration",
       "name": "Regeneration",
-      "description": "The oni regains 10 hit points at the start of its turn if it has at least 1 hit point. (Descriptive only: no regeneration effect. No acid or fire suppress and no special death, so this is not the troll park. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The oni regains 10 hit points at the start of its turn if it has at least 1 hit point. (Descriptive only: not authored yet. This is CONTENT_CONVENTIONS §55 `regain` (`{\"kind\": \"regain\", \"amount\": 10}`, as shield guardian), not troll `regen`: no acid or fire suppress and no special death. Content-only once the hold lifts. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "change_shape",
