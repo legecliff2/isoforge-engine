@@ -89,7 +89,7 @@
     {
       "id": "immutable_form",
       "name": "Immutable Form",
-      "description": "The golem is immune to any spell or effect that would alter its form. (Descriptive only: no immunity to form-altering spells or effects; polymorph (CONTENT_CONVENTIONS §9) is not refused on this creature. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The golem is immune to any spell or effect that would alter its form. (Descriptive only. Design reading (Dec 23 2026, ~1:12 PM CT): Enlarge/Reduce alters form, so the golem is immune to it. Nothing on main changes size or alters form today: no Enlarge/Reduce and no polymorph spell is in the pack. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "magic_resistance",
