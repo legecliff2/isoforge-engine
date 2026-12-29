@@ -2132,7 +2132,7 @@ Deferred, not this section:
 * The 9th-level Shapechange spell, True Polymorph, and Polymorph content. Spell levels 4-9 stay held.
 * Change Shape for the deva is authored description-only (kind special, no effect; not these keys). Adult bronze, silver, and gold and the five ancient metallic dragons (L4) author Change Shape as a description-only action (kind special, no effect; not these keys). The couatl MERGE engine is §60, and `srd51.monster.couatl` is live. Printed to-hit has no proficiency term.
 * The vampire, in bat and mist form. No sunlight gate and no running water.
-* The mimic and the doppelganger. Their traits are not live, and neither file is authored here.
+* The mimic and the doppelganger. Both are now authored as partials (this PR); their unsupported traits remain description only.
 * The imp and the quasit. They are not in the pack. The speed and `trait: false` keys can express them later. `srd51.monster.night_hag` is in the pack: Change Shape is this kind with `trait: false`, and the humanoid forms drop the claws.
 * The lycanthropy curse on a bite.
 * AI form choice.
@@ -2806,7 +2806,7 @@ Misty Escape clauses that are not modelled stay deferred. It must reach its rest
 
 Lycanthrope size, AC, and attack rows already fit §58 (`size`, `armor_class`, `actions`). Bite only in beast or hybrid is an `actions` list. Statistics that stay the same, equipment that does not transform, and revert on death stay the §58 rules. "Not in running water" is treated as always true. Harmed by Running Water is deferred.
 
-Mimic object form is not a creature form the engine can wear, so mimic stays deferred. Doppelganger's "a humanoid it has seen" is not a fixed form list, so doppelganger stays deferred. Vampire and lycanthrope content is Rules' own PR.
+Mimic object form is not a creature form the engine can wear, so the mimic is authored as a partial: Shapechanger (needs the ECM Shapechanger engine), Adhesive (the object-form gate needs the Shapechanger engine; no touch-adhesion construct or escape-disadvantage key), Adhesive against Huge targets (the engine caps a grapple at one size larger), Grappler (no trait kind grants that advantage), False Appearance and the Pseudopod adhesive clause remain partial. Doppelganger's "a humanoid it has seen" is not a fixed form list, so the doppelganger is authored as a partial: Shapechanger (needs the ECM Shapechanger engine), Ambusher and Read Thoughts remain partial. Vampire and lycanthrope content is Rules' own PR.
 
 Hash: the new flags fold inside `summons_digest` (0xAF) behind sub-byte `0x60`, and only while one flag is set. A classic shapechanger form leaves them clear. Pins `0x40c5e7a2531bae06` and `0x67bca9677135717d` stay byte-identical.
 
