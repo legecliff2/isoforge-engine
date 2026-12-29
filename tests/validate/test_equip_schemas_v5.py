@@ -199,11 +199,12 @@ class AppendOnly(unittest.TestCase):
                           "grapple", "crush",   # B11 Whelm
                           "dc",   # visible figure Investigation DC
                           "within_ft", "total_cover", "chooses_targets", "aware_only", "repeat_disadvantage_in_sight",   # C-D dragon kit
-                          "variant_of", "target_max_size"})   # C-T T1 / T2 swallow attack row
+                          "variant_of", "target_max_size",   # C-T T1 / T2 swallow attack row
+                          "zone", "duration_rounds", "concentration", "requires_water", "then_bonus_dash"})   # §86 create_zone
         for k, v in c2["action"]["properties"].items():
             if k == "kind":   # monster@5 appends "teleport" (batch 3) then "area_effect"; common@2's enum is a strict prefix
                 m_enum, c_enum = m5["action"]["properties"][k]["enum"], v["enum"]
-                self.assertEqual(m_enum, c_enum + ["teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch"], k)
+                self.assertEqual(m_enum, c_enum + ["teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch", "create_zone"], k)
                 continue
             if k == "damage":   # CONTENT_CONVENTIONS 19: items widened to monster_damage (common@2 damage | {flat, type})
                 self.assertEqual(m5["action"]["properties"][k]["items"], {"$ref": "#/$defs/monster_damage"})
@@ -228,7 +229,7 @@ class TagTable(unittest.TestCase):
             local_act = checks_v4.MONSTER_AT5_ACTION_KINDS if typ == "monster" else frozenset()
             self.assertEqual((r4.action_kinds | local_act, r4.effect_kinds | local, r4.cost_values), (r5.action_kinds, r5.effect_kinds, r5.cost_values))
         self.assertEqual(checks_v4.MONSTER_AT5_EFFECT_KINDS, {"weapon_extra_dice", "save_advantage", "aura", "keen_senses", "regen", "regain", "freeze", "absorb", "innate_invisibility", "horrific_appearance", "bound", "sunlight_sensitivity", "devils_sight", "ignited_illumination"})
-        self.assertEqual(checks_v4.MONSTER_AT5_ACTION_KINDS, {"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch"})
+        self.assertEqual(checks_v4.MONSTER_AT5_ACTION_KINDS, {"teleport", "area_effect", "pull", "deadly_leap", "whirlwind", "whelm", "etherealness", "illusory_appearance", "invisible_passage", "healing_touch", "create_zone"})
 
 
 class LightPresetAndVisual(unittest.TestCase):

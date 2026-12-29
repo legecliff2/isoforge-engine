@@ -82,6 +82,7 @@ struct Archetype {
         bool illusory = false;          // visible figure: the built-in AI does not start or end it.
         bool passage = false;           // Invisible Passage: the built-in AI does not use it.
         bool healing_touch = false;     // Healing Touch: the built-in AI does not use it (it would heal the current foe).
+        bool create_zone = false;       // §86 Ink Cloud / Darkness Aura. The built-in AI does not choose these.
     };
     std::vector<SaveAction> save_actions;
     // resources[] (row 13): pools Combat::create registers (resolved against the archetype's level / abilities at load).
@@ -206,6 +207,11 @@ struct Archetype {
             std::vector<std::string> blocked_traits;
             int32_t darkvision_ft = -1, blindsight_ft = -1, tremorsense_ft = -1, truesight_ft = -1;   // B3: -1 keep, 0 removes
             uint8_t weapon_dice_multiplier = 0;             // B5: 0 = the monster's multiplier; 1..4 overrides it
+            // §93 optional per-form keys. Omitted = false / empty, so older files load unchanged.
+            bool cant_revert_at_zero = false;               // mist at 0 HP cannot revert
+            bool no_actions = false;                        // mist: move, but no actions or legendary actions
+            bool immune_nonmagical = false;                 // mist: immune to nonmagical damage
+            uint8_t save_advantage = 0;                     // bit 0 Str, bit 1 Dex, bit 2 Con
         };
         std::vector<Shape> shapes;              // shapechanger forms (statistics other than these are the creature's own)
         // B2: true form. Omitted list = every id. Ids not listed are blocked at spawn and restored on revert
@@ -213,6 +219,8 @@ struct Archetype {
         bool limit_true_actions = false, limit_true_traits = false;
         std::vector<std::string> true_blocked_actions, true_blocked_traits;
         bool implies_shapechanger = true;       // B6: trait false neither requires nor sets the creature fact
+        bool refuse_in_sunlight = false;        // §93: Shapechanger action refused while in_sunlight
+        std::string zero_hp_form;               // §93: Misty Escape form id; empty = none
     };
     std::map<uint32_t, FormFeature> form_features;
     // Feature ids whose effect sets requires_humanoid_form (Wild Shape blocks them in a beast form, D7).
@@ -249,8 +257,8 @@ inline std::string creature_light_preset(std::string_view content_id) {
 //  * CrBand (the conjure family, SRD Conjure Animals / Woodland Beings / Minor Elementals): 1 creature of CR 2 or lower, 2 of
 //    CR 1 or lower, 4 of CR 1/2 or lower or 8 of CR 1/4 or lower; times 2 / 3 / 4 at slot level 5 / 7 / 9. Every chosen
 //    creature must fit the band of the count (they may differ).
-// max_count (Director ruling on #175): absent = no cap, so the SRD multipliers apply in full (sim writes
-// SummonSpec::max_count = 255, above the largest band count 32); present = written to SummonSpec::max_count. When a present
+// max_count: present = written to SummonSpec::max_count. Absent table Any = 1 (Find Familiar: one familiar).
+// Absent table CrBand = 32 (Conjure Animals at slot 9: 8 x 4). CONTENT_CONVENTIONS §90. When a present
 // cap is below a band count the table allows (CrBand: any count x multiplier at slot 1..9), add_summon_spell records one
 // deterministic line per clipped (count, slot level) in ContentLibrary::warnings(). Warnings are diagnostics only: never
 // hashed, never logged into the encounter (the cap itself reaches rules through the SpellDef, as before).
@@ -297,15 +305,36 @@ public:
     // Kit loaded from <pack>/art/clips.json. nullptr when this library has no kit with that id.
     const assets::ClipRegistry* clip_kit(std::string_view id) const;
     const std::map<std::string, Archetype>& all() const noexcept { return by_id_; }
-    // R-G12 summons: a Summon SpellDef (kind Summon) and its creature options. Until spell@1 has a `summon` arm (T&C) this is
-    // the way in; the def joins spells(). Errors: not a Summon def, empty or unknown archetypes, duplicate id, max_count 0.
+    // R-G12 summons: a Summon SpellDef (kind Summon) and its creature options. spell@1 `summon` (§90) also registers
+    // through add_spell. Errors: not a Summon def, empty or unknown archetypes, duplicate id, max_count 0.
     std::optional<std::string> add_summon_spell(const rules5e::SpellDef& def, SummonOptions options);
     const SummonOptions* summon_options(uint32_t spell_id) const;
+    // CONTENT_CONVENTIONS §90: optional slot cap from spell@1 summon.max_slot. Absent = no cap.
+    std::optional<uint8_t> summon_max_slot(uint32_t spell_id) const;
+    // Absent = true (existing summons keep the line-of-sight gate). Find Familiar sets false.
+    bool summon_requires_sight(uint32_t spell_id) const;
+    // Conjure Animals GM stand-in: count -> archetype index. Empty = this spell does not use options.
+    const std::map<uint8_t, uint8_t>* summon_gm_options(uint32_t spell_id) const;
     // Deterministic load-time diagnostics (registration order; e.g. a summon max_count clipping a CR band). Not hashed.
     const std::vector<std::string>& warnings() const { return warnings_; }
 
 private:
     std::map<uint32_t, SummonOptions> summons_;
+    struct PendingSummon {
+        uint32_t id = 0;
+        std::string content_id;
+        SummonOptions options;
+        std::optional<uint8_t> max_slot;
+        bool requires_sight = true;
+        std::map<uint8_t, std::string> gm_beasts;   // count -> beast id
+    };
+    std::vector<PendingSummon> pending_summons_;
+    std::map<uint32_t, uint8_t> summon_max_slot_;
+    std::map<uint32_t, bool> summon_requires_sight_;
+    std::map<uint32_t, std::map<uint8_t, uint8_t>> summon_gm_options_;
+    void resolve_ready_summons();
+    std::optional<std::string> summon_options_from_json(const assets::Json& doc, SummonOptions& out,
+                                                       std::optional<uint8_t>& max_slot) const;
     std::vector<std::string> warnings_;
     std::map<std::string, Archetype> by_id_;
     std::map<std::string, assets::ClipRegistry, std::less<>> clip_by_id_;
