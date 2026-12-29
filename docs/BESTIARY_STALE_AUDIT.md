@@ -138,7 +138,7 @@ Rows cleared (116 to 112): Bugbear, Owl, Flying Snake, Giant Owl.
 ### 2.13 "No innate kind" notes: stale
 
 * Rows: Drow L131, Deep Gnome L153, Dryad L160, Lamia L198, Drider L214, Oni L217.
-* Code: common@2 `spellcasting.innate` exists in the schema (`schemas/common/v2.schema.json:4832`, with `ability`, `caster_level` and `spells` required on the parent `spellcasting` block at `:4840-4844`; the `innate` block itself (`:4911`) requires only `ability`, so `caster_level` is parent-only). The loader reads it at `engine/core/sim/src/content.cpp:3486`. Tests: `engine/core/sim/tests/innate_tests.cpp:82` and `engine/core/sim/tests/mephit_innate_tests.cpp:92` (mephit 1/day).
+* Code: common@2 `spellcasting.innate` exists in the schema (`schemas/common/v2.schema.json:4943`, with `ability`, `caster_level` and `spells` required on the parent `spellcasting` block at `:4872-4876`; the `innate` block itself (`:4943`) requires only `ability`, so `caster_level` is parent-only). The loader reads it at `engine/core/sim/src/content.cpp:3486`. Tests: `engine/core/sim/tests/innate_tests.cpp:82` and `engine/core/sim/tests/mephit_innate_tests.cpp:92` (mephit 1/day).
 * Still open (unchanged): innate caster level (the schema requires `caster_level`, which the SRD does not print for these monsters), and the missing spells: descriptive spells (CONTENT_CONVENTIONS section 28) are uncastable. Those are the open rows Zach excluded.
 * Verdict: the "no innate kind" wording is stale. These rows are open or held, so I did not touch them. When the caster-level decision lands, replace the clause with the real blocker.
 
