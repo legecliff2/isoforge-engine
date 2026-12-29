@@ -1,6 +1,6 @@
 # SRD per-monster art
 
-This directory stores the canonical 4-facing, 9-clip kits for **2 tiny**, **39 medium**, **3 large**, **22 Huge**, and **5 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
+This directory stores the canonical 4-facing, 9-clip kits for **2 tiny**, **40 medium**, **3 large**, **22 Huge**, and **5 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
 
 Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 22 Huge kits (every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`).
 
@@ -20,7 +20,7 @@ content/art/monster_standins/srd/{slug}/medium/{facing}/mon_{slug}_medium_{facin
 content/art/monster_standins/srd/{slug}/large/{facing}/mon_{slug}_large_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/huge/{facing}/mon_{slug}_huge_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/gargantuan/{facing}/mon_{slug}_gargantuan_{facing}_{clip}_{ff:02d}.png
-content/art/monster_standins/srd/clips.json          # art manifest for the 2 tiny + 39 medium + 3 large + 22 Huge + 5 Gargantuan kits
+content/art/monster_standins/srd/clips.json          # art manifest for the 2 tiny + 40 medium + 3 large + 22 Huge + 5 Gargantuan kits
 content/art/monster_standins/srd/SMOKE21.md … SMOKE30.md
 ```
 
