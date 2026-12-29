@@ -6482,8 +6482,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(innate["description"], (
             "The giant's innate spellcasting ability is Charisma. It can innately cast the following spells, requiring no material components:\n"
             "At will: detect magic, fog cloud, light\n3/day each: feather fall, fly, misty step, telekinesis\n1/day each: control weather, gaseous form\n"
-            "(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level "
-            "or higher (Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"))
+            "(Descriptive only: The SRD 5.1 print gives no caster level, and since #556 an innate-only spellcasting.innate block may omit caster_level (CONTENT_CONVENTIONS §94), but this innate list is not authored yet. The list includes spells of 4th level or higher (Z2: description-only, as oni, night hag and lamia). No partial spell list. Not in the pack: detect magic, feather fall, telekinesis, control weather, gaseous form. See docs/SRD_MONSTERS_DEFERRED.md.)"))
         self.assertEqual([a["id"] for a in cloud["actions"]], ["morningstar", "rock"])
 
         storm = load("storm-giant")
@@ -6498,8 +6497,7 @@ class MonsterTable(unittest.TestCase):
         self.assertEqual(innate["description"], (
             "The giant's innate spellcasting ability is Charisma (spell save DC 17). It can innately cast the following spells, requiring no material components:\n"
             "At will: detect magic, feather fall, levitate, light\n3/day each: control weather, water breathing\n"
-            "(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes control weather, "
-            "a spell of 8th level (Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"))
+            "(Descriptive only: The SRD 5.1 print gives no caster level, and since #556 an innate-only spellcasting.innate block may omit caster_level (CONTENT_CONVENTIONS §94), but this innate list is not authored yet. The list includes control weather, a spell of 8th level (Z2: description-only, as oni, night hag and lamia). No partial spell list. Not in the pack: detect magic, feather fall, levitate, control weather, water breathing. See docs/SRD_MONSTERS_DEFERRED.md.)"))
         ls = acts(storm)["lightning_strike"]
         self.assertEqual(ls, {
             "id": "lightning_strike", "name": "Lightning Strike", "kind": "area_effect",
