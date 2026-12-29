@@ -43,6 +43,10 @@ struct RunResult {
     bool ended = false;
     uint32_t commands = 0;
     std::string error;
+    // Commands the rules refused during the run. A recovered refusal does not set `error`;
+    // `refusals` and `first_refusal` keep that masked refusal visible. Not hashed.
+    uint32_t refusals = 0;
+    std::string first_refusal;
 };
 
 // Drives `c` until the encounter ends, an error occurs, or `max_commands` were submitted.
