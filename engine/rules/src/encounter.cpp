@@ -9768,7 +9768,12 @@ FormStats own_stats(const Combatant& c) {
     f.set_replace_traits = true;   // revert restores the true-form flags; other form kinds leave the gate false
     f.echolocation = c.echolocation;
     f.sunlight_sensitive = c.sunlight_sensitive;
+    // Evasion is a class field. A possessed body is stripped, and class_live still holds the
+    // true value. Saving the live flag would make revert write the stripped false back over
+    // the value unlink just restored.
     f.evasion = c.evasion;
+    if (c.possession_overlay && c.possession_overlay->class_live)
+        f.evasion = c.possession_overlay->class_live->evasion;
     // The live mental scores are the ghost's. The saved block is the body's own, so a revert
     // restores them and reapply_possession_overlay puts the ghost's mind back on top.
     if (c.possession_overlay) {
