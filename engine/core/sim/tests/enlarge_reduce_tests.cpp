@@ -729,6 +729,40 @@ TEST_CASE("enlarged shapechanger transform and revert keep size stepped to the f
     CHECK(f.c->footprint_size(f.id(1)) == 2);
 }
 
+TEST_CASE("enlarged form that writes its own size steps from the form size") {
+    ShapeFight f;
+    f.cast(1);
+    REQUIRE(f.who().size == Size::Large);
+    REQUIRE(f.who().size_base == Size::Medium);
+    rules5e::Combatant& c = f.who();
+    rules5e::FormStats form;
+    form.abilities = c.abilities;
+    form.ac = c.ac;
+    form.speed_ft = c.speed_ft;
+    form.attacks = c.attacks;
+    form.size = Size::Large;          // the form writes its own size
+    form.own_actions_gate = true;     // REPLACE sets this too; it must not keep the creature's size
+    form.keep_own_size = false;
+    REQUIRE(rules5e::apply_form(c, rules5e::FormKind::Shapechanger, form));
+    CHECK(c.size_base == Size::Large);
+    CHECK(c.size == Size::Huge);
+    CHECK(c.size_steps == 1);
+    REQUIRE(rules5e::revert_form(c));
+    CHECK(c.size_base == Size::Medium);
+    CHECK(c.size == Size::Large);
+    CHECK(c.size_steps == 1);
+
+    rules5e::FormStats merge = form;
+    merge.keep_own_size = true;       // MERGE keeps the creature's own size
+    REQUIRE(rules5e::apply_form(c, rules5e::FormKind::Shapechanger, merge));
+    CHECK(c.size_base == Size::Medium);
+    CHECK(c.size == Size::Large);
+    CHECK(c.size_steps == 1);
+    REQUIRE(rules5e::revert_form(c));
+    CHECK(c.size_base == Size::Medium);
+    CHECK(c.size == Size::Large);
+}
+
 TEST_CASE("reduced shapechanger transform and revert keep size stepped to the form") {
     ShapeFight f;
     f.cast(2);

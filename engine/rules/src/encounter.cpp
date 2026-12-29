@@ -9970,11 +9970,12 @@ bool apply_form(Combatant& c, FormKind kind, const FormStats& f) {
     c.base = own;
     put_stats(c, n);
     // §88: the spell stays up. The snapshot keeps the unstepped natural size, so revert can restore it.
-    // A form that writes its own size makes that size the new natural size. MERGE keeps the creature's own size.
+    // A form that writes its own size makes that size the new natural size. MERGE sets keep_own_size
+    // and keeps the creature's own size. own_actions_gate is not the size discriminator: REPLACE sets it too.
     if (c.size_steps != 0) {
         const Size true_base = c.size_base;
         c.base->size = true_base;
-        const Size form_base = f.own_actions_gate ? true_base : c.size;
+        const Size form_base = f.keep_own_size ? true_base : c.size;
         adopt_natural_size(c, form_base);
     }
     if (kind == FormKind::Shapechanger) {   // one HP pool: hp / hp_max stay

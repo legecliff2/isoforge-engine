@@ -4828,7 +4828,11 @@ std::optional<rules5e::FormStats> Combat::build_form(const rules5e::Combatant& w
             f.hover = fb.hover;
             f.abilities.score[std::size_t(rules5e::Ability::Str)] = fb.abilities.score[std::size_t(rules5e::Ability::Str)];
             f.abilities.score[std::size_t(rules5e::Ability::Dex)] = fb.abilities.score[std::size_t(rules5e::Ability::Dex)];
-            // size and creature_type stay own (D5). attacks are the form's rows only, so bonus-attack
+            // size and creature_type stay own (D5). keep_own_size is the only signal apply_form uses
+            // to keep size_base; own_actions_gate is also set by REPLACE, which writes the form's size.
+            f.size = (who.form != rules5e::FormKind::None && who.base) ? who.base->size : who.size;
+            f.keep_own_size = true;
+            // attacks are the form's rows only, so bonus-attack
             // indices address those rows and are not merged with the creature's own.
             f.attacks = fb.attacks;
             f.multiattacks = fb.multiattacks;

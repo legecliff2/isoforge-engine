@@ -650,6 +650,9 @@ struct FormStats {
     // and sets own_actions_gate so apply_form copies the list. Not hashed.
     std::vector<uint32_t> blocked_features{};
     bool own_actions_gate = false;
+    // §88. Change Shape MERGE keeps the creature's own size and sets this. A form that writes its own
+    // size leaves it false, including a REPLACE form that also sets own_actions_gate. Not hashed.
+    bool keep_own_size = false;
     // appended (Keen Senses, CONTENT_CONVENTIONS §30): the form's keen_senses. Wild Shape / Polymorph take the beast's;
     // revert restores the creature's own. 0 = none. Static, not hashed.
     uint8_t keen_senses = 0;
