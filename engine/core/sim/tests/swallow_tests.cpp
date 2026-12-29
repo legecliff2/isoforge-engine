@@ -816,13 +816,16 @@ TEST_CASE("T12: a grappled not-prone legal target is Swallowed, and a shove rema
     CHECK(sw.request.attack_index == uint8_t(swallow));
     CHECK(sw.request.multiattack == 1);
     CHECK(sw.request.target == prey);
-    // Too large for swallow_slot: the held, not-prone creature is still shoved prone.
+    // Too large for swallow_slot. Medium vs Huge is also more than one size larger, so SRD 5.1
+    // refuses Shove (size_within_one); the AI takes a plain attack instead of special 2.
     for (auto& k : CombatTestAccess::state(*c).combatants) if (k.id == prey) k.size = rules5e::Size::Huge;
     REQUIRE_FALSE(rules5e::find(c->state(), prey)->has(Condition::Prone));
     Command huge = next_command(*c, prey);
     CHECK(huge.request.kind == ActionKind::Attack);
-    CHECK(huge.request.special == 2);
+    CHECK(huge.request.special == 0);
+    CHECK_FALSE(huge.request.grapple_instead);
     CHECK(huge.request.target == prey);
+    CHECK(huge.request.attack_index != uint8_t(swallow));
     // No alternate, so Swallow is not a choice. The same shove stands.
     for (auto& k : CombatTestAccess::state(*c).combatants) if (k.id == prey) k.size = rules5e::Size::Medium;
     for (auto& k : CombatTestAccess::state(*c).combatants)
