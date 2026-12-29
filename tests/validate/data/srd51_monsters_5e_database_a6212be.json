@@ -15708,6 +15708,110 @@
     ]
    }
   ]
+ },
+ "mimic": {
+  "name": "Mimic",
+  "size": "Medium",
+  "type": "monstrosity",
+  "ac": [
+   12
+  ],
+  "hp": 58,
+  "hp_roll": "9d8+18",
+  "cr": 2,
+  "xp": 450,
+  "speed": {
+   "walk": "15 ft."
+  },
+  "abilities": [
+   17,
+   12,
+   15,
+   5,
+   13,
+   8
+  ],
+  "damage_vulnerabilities": [],
+  "damage_resistances": [],
+  "damage_immunities": [
+   "acid"
+  ],
+  "condition_immunities": [
+   "prone"
+  ],
+  "attacks": [
+   {
+    "name": "Pseudopod",
+    "attack_bonus": 5,
+    "damage_options": [
+     [
+      [
+       "1d8+3",
+       "bludgeoning"
+      ]
+     ]
+    ]
+   },
+   {
+    "name": "Bite",
+    "attack_bonus": 5,
+    "damage_options": [
+     [
+      [
+       "1d8+3",
+       "piercing"
+      ],
+      [
+       "1d8",
+       "acid"
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "doppelganger": {
+  "name": "Doppelganger",
+  "size": "Medium",
+  "type": "monstrosity",
+  "ac": [
+   14
+  ],
+  "hp": 52,
+  "hp_roll": "8d8+16",
+  "cr": 3,
+  "xp": 700,
+  "speed": {
+   "walk": "30 ft."
+  },
+  "abilities": [
+   11,
+   18,
+   14,
+   11,
+   12,
+   14
+  ],
+  "damage_vulnerabilities": [],
+  "damage_resistances": [],
+  "damage_immunities": [],
+  "condition_immunities": [
+   "charmed"
+  ],
+  "attacks": [
+   {
+    "name": "Slam",
+    "attack_bonus": 6,
+    "damage_options": [
+     [
+      [
+       "1d6+4",
+       "bludgeoning"
+      ]
+     ]
+    ]
+   }
+  ]
  }
  }
 }
