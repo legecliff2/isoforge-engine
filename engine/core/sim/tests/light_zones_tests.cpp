@@ -12,6 +12,15 @@
 #include "sim/light_driver.hpp"
 #include "world/chunk_codec.hpp"
 
+namespace eng::sim {
+struct CombatTestAccess {
+    static rules5e::EncounterState& state(Combat& c) { return c.state_; }
+    static std::vector<LogEntry>& log(Combat& c) { return c.log_; }
+    static std::vector<Combat::MaterialUse>& materials(Combat& c) { return c.materials_used_; }
+    static std::shared_ptr<const rules5e::SpellBook>& spells(Combat& c) { return c.spells_; }
+};
+}  // namespace eng::sim
+
 using namespace eng;
 using namespace eng::sim;
 using rules5e::ActionKind;
@@ -321,4 +330,54 @@ TEST_CASE("light zones: hashes unchanged when no zones (equipment-off path still
     REQUIRE(d.latest());
     CHECK((sample_at(*d.latest(), {8, 8}).flags &
            (light_flags::kObscuredLight | light_flags::kObscuredHeavy | light_flags::kMagicalDark)) == 0);
+}
+
+TEST_CASE("light zones: Fog Cloud, Darkness and Web keep single-tile coverage and omit 0xF2") {
+    const auto lib = make_lib();
+    struct Expect {
+        const char* spell;
+        uint8_t level;
+        int in_r;
+        int out_r;
+        bool cube;
+    };
+    const Expect rows[] = {
+        {"test.lz.spell.fog", 1, 4, 5, false},
+        {"test.lz.spell.darkness", 2, 3, 4, false},
+        {"test.lz.spell.web", 2, 0, 0, true},
+    };
+    for (const Expect& row : rows) {
+        Fight a(lib, {{kMage, {2, 5}}, {kGob, {20, 5}}}, 11);
+        Fight b(lib, {{kMage, {2, 5}}, {kGob, {20, 5}}}, 11);
+        a.advance_to(a.id(0));
+        b.advance_to(b.id(0));
+        REQUIRE(a.settle(a.c->submit(a.zone_at(row.spell, row.level, {10, 10}))).ok);
+        REQUIRE(b.settle(b.c->submit(b.zone_at(row.spell, row.level, {10, 10}))).ok);
+        REQUIRE(a.c->state().zones.size() == 1);
+        const auto& z = a.c->state().zones[0];
+        CHECK(z.anchor_n == 0);
+        CHECK(z.has_anchor_tile);
+        CHECK(z.anchor_x == 10);
+        CHECK(z.anchor_y == 10);
+        const auto tiles = a.c->zone_tiles(z);
+        CHECK(a.c->zone_tiles(b.c->state().zones[0]) == tiles);
+        CHECK(a.c->hash() == b.c->hash());
+        CHECK(a.c->log_hash() == b.c->log_hash());
+        if (row.cube) {
+            CHECK(a.c->zone_covers(z, {9, 9}));
+            CHECK(a.c->zone_covers(z, {12, 12}));
+            CHECK_FALSE(a.c->zone_covers(z, {8, 10}));
+            CHECK_FALSE(a.c->zone_covers(z, {13, 10}));
+        } else {
+            CHECK(a.c->zone_covers(z, {10 + row.in_r, 10}));
+            CHECK_FALSE(a.c->zone_covers(z, {10 + row.out_r, 10}));
+            CHECK(a.c->zone_covers(z, {10, 10 - row.in_r}));
+            CHECK_FALSE(a.c->zone_covers(z, {10, 10 - row.out_r}));
+        }
+        const uint64_t held = a.c->hash();
+        CombatTestAccess::state(*a.c).zones[0].anchor_n = 1;
+        CHECK(a.c->hash() != held);
+        CombatTestAccess::state(*a.c).zones[0].anchor_n = 0;
+        CHECK(a.c->hash() == held);
+    }
 }
