@@ -748,6 +748,36 @@ TEST_CASE("reduced shapechanger transform and revert keep size stepped to the fo
     CHECK(f.c->footprint_size(f.id(1)) == 1);
 }
 
+TEST_CASE("enlarge opens the shove and grapple size gate against a huge target") {
+    auto attempt = [](bool enlarge, uint8_t special) {
+        Fight f({{"test.character.enlarge_caster", 2, 2, "party"},
+                 {"test.monster.medium", 6, 6, "party"},
+                 {"test.monster.huge", 7, 6, "monsters"}});
+        if (enlarge) {
+            f.advance_to(f.id(0));
+            REQUIRE(f.cast(1, 1, true).ok);
+            REQUIRE(f.who(1).size == Size::Large);
+        } else {
+            REQUIRE(f.who(1).size == Size::Medium);
+        }
+        f.advance_to(f.id(1));
+        Command q;
+        q.request = {f.id(1), ActionKind::Attack, f.id(2)};
+        q.request.special = special;
+        return f.settle(f.c->submit(q));
+    };
+    const SubmitResult plain_shove = attempt(false, 2);
+    CHECK_FALSE(plain_shove.ok);
+    CHECK(plain_shove.error.find("more than one size larger") != std::string::npos);
+    const SubmitResult plain_grapple = attempt(false, 1);
+    CHECK_FALSE(plain_grapple.ok);
+    CHECK(plain_grapple.error.find("more than one size larger") != std::string::npos);
+    CHECK(attempt(true, 2).ok);
+    CHECK(attempt(true, 1).ok);
+    CHECK(rules5e::size_within_one(Size::Large, Size::Huge));
+    CHECK_FALSE(rules5e::size_within_one(Size::Medium, Size::Huge));
+}
+
 TEST_CASE("ending enlarge while shapechanged returns the current form natural size") {
     ShapeFight f;
     f.cast(1);

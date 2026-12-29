@@ -2744,7 +2744,7 @@ SRD 5.1 Enlarge/Reduce, 5e-database commit `a6212be`. §86 is #544. §87 is #557
 
 The spell is `srd51.spell.enlarge_reduce`: 2nd level, transmutation, action, range 30 ft, V S M (a pinch of powdered iron), concentration up to 1 minute. `ActionRequest::size_choice` is 1 for Enlarge and 2 for Reduce. One creature. The caster, or a target on the caster's team with `ActionRequest::target_willing`, is willing and makes no save. Any other target makes a Constitution save against the caster's spell save DC. A success means the spell has no effect.
 
-`Combatant::size` is the live category. `size_base` is the category before the spell. `size_steps` is +1, -1, or 0. Grapple, Heavy, and footprint read the live size.
+`Combatant::size` is the live category. `size_base` is the category before the spell. `size_steps` is +1, -1, or 0. Grapple, Heavy, and footprint read the live size. The built-in shove and grapple size gate (#580) also reads `Combatant::size`, so an Enlarged Medium creature is Large for that gate.
 
 Enlarge never shrinks. The target grows toward one category larger, to the largest size that fits, and stays at the current size when nothing larger fits. Huge stays Huge when Gargantuan does not fit. Gargantuan Enlarge keeps Gargantuan and still gains the other Enlarge effects. Reduce drops one category. Tiny stays Tiny and still gains the other Reduce effects. Tiny, Small, and Medium share the 1x1 footprint the engine already uses.
 
