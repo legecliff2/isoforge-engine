@@ -121,7 +121,7 @@
     {
       "id": "multiattack",
       "name": "Multiattack (Humanoid or Hybrid Form Only)",
-      "description": "The werewolf makes two attacks: two with its spear (humanoid form) or one with its bite and one with its claws (hybrid form).",
+      "description": "The werewolf makes two attacks: one with its bite and one with its claws or spear.",
       "effect": {
         "kind": "multiattack",
         "options": [
