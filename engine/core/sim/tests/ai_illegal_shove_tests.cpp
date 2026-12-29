@@ -112,6 +112,11 @@ DriveLog drive_watching(Combat& c, NearestEnemyPolicy& policy, uint32_t max_comm
         }
         const Command cmd = next_command(c, target);
         if (illegal_special(c, cmd)) out.illegal = true;
+        if (cmd.kind == CommandKind::Rules && cmd.request.kind == ActionKind::Attack && cmd.request.special == 1) {
+            const auto* a = rules5e::find(c.state(), cmd.request.actor);
+            const auto* t = rules5e::find(c.state(), cmd.request.target);
+            if (!a || !t || !rules5e::size_within_one(a->size, t->size)) out.illegal = true;
+        }
         auto r = c.submit(cmd);
         if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
         ++out.rr.commands;
@@ -228,6 +233,8 @@ TEST_CASE("regression: behir vs three Medium 400 HP fighters seed 3 runs to comp
         REQUIRE_MESSAGE(rr.ended, rr.error);
         CHECK(rr.ended);
         CHECK(rr.error.empty());
+        CHECK(rr.refusals == 0);
+        CHECK(rr.first_refusal.empty());
     }
 }
 

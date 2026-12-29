@@ -1056,6 +1056,7 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
         if (attack_open && adjacent && rules5e::is_conscious(*t) && s.budget.sequence == 0) {
             // SRD 5.1: Grapple / Shove only if the target is at most one size larger. Same predicate as
             // special_action (encounter.cpp: size_within_one); a refused shove would otherwise stall the driver.
+            // This chooser never emits special 1 (plain Grapple); Grapple is grapple_instead, gated below.
             const bool shove_ok = rules5e::size_within_one(me->size, t->size);
             if (shove_ok) {
                 for (CombatantId held : rules5e::grappled_by(s, t->id))
@@ -1527,7 +1528,12 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
             auto r = c.submit(pass);
             if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
             ++rr.commands;
-            if (!r.ok) { rr.error = r.error; return rr; }
+            if (!r.ok) {
+                ++rr.refusals;
+                if (rr.first_refusal.empty()) rr.first_refusal = r.error;
+                rr.error = r.error;
+                return rr;
+            }
             continue;
         }
         const CombatantId self = rules5e::current_actor(c.state());
@@ -1545,6 +1551,8 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
         if (!r.ok) {
             // A policy (or the built-in chooser) submitted a command the rules refused. Fall back
             // instead of aborting: plain attack, else Dodge, else EndTurn. No extra RNG draws.
+            ++rr.refusals;
+            if (rr.first_refusal.empty()) rr.first_refusal = r.error;
             Command refused = cmd;
             const std::string first_error = r.error;
             bool recovered = false;
@@ -1555,6 +1563,10 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
                 r = c.submit(*fb);
                 if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
                 ++rr.commands;
+                if (!r.ok) {
+                    ++rr.refusals;
+                    if (rr.first_refusal.empty()) rr.first_refusal = r.error;
+                }
                 if (r.ok) { recovered = true; break; }
             }
             if (!recovered) {
