@@ -82,7 +82,7 @@
     {
       "id": "water_form",
       "name": "Water Form",
-      "description": "The elemental can enter a hostile creature's space and stop there. It can move through a space as narrow as 1 inch wide without squeezing. (Descriptive only: the 1-inch gap is not modelled. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The elemental can enter a hostile creature's space and stop there. It can move through a space as narrow as 1 inch wide without squeezing. (The sub-tile 1-inch gap is accepted as final (Zach, Dec 1 2026): the sim has no sub-tile openings. The \"without squeezing\" exemption is not modelled in Combat::plan_step, so a Large water elemental still squeezes through a 1-tile opening. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "freeze",
