@@ -2150,7 +2150,7 @@ When `srd/{creature}-{form}-form/{bin}/` is missing, the lookup falls back to th
 
 The SRD prints a form restriction once, as a parenthetical on the heading. Write that tag once.
 
-* When `name` is the full heading, the tag stays in `name` and `description` is the sentence after it. Werewolf Multiattack is this case. `name` is `Multiattack (Humanoid or Hybrid Form Only)`. `description` is `The werewolf makes two attacks: two with its spear (humanoid form) or one with its bite and one with its claws (hybrid form).` That is the WotC SRD text on Open5e (`document__slug` `wotc-srd`). Do not copy the tag into `description`.
+* When `name` is the full heading, the tag stays in `name` and `description` is the sentence after it. Werewolf Multiattack is this case. `name` is `Multiattack (Humanoid or Hybrid Form Only)`. `description` is `The werewolf makes two attacks: one with its bite and one with its claws or spear.` That is the SRD 5.1 print. Do not copy the tag into `description`.
 * When `name` is the bare attack (`Bite`, `Claws`, `Spear`, `Spear (two hands)`, `Spear (thrown)`), `description` starts with the heading, tag included. Werewolf `spear`, `spear_two_handed`, and `spear_thrown` each start `Spear (Humanoid Form Only).` Bite and claws already start with theirs. No other lycanthrope or shapechanger in that set has a spear.
 * A Multiattack whose `name` stays `Multiattack` keeps the form note in `description` (wererat, wereboar, weretiger, werebear). That note is not repeated in `name`.
 
@@ -2732,7 +2732,7 @@ Ink Cloud uses `footprint_fixed` and anchor `point`, not `self`. The octopus clo
 
 The built-in AI does not choose a `create_zone` action.
 
-Deferred, not this section: a significant current dispersing Ink Cloud; Darkness Aura dispelling a light spell of 2nd level or lower (`dispels_light` is not a sim flag); sight in a combat with no light driver (those fights stay Bright and clear, so a zone does not block sight there). Ledger rows are not flipped. Darkmantle stays partial for attach. The counts on `docs/SRD_MONSTERS_DEFERRED.md` are 298 authored, 2 deferred, 107 partial.
+Deferred, not this section: a significant current dispersing Ink Cloud; Darkness Aura dispelling a light spell of 2nd level or lower (`dispels_light` is not a sim flag); sight in a combat with no light driver (those fights stay Bright and clear, so a zone does not block sight there). Ledger rows are not flipped. Darkmantle stays partial for attach. The counts on `docs/SRD_MONSTERS_DEFERRED.md` are 296 authored, 4 deferred, 105 partial.
 
 ## 90. Creature summons (`summon`: Find Familiar, Conjure Animals)
 

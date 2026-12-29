@@ -2052,7 +2052,7 @@ class MonsterTable(unittest.TestCase):
         self.assertNotIn("effect", trait("werewolf", "keen_hearing_and_smell"))
         self.assertEqual(trait("werewolf", "multiattack")["name"], "Multiattack (Humanoid or Hybrid Form Only)")
         self.assertEqual(trait("werewolf", "multiattack")["description"],
-                         "The werewolf makes two attacks: two with its spear (humanoid form) or one with its bite and one with its claws (hybrid form).")
+                         "The werewolf makes two attacks: one with its bite and one with its claws or spear.")
         self.assertEqual(opts("werewolf"), {
             "spear_x2": ["spear", "spear"],
             "spear_two_handed_x2": ["spear_two_handed", "spear_two_handed"],
