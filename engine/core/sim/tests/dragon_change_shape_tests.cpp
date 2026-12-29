@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -278,6 +279,149 @@ TEST_CASE("REPLACE hash stays put when the dragon does not change shape") {
     const auto* me = rules5e::find(a->state(), self);
     REQUIRE(me);
     CHECK(me->form == FormKind::None);
+}
+
+namespace {
+
+struct ReplaceFight {
+    ContentLibrary lib;
+    world::Chunk chunk;
+    ecs::Registry reg;
+    std::optional<Combat> combat;
+    CombatantId self = 0;
+    uint32_t fid = 0;
+};
+
+ReplaceFight start_replace(const char* dragon) {
+    ReplaceFight f;
+    REQUIRE(f.lib.load(sample_set()).empty());
+    f.chunk = arena({{dragon, {8, 8}}, {"srd51.monster.goblin", {2, 2}}}, {"", "foes"});
+    f.combat = Combat::create(f.reg, f.chunk, f.lib, 7);
+    REQUIRE(f.combat);
+    f.self = f.chunk.spawns[0].stable_id;
+    const Archetype* arch = f.lib.find(dragon);
+    REQUIRE(arch);
+    REQUIRE(replace_feature(*arch, f.fid));
+    return f;
+}
+
+void enter_form(ReplaceFight& f, const char* form) {
+    const Archetype* arch = f.lib.find(f.chunk.spawns[0].archetype);
+    REQUIRE(arch);
+    uint32_t fid = 0;
+    const auto* ff = replace_feature(*arch, fid);
+    REQUIRE(ff);
+    const uint8_t idx = form_index(*ff, form);
+    REQUIRE_MESSAGE(idx != 0, form);
+    advance_to(*f.combat, f.self);
+    Command u;
+    u.request = {f.self, ActionKind::UseFeature};
+    u.request.feature_id = fid;
+    u.request.form_archetype = idx;
+    auto tr = f.combat->submit(u);
+    REQUIRE_MESSAGE(tr.ok, tr.error);
+}
+
+void leave_form(ReplaceFight& f) {
+    Command end_turn;
+    end_turn.request = {f.self, ActionKind::EndTurn};
+    REQUIRE(f.combat->submit(end_turn).ok);
+    advance_to(*f.combat, f.self);
+    Command rev;
+    rev.request = {f.self, ActionKind::Revert};
+    auto reverted = f.combat->submit(rev);
+    REQUIRE_MESSAGE(reverted.ok, reverted.error);
+}
+
+}  // namespace
+
+TEST_CASE("REPLACE carries Echolocation from bat, giant bat, and killer whale, and drops it on revert") {
+    for (const char* form : {"srd51.monster.bat", "srd51.monster.giant_bat", "srd51.monster.killer_whale"}) {
+        ReplaceFight f = start_replace("srd51.monster.adult_bronze_dragon");
+        const auto* before = rules5e::find(f.combat->state(), f.self);
+        REQUIRE(before);
+        CHECK_FALSE(before->echolocation);
+        enter_form(f, form);
+        const auto* me = rules5e::find(f.combat->state(), f.self);
+        REQUIRE(me);
+        const Archetype* worn = f.lib.find(form);
+        REQUIRE(worn);
+        CHECK_MESSAGE(me->echolocation, form);
+        CHECK(me->blindsight_ft == worn->base.blindsight_ft);
+        auto& live = CombatTestAccess::state(*f.combat);
+        rules5e::Combatant* mut = nullptr;
+        for (auto& c : live.combatants) if (c.id == f.self) mut = &c;
+        REQUIRE(mut);
+        rules5e::add_condition(*mut, rules5e::Condition::Deafened);
+        CHECK(mut->blindsight_in_use_ft() == 0);
+        rules5e::remove_condition(*mut, rules5e::Condition::Deafened);
+        leave_form(f);
+        me = rules5e::find(f.combat->state(), f.self);
+        REQUIRE(me);
+        CHECK_FALSE(me->echolocation);
+        CHECK(me->form == FormKind::None);
+    }
+}
+
+TEST_CASE("REPLACE carries Sunlight Sensitivity from duergar and kobold, and drops it on revert") {
+    for (const char* form : {"srd51.monster.duergar", "srd51.monster.kobold"}) {
+        ReplaceFight f = start_replace("srd51.monster.adult_bronze_dragon");
+        const auto* before = rules5e::find(f.combat->state(), f.self);
+        REQUIRE(before);
+        CHECK_FALSE(before->sunlight_sensitive);
+        enter_form(f, form);
+        const auto* me = rules5e::find(f.combat->state(), f.self);
+        REQUIRE(me);
+        CHECK_MESSAGE(me->sunlight_sensitive, form);
+        leave_form(f);
+        me = rules5e::find(f.combat->state(), f.self);
+        REQUIRE(me);
+        CHECK_FALSE(me->sunlight_sensitive);
+    }
+}
+
+TEST_CASE("REPLACE carries Illumination from giant fire beetle, and drops it on revert") {
+    ReplaceFight f = start_replace("srd51.monster.adult_bronze_dragon");
+    CHECK(f.combat->creature_lights().empty());
+    enter_form(f, "srd51.monster.giant_fire_beetle");
+    const auto lit = f.combat->creature_lights();
+    REQUIRE(lit.size() == 1);
+    CHECK(lit[0].carrier == f.self);
+    CHECK(lit[0].bright_ft == 10);
+    CHECK(lit[0].dim_ft == 10);
+    leave_form(f);
+    CHECK(f.combat->creature_lights().empty());
+}
+
+TEST_CASE("REPLACE carries Assassin Evasion and Sneak Attack, and drops both on revert") {
+    ReplaceFight f = start_replace("srd51.monster.adult_bronze_dragon");
+    const auto* before = rules5e::find(f.combat->state(), f.self);
+    REQUIRE(before);
+    CHECK_FALSE(before->evasion);
+    enter_form(f, "srd51.monster.assassin");
+    const auto* me = rules5e::find(f.combat->state(), f.self);
+    REQUIRE(me);
+    CHECK(me->evasion);
+    const Archetype* assassin = f.lib.find("srd51.monster.assassin");
+    REQUIRE(assassin);
+    int sneak = 0;
+    for (const auto& t : me->triggers) {
+        if (t.effects.size() == 1 && t.effects[0].kind == rules5e::RiderKind::ExtraDamage &&
+            t.effects[0].dice == rules5e::DiceExpr{4, 6, 0})
+            ++sneak;
+    }
+    CHECK(sneak == 1);
+    CHECK(me->triggers.size() == assassin->base.triggers.size());
+    leave_form(f);
+    me = rules5e::find(f.combat->state(), f.self);
+    REQUIRE(me);
+    CHECK_FALSE(me->evasion);
+    sneak = 0;
+    for (const auto& t : me->triggers)
+        if (t.effects.size() == 1 && t.effects[0].kind == rules5e::RiderKind::ExtraDamage &&
+            t.effects[0].dice == rules5e::DiceExpr{4, 6, 0})
+            ++sneak;
+    CHECK(sneak == 0);
 }
 
 TEST_CASE("REPLACE leaves the schema versions and does not rewrite the pin sources") {

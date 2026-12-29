@@ -9765,6 +9765,10 @@ FormStats own_stats(const Combatant& c) {
     f.set_senses = true;   // the saved block restores these on revert; a form that leaves set_senses false does not write them
     f.darkvision_ft = c.darkvision_ft; f.blindsight_ft = c.blindsight_ft;
     f.tremorsense_ft = c.tremorsense_ft; f.truesight_ft = c.truesight_ft;
+    f.set_replace_traits = true;   // revert restores the true-form flags; other form kinds leave the gate false
+    f.echolocation = c.echolocation;
+    f.sunlight_sensitive = c.sunlight_sensitive;
+    f.evasion = c.evasion;
     // The live mental scores are the ghost's. The saved block is the body's own, so a revert
     // restores them and reapply_possession_overlay puts the ghost's mind back on top.
     if (c.possession_overlay) {
@@ -9802,6 +9806,11 @@ void put_stats(Combatant& c, const FormStats& f) {   // everything but hp / hp_m
     if (f.set_senses) {   // Shapechange B3: Wild Shape / Polymorph leave senses (set_senses stays false)
         c.darkvision_ft = f.darkvision_ft; c.blindsight_ft = f.blindsight_ft;
         c.tremorsense_ft = f.tremorsense_ft; c.truesight_ft = f.truesight_ft;
+    }
+    if (f.set_replace_traits) {   // REPLACE form traits, and the true-form restore on revert
+        c.echolocation = f.echolocation;
+        c.sunlight_sensitive = f.sunlight_sensitive;
+        c.evasion = f.evasion;
     }
 }
 template <class T> void append_all(std::vector<T>& to, const std::vector<T>& from) { to.insert(to.end(), from.begin(), from.end()); }

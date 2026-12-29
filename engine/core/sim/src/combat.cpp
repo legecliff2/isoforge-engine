@@ -3809,7 +3809,18 @@ std::vector<Combat::CreatureLightSource> Combat::creature_lights() const {
         const Slot* sl = nullptr;
         for (const auto& s : slots_) if (s.id == c.id) sl = &s;
         if (!sl || sl->gone || !sl->archetype) continue;
-        const Archetype::CreatureLight& L = sl->archetype->creature_light;
+        const Archetype* light_arch = sl->archetype;
+        // REPLACE wears the form's statistics, including Illumination. Other form kinds keep
+        // the slot archetype's light, so MERGE and Wild Shape stay as they were.
+        if (c.form == rules5e::FormKind::Shapechanger && c.form_archetype != 0) {
+            const auto ff = sl->archetype->form_features.find(c.form_source);
+            if (ff != sl->archetype->form_features.end() &&
+                ff->second.sub_kind == Archetype::FormSubKind::ChangeShapeReplace) {
+                if (const Archetype* fa = form_archetype(c.id, c.form, c.form_source, uint8_t(c.form_archetype - 1)))
+                    light_arch = fa;
+            }
+        }
+        const Archetype::CreatureLight& L = light_arch->creature_light;
         const bool on = L.always_on || (L.toggle && sl->ablaze);
         if (!on) continue;
         CreatureLightSource v;
@@ -4937,6 +4948,13 @@ std::optional<rules5e::FormStats> Combat::build_form(const rules5e::Combatant& w
             f.tremorsense_ft = fb.tremorsense_ft;
             f.truesight_ft = fb.truesight_ft;
             f.keen_senses = fb.keen_senses;
+            // Form traits the engine already implements. Drawbacks carry with the benefits.
+            // Sneak Attack is already on fb.triggers. Illumination is the form archetype's
+            // emits_light, read by creature_lights while this REPLACE form is worn.
+            f.set_replace_traits = true;
+            f.echolocation = fb.echolocation;
+            f.sunlight_sensitive = fb.sunlight_sensitive;
+            f.evasion = fb.evasion;
             f.ability_reduction = {};
             f.drop_legendary_actions = true;
             f.own_actions_gate = true;

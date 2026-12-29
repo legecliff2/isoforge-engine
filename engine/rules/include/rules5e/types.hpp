@@ -666,6 +666,14 @@ struct FormStats {
     bool form_cant_revert_at_zero = false;
     bool form_immune_nonmagical = false;
     uint8_t form_save_advantage = 0;
+    // Change Shape REPLACE (§92): form traits the engine already implements. Written by put_stats
+    // only when set_replace_traits is true, so MERGE, Wild Shape, Polymorph, and a classic
+    // Shapechanger leave the creature's own flags alone. own_stats saves the true-form flags and
+    // sets the gate, so revert restores them. Static, not hashed.
+    bool set_replace_traits = false;
+    bool echolocation = false;
+    bool sunlight_sensitive = false;
+    bool evasion = false;
 };
 
 // One legendary-action option. Static content: no per-option state. feature_id on a LegendaryAction request is the
