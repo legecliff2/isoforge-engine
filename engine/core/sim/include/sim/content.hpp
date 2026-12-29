@@ -82,6 +82,7 @@ struct Archetype {
         bool illusory = false;          // visible figure: the built-in AI does not start or end it.
         bool passage = false;           // Invisible Passage: the built-in AI does not use it.
         bool healing_touch = false;     // Healing Touch: the built-in AI does not use it (it would heal the current foe).
+        bool create_zone = false;       // §86 Ink Cloud / Darkness Aura. The built-in AI does not choose these.
     };
     std::vector<SaveAction> save_actions;
     // resources[] (row 13): pools Combat::create registers (resolved against the archetype's level / abilities at load).
@@ -206,6 +207,11 @@ struct Archetype {
             std::vector<std::string> blocked_traits;
             int32_t darkvision_ft = -1, blindsight_ft = -1, tremorsense_ft = -1, truesight_ft = -1;   // B3: -1 keep, 0 removes
             uint8_t weapon_dice_multiplier = 0;             // B5: 0 = the monster's multiplier; 1..4 overrides it
+            // §93 optional per-form keys. Omitted = false / empty, so older files load unchanged.
+            bool cant_revert_at_zero = false;               // mist at 0 HP cannot revert
+            bool no_actions = false;                        // mist: move, but no actions or legendary actions
+            bool immune_nonmagical = false;                 // mist: immune to nonmagical damage
+            uint8_t save_advantage = 0;                     // bit 0 Str, bit 1 Dex, bit 2 Con
         };
         std::vector<Shape> shapes;              // shapechanger forms (statistics other than these are the creature's own)
         // B2: true form. Omitted list = every id. Ids not listed are blocked at spawn and restored on revert
@@ -213,6 +219,8 @@ struct Archetype {
         bool limit_true_actions = false, limit_true_traits = false;
         std::vector<std::string> true_blocked_actions, true_blocked_traits;
         bool implies_shapechanger = true;       // B6: trait false neither requires nor sets the creature fact
+        bool refuse_in_sunlight = false;        // §93: Shapechanger action refused while in_sunlight
+        std::string zero_hp_form;               // §93: Misty Escape form id; empty = none
     };
     std::map<uint32_t, FormFeature> form_features;
     // Feature ids whose effect sets requires_humanoid_form (Wild Shape blocks them in a beast form, D7).
@@ -249,8 +257,8 @@ inline std::string creature_light_preset(std::string_view content_id) {
 //  * CrBand (the conjure family, SRD Conjure Animals / Woodland Beings / Minor Elementals): 1 creature of CR 2 or lower, 2 of
 //    CR 1 or lower, 4 of CR 1/2 or lower or 8 of CR 1/4 or lower; times 2 / 3 / 4 at slot level 5 / 7 / 9. Every chosen
 //    creature must fit the band of the count (they may differ).
-// max_count (Director ruling on #175): absent = no cap, so the SRD multipliers apply in full (sim writes
-// SummonSpec::max_count = 255, above the largest band count 32); present = written to SummonSpec::max_count. When a present
+// max_count: present = written to SummonSpec::max_count. Absent table Any = 1 (Find Familiar: one familiar).
+// Absent table CrBand = 32 (Conjure Animals at slot 9: 8 x 4). CONTENT_CONVENTIONS §90. When a present
 // cap is below a band count the table allows (CrBand: any count x multiplier at slot 1..9), add_summon_spell records one
 // deterministic line per clipped (count, slot level) in ContentLibrary::warnings(). Warnings are diagnostics only: never
 // hashed, never logged into the encounter (the cap itself reaches rules through the SpellDef, as before).
