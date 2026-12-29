@@ -62,7 +62,7 @@
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The lamia's innate spellcasting ability is Charisma (spell save DC 13). It can innately cast the following spells, requiring no material components:\nAt will: disguise self (any humanoid form), major image\n3/day each: charm person, mirror image, scrying, suggestion\n1/day: geas\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The lamia's innate spellcasting ability is Charisma (spell save DC 13). It can innately cast the following spells, requiring no material components:\nAt will: disguise self (any humanoid form), major image\n3/day each: charm person, mirror image, scrying, suggestion\n1/day: geas\n(Descriptive only: The SRD 5.1 print gives no caster level, and since #556 an innate-only spellcasting.innate block may omit caster_level (CONTENT_CONVENTIONS §94), but this innate list is not authored yet. No partial spell list. Not in the pack: disguise self, major image, scrying, geas. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "multiattack",
