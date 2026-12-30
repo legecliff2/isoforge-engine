@@ -866,8 +866,8 @@ RG12_CASES = [
     ("warn_cs_forms_override", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "forms": [WOLF],
                                                                         "select": {"types": ["beast"], "max_cr": "own"}}))], [],
      "change_shape: forms overrides select"),
-    ("cs_bad_profile", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "replace", "forms": [WOLF]}))], [],
-     "'merge' was expected"),
+    ("cs_bad_profile", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "swap", "forms": [WOLF]}))], [],
+     "is not one of"),
     ("cs_cost_reaction", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "cost": "reaction", "forms": [WOLF]}))], [],
      "change_shape cost must be action or bonus_action"),
 ]
@@ -941,6 +941,16 @@ class RG12Transforms(unittest.TestCase):
         errs, warns = [], []
         checks_v4.check_change_shape(doc, "monster", {"monsters": {}}, errs, warns)
         self.assertTrue(any("test.change.geared" in e and "equipment[]" in e for e in errs), errs)
+        self.assertEqual(warns, [])
+
+    def test_replace_equipment_names_the_creature(self):
+        doc = {"id": "test.change.replace_geared", "equipment": [{"item": "srd51.item.spear"}],
+               "traits": [{"id": "change_shape", "name": "Change Shape",
+                           "effect": {"kind": "change_shape", "profile": "replace",
+                                      "select": {"types": ["beast"], "max_cr": "own"}}}]}
+        errs, warns = [], []
+        checks_v4.check_change_shape(doc, "monster", {"monsters": {}}, errs, warns)
+        self.assertTrue(any("test.change.replace_geared" in e and "equipment[]" in e for e in errs), errs)
         self.assertEqual(warns, [])
 
     def test_cases(self):
