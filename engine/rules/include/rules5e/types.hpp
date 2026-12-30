@@ -489,7 +489,12 @@ enum class ModStat : uint8_t { AttackRoll, Save, AbilityCheck, Ac, Speed, Damage
                                // appended (7.2zi): BonusDash: the creature may take Dash as a bonus action (Expeditious Retreat).
                                // HalveWeaponDamage: weapon attacks using scope_ability (1 Str) deal half damage, round down.
                                // ShareDamage: when this creature takes damage, the caster takes the same amount (Warding Bond).
-                               BonusDash, HalveWeaponDamage, ShareDamage };
+                               BonusDash, HalveWeaponDamage, ShareDamage,
+                               // appended (Phase 3 Bestow Curse, §89 provisional): markers the engine writes for the chosen
+                               // curse option; never authored. CurseWastedAction: option 3 (start-of-turn Wisdom save, a
+                               // failure wastes the action). CurseExtraDamage: option 4 (the caster's attacks and spells deal
+                               // an extra 1d8 necrotic to this target).
+                               CurseWastedAction, CurseExtraDamage };
 // appended (7.2za): roll kinds for HeldDie and SubtractRoll (`applies_to` in content: attack, save, check, damage).
 inline constexpr uint8_t kRollAttack = 1, kRollSave = 2, kRollCheck = 4, kRollDamage = 8;
 enum class ModAppliesTo : uint8_t { Self, Target, AlliesWithin30,
@@ -658,11 +663,22 @@ struct FormStats {
     // stat block, then applies the shape's overrides (an explicit 0 removes that sense).
     bool set_senses = false;
     uint16_t darkvision_ft = 0, blindsight_ft = 0, tremorsense_ft = 0, truesight_ft = 0;
+    // Change Shape REPLACE (CONTENT_CONVENTIONS §92): drop legendary actions, keep Legendary Resistance.
+    // Not hashed. apply_form saves the live pool in la_saved_* and sets la_actions_dropped.
+    bool drop_legendary_actions = false;
     // §93. Copied onto the combatant by apply_form and cleared by revert_form. Not hashed here.
     bool form_no_actions = false;
     bool form_cant_revert_at_zero = false;
     bool form_immune_nonmagical = false;
     uint8_t form_save_advantage = 0;
+    // Change Shape REPLACE (§92): form traits the engine already implements. Written by put_stats
+    // only when set_replace_traits is true, so MERGE, Wild Shape, Polymorph, and a classic
+    // Shapechanger leave the creature's own flags alone. own_stats saves the true-form flags and
+    // sets the gate, so revert restores them. Static, not hashed.
+    bool set_replace_traits = false;
+    bool echolocation = false;
+    bool sunlight_sensitive = false;
+    bool evasion = false;
 };
 
 // One legendary-action option. Static content: no per-option state. feature_id on a LegendaryAction request is the
@@ -962,6 +978,9 @@ struct Combatant {
     uint8_t la_saved_cur = 0;
     uint32_t la_saved_pool = 0;
     std::vector<LegendaryOption> la_saved;
+    // REPLACE form: legendary actions are off, Legendary Resistance stays. Not hashed; replay
+    // re-applies the form. Unused fights leave this false.
+    bool la_actions_dropped = false;
     // §93 per-form rules. Unused creatures leave these false / 0. Hashed only while one is set.
     bool form_no_actions = false;
     bool form_cant_revert_at_zero = false;

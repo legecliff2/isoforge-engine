@@ -98,7 +98,9 @@ void apply_true_form(rules5e::Combatant& k, const Archetype& a) {
     for (const auto& [fid, ff] : a.form_features) {
         (void)fid;
         if (ff.kind != static_cast<uint8_t>(rules5e::FormKind::Shapechanger)) continue;
-        if (ff.sub_kind == Archetype::FormSubKind::ChangeShapeMerge) continue;   // MERGE has no true-form subset
+        if (ff.sub_kind == Archetype::FormSubKind::ChangeShapeMerge ||
+            ff.sub_kind == Archetype::FormSubKind::ChangeShapeReplace)
+            continue;   // MERGE and REPLACE have no true-form subset
         subset_form_block(k.attacks, k.multiattacks, k.triggers, ff.limit_true_actions, ff.true_blocked_actions,
                           ff.limit_true_traits, ff.true_blocked_traits);
     }
@@ -3808,7 +3810,18 @@ std::vector<Combat::CreatureLightSource> Combat::creature_lights() const {
         const Slot* sl = nullptr;
         for (const auto& s : slots_) if (s.id == c.id) sl = &s;
         if (!sl || sl->gone || !sl->archetype) continue;
-        const Archetype::CreatureLight& L = sl->archetype->creature_light;
+        const Archetype* light_arch = sl->archetype;
+        // REPLACE wears the form's statistics, including Illumination. Other form kinds keep
+        // the slot archetype's light, so MERGE and Wild Shape stay as they were.
+        if (c.form == rules5e::FormKind::Shapechanger && c.form_archetype != 0) {
+            const auto ff = sl->archetype->form_features.find(c.form_source);
+            if (ff != sl->archetype->form_features.end() &&
+                ff->second.sub_kind == Archetype::FormSubKind::ChangeShapeReplace) {
+                if (const Archetype* fa = form_archetype(c.id, c.form, c.form_source, uint8_t(c.form_archetype - 1)))
+                    light_arch = fa;
+            }
+        }
+        const Archetype::CreatureLight& L = light_arch->creature_light;
         const bool on = L.always_on || (L.toggle && sl->ablaze);
         if (!on) continue;
         CreatureLightSource v;
@@ -3971,6 +3984,7 @@ uint64_t Combat::log_hash() const {
         if (q.command_word != 0) { h.byte(0xC4); h.byte(q.command_word); }   // 7.2v Command's word on a CastSpell: folded only when set
         if (q.has_guess) { h.byte(0xC6); h.i32(q.guess_x); h.i32(q.guess_y); }   // vision 7.2x: guessed tile of a hidden target
         if (q.object_use != 0) { h.byte(0xCB); h.byte(q.object_use); h.i16(q.dc); }   // 7.2y UseObject (Fast Hands): folded only when set
+        if (q.curse_option != 0) { h.byte(0xF0); h.byte(q.curse_option); }   // Phase 3 Bestow Curse chooser: only when non-zero
         if (q.mark_ability != 0 || q.move_mark) { h.byte(0xCC); h.byte(q.mark_ability); h.byte(q.move_mark ? 1 : 0); }   // 7.2zc mark: only when set
         if (q.ward_alternate != 0) { h.byte(0xCD); h.u32(q.ward_alternate); }   // 7.2zd Sanctuary ward resolution: only when set
         if (!q.heal_split.empty()) {   // 7.2zd Preserve Life split: only when set
@@ -4751,7 +4765,9 @@ const Archetype* Combat::form_archetype(CombatantId creature, rules5e::FormKind 
     // Classic shapechanger forms are shapes[] on the creature's own block, not archetype ids.
     // Change Shape MERGE stores the pool in forms[], the same way Wild Shape does.
     const bool pool = kind == rules5e::FormKind::WildShape ||
-                      (kind == rules5e::FormKind::Shapechanger && ff->second.sub_kind == Archetype::FormSubKind::ChangeShapeMerge);
+                      (kind == rules5e::FormKind::Shapechanger &&
+                       (ff->second.sub_kind == Archetype::FormSubKind::ChangeShapeMerge ||
+                        ff->second.sub_kind == Archetype::FormSubKind::ChangeShapeReplace));
     if (!pool || index >= ff->second.forms.size()) return nullptr;
     return content_->find(ff->second.forms[index]);
 }
@@ -4911,6 +4927,89 @@ std::optional<rules5e::FormStats> Combat::build_form(const rules5e::Combatant& w
             // that form grants the bonus hooves. Gnoll and giant hyena Rampage stay out by D4(e).
             // Own-actions gate (R-a): only this creature's feature ids and its synthetic save-action spell ids.
             // Change Shape's own feature id is never on the list, so revert and switch still work. Real spells are not listed.
+            f.own_actions_gate = true;
+            f.blocked_features.clear();
+            for (std::size_t i = 0; i < own->features.size(); ++i) {
+                const uint32_t id = uint32_t(i + 1);
+                if (id == source) continue;
+                f.blocked_features.push_back(id);
+            }
+            for (const auto& sa : own->save_actions)
+                if (std::find(f.blocked_features.begin(), f.blocked_features.end(), sa.spell_id) == f.blocked_features.end())
+                    f.blocked_features.push_back(sa.spell_id);
+        } else if (ff->second.sub_kind == Archetype::FormSubKind::ChangeShapeReplace) {
+            // REPLACE (dragon sentence, §92). Size, type, AC, speeds, Str/Dex/Con, attacks, defenses,
+            // senses, and reactions come from the form. Alignment is not a combat statistic. HP, Hit
+            // Dice, Int/Wis/Cha, proficiencies, proficiency bonus, Legendary Resistance, and this
+            // action stay the dragon's. Legendary actions are dropped. Attacks keep the form's printed
+            // to-hit and damage. Rules' proficiency reading, for Design to confirm: the dragon's own
+            // save and skill proficiencies apply at its own bonus to the form's Str/Dex/Con and its
+            // own Int/Wis/Cha.
+            if (index >= ff->second.forms.size()) return no("unknown form archetype");
+            const Archetype* fa = form_archetype(who.id, kind, source, index);
+            if (!fa) return no("unknown form archetype");
+            if (who.form != rules5e::FormKind::None && who.base) {
+                f.abilities = who.base->abilities;
+                f.proficiency_bonus = who.base->proficiency_bonus;
+                f.save_proficiencies = who.base->save_proficiencies;
+                f.skill_proficiencies = who.base->skill_proficiencies;
+                f.hp_max = who.base->hp_max;
+            } else {
+                f.abilities = who.abilities;
+                f.proficiency_bonus = who.proficiency_bonus;
+                f.save_proficiencies = who.save_proficiencies;
+                f.skill_proficiencies = who.skill_proficiencies;
+                f.hp_max = who.hp_max;
+                if (who.possession_overlay) {
+                    f.abilities.score[std::size_t(rules5e::Ability::Int)] = who.possession_overlay->body_int;
+                    f.abilities.score[std::size_t(rules5e::Ability::Wis)] = who.possession_overlay->body_wis;
+                    f.abilities.score[std::size_t(rules5e::Ability::Cha)] = who.possession_overlay->body_cha;
+                    f.save_proficiencies = who.possession_overlay->save_proficiencies;
+                    f.skill_proficiencies = who.possession_overlay->skill_proficiencies;
+                }
+            }
+            f.hp = who.hp;
+            const rules5e::Combatant& fb = fa->base;
+            f.abilities.score[std::size_t(rules5e::Ability::Str)] = fb.abilities.score[std::size_t(rules5e::Ability::Str)];
+            f.abilities.score[std::size_t(rules5e::Ability::Dex)] = fb.abilities.score[std::size_t(rules5e::Ability::Dex)];
+            f.abilities.score[std::size_t(rules5e::Ability::Con)] = fb.abilities.score[std::size_t(rules5e::Ability::Con)];
+            f.ac = fb.ac;
+            f.speed_ft = fb.speed_ft;
+            f.fly_ft = fb.fly_ft;
+            f.swim_ft = fb.swim_ft;
+            f.climb_ft = fb.climb_ft;
+            f.burrow_ft = fb.burrow_ft;
+            f.hover = fb.hover;
+            f.size = fb.size;
+            f.creature_type = fb.creature_type;
+            f.attacks = fb.attacks;
+            f.multiattacks = fb.multiattacks;
+            f.attacks_per_action = fb.attacks_per_action;
+            f.bonus_attacks = fb.bonus_attacks;
+            f.resistances = fb.resistances;
+            f.immunities = fb.immunities;
+            f.vulnerabilities = fb.vulnerabilities;
+            f.condition_immunities = fb.condition_immunities;
+            f.resist_qualified = fb.resist_qualified;
+            f.immune_qualified = fb.immune_qualified;
+            f.roll_traits = fb.roll_traits;
+            f.triggers = fb.triggers;
+            f.reactions = fb.reactions;
+            f.set_senses = true;
+            f.darkvision_ft = fb.darkvision_ft;
+            f.blindsight_ft = fb.blindsight_ft;
+            f.tremorsense_ft = fb.tremorsense_ft;
+            f.truesight_ft = fb.truesight_ft;
+            f.keen_senses = fb.keen_senses;
+            // Form traits the engine already implements. Drawbacks carry with the benefits.
+            // Sneak Attack is already on fb.triggers. Illumination is the form archetype's
+            // emits_light, read by creature_lights while this REPLACE form is worn.
+            f.set_replace_traits = true;
+            f.echolocation = fb.echolocation;
+            f.sunlight_sensitive = fb.sunlight_sensitive;
+            f.evasion = fb.evasion;
+            f.ability_reduction = {};
+            f.drop_legendary_actions = true;
             f.own_actions_gate = true;
             f.blocked_features.clear();
             for (std::size_t i = 0; i < own->features.size(); ++i) {

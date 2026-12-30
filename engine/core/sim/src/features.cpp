@@ -1457,8 +1457,9 @@ std::optional<std::string> apply_shapechanger(Archetype& a, const FeatureDecl& f
     return std::nullopt;
 }
 
-// change_shape {profile: "merge", cost, forms? | select: {types, max_cr: "own"}} (contract v0.1.2 P1).
-// Reuses FormKind::Shapechanger. The MERGE sub-kind is FormFeature::sub_kind. No new kind and no hash byte.
+// change_shape {profile: "merge"|"replace", cost, forms? | select: {types, max_cr: "own"}}.
+// MERGE is the couatl sentence (contract v0.1.2 P1). REPLACE is the dragon sentence (§92).
+// Reuses FormKind::Shapechanger. The sub-kind is FormFeature::sub_kind. No new kind and no hash byte.
 // An explicit forms list overrides the selector (tests). The selector is resolved by ContentLibrary after the
 // archetype is in the library (D3, D4, D4(e), D17). equipment[] on this creature is a load error (D8).
 // Does not set the shapechanger creature fact (Moonbeam reads that fact; the couatl is not a lycanthrope).
@@ -1472,17 +1473,20 @@ std::optional<std::string> apply_change_shape(Archetype& a, const FeatureDecl& f
         return f.id + ": change_shape effect: unknown key '" + bad + "'";
     if (a.schema_type != "monster") return f.id + ": change_shape: monsters only";
     for (const auto& have : a.form_features)
-        if (have.second.sub_kind == Archetype::FormSubKind::ChangeShapeMerge)
+        if (have.second.sub_kind == Archetype::FormSubKind::ChangeShapeMerge ||
+            have.second.sub_kind == Archetype::FormSubKind::ChangeShapeReplace)
             return f.id + ": change_shape: one declaration per document";
-    if (f.effect.value("profile", "") != "merge") return f.id + ": change_shape: profile must be merge";
+    const std::string profile = f.effect.value("profile", "");
+    if (profile != "merge" && profile != "replace") return f.id + ": change_shape: profile must be merge or replace";
     if (auto eq = ctx.doc.find("equipment"); eq != ctx.doc.end() && eq->is_array() && !eq->empty())
-        return f.id + ": change_shape: equipment[] is not allowed";   // D8; add() prefixes the creature id
+        return f.id + ": change_shape: equipment[] is not allowed";   // D8; merge and replace. add() prefixes the creature id
     const bool has_forms = f.effect.contains("forms");
     const bool has_select = f.effect.contains("select");
     if (!has_forms && !has_select) return f.id + ": change_shape: needs forms or select";
     Archetype::FormFeature ff;
     ff.kind = uint8_t(rules5e::FormKind::Shapechanger);
-    ff.sub_kind = Archetype::FormSubKind::ChangeShapeMerge;
+    ff.sub_kind = profile == "replace" ? Archetype::FormSubKind::ChangeShapeReplace
+                                       : Archetype::FormSubKind::ChangeShapeMerge;
     ff.implies_shapechanger = false;
     if (has_forms) {
         const auto fl = f.effect.find("forms");

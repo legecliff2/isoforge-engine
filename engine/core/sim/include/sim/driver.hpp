@@ -29,6 +29,10 @@ public:
                 if (n.options[i].kind == rules5e::ReactionOptionKind::ReduceDamage) { pick = uint8_t(i); break; }
         return {n.window_seq, true, pick};
     }
+    // Optional command override. Default nullopt: run_to_end uses next_command. Tests inject a refused command.
+    virtual std::optional<Command> choose_command(const Combat&, CombatantId, std::optional<CombatantId>) {
+        return std::nullopt;
+    }
 };
 
 // Built-in: nearest conscious hostile (Chebyshev), ties by lowest id.

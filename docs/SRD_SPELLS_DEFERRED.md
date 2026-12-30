@@ -14,15 +14,17 @@ Owner: Tools & Content. Companion to `docs/SRD_COMBAT_COVERAGE.md` (Rules; secti
 |---|---|---|---|---|---|
 | 0 (cantrips) | 17 | 0 | 0 | 7 | 24 |
 | 1 | 28 | 0 | 1 | 19 | 48 |
-| 2 | 27 | 0 | 4 | 23 | 54 |
-| 3 | 15 | 0 | 8 | 19 | 42 |
-| **total** | **87** | **0** | **13** | **68** | **168** |
+| 2 | 29 | 0 | 2 | 23 | 54 |
+| 3 | 18 | 0 | 5 | 19 | 42 |
+| **total** | **92** | **0** | **8** | **68** | **168** |
 
 Hunter's Mark is non-SRD, excluded (PHB-only; its text is not in SRD 5.1). Not NEW and not Authored. An earlier pass counted it, which is why the level-1 total and the overall total are one spell below the old 49 level 1 / 169 overall. Authored is 79: Expeditious Retreat is in the pack, and Hunter's Mark is not. Hex is non-SRD, excluded (PHB-only; not in SRD 5.1). Not NEW and not Authored. It was never in these counts and is not on the warlock lists. Spike Growth is already in the 79 (authored for the druid); putting it back on the ranger level-5 list does not change these totals. The ranger then knows 4 spells at level 5.
 
 7.2zi (Rules #283, `feat/rules-spell-batch-zi`) implements Spare the Dying, True Strike, Expeditious Retreat, Protection from Poison, Ray of Enfeeblement, Beacon of Hope, and Warding Bond. Specimens: `tests/validate/fixtures/spell_batch_zi/`. Six are authored below. Expeditious Retreat is authored after Rules #285 (`dash_on_cast`): the pack grants the Dash on the cast and `bonus_dash` covers later turns.
 
-7.2zj lands the combat mechanics for Charm Person, Calm Emotions, Suggestion, and Fly. Those four are authored in `srd51.core` (83 + 4 = 87). Rules-landed pack-pending is 0. Needs-a-mechanic stays 13. Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Level 4–5 spells in the same batch (Cone of Cold, Ice Storm, Greater Invisibility, Dispel Evil and Good, Greater Restoration, Geas) stay outside this census and are not packed. Dream and Scrying stay unimplemented.
+7.2zj lands the combat mechanics for Charm Person, Calm Emotions, Suggestion, and Fly. Those four are authored in `srd51.core` (83 + 4 = 87 at that point; 92 after the Phase 2.3 / Daylight packing below). Rules-landed pack-pending was 0. Needs-a-mechanic stayed 13 then (8 after that packing). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Level 4–5 spells in the same batch (Cone of Cold, Ice Storm, Greater Invisibility, Dispel Evil and Good, Greater Restoration, Geas) stay outside this census and are not packed. Dream and Scrying stay unimplemented.
+
+Phase 2.3 (#538) and Phase 3 Daylight (#547) landed the rules for Enhance Ability, Flaming Sphere, Sleet Storm, Vampiric Touch, and Daylight as specimens, marked "Pack pending (T&C)" in the deferred table; the counts above were not moved then. This change packs those five into `srd51.core` from their specimens (87 + 5 = 92 authored). Rules-landed pack-pending is now 0. Needs-a-mechanic goes from 13 to 8 (level 2: 4 to 2; level 3: 8 to 5). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Bestow Curse and Gust of Wind are not packed here.
 
 ## Authored in this change (9)
 
@@ -219,9 +221,9 @@ Text-only spells (CONTENT_CONVENTIONS §28; Rules PR #309, feat/rules-spell-desc
 
 No character class list in srd51.core is changed by this batch: the spells are on the SRD class lists above, and the acolyte and cult fanatic (authored on this branch) are their first users.
 
-## Deferred (81 spells; reasons re-checked against main at `8b8d8c9`)
+## Deferred (76 spells, plus 5 rows packed in `srd51.core`; reasons re-checked against main at `8b8d8c9`)
 
-Charm Person, Calm Emotions, Suggestion, and Fly left this table when they were authored from the 7.2zj specimens. The 81 rows below are the previous 85 minus those four. Needs-a-mechanic stays 13. Out of combat scope stays 68.
+Charm Person, Calm Emotions, Suggestion, and Fly left this table when they were authored from the 7.2zj specimens. The 81 rows below are the previous 85 minus those four. At that point needs-a-mechanic was 13 (historical; it is 8 after the packing below). Out of combat scope stays 68. Enhance Ability, Flaming Sphere, Daylight, Sleet Storm, and Vampiric Touch are now packed in `srd51.core`; their rows stay below, marked "Packed in `srd51.core`." The table has 81 rows: 76 still deferred (8 needs-a-mechanic: level 1: 1, level 2: 2, level 3: 5; 68 out of combat scope) and 5 packed. This matches the Counts table: 92 in `srd51.core` (17 / 28 / 29 / 18) + 8 + 68 = 168.
 
 **Planned descriptive-only, not yet authored.** `light`, `thaumaturgy`, `dancing_lights` and `minor_illusion` are planned as `{"kind":"descriptive"}` (the spell's only effect; `docs/CONTENT_CONVENTIONS.md` section 28). They are not in `srd51.core`, so the counts in this file are unchanged and the four rows below stay deferred. Light authored this way sheds no light: `append_active_zones` in `engine/core/sim/src/light_driver.cpp` keeps a spell only when its kind is `SpellEffectKind::Zone`. The real light mechanics stay deferred.
 
@@ -264,12 +266,12 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Continual Flame | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Darkvision | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Detect Thoughts | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
-| 2 | Enhance Ability | NEW | Phase 2.3 rules landed (CONTENT_CONVENTIONS.md §83; specimen in tests/validate/fixtures/phase2_3): the chosen ability, Bear's Endurance temp HP (lost when the spell ends), Cat's Grace fall guard. Bull's Strength carrying capacity and a per-target choice deferred. Pack pending (T&C). | R-G3, R-G14 (B2, C8) |
+| 2 | Enhance Ability | NEW | Phase 2.3 rules landed (CONTENT_CONVENTIONS.md §83; specimen in tests/validate/fixtures/phase2_3): the chosen ability, Bear's Endurance temp HP (lost when the spell ends), Cat's Grace fall guard. Bull's Strength carrying capacity and a per-target choice deferred. Packed in `srd51.core`. | R-G3, R-G14 (B2, C8) |
 | 2 | Enlarge/Reduce | NEW | Size/damage change (R-G3, T&C-G12, T&C-G14). | R-G3, T&C-G12, T&C-G14 (B2) |
 | 2 | Enthrall | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Find Steed | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Find Traps | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
-| 2 | Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Pack pending (T&C). | R-G11, R-G12 (C4, C5) |
+| 2 | Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Packed in `srd51.core`. | R-G11, R-G12 (C4, C5) |
 | 2 | Gentle Repose | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Gust of Wind | NEW | Line + push (R-G9, R-G10). | R-G9, R-G10 (C2, C3) |
 | 2 | Knock | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
@@ -284,13 +286,13 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Spider Climb | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Zone of Truth | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 3 | Animate Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). | R-G2, R-G3 (B1, B2) |
+| 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). Phase 3 (§89, provisional): all four printed options, chosen at cast with ActionRequest::curse_option. Deferred: Remove Curse can't end this curse yet; Dispel Magic can. Alternative curses chosen by the GM aren't available. Bestow Curse can be cast only with a 3rd-level slot (concentration, up to 1 minute); casting it at higher levels is not available yet. Magic Missile gets no Bestow Curse extra damage; SRD 5.1 doesn't say whether it applies once per cast or per dart. | R-G2, R-G3 (B1, B2) |
 | 3 | Blink | NEW | Phasing (R-G9). | R-G9 (C2) |
 | 3 | Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no room-for-the-cloud check (the spell fails where the cloud can't appear), no weather model (stormy conditions +1d10). | R-G11 (C4) |
 | 3 | Clairvoyance | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Conjure Animals | NEW | spell@1 `summon` is wired under CONTENT_CONVENTIONS §90. Still deferred: CA-2 "Conjured beasts keep the beast creature type; they are not treated as fey." CA-3 "You can command conjured beasts to act or to defend; you cannot give a specific order, target or destination." CA-4 "Frog, hawk and sea horse cannot be conjured yet." CA-6 "The caster chooses which of the four printed options appears. The encounter author supplies the beast for that option. A missing beast refuses the cast." Higher-slot scaling at 5th, 7th and 9th stays deferred under the D5 hold. | R-G12 (C5) |
 | 3 | Create Food and Water | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Daylight | NEW | Phase 3 specimen (§91): 60 ft sphere, bright 60 / dim +60 magical light (not sunlight), Darkness spell of 3rd level or lower dispelled on overlap of the bright sphere. Deferred: object carry and movement (D4), opaque covering (D5), Dispel Magic on Daylight (D6), and the in-sight limit on the point (D8; `legal_zone_tiles` requires line of sight). Pack pending (T&C). | R-G13 (C7) |
+| 3 | Daylight | NEW | Phase 3 specimen (§91): 60 ft sphere, bright 60 / dim +60 magical light (not sunlight), Darkness spell of 3rd level or lower dispelled on overlap of the bright sphere. Deferred: object carry and movement (D4), opaque covering (D5), Dispel Magic on Daylight (D6), and the in-sight limit on the point (D8; `legal_zone_tiles` requires line of sight). Packed in `srd51.core`. | R-G13 (C7) |
 | 3 | Gaseous Form | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Glyph of Warding | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Magic Circle | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
@@ -301,12 +303,12 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 3 | Plant Growth | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Remove Curse | OOS | Correction (2026-12-23, Rules Manager): the earlier reason, an out-of-encounter casting time of 1 minute or longer, was wrong. SRD 5.1 p.174 prints Casting Time: 1 action. Stays deferred, not in the pack; needs re-triage by Rules. | - |
 | 3 | Sending | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Sleet Storm | NEW | Phase 2.3 specimen (§83): existing zone mechanics. Dousing flames and the in-area concentration save deferred. Pack pending (T&C). | R-G11 (C4) |
+| 3 | Sleet Storm | NEW | Phase 2.3 specimen (§83): existing zone mechanics. Dousing flames and the in-area concentration save deferred. Packed in `srd51.core`. | R-G11 (C4) |
 | 3 | Speak with Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Speak with Plants | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Tiny Hut | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Tongues | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Vampiric Touch | NEW | Phase 2.3 rules landed (§83): the repeat attack with an action, and healing half the necrotic damage dealt. Pack pending (T&C). | R-G2, R-G3 (B1, B2) |
+| 3 | Vampiric Touch | NEW | Phase 2.3 rules landed (§83): the repeat attack with an action, and healing half the necrotic damage dealt. Packed in `srd51.core`. | R-G2, R-G3 (B1, B2) |
 | 3 | Water Breathing | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Water Walk | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Wind Wall | NEW | Deferred whole in Phase 2.3 (§83): no wall zones in the sim; projectile deflection and flyer and gas blocking not modelled. | R-G11 (C4) |
