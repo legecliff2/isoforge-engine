@@ -527,6 +527,7 @@ CombatantId attack_hold_target(const Combat& c, CombatantId self, uint8_t attack
         if (!attack_hold_allows(s, self, attack_index, id)) continue;
         const auto* k = rules5e::find(s, id);
         if (!k || k->dead || k->gone || !rules5e::is_conscious(*k) || !c.hostile(self, id)) continue;
+        if (rules5e::charmed_by(s, self, id)) continue;   // rules refuse an attack on the charmer
         if (held == 0 || id < held) held = id;
     }
     return held;

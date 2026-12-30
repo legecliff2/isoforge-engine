@@ -181,18 +181,78 @@ TEST_CASE("AI chooser: exclusive talons never target a creature other than the o
     // Sticky target is the free fighter: talons must not be aimed at that creature.
     const Command first = next_command(*c, free);
     CHECK_FALSE(holding_attack_vs_other(*c, first));
-    if (first.request.kind == ActionKind::Attack && first.request.attack_index == uint8_t(talons))
-        CHECK(first.request.target == held);
+    REQUIRE(first.kind == CommandKind::Rules);
+    REQUIRE(first.request.kind == ActionKind::Attack);
+    const bool talons_ok = first.request.attack_index != uint8_t(talons) || first.request.target == held;
+    CHECK(talons_ok);
 
-    CHECK_FALSE(drive_turn_watching(*c, roc, free));
-
-    Command bad;
-    bad.request = {roc, ActionKind::Attack, free, uint8_t(talons)};
-    auto refused = c->submit(bad);
-    if (rules5e::current_actor(c->state()) == roc) {
-        CHECK_FALSE(refused.ok);
-        CHECK(refused.error.find("holds a grappled creature") != std::string::npos);
+    // Walk the turn and require every talons swing lands on the held fighter.
+    bool saw_talons = false;
+    NearestEnemyPolicy policy;
+    const ReactionDeciderFn decider = [&](const Combat& cc, const NeedsDecision& n) {
+        return policy.decide_reaction(cc, n);
+    };
+    const auto key = c->turn_key();
+    for (int i = 0; i < 32 && !c->ended() && c->turn_key() == key; ++i) {
+        const Command cmd = next_command(*c, free);
+        CHECK_FALSE(holding_attack_vs_other(*c, cmd));
+        if (cmd.kind == CommandKind::Rules && cmd.request.kind == ActionKind::Attack &&
+            cmd.request.special == 0 && cmd.request.attack_index == uint8_t(talons)) {
+            saw_talons = true;
+            CHECK(cmd.request.target == held);
+        }
+        auto r = c->submit(cmd);
+        if (r.ok && r.status == StepStatus::NeedsDecision) r = c->settle(decider);
+        REQUIRE_MESSAGE(r.ok, r.error);
     }
+    CHECK(saw_talons);
+}
+
+TEST_CASE("AI chooser: after the exclusive grapple ends, talons may target the free fighter") {
+    auto lib = tanks_lib();
+    auto ch = arena({{kRoc, Vec2i{2, 2}}, {kLarge, Vec2i{6, 3}}, {kLarge, Vec2i{6, 5}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 3);
+    REQUIRE(c);
+    const CombatantId roc = ch.spawns[0].stable_id;
+    const CombatantId held = ch.spawns[1].stable_id;
+    const CombatantId free = ch.spawns[2].stable_id;
+    const auto* me = rules5e::find(c->state(), roc);
+    REQUIRE(me);
+    const int talons = attack_index(*me, "talons");
+    REQUIRE(talons >= 0);
+    hold_exclusive(*c, roc, held, uint8_t(talons), 19);
+    auto& st = CombatTestAccess::state(*c);
+    std::erase_if(st.sourced, [&](const rules5e::SourcedCondition& e) {
+        return e.condition == Condition::Grappled && e.source == roc && e.target == held;
+    });
+    for (auto& k : st.combatants) {
+        if (k.id != held) continue;
+        rules5e::remove_condition(k, Condition::Grappled);
+        rules5e::remove_condition(k, Condition::Restrained);
+    }
+    CHECK_FALSE(rules5e::find(c->state(), held)->has(Condition::Grappled));
+    CHECK_FALSE(rules5e::attack_locked(c->state(), roc, uint8_t(talons), free));
+    to_turn(*c, roc);
+    // Multiattack opens with the beak; continue until the talons slot, which may now name the free fighter.
+    NearestEnemyPolicy policy;
+    const ReactionDeciderFn decider = [&](const Combat& cc, const NeedsDecision& n) {
+        return policy.decide_reaction(cc, n);
+    };
+    bool talons_at_free = false;
+    const auto key = c->turn_key();
+    for (int i = 0; i < 8 && !c->ended() && c->turn_key() == key; ++i) {
+        const Command cmd = next_command(*c, free);
+        CHECK_FALSE(holding_attack_vs_other(*c, cmd));
+        if (cmd.kind == CommandKind::Rules && cmd.request.kind == ActionKind::Attack &&
+            cmd.request.attack_index == uint8_t(talons) && cmd.request.target == free)
+            talons_at_free = true;
+        auto r = c->submit(cmd);
+        if (r.ok && r.status == StepStatus::NeedsDecision) r = c->settle(decider);
+        REQUIRE_MESSAGE(r.ok, r.error);
+        if (talons_at_free) break;
+    }
+    CHECK(talons_at_free);
 }
 
 TEST_CASE("AI chooser: giant octopus tentacles stay on the held creature") {
@@ -213,9 +273,40 @@ TEST_CASE("AI chooser: giant octopus tentacles stay on the held creature") {
     to_turn(*c, oct);
     const Command cmd = next_command(*c, free);
     CHECK_FALSE(holding_attack_vs_other(*c, cmd));
-    if (cmd.request.kind == ActionKind::Attack && cmd.request.special == 0)
-        CHECK(cmd.request.target == held);
+    REQUIRE(cmd.kind == CommandKind::Rules);
+    REQUIRE(cmd.request.kind == ActionKind::Attack);
+    CHECK(cmd.request.special == 0);
+    CHECK(cmd.request.attack_index == uint8_t(tentacles));
+    CHECK(cmd.request.target == held);
     CHECK_FALSE(drive_turn_watching(*c, oct, free));
+}
+
+TEST_CASE("AI chooser: a held charmer is not the retarget of a locked tentacles attack") {
+    auto lib = tanks_lib();
+    auto ch = arena({{kOctopus, Vec2i{5, 5}}, {kTank, Vec2i{7, 5}}, {kTank, Vec2i{7, 6}}});
+    ecs::Registry reg;
+    auto c = Combat::create(reg, ch, lib, 3);
+    REQUIRE(c);
+    const CombatantId oct = ch.spawns[0].stable_id;
+    const CombatantId held = ch.spawns[1].stable_id;
+    const CombatantId free = ch.spawns[2].stable_id;
+    const auto* me = rules5e::find(c->state(), oct);
+    REQUIRE(me);
+    const int tentacles = attack_index(*me, "tentacles");
+    REQUIRE(tentacles >= 0);
+    hold_exclusive(*c, oct, held, uint8_t(tentacles), 16);
+    std::vector<rules5e::Event> ev;
+    REQUIRE(rules5e::apply_sourced_condition(CombatTestAccess::state(*c), held, oct, Condition::Charmed, 0, ev));
+    REQUIRE(rules5e::charmed_by(c->state(), oct, held));
+    to_turn(*c, oct);
+    const Command cmd = next_command(*c, free);
+    CHECK_FALSE(holding_attack_vs_other(*c, cmd));
+    if (cmd.kind == CommandKind::Rules && cmd.request.kind == ActionKind::Attack && cmd.request.special == 0)
+        CHECK(cmd.request.target != held);
+    if (cmd.kind == CommandKind::Rules && cmd.request.kind == ActionKind::Attack) {
+        auto refused = c->submit(cmd);
+        CHECK_MESSAGE(refused.ok, refused.error);
+    }
 }
 
 TEST_CASE("regression: roc vs three Large 400 HP fighters seeds 3, 1, 7 refusals == 0") {
