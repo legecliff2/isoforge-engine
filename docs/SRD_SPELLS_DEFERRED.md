@@ -14,9 +14,9 @@ Owner: Tools & Content. Companion to `docs/SRD_COMBAT_COVERAGE.md` (Rules; secti
 |---|---|---|---|---|---|
 | 0 (cantrips) | 17 | 0 | 0 | 7 | 24 |
 | 1 | 28 | 0 | 1 | 19 | 48 |
-| 2 | 29 | 0 | 2 | 23 | 54 |
+| 2 | 30 | 0 | 1 | 23 | 54 |
 | 3 | 18 | 0 | 5 | 19 | 42 |
-| **total** | **92** | **0** | **8** | **68** | **168** |
+| **total** | **93** | **0** | **7** | **68** | **168** |
 
 Hunter's Mark is non-SRD, excluded (PHB-only; its text is not in SRD 5.1). Not NEW and not Authored. An earlier pass counted it, which is why the level-1 total and the overall total are one spell below the old 49 level 1 / 169 overall. Authored is 79: Expeditious Retreat is in the pack, and Hunter's Mark is not. Hex is non-SRD, excluded (PHB-only; not in SRD 5.1). Not NEW and not Authored. It was never in these counts and is not on the warlock lists. Spike Growth is already in the 79 (authored for the druid); putting it back on the ranger level-5 list does not change these totals. The ranger then knows 4 spells at level 5.
 
@@ -24,7 +24,7 @@ Hunter's Mark is non-SRD, excluded (PHB-only; its text is not in SRD 5.1). Not N
 
 7.2zj lands the combat mechanics for Charm Person, Calm Emotions, Suggestion, and Fly. Those four are authored in `srd51.core` (83 + 4 = 87 at that point; 92 after the Phase 2.3 / Daylight packing below). Rules-landed pack-pending was 0. Needs-a-mechanic stayed 13 then (8 after that packing). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Level 4–5 spells in the same batch (Cone of Cold, Ice Storm, Greater Invisibility, Dispel Evil and Good, Greater Restoration, Geas) stay outside this census and are not packed. Dream and Scrying stay unimplemented.
 
-Phase 2.3 (#538) and Phase 3 Daylight (#547) landed the rules for Enhance Ability, Flaming Sphere, Sleet Storm, Vampiric Touch, and Daylight as specimens, marked "Pack pending (T&C)" in the deferred table; the counts above were not moved then. This change packs those five into `srd51.core` from their specimens (87 + 5 = 92 authored). Rules-landed pack-pending is now 0. Needs-a-mechanic goes from 13 to 8 (level 2: 4 to 2; level 3: 8 to 5). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Bestow Curse and Gust of Wind are not packed here.
+Phase 2.3 (#538) and Phase 3 Daylight (#547) landed the rules for Enhance Ability, Flaming Sphere, Sleet Storm, Vampiric Touch, and Daylight as specimens, marked "Pack pending (T&C)" in the deferred table; the counts above were not moved then. This change packs those five into `srd51.core` from their specimens (87 + 5 = 92 authored). Rules-landed pack-pending is now 0. Needs-a-mechanic goes from 13 to 8 (level 2: 4 to 2; level 3: 8 to 5). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Bestow Curse is not packed here. Gust of Wind is packed in `srd51.core`.
 
 ## Authored in this change (9)
 
@@ -221,9 +221,9 @@ Text-only spells (CONTENT_CONVENTIONS §28; Rules PR #309, feat/rules-spell-desc
 
 No character class list in srd51.core is changed by this batch: the spells are on the SRD class lists above, and the acolyte and cult fanatic (authored on this branch) are their first users.
 
-## Deferred (76 spells, plus 5 rows packed in `srd51.core`; reasons re-checked against main at `8b8d8c9`)
+## Deferred (75 spells, plus 6 rows packed in `srd51.core`; reasons re-checked against main at `8b8d8c9`)
 
-Charm Person, Calm Emotions, Suggestion, and Fly left this table when they were authored from the 7.2zj specimens. The 81 rows below are the previous 85 minus those four. At that point needs-a-mechanic was 13 (historical; it is 8 after the packing below). Out of combat scope stays 68. Enhance Ability, Flaming Sphere, Daylight, Sleet Storm, and Vampiric Touch are now packed in `srd51.core`; their rows stay below, marked "Packed in `srd51.core`." The table has 81 rows: 76 still deferred (8 needs-a-mechanic: level 1: 1, level 2: 2, level 3: 5; 68 out of combat scope) and 5 packed. This matches the Counts table: 92 in `srd51.core` (17 / 28 / 29 / 18) + 8 + 68 = 168.
+Charm Person, Calm Emotions, Suggestion, and Fly left this table when they were authored from the 7.2zj specimens. The 81 rows below are the previous 85 minus those four. At that point needs-a-mechanic was 13 (historical; it is 7 after the packing below). Out of combat scope stays 68. Enhance Ability, Flaming Sphere, Daylight, Sleet Storm, Vampiric Touch, and Gust of Wind are now packed in `srd51.core`; their rows stay below, marked "Packed in `srd51.core`." The table has 81 rows: 75 still deferred (7 needs-a-mechanic: level 1: 1, level 2: 1, level 3: 5; 68 out of combat scope) and 6 packed. This matches the Counts table: 93 in `srd51.core` (17 / 28 / 30 / 18) + 7 + 68 = 168.
 
 **Planned descriptive-only, not yet authored.** `light`, `thaumaturgy`, `dancing_lights` and `minor_illusion` are planned as `{"kind":"descriptive"}` (the spell's only effect; `docs/CONTENT_CONVENTIONS.md` section 28). They are not in `srd51.core`, so the counts in this file are unchanged and the four rows below stay deferred. Light authored this way sheds no light: `append_active_zones` in `engine/core/sim/src/light_driver.cpp` keeps a spell only when its kind is `SpellEffectKind::Zone`. The real light mechanics stay deferred.
 
@@ -273,7 +273,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Find Traps | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Packed in `srd51.core`. | R-G11, R-G12 (C4, C5) |
 | 2 | Gentle Repose | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
-| 2 | Gust of Wind | NEW | Line + push (R-G9, R-G10). | R-G9, R-G10 (C2, C3) |
+| 2 | Gust of Wind | NEW | Phase 3 §87 rules landed: the 60 ft by 10 ft line, the start-of-turn Strength save and 15 ft push, the closer-movement cost, the bonus-action redirect, concentration, and dispersal of Fog Cloud and Stinking Cloud. zones have no tile mask, so if the line touches any tile of a gas zone, the whole zone disperses on that zone's own timing. Aiming is limited to the eight grid rays. The any-footprint-tile rule refuses a few near-footprint aims (8 for Large, 12 for Huge, 16 for Gargantuan). Flames stay deferred: no flame light-source driver. Packed in `srd51.core`. | R-G9, R-G10 (C2, C3) |
 | 2 | Knock | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Levitate | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Locate Animals or Plants | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
