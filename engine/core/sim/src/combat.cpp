@@ -392,10 +392,87 @@ struct AreaTemplate {
                 return dot > 0 && cr * 2 <= dot && cheb <= 2 * size && cheb > 0;
             }
             case AreaShape::Line: {
-                const int64_t dot = i64(v2.x) * a2.x + i64(v2.y) * a2.y, cross = i64(v2.x) * a2.y - i64(v2.y) * a2.x;
-                const int64_t aa = i64(a2.x) * a2.x + i64(a2.y) * a2.y;
-                // Perpendicular distance <= width / 2 and projection in (0, length], all in tiles.
-                return dot > 0 && cross * cross <= i64(width) * width * aa && dot * dot <= 4 * i64(size) * size * aa;
+                // SRD 5.1: a line starts at the caster's front edge. No tile of the caster's own footprint is inside.
+                // Direction is taken from the cube centre tile (the lower of an even pair), so an even footprint can
+                // aim on a cardinal. Cardinal bands use the cube centering rule: extra width goes toward +x / +y.
+                if (t.x >= cs.p.x && t.x < cs.p.x + cs.n && t.y >= cs.p.y && t.y < cs.p.y + cs.n) return false;
+                // Lower tile of an even pair: p + (n-1)/2. c2/2 truncates toward zero and picks the upper tile
+                // when the anchor is negative.
+                const int mid_x = cs.p.x + (cs.n - 1) / 2, mid_y = cs.p.y + (cs.n - 1) / 2;
+                const int dx = aim.x - mid_x, dy = aim.y - mid_y;
+                if (dx == 0 && dy == 0) return false;
+                const int L = size, W = width;
+                const int lo = -((W - 1) / 2), hi = W / 2;
+                if (dy == 0) {
+                    if (dx > 0) {
+                        if (t.x < cs.p.x + cs.n || t.x >= cs.p.x + cs.n + L) return false;
+                    } else if (t.x >= cs.p.x || t.x < cs.p.x - L) {
+                        return false;
+                    }
+                    return t.y >= mid_y + lo && t.y <= mid_y + hi;
+                }
+                if (dx == 0) {
+                    if (dy > 0) {
+                        if (t.y < cs.p.y + cs.n || t.y >= cs.p.y + cs.n + L) return false;
+                    } else if (t.y >= cs.p.y || t.y < cs.p.y - L) {
+                        return false;
+                    }
+                    return t.x >= mid_x + lo && t.x <= mid_x + hi;
+                }
+                if (std::abs(dx) == std::abs(dy)) {
+                    // Diagonal: L_k = frontCorner + k * d for k = 1..L. Extra width steps along (-dx_sign, 0):
+                    // R_k = L_k + i * (-sx, 0) for i = 0..W-1.
+                    const int sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+                    const int fx = sx > 0 ? cs.p.x + cs.n - 1 : cs.p.x;
+                    const int fy = sy > 0 ? cs.p.y + cs.n - 1 : cs.p.y;
+                    for (int k = 1; k <= L; ++k) {
+                        const int lx = fx + k * sx, ly = fy + k * sy;
+                        for (int i = 0; i < W; ++i)
+                            if (t.x == lx + i * (-sx) && t.y == ly) return true;
+                    }
+                    return false;
+                }
+                // Off-axis: integer projection from the front-edge exit of the ray that leaves the cube centre tile
+                // toward the aim. Length is the authored L past that edge. Width is a half-open band of W tiles;
+                // a tile exactly on the far boundary is kept only on the +x / +y side of the ray.
+                const int Sx = 2 * mid_x + 1, Sy = 2 * mid_y + 1;
+                const int minx = 2 * cs.p.x, maxx = 2 * (cs.p.x + cs.n);
+                const int miny = 2 * cs.p.y, maxy = 2 * (cs.p.y + cs.n);
+                int un = 0, ud = 1;
+                bool have = false;
+                auto consider = [&](int num, int den) {
+                    if (den <= 0) return;
+                    if (!have || int64_t(num) * ud < int64_t(un) * den) {
+                        un = num;
+                        ud = den;
+                        have = true;
+                    }
+                };
+                if (dx > 0) consider(maxx - Sx, 2 * dx);
+                else if (dx < 0) consider(Sx - minx, -2 * dx);
+                if (dy > 0) consider(maxy - Sy, 2 * dy);
+                else if (dy < 0) consider(Sy - miny, -2 * dy);
+                if (!have) return false;
+                const int64_t Oxn = int64_t(Sx) * ud + int64_t(un) * 2 * dx;
+                const int64_t Oyn = int64_t(Sy) * ud + int64_t(un) * 2 * dy;
+                const int64_t Vxn = int64_t(2 * t.x + 1) * ud - Oxn;
+                const int64_t Vyn = int64_t(2 * t.y + 1) * ud - Oyn;
+                const int64_t aa = int64_t(dx) * dx + int64_t(dy) * dy;
+                const int64_t ud2 = int64_t(ud) * ud;
+                const int64_t dotn = Vxn * dx + Vyn * dy;
+                if (dotn <= 0) return false;
+                if (dotn * dotn > 4 * int64_t(L) * L * aa * ud2) return false;
+                const int64_t crossn = Vxn * dy - Vyn * dx;
+                const int64_t lhs = crossn * crossn;
+                const int64_t rhs = int64_t(W) * W * aa * ud2;
+                if (lhs < rhs) return true;
+                if (lhs > rhs) return false;
+                int px = -dy, py = dx;
+                if (px < 0 || (px == 0 && py < 0)) {
+                    px = -px;
+                    py = -py;
+                }
+                return Vxn * px + Vyn * py > 0;
             }
             case AreaShape::Cube: {
                 if (!self_origin) {   // centred on the aim tile
@@ -483,6 +560,10 @@ std::optional<AreaTemplate> make_area_template(const Grid& grid, Combat::Spot cs
         if (!seen) return fail("aim not in line of sight");
     } else if (g.directional || def.area == AreaShape::Cube) {
         if (g.a2.x == 0 && g.a2.y == 0) return fail("aim must differ from the caster's tile");
+        // A line aim on any tile of the caster's footprint has no direction past the front edge.
+        if (def.area == AreaShape::Line && aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y &&
+            aim.y < cs.p.y + cs.n)
+            return fail("aim must differ from the caster's tile");
     }
     return g;
 }

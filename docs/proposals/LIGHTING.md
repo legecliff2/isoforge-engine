@@ -46,7 +46,7 @@ Non-goals
 enum class Light : uint8_t { Dark = 0, Dim = 1, Bright = 2 };   // ordered: max() composes
 ```
 Also per tile a 1-byte `LightFlags`: bit0 `magical_dark` (inside magical darkness), bit1 `sunlight` (the tile's light
-is sunlight per SRD: ambient day, or a Daylight-class source flagged `sunlight`), bit2 `obscured_light`, bit3
+is sunlight per SRD: ambient day, or a source flagged `sunlight`. SRD 5.1 Daylight is magical light, not sunlight), bit2 `obscured_light`, bit3
 `obscured_heavy`. `LightSample { Light level; uint8_t flags; }` is what `light_at` returns.
 
 ### 3.2 Ambient (per map / region)
@@ -85,14 +85,14 @@ struct AttachedLight {
     uint32_t id;                 // monotonic per Combat / world session (next_light_id)
     Carrier  carrier; uint32_t carrier_id; Vec2i tile;  // tile used only when carrier == Tile
     uint16_t bright_ft, dim_ft;
-    uint8_t  flags;              // bit0 magical, bit1 sunlight (Daylight), bit2 lit
+    uint8_t  flags;              // bit0 magical, bit1 sunlight, bit2 lit
     uint8_t  state = 0;          // item light state index (hooded lantern: 0 open, 1 hooded)
     uint8_t  spell_level = 0;    // 0 = mundane; Light=0 cantrip marked magical, Daylight=3
     uint32_t spell_id = 0, caster_id = 0;   // for dispel / concentration
 };
 ```
-SRD values: torch 20/20, lantern 30/30, *Light* 20/20 (magical, on an object), *Daylight* 60/60 (magical, sunlight,
-3rd level). Glowing monsters get an `emits_light {bright_ft, dim_ft}` optional block in `monster@5` (default absent).
+SRD values: torch 20/20, lantern 30/30, *Light* 20/20 (magical, on an object), *Daylight* 60 ft bright plus 60 ft dim
+(magical, 3rd level; not sunlight). Daylight dispels darkness from spells of 3rd level or lower. Glowing monsters get an `emits_light {bright_ft, dim_ft}` optional block in `monster@5` (default absent).
 Items get `emits_light` + `lit_by_default` in `item@2`. A carrier's position is read from its footprint centre tile at
 step start (n x n footprints: the anchor tile + (n-1)/2, integer).
 State changes: `Light`/`Douse`/`Drop`/`PickUp` (sim commands, logged), dispel (Daylight vs Darkness, Dispel Magic), carrier
