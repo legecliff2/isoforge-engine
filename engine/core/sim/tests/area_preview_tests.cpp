@@ -620,12 +620,18 @@ TEST_CASE("area preview: line tiles start at the front edge for Medium through G
         {1, 5, "W", {9, 10}, {{4, 10}, {5, 10}, {6, 10}, {7, 10}, {8, 10}, {9, 10}}},
         {1, 5, "S", {10, 11}, {{10, 11}, {10, 12}, {10, 13}, {10, 14}, {10, 15}, {10, 16}}},
         {1, 5, "NE", {12, 8}, {{16, 4}, {15, 5}, {14, 6}, {13, 7}, {12, 8}, {11, 9}}},
+        {1, 5, "NW", {8, 8}, {{4, 4}, {5, 5}, {6, 6}, {7, 7}, {8, 8}, {9, 9}}},
+        {1, 5, "SE", {12, 12}, {{11, 11}, {12, 12}, {13, 13}, {14, 14}, {15, 15}, {16, 16}}},
+        {1, 5, "SW", {8, 12}, {{9, 11}, {8, 12}, {7, 13}, {6, 14}, {5, 15}, {4, 16}}},
         {1, 5, "OFF", {13, 9}, {{15, 8}, {16, 8}, {12, 9}, {13, 9}, {14, 9}, {11, 10}}},
         {1, 10, "E", {12, 10}, {{11, 10}, {12, 10}, {13, 10}, {14, 10}, {15, 10}, {16, 10}, {11, 11}, {12, 11}, {13, 11}, {14, 11}, {15, 11}, {16, 11}}},
         {1, 10, "N", {10, 9}, {{10, 4}, {11, 4}, {10, 5}, {11, 5}, {10, 6}, {11, 6}, {10, 7}, {11, 7}, {10, 8}, {11, 8}, {10, 9}, {11, 9}}},
         {1, 10, "W", {9, 10}, {{4, 10}, {5, 10}, {6, 10}, {7, 10}, {8, 10}, {9, 10}, {4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}}},
         {1, 10, "S", {10, 11}, {{10, 11}, {11, 11}, {10, 12}, {11, 12}, {10, 13}, {11, 13}, {10, 14}, {11, 14}, {10, 15}, {11, 15}, {10, 16}, {11, 16}}},
         {1, 10, "NE", {12, 8}, {{15, 4}, {16, 4}, {14, 5}, {15, 5}, {13, 6}, {14, 6}, {12, 7}, {13, 7}, {11, 8}, {12, 8}, {10, 9}, {11, 9}}},
+        {1, 10, "NW", {8, 8}, {{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {7, 6}, {7, 7}, {8, 7}, {8, 8}, {9, 8}, {9, 9}, {10, 9}}},
+        {1, 10, "SE", {12, 12}, {{10, 11}, {11, 11}, {11, 12}, {12, 12}, {12, 13}, {13, 13}, {13, 14}, {14, 14}, {14, 15}, {15, 15}, {15, 16}, {16, 16}}},
+        {1, 10, "SW", {8, 12}, {{9, 11}, {10, 11}, {8, 12}, {9, 12}, {7, 13}, {8, 13}, {6, 14}, {7, 14}, {5, 15}, {6, 15}, {4, 16}, {5, 16}}},
         {1, 10, "OFF", {13, 9}, {{13, 8}, {14, 8}, {15, 8}, {16, 8}, {11, 9}, {12, 9}, {13, 9}, {14, 9}, {15, 9}, {16, 9}, {11, 10}, {12, 10}, {13, 10}}},
         {2, 5, "E", {12, 10}, {{12, 10}, {13, 10}, {14, 10}, {15, 10}, {16, 10}, {17, 10}}},
         {2, 5, "N", {10, 9}, {{10, 4}, {10, 5}, {10, 6}, {10, 7}, {10, 8}, {10, 9}}},
@@ -638,6 +644,9 @@ TEST_CASE("area preview: line tiles start at the front edge for Medium through G
         {2, 10, "W", {9, 10}, {{4, 10}, {5, 10}, {6, 10}, {7, 10}, {8, 10}, {9, 10}, {4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}}},
         {2, 10, "S", {10, 12}, {{10, 12}, {11, 12}, {10, 13}, {11, 13}, {10, 14}, {11, 14}, {10, 15}, {11, 15}, {10, 16}, {11, 16}, {10, 17}, {11, 17}}},
         {2, 10, "NE", {12, 8}, {{16, 4}, {17, 4}, {15, 5}, {16, 5}, {14, 6}, {15, 6}, {13, 7}, {14, 7}, {12, 8}, {13, 8}, {11, 9}, {12, 9}}},
+        {2, 10, "NW", {8, 8}, {{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {7, 6}, {7, 7}, {8, 7}, {8, 8}, {9, 8}, {9, 9}, {10, 9}}},
+        {2, 10, "SE", {12, 12}, {{11, 12}, {12, 12}, {12, 13}, {13, 13}, {13, 14}, {14, 14}, {14, 15}, {15, 15}, {15, 16}, {16, 16}, {16, 17}, {17, 17}}},
+        {2, 10, "SW", {8, 12}, {{9, 12}, {10, 12}, {8, 13}, {9, 13}, {7, 14}, {8, 14}, {6, 15}, {7, 15}, {5, 16}, {6, 16}, {4, 17}, {5, 17}}},
         {2, 10, "OFF", {13, 9}, {{16, 7}, {13, 8}, {14, 8}, {15, 8}, {16, 8}, {17, 8}, {12, 9}, {13, 9}, {14, 9}, {15, 9}, {16, 9}, {12, 10}, {13, 10}}},
         {3, 5, "E", {13, 11}, {{13, 11}, {14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}}},
         {3, 5, "N", {11, 9}, {{11, 4}, {11, 5}, {11, 6}, {11, 7}, {11, 8}, {11, 9}}},
@@ -650,6 +659,9 @@ TEST_CASE("area preview: line tiles start at the front edge for Medium through G
         {3, 10, "W", {9, 11}, {{4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}, {4, 12}, {5, 12}, {6, 12}, {7, 12}, {8, 12}, {9, 12}}},
         {3, 10, "S", {11, 13}, {{11, 13}, {12, 13}, {11, 14}, {12, 14}, {11, 15}, {12, 15}, {11, 16}, {12, 16}, {11, 17}, {12, 17}, {11, 18}, {12, 18}}},
         {3, 10, "NE", {13, 9}, {{17, 4}, {18, 4}, {16, 5}, {17, 5}, {15, 6}, {16, 6}, {14, 7}, {15, 7}, {13, 8}, {14, 8}, {12, 9}, {13, 9}}},
+        {3, 10, "NW", {9, 9}, {{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {7, 6}, {7, 7}, {8, 7}, {8, 8}, {9, 8}, {9, 9}, {10, 9}}},
+        {3, 10, "SE", {13, 13}, {{12, 13}, {13, 13}, {13, 14}, {14, 14}, {14, 15}, {15, 15}, {15, 16}, {16, 16}, {16, 17}, {17, 17}, {17, 18}, {18, 18}}},
+        {3, 10, "SW", {9, 13}, {{9, 13}, {10, 13}, {8, 14}, {9, 14}, {7, 15}, {8, 15}, {6, 16}, {7, 16}, {5, 17}, {6, 17}, {4, 18}, {5, 18}}},
         {3, 10, "OFF", {14, 10}, {{17, 8}, {14, 9}, {15, 9}, {16, 9}, {17, 9}, {18, 9}, {13, 10}, {14, 10}, {15, 10}, {16, 10}, {17, 10}, {13, 11}, {14, 11}}},
         {4, 5, "E", {14, 11}, {{14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}, {19, 11}}},
         {4, 5, "N", {11, 9}, {{11, 4}, {11, 5}, {11, 6}, {11, 7}, {11, 8}, {11, 9}}},
@@ -662,12 +674,33 @@ TEST_CASE("area preview: line tiles start at the front edge for Medium through G
         {4, 10, "W", {9, 11}, {{4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}, {4, 12}, {5, 12}, {6, 12}, {7, 12}, {8, 12}, {9, 12}}},
         {4, 10, "S", {11, 14}, {{11, 14}, {12, 14}, {11, 15}, {12, 15}, {11, 16}, {12, 16}, {11, 17}, {12, 17}, {11, 18}, {12, 18}, {11, 19}, {12, 19}}},
         {4, 10, "NE", {13, 9}, {{18, 4}, {19, 4}, {17, 5}, {18, 5}, {16, 6}, {17, 6}, {15, 7}, {16, 7}, {14, 8}, {15, 8}, {13, 9}, {14, 9}}},
+        {4, 10, "NW", {9, 9}, {{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {7, 6}, {7, 7}, {8, 7}, {8, 8}, {9, 8}, {9, 9}, {10, 9}}},
+        {4, 10, "SE", {15, 15}, {{13, 14}, {14, 14}, {14, 15}, {15, 15}, {15, 16}, {16, 16}, {16, 17}, {17, 17}, {17, 18}, {18, 18}, {18, 19}, {19, 19}}},
+        {4, 10, "SW", {9, 13}, {{9, 14}, {10, 14}, {8, 15}, {9, 15}, {7, 16}, {8, 16}, {6, 17}, {7, 17}, {5, 18}, {6, 18}, {4, 19}, {5, 19}}},
         {4, 10, "OFF", {14, 10}, {{17, 8}, {18, 8}, {19, 8}, {14, 9}, {15, 9}, {16, 9}, {17, 9}, {18, 9}, {19, 9}, {14, 10}, {15, 10}, {16, 10}, {17, 10}, {14, 11}}},
     };
     const Vec2i anchor{10, 10};
     for (const Row& row : rows) {
         std::vector<Spawn> sp{{caster_id(row.n), anchor.x, anchor.y}};
         for (Vec2i t : row.tiles) sp.push_back({kGoblin, t.x, t.y});
+        std::vector<Vec2i> misses;
+        auto known = [&](Vec2i t) {
+            if (t.x >= anchor.x && t.x < anchor.x + row.n && t.y >= anchor.y && t.y < anchor.y + row.n) return true;
+            for (Vec2i e : row.tiles)
+                if (e == t) return true;
+            for (Vec2i m : misses)
+                if (m == t) return true;
+            return false;
+        };
+        for (Vec2i t : row.tiles) {
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    Vec2i q{t.x + dx, t.y + dy};
+                    if (q.x < 0 || q.y < 0 || q.x >= kMap || q.y >= kMap || known(q)) continue;
+                    misses.push_back(q);
+                    sp.push_back({kGoblin, q.x, q.y});
+                }
+        }
         Board b(lib, sp);
         const auto line = tmpl(AreaShape::Line, 0, 30, row.width_ft);
         const auto tiles = b.view().area_preview(b.id(0), line, row.aim);
@@ -690,7 +723,31 @@ TEST_CASE("area preview: line tiles start at the front edge for Medium through G
         CHECK(err.empty());
         std::sort(hit.begin(), hit.end(), [](Vec2i p, Vec2i q) { return p.y != q.y ? p.y < q.y : p.x < q.x; });
         expect_tiles(what + " targets", hit, row.tiles);
+        for (Vec2i m : misses)
+            CHECK(std::find(hit.begin(), hit.end(), m) == hit.end());
     }
+}
+
+TEST_CASE("area preview: a line aim on any caster footprint tile is refused") {
+    auto lib = preview_lib();
+    Board large(lib, {{"t.large", 10, 10}});
+    Board garg(lib, {{"t.gargantuan", 10, 10}});
+    const auto line = tmpl(AreaShape::Line, 0, 30, 5);
+    auto refused = [&](const Combat& view, CombatantId id, Vec2i aim) {
+        std::string err = "unset";
+        CHECK(view.area_preview(id, line, aim, &err).empty());
+        CHECK(err == "aim must differ from the caster's tile");
+        err = "unset";
+        CHECK(view.area_targets(id, line, aim, &err).empty());
+        CHECK(err == "aim must differ from the caster's tile");
+    };
+    refused(large.view(), large.id(0), {10, 10});
+    refused(large.view(), large.id(0), {11, 10});
+    refused(large.view(), large.id(0), {10, 11});
+    refused(large.view(), large.id(0), {11, 11});
+    refused(garg.view(), garg.id(0), {12, 12});
+    std::string err;
+    CHECK_FALSE(large.view().area_preview(large.id(0), line, {12, 10}, &err).empty());
 }
 
 TEST_CASE("area preview: even line footprints on negative anchors use the lower centre tile") {
@@ -767,6 +824,10 @@ TEST_CASE("area preview: even line footprints on negative anchors use the lower 
         CHECK(combat->area_preview(ch.spawns[0].stable_id, tmpl(AreaShape::Line, 0, 30, 5), {-10, -10}, &preview_err).empty());
         CHECK(preview_err == "aim must differ from the caster's tile");
         preview_err = "unset";
-        CHECK_FALSE(combat->area_preview(ch.spawns[0].stable_id, tmpl(AreaShape::Line, 0, 30, 5), {-9, -9}, &preview_err).empty());
+        CHECK(combat->area_preview(ch.spawns[0].stable_id, tmpl(AreaShape::Line, 0, 30, 5), {-9, -9}, &preview_err).empty());
+        CHECK(preview_err == "aim must differ from the caster's tile");
+        preview_err = "unset";
+        CHECK(combat->area_preview(ch.spawns[0].stable_id, tmpl(AreaShape::Line, 0, 30, 5), {-9, -10}, &preview_err).empty());
+        CHECK(preview_err == "aim must differ from the caster's tile");
     }
 }

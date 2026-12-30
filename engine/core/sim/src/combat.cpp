@@ -558,9 +558,9 @@ std::optional<AreaTemplate> make_area_template(const Grid& grid, Combat::Spot cs
         if (!seen) return fail("aim not in line of sight");
     } else if (g.directional || def.area == AreaShape::Cube) {
         if (g.a2.x == 0 && g.a2.y == 0) return fail("aim must differ from the caster's tile");
-        // Even footprints have no centre tile, so a2 is never zero. A line still needs a direction from the
-        // cube centre tile (the lower of an even pair).
-        if (def.area == AreaShape::Line && aim.x == cs.p.x + (cs.n - 1) / 2 && aim.y == cs.p.y + (cs.n - 1) / 2)
+        // A line aim on any tile of the caster's footprint has no direction past the front edge.
+        if (def.area == AreaShape::Line && aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y &&
+            aim.y < cs.p.y + cs.n)
             return fail("aim must differ from the caster's tile");
     }
     return g;
