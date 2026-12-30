@@ -67,6 +67,63 @@
       ]
     },
     {
+      "content_id": "srd51.item.spellbook",
+      "parts": [
+        {
+          "part": "main_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        },
+        {
+          "part": "off_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.holy_water_flask",
+      "parts": [
+        {
+          "part": "main_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        },
+        {
+          "part": "off_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.signet_ring",
+      "parts": [
+        {
+          "part": "main_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        },
+        {
+          "part": "off_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
       "content_id": "srd51.item.shield",
       "parts": [
         {
