@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -792,6 +793,142 @@ TEST_CASE("kit_for form branch picks the form kit, then the base kit, then the s
           "werewolf-hybrid-form");
     CHECK(presentation::resolve_standin_kit(root, "srd51.monster.werewolf", "medium", "wolf").slug == "werewolf");
     CHECK_FALSE(presentation::resolve_standin_kit(root, "srd51.monster.wererat", "medium", "hybrid").per_monster);
+    std::filesystem::remove_all(root, ec);
+}
+
+namespace {
+
+uint32_t crc32_of(const uint8_t* data, size_t n) {
+    uint32_t c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < n; ++i) {
+        c ^= data[i];
+        for (int b = 0; b < 8; ++b) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return ~c;
+}
+
+void put_be32(std::vector<uint8_t>& out, uint32_t v) {
+    out.push_back(uint8_t(v >> 24));
+    out.push_back(uint8_t(v >> 16));
+    out.push_back(uint8_t(v >> 8));
+    out.push_back(uint8_t(v));
+}
+
+void png_chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_t>& data) {
+    put_be32(out, uint32_t(data.size()));
+    const size_t start = out.size();
+    out.insert(out.end(), type, type + 4);
+    out.insert(out.end(), data.begin(), data.end());
+    put_be32(out, crc32_of(out.data() + start, out.size() - start));
+}
+
+// 32x48 RGBA PNG, one solid color. Stored deflate, so the test needs no zlib encoder.
+void write_solid_png(const std::filesystem::path& path, uint8_t r, uint8_t g, uint8_t b) {
+    constexpr uint32_t w = 32, h = 48;
+    std::vector<uint8_t> raw;
+    raw.reserve(h * (1 + w * 4));
+    for (uint32_t y = 0; y < h; ++y) {
+        raw.push_back(0);
+        for (uint32_t x = 0; x < w; ++x) {
+            raw.push_back(r);
+            raw.push_back(g);
+            raw.push_back(b);
+            raw.push_back(255);
+        }
+    }
+    std::vector<uint8_t> z;
+    z.push_back(0x78);
+    z.push_back(0x01);
+    size_t off = 0;
+    while (off < raw.size()) {
+        const size_t n = std::min<size_t>(65535, raw.size() - off);
+        z.push_back(off + n == raw.size() ? 1 : 0);
+        z.push_back(uint8_t(n));
+        z.push_back(uint8_t(n >> 8));
+        z.push_back(uint8_t(~n));
+        z.push_back(uint8_t((~n) >> 8));
+        z.insert(z.end(), raw.begin() + std::ptrdiff_t(off), raw.begin() + std::ptrdiff_t(off + n));
+        off += n;
+    }
+    uint32_t a = 1, ad = 0;
+    for (uint8_t v : raw) {
+        a += v;
+        if (a >= 65521) a -= 65521;
+        ad += a;
+        if (ad >= 65521) ad -= 65521;
+    }
+    put_be32(z, (ad << 16) | a);
+
+    std::vector<uint8_t> png = {137, 80, 78, 71, 13, 10, 26, 10};
+    std::vector<uint8_t> ihdr;
+    put_be32(ihdr, w);
+    put_be32(ihdr, h);
+    ihdr.push_back(8);
+    ihdr.push_back(6);
+    ihdr.push_back(0);
+    ihdr.push_back(0);
+    ihdr.push_back(0);
+    png_chunk(png, "IHDR", ihdr);
+    png_chunk(png, "IDAT", z);
+    png_chunk(png, "IEND", {});
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream out(path, std::ios::binary);
+    REQUIRE(out.good());
+    out.write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+    REQUIRE(out.good());
+}
+
+const Quad* body_quad(const std::vector<Quad>& qs) {
+    for (const Quad& q : qs)
+        if (q.tw == 32 && q.th == 48) return &q;
+    return nullptr;
+}
+
+} // namespace
+
+TEST_CASE("SliceView draws the form kit, the base kit, and the shared bin as distinct pixels") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-kit-identity-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    write_solid_png(root / "frames" / "medium" / "se" / "mon_medium_se_idle_00.png", 20, 40, 220);
+    write_solid_png(root / "srd" / "werewolf" / "medium" / "se" / "mon_werewolf_medium_se_idle_00.png", 20, 180, 40);
+    write_solid_png(root / "srd" / "werewolf-hybrid-form" / "medium" / "se" / "mon_werewolf-hybrid-form_medium_se_idle_00.png",
+                    220, 30, 30);
+    {
+        std::ofstream clips(root / "clips.json");
+        clips << R"({
+  "kits": [{
+    "id": "standin.medium",
+    "kind": "standin",
+    "bin": "medium",
+    "clips": [{"id": "idle", "frames": 1, "fps": 6, "mode": "loop"}]
+  }]
+})";
+    }
+
+    auto drawn = [&](std::string_view content_id, std::string_view form_id) {
+        CaptureDevice dev;
+        const std::string root_s = root.string();
+        const std::string clips_s = (root / "clips.json").string();
+        SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        ActorView a = body(1, {3, 3});
+        a.standin_bin = "medium";
+        a.kit = "standin.medium";
+        a.clip = "idle";
+        a.content_id = std::string(content_id);
+        a.form_id = std::string(form_id);
+        const std::vector<Quad> qs = draw_quads(dev, view, scene(a));
+        const Quad* q = body_quad(qs);
+        REQUIRE(q);
+        return std::array<uint8_t, 3>{q->r, q->g, q->b};
+    };
+
+    const auto form = drawn("srd51.monster.werewolf", "hybrid");
+    const auto base = drawn("srd51.monster.werewolf", "");
+    const auto shared = drawn("srd51.monster.wererat", "");
+    CHECK(form == (std::array<uint8_t, 3>{220, 30, 30}));
+    CHECK(base == (std::array<uint8_t, 3>{20, 180, 40}));
+    CHECK(shared == (std::array<uint8_t, 3>{20, 40, 220}));
     std::filesystem::remove_all(root, ec);
 }
 

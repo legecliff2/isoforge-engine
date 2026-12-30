@@ -392,10 +392,87 @@ struct AreaTemplate {
                 return dot > 0 && cr * 2 <= dot && cheb <= 2 * size && cheb > 0;
             }
             case AreaShape::Line: {
-                const int64_t dot = i64(v2.x) * a2.x + i64(v2.y) * a2.y, cross = i64(v2.x) * a2.y - i64(v2.y) * a2.x;
-                const int64_t aa = i64(a2.x) * a2.x + i64(a2.y) * a2.y;
-                // Perpendicular distance <= width / 2 and projection in (0, length], all in tiles.
-                return dot > 0 && cross * cross <= i64(width) * width * aa && dot * dot <= 4 * i64(size) * size * aa;
+                // SRD 5.1: a line starts at the caster's front edge. No tile of the caster's own footprint is inside.
+                // Direction is taken from the cube centre tile (the lower of an even pair), so an even footprint can
+                // aim on a cardinal. Cardinal bands use the cube centering rule: extra width goes toward +x / +y.
+                if (t.x >= cs.p.x && t.x < cs.p.x + cs.n && t.y >= cs.p.y && t.y < cs.p.y + cs.n) return false;
+                // Lower tile of an even pair: p + (n-1)/2. c2/2 truncates toward zero and picks the upper tile
+                // when the anchor is negative.
+                const int mid_x = cs.p.x + (cs.n - 1) / 2, mid_y = cs.p.y + (cs.n - 1) / 2;
+                const int dx = aim.x - mid_x, dy = aim.y - mid_y;
+                if (dx == 0 && dy == 0) return false;
+                const int L = size, W = width;
+                const int lo = -((W - 1) / 2), hi = W / 2;
+                if (dy == 0) {
+                    if (dx > 0) {
+                        if (t.x < cs.p.x + cs.n || t.x >= cs.p.x + cs.n + L) return false;
+                    } else if (t.x >= cs.p.x || t.x < cs.p.x - L) {
+                        return false;
+                    }
+                    return t.y >= mid_y + lo && t.y <= mid_y + hi;
+                }
+                if (dx == 0) {
+                    if (dy > 0) {
+                        if (t.y < cs.p.y + cs.n || t.y >= cs.p.y + cs.n + L) return false;
+                    } else if (t.y >= cs.p.y || t.y < cs.p.y - L) {
+                        return false;
+                    }
+                    return t.x >= mid_x + lo && t.x <= mid_x + hi;
+                }
+                if (std::abs(dx) == std::abs(dy)) {
+                    // Diagonal: L_k = frontCorner + k * d for k = 1..L. Extra width steps along (-dx_sign, 0):
+                    // R_k = L_k + i * (-sx, 0) for i = 0..W-1.
+                    const int sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+                    const int fx = sx > 0 ? cs.p.x + cs.n - 1 : cs.p.x;
+                    const int fy = sy > 0 ? cs.p.y + cs.n - 1 : cs.p.y;
+                    for (int k = 1; k <= L; ++k) {
+                        const int lx = fx + k * sx, ly = fy + k * sy;
+                        for (int i = 0; i < W; ++i)
+                            if (t.x == lx + i * (-sx) && t.y == ly) return true;
+                    }
+                    return false;
+                }
+                // Off-axis: integer projection from the front-edge exit of the ray that leaves the cube centre tile
+                // toward the aim. Length is the authored L past that edge. Width is a half-open band of W tiles;
+                // a tile exactly on the far boundary is kept only on the +x / +y side of the ray.
+                const int Sx = 2 * mid_x + 1, Sy = 2 * mid_y + 1;
+                const int minx = 2 * cs.p.x, maxx = 2 * (cs.p.x + cs.n);
+                const int miny = 2 * cs.p.y, maxy = 2 * (cs.p.y + cs.n);
+                int un = 0, ud = 1;
+                bool have = false;
+                auto consider = [&](int num, int den) {
+                    if (den <= 0) return;
+                    if (!have || int64_t(num) * ud < int64_t(un) * den) {
+                        un = num;
+                        ud = den;
+                        have = true;
+                    }
+                };
+                if (dx > 0) consider(maxx - Sx, 2 * dx);
+                else if (dx < 0) consider(Sx - minx, -2 * dx);
+                if (dy > 0) consider(maxy - Sy, 2 * dy);
+                else if (dy < 0) consider(Sy - miny, -2 * dy);
+                if (!have) return false;
+                const int64_t Oxn = int64_t(Sx) * ud + int64_t(un) * 2 * dx;
+                const int64_t Oyn = int64_t(Sy) * ud + int64_t(un) * 2 * dy;
+                const int64_t Vxn = int64_t(2 * t.x + 1) * ud - Oxn;
+                const int64_t Vyn = int64_t(2 * t.y + 1) * ud - Oyn;
+                const int64_t aa = int64_t(dx) * dx + int64_t(dy) * dy;
+                const int64_t ud2 = int64_t(ud) * ud;
+                const int64_t dotn = Vxn * dx + Vyn * dy;
+                if (dotn <= 0) return false;
+                if (dotn * dotn > 4 * int64_t(L) * L * aa * ud2) return false;
+                const int64_t crossn = Vxn * dy - Vyn * dx;
+                const int64_t lhs = crossn * crossn;
+                const int64_t rhs = int64_t(W) * W * aa * ud2;
+                if (lhs < rhs) return true;
+                if (lhs > rhs) return false;
+                int px = -dy, py = dx;
+                if (px < 0 || (px == 0 && py < 0)) {
+                    px = -px;
+                    py = -py;
+                }
+                return Vxn * px + Vyn * py > 0;
             }
             case AreaShape::Cube: {
                 if (!self_origin) {   // centred on the aim tile
@@ -483,6 +560,10 @@ std::optional<AreaTemplate> make_area_template(const Grid& grid, Combat::Spot cs
         if (!seen) return fail("aim not in line of sight");
     } else if (g.directional || def.area == AreaShape::Cube) {
         if (g.a2.x == 0 && g.a2.y == 0) return fail("aim must differ from the caster's tile");
+        // A line aim on any tile of the caster's footprint has no direction past the front edge.
+        if (def.area == AreaShape::Line && aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y &&
+            aim.y < cs.p.y + cs.n)
+            return fail("aim must differ from the caster's tile");
     }
     return g;
 }
@@ -2122,6 +2203,7 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     jump_takeoff_ground_ = -1;
     sync_creature_lights(ls.request);
     dispel_daylight_darkness();
+    apply_gust();   // after sync_ecs has committed the step's positions
     step_to_.reset();
     ready_to_.reset();
 }
@@ -2639,20 +2721,38 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
         req.zone_move_ft = 0;
         if (const auto* zdef = spells_->find(req.spell_id); zdef->kind == rules5e::SpellEffectKind::Zone) {
             if (req.has_zone_end || req.zone_ring || req.zone_side != 0) { r.error = "zone: walls and rings are not supported by sim yet"; return r; }
+            req.zone_dir_x = 0; req.zone_dir_y = 0;
+            auto fill_blast_dir = [&](std::string& err) -> bool {
+                if (!req.has_zone_dest) { err = "zone: a blast line needs a direction"; return false; }
+                int dir_x = 0, dir_y = 0;
+                if (!blast_line_aim(actor, {req.zone_x, req.zone_y}, dir_x, dir_y, &err)) return false;
+                req.zone_dir_x = dir_x;
+                req.zone_dir_y = dir_y;
+                return true;
+            };
             if (zdef->zone.footprint_fixed && (req.has_zone_dest || req.zone_move != 0)) {
                 r.error = "footprint zone has no destination";
                 return r;
             }
             if (req.zone_move != 0) {
                 const rules5e::ActiveZone* z = rules5e::find_zone(state_, req.zone_move);
-                if (!z || !z->has_anchor_tile) { r.error = "zone_move: no such point zone"; return r; }
-                if (req.has_zone_dest) {
-                    const Vec2i dest{req.zone_x, req.zone_y};
-                    const auto ok = legal_zone_tiles(actor, *zdef, req.zone_move);
-                    if (std::find(ok.begin(), ok.end(), dest) == ok.end()) { r.error = "zone_move: illegal destination"; return r; }
-                    req.zone_move_ft = uint16_t(kFeetPerTile * std::max(std::abs(dest.x - z->anchor_x), std::abs(dest.y - z->anchor_y)));
-                    req.zone_changes = zone_changes_for(actor, spot(actor), spot(actor), req.zone_move, &dest);
+                if (rules5e::zone_blast_line(zdef->zone)) {
+                    if (!z || z->owner != actor) { r.error = "zone_move: not a zone of this spell of yours"; return r; }
+                    std::string err;
+                    if (!fill_blast_dir(err)) { r.error = err; return r; }
+                } else {
+                    if (!z || !z->has_anchor_tile) { r.error = "zone_move: no such point zone"; return r; }
+                    if (req.has_zone_dest) {
+                        const Vec2i dest{req.zone_x, req.zone_y};
+                        const auto ok = legal_zone_tiles(actor, *zdef, req.zone_move);
+                        if (std::find(ok.begin(), ok.end(), dest) == ok.end()) { r.error = "zone_move: illegal destination"; return r; }
+                        req.zone_move_ft = uint16_t(kFeetPerTile * std::max(std::abs(dest.x - z->anchor_x), std::abs(dest.y - z->anchor_y)));
+                        req.zone_changes = zone_changes_for(actor, spot(actor), spot(actor), req.zone_move, &dest);
+                    }
                 }
+            } else if (rules5e::zone_blast_line(zdef->zone) && !req.sustain) {
+                std::string err;
+                if (!fill_blast_dir(err)) { r.error = err; return r; }
             } else if (zdef->zone.anchor == rules5e::ZoneAnchor::Point && !req.sustain && !zdef->zone.footprint_fixed) {
                 if (!req.has_zone_dest) { r.error = "zone: a point zone needs a destination (has_zone_dest)"; return r; }
                 const auto ok = legal_zone_tiles(actor, *zdef);
@@ -3728,7 +3828,7 @@ uint64_t Combat::hash() const {
         }
     }
     // 0xEA (Shapechange B7): Moonbeam's form lock. Folded only while some form_lock_zones is non-empty,
-    // so a fight that never fails that save hashes as before. Creature lights claim 0xEC; next free is 0xEE.
+    // so a fight that never fails that save hashes as before. Creature lights claim 0xEC. 0xED is the bonus Dash grant. 0xEE is Gust of Wind.
     // u32 count of locked combatants, then per such combatant in combatants order: id, zone count, zone ids ascending.
     {
         uint32_t locked = 0;
@@ -3747,7 +3847,7 @@ uint64_t Combat::hash() const {
     // 0xEB (Possession): the link and the overlay's saved mental block. Folded only while some
     // possessing id is non-zero, so a fight with no possession hashes as before. Combat::hash never
     // folds AC, attacks, or speed. class_live is captured deterministically at the link (kind 55 is
-    // in the hashed stream), and replay re-derives it. Creature lights claim 0xEC; next free is 0xEE.
+    // in the hashed stream), and replay re-derives it. Creature lights claim 0xEC. 0xED is the bonus Dash grant. 0xEE is Gust of Wind.
     {
         uint32_t links = 0;
         for (const auto& c : state_.combatants) if (c.possessing != 0) ++links;
@@ -3772,7 +3872,7 @@ uint64_t Combat::hash() const {
     }
     // 0xEC (creature lights, CONTENT_CONVENTIONS §84): the magmin's ablaze bit. Folded only while some
     // combatant with ignited_illumination is ablaze: u32 count, then those ids in combatants order.
-    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. Next free is 0xEE.
+    // Always-on emits_light is static. A fight that never lights a magmin hashes as before. 0xEE is Gust of Wind.
     {
         auto ablaze_toggle = [&](const rules5e::Combatant& c) {
             if (c.dead) return false;
@@ -3792,11 +3892,28 @@ uint64_t Combat::hash() const {
     }
     // 0xED (CONTENT_CONVENTIONS §86): the rest-of-this-turn bonus Dash grant. Folded only while
     // TurnBudget::bonus_dash_grant is set: u32 count 1, then the current actor. A fight that never
-    // grants it hashes as before. The next turn's budget clears it. Next free is 0xEE.
+    // grants it hashes as before. The next turn's budget clears it. 0xEE is Gust of Wind.
     if (state_.budget.bonus_dash_grant) {
         h.byte(0xED);
         h.u32(1);
         h.u32(rules5e::current_actor(state_));
+    }
+    // 0xEE (§87): blast-line direction. Folded only while some zone has a non-zero dir_x or dir_y.
+    // dir_x and dir_y are int8 and are folded as int8. A fight with no blast line hashes as before.
+    {
+        uint32_t n = 0;
+        for (const auto& z : state_.zones) if (z.dir_x != 0 || z.dir_y != 0) ++n;
+        if (n != 0) {
+            h.byte(0xEE);
+            h.u32(n);
+            for (const auto& z : state_.zones) {
+                if (z.dir_x == 0 && z.dir_y == 0) continue;
+                h.u32(z.zone_id);
+                h.u32(z.owner);
+                h.byte(uint8_t(z.dir_x));
+                h.byte(uint8_t(z.dir_y));
+            }
+        }
     }
     return h.value();
 }
@@ -4076,6 +4193,81 @@ uint64_t Combat::log_hash() const {
     return h.value();
 }
 
+void Combat::apply_gust() {
+    if (!spells_) return;
+    std::vector<rules5e::ActiveZone> gusts;
+    for (const auto& z : state_.zones) {
+        const rules5e::SpellDef* d = spells_->find(z.spell_id);
+        if (d && rules5e::zone_blast_line(d->zone)) gusts.push_back(z);
+    }
+    if (gusts.empty()) {
+        for (auto& m : state_.zones) {
+            const rules5e::SpellDef* d = spells_->find(m.spell_id);
+            if (d && d->zone.gas_or_vapor) m.gust_round = 0;
+        }
+        return;
+    }
+    auto covered = [&](Vec2i t) {
+        for (const auto& g : gusts) if (zone_covers(g, t)) return true;
+        return false;
+    };
+    std::vector<uint32_t> drop;
+    for (const auto& z : state_.zones) {
+        const rules5e::SpellDef* d = spells_->find(z.spell_id);
+        if (!d) continue;
+        // The loader sets gas_or_vapor from the spell's own description. The name is not used.
+        if (!d->zone.gas_or_vapor) continue;
+        bool hit = false;
+        for (Vec2i t : zone_tiles(z)) if (covered(t)) { hit = true; break; }
+        rules5e::ActiveZone* live = nullptr;
+        for (auto& m : state_.zones) if (m.zone_id == z.zone_id) live = &m;
+        if (!live) continue;
+        if (!hit) { live->gust_round = 0; continue; }
+        // The zone record has no tile mask, so any covered tile disperses the whole zone.
+        // Fog Cloud's text disperses it at once. Stinking Cloud's text waits 1 round of strong wind.
+        if (d->zone.strong_wind_after_round) {
+            if (live->gust_round == 0) live->gust_round = state_.round;
+            else if (state_.round > live->gust_round) drop.push_back(z.zone_id);
+        } else {
+            drop.push_back(z.zone_id);
+        }
+    }
+    for (uint32_t id : drop) {
+        std::vector<rules5e::Event> ev;
+        rules5e::disperse_zone(state_, id, ev);
+        for (const rules5e::Event& e : ev) push_rules_event(e, nullptr);
+    }
+}
+
+bool Combat::blast_line_aim(CombatantId actor, Vec2i aim, int& dir_x, int& dir_y, std::string* err) const {
+    auto fail = [&](const char* m) { if (err) *err = m; return false; };
+    if (!grid_.in_bounds(aim)) return fail("aim tile out of bounds");
+    const Spot cs = spot(actor);
+    if (aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y && aim.y < cs.p.y + cs.n)
+        return fail("aim must differ from the caster's tile");
+    // A Large footprint has more than one tile. The aim is a ray when it lies on one of the
+    // eight grid directions from any tile of that footprint, and every such tile names the same ray.
+    bool found = false;
+    dir_x = 0;
+    dir_y = 0;
+    for (int y = 0; y < cs.n; ++y) {
+        for (int x = 0; x < cs.n; ++x) {
+            const int dx = aim.x - (cs.p.x + x), dy = aim.y - (cs.p.y + y);
+            const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+            const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
+            if (!ray) continue;
+            const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
+            if (found && (sx != dir_x || sy != dir_y))
+                return fail("zone: a blast line aims along one of the eight grid directions");
+            found = true;
+            dir_x = sx;
+            dir_y = sy;
+        }
+    }
+    if (!found) return fail("zone: a blast line aims along one of the eight grid directions");
+    return true;
+}
+
 // ---- R-G11 zones (VERSION_BUMP_BATCH 7.2l hand-off, ZONES_AURAS.md §3) ----
 bool Combat::zone_spec_anchor_creature(const rules5e::ActiveZone& z) const {
     const rules5e::SpellDef* d = spells_ ? spells_->find(z.spell_id) : nullptr;
@@ -4090,6 +4282,43 @@ bool Combat::zone_covers(const rules5e::ActiveZone& z, Vec2i tile, const Spot* o
     if (d->zone.anchor == rules5e::ZoneAnchor::Creature) {
         if (!rules5e::find(state_, z.owner)) return false;
         const Spot o = owner_at ? *owner_at : spot(z.owner);
+        if (rules5e::zone_blast_line(d->zone)) {
+            if (z.dir_x == 0 && z.dir_y == 0) return false;
+            if (!grid_.in_bounds(tile)) return false;
+            if (tile.x >= o.p.x && tile.x < o.p.x + o.n && tile.y >= o.p.y && tile.y < o.p.y + o.n) return false;
+            // §87 raster. Absolute grid directions only, and only when dir != 0. No RNG and no iteration order.
+            // Cardinal cross band is {mid, mid+1}, mid = p + (n-1)/2, the extra column toward +x/+y.
+            // Diagonal second chain is one tile back along x toward the caster: R = L + (-dx, 0).
+            const int px = o.p.x, py = o.p.y, n = o.n;
+            const int dx = int(z.dir_x), dy = int(z.dir_y);
+            const int length = int(d->zone.length_ft) / kFeetPerTile;
+            const int mid_x = px + (n - 1) / 2, mid_y = py + (n - 1) / 2;
+            bool shaped = false;
+            if (dx != 0 && dy == 0) {
+                const bool along = dx > 0 ? (tile.x >= px + n && tile.x < px + n + length)
+                                          : (tile.x >= px - length && tile.x <= px - 1);
+                shaped = along && (tile.y == mid_y || tile.y == mid_y + 1);
+            } else if (dy != 0 && dx == 0) {
+                const bool along = dy > 0 ? (tile.y >= py + n && tile.y < py + n + length)
+                                          : (tile.y >= py - length && tile.y <= py - 1);
+                shaped = along && (tile.x == mid_x || tile.x == mid_x + 1);
+            } else if (dx != 0 && dy != 0) {
+                Vec2i corner{px, py};   // NW
+                if (dx > 0 && dy < 0) corner = {px + n - 1, py};                 // NE
+                else if (dx > 0 && dy > 0) corner = {px + n - 1, py + n - 1};    // SE
+                else if (dx < 0 && dy > 0) corner = {px, py + n - 1};            // SW
+                for (int k = 1; k <= length && !shaped; ++k) {
+                    const Vec2i lead{corner.x + k * dx, corner.y + k * dy};
+                    const Vec2i side{lead.x - dx, lead.y};
+                    shaped = tile == lead || tile == side;
+                }
+            }
+            if (!shaped) return false;
+            for (int y = 0; y < o.n; ++y)
+                for (int x = 0; x < o.n; ++x)
+                    if (grid_.line_of_sight({o.p.x + x, o.p.y + y}, tile)) return true;
+            return false;
+        }
         const int dist = rect_distance(o.p, o.n, tile, 1);
         if (shape == AreaShape::Sphere || shape == AreaShape::Cylinder) return dist <= sz;
         if (shape == AreaShape::Cube) return dist <= sz / 2;
@@ -4118,7 +4347,8 @@ std::vector<Vec2i> Combat::zone_tiles(const rules5e::ActiveZone& z) const {
         if (!rules5e::find(state_, z.owner)) return tiles;
         const Vec2i op = pos(z.owner);
         const int on = footprint_size(z.owner);
-        const int pad = (def->zone.shape == AreaShape::Cube) ? sz / 2 : sz;
+        const int pad = rules5e::zone_blast_line(def->zone) ? int(def->zone.length_ft) / kFeetPerTile + int(def->zone.width_ft) / kFeetPerTile + 1
+                      : (def->zone.shape == AreaShape::Cube) ? sz / 2 : sz;
         min_x = op.x - pad;
         max_x = op.x + on - 1 + pad;
         min_y = op.y - pad;
@@ -4405,6 +4635,19 @@ int Combat::step_cost_ft(CombatantId mover, Vec2i from, Vec2i to, int fp, bool t
             difficult = difficult || (d->zone.flags & rules5e::kZoneDifficult);
             halve = halve || (d->zone.flags & rules5e::kZoneHalveSpeed);
         }
+    // §87: closer is measured to the caster's whole footprint, and only when the mover starts the step in the line.
+    // The line is read from the caster's live footprint. This flag is not difficult terrain.
+    bool gust_closer = false;
+    if (!state_.zones.empty() && spells_)
+        for (const auto& z : state_.zones) {
+            const rules5e::SpellDef* d = spells_->find(z.spell_id);
+            if (!d || !rules5e::zone_blast_line(d->zone) || z.owner == mover) continue;
+            if (!zone_holds(z, mover, Spot{from, fp}, false)) continue;
+            const Spot owner = spot(z.owner);
+            const int before = rect_distance(from, fp, owner.p, owner.n);
+            const int after = rect_distance(to, fp, owner.p, owner.n);
+            if (after < before) gust_closer = true;
+        }
     int cost = 0;
     if (!difficult) {
         cost = air ? kFeetPerTile : grid_.move_cost_ft(from, to, fp, caps);   // feat/move-modes: water / climb / open air
@@ -4432,6 +4675,14 @@ int Combat::step_cost_ft(CombatantId mover, Vec2i from, Vec2i to, int fp, bool t
     }
     if (halve) cost *= 2;
     if (zoned) cost = std::min(cost, 20);
+    // Gust of Wind: 2 feet per foot when moving closer. Difficult terrain's extra foot is already in `cost`, so a
+    // closer step through difficult terrain adds one more foot per foot and is not capped back to 2.
+    if (gust_closer) {
+        // A plain step is 5 and becomes 10. A difficult tile or zone is already 10, and becomes 15.
+        // Doubling a cost that already includes difficult terrain would charge 20.
+        if (cost <= kFeetPerTile) cost *= 2;
+        else cost += kFeetPerTile;
+    }
     // altitude PR2 (chunk@3 ground; 0 on flat maps): a step up of 5 ft or less and descending are free (grid.hpp step_cost_ft);
     // an airborne flyer pays only for ground that rises above its absolute height.
     if (grid_.has_ground()) {
