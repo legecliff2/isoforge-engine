@@ -692,3 +692,81 @@ TEST_CASE("area preview: line tiles start at the front edge for Medium through G
         expect_tiles(what + " targets", hit, row.tiles);
     }
 }
+
+TEST_CASE("area preview: even line footprints on negative anchors use the lower centre tile") {
+    auto lib = preview_lib();
+    // World tiles on chunk (-1,-1): local = world + 32. The single-chunk overload is local, so this
+    // board uses the multi-chunk create and absolute coordinates.
+    auto world_board = [&](const char* caster, Vec2i anchor) {
+        world::Chunk c{};
+        c.coord = {-1, -1, 0};
+        c.origin = world::Chunk::Origin::Handcrafted;
+        c.palette = {"", "floor", "wall"};
+        for (auto& cell : c.layers[0]) cell.tile = 1;
+        const Vec2i local{anchor.x + 32, anchor.y + 32};
+        c.spawns.push_back({caster, local, world::spawn_stable_id(c.coord, 0), ""});
+        c.content_hash = world::compute_content_hash(c);
+        return c;
+    };
+    struct Row {
+        int n;
+        int width_ft;
+        const char* dir;
+        Vec2i aim;
+        std::vector<Vec2i> tiles;
+    };
+    const Row rows[] = {
+        {2, 5, "E", {-8, -10}, {{-8, -10}, {-7, -10}, {-6, -10}, {-5, -10}, {-4, -10}, {-3, -10}}},
+        {2, 5, "W", {-11, -10}, {{-16, -10}, {-15, -10}, {-14, -10}, {-13, -10}, {-12, -10}, {-11, -10}}},
+        {2, 5, "N", {-10, -11}, {{-10, -16}, {-10, -15}, {-10, -14}, {-10, -13}, {-10, -12}, {-10, -11}}},
+        {2, 5, "S", {-10, -8}, {{-10, -8}, {-10, -7}, {-10, -6}, {-10, -5}, {-10, -4}, {-10, -3}}},
+        {2, 5, "NE", {-8, -12}, {{-3, -16}, {-4, -15}, {-5, -14}, {-6, -13}, {-7, -12}, {-8, -11}}},
+        {2, 10, "E", {-8, -10}, {{-8, -10}, {-7, -10}, {-6, -10}, {-5, -10}, {-4, -10}, {-3, -10}, {-8, -9}, {-7, -9}, {-6, -9}, {-5, -9}, {-4, -9}, {-3, -9}}},
+        {2, 10, "W", {-11, -10}, {{-16, -10}, {-15, -10}, {-14, -10}, {-13, -10}, {-12, -10}, {-11, -10}, {-16, -9}, {-15, -9}, {-14, -9}, {-13, -9}, {-12, -9}, {-11, -9}}},
+        {2, 10, "N", {-10, -11}, {{-10, -16}, {-9, -16}, {-10, -15}, {-9, -15}, {-10, -14}, {-9, -14}, {-10, -13}, {-9, -13}, {-10, -12}, {-9, -12}, {-10, -11}, {-9, -11}}},
+        {2, 10, "S", {-10, -8}, {{-10, -8}, {-9, -8}, {-10, -7}, {-9, -7}, {-10, -6}, {-9, -6}, {-10, -5}, {-9, -5}, {-10, -4}, {-9, -4}, {-10, -3}, {-9, -3}}},
+        {2, 10, "NE", {-8, -12}, {{-4, -16}, {-3, -16}, {-5, -15}, {-4, -15}, {-6, -14}, {-5, -14}, {-7, -13}, {-6, -13}, {-8, -12}, {-7, -12}, {-9, -11}, {-8, -11}}},
+        {4, 5, "E", {-6, -9}, {{-6, -9}, {-5, -9}, {-4, -9}, {-3, -9}, {-2, -9}, {-1, -9}}},
+        {4, 5, "W", {-11, -9}, {{-16, -9}, {-15, -9}, {-14, -9}, {-13, -9}, {-12, -9}, {-11, -9}}},
+        {4, 5, "N", {-9, -11}, {{-9, -16}, {-9, -15}, {-9, -14}, {-9, -13}, {-9, -12}, {-9, -11}}},
+        {4, 5, "S", {-9, -6}, {{-9, -6}, {-9, -5}, {-9, -4}, {-9, -3}, {-9, -2}, {-9, -1}}},
+        {4, 5, "NE", {-7, -11}, {{-1, -16}, {-2, -15}, {-3, -14}, {-4, -13}, {-5, -12}, {-6, -11}}},
+        {4, 10, "E", {-6, -9}, {{-6, -9}, {-5, -9}, {-4, -9}, {-3, -9}, {-2, -9}, {-1, -9}, {-6, -8}, {-5, -8}, {-4, -8}, {-3, -8}, {-2, -8}, {-1, -8}}},
+        {4, 10, "W", {-11, -9}, {{-16, -9}, {-15, -9}, {-14, -9}, {-13, -9}, {-12, -9}, {-11, -9}, {-16, -8}, {-15, -8}, {-14, -8}, {-13, -8}, {-12, -8}, {-11, -8}}},
+        {4, 10, "N", {-9, -11}, {{-9, -16}, {-8, -16}, {-9, -15}, {-8, -15}, {-9, -14}, {-8, -14}, {-9, -13}, {-8, -13}, {-9, -12}, {-8, -12}, {-9, -11}, {-8, -11}}},
+        {4, 10, "S", {-9, -6}, {{-9, -6}, {-8, -6}, {-9, -5}, {-8, -5}, {-9, -4}, {-8, -4}, {-9, -3}, {-8, -3}, {-9, -2}, {-8, -2}, {-9, -1}, {-8, -1}}},
+        {4, 10, "NE", {-7, -11}, {{-2, -16}, {-1, -16}, {-3, -15}, {-2, -15}, {-4, -14}, {-3, -14}, {-5, -13}, {-4, -13}, {-6, -12}, {-5, -12}, {-7, -11}, {-6, -11}}},
+    };
+    const Vec2i anchor{-10, -10};
+    for (const Row& row : rows) {
+        const char* caster = row.n == 2 ? "t.large" : "t.gargantuan";
+        world::Chunk ch = world_board(caster, anchor);
+        ecs::Registry reg;
+        std::string err;
+        const world::Chunk* chunks[] = {&ch};
+        auto combat = Combat::create(reg, std::span<const world::Chunk* const>(chunks), lib, 1, &err);
+        REQUIRE_MESSAGE(combat, err);
+        const auto line = tmpl(AreaShape::Line, 0, 30, row.width_ft);
+        const auto tiles = combat->area_preview(ch.spawns[0].stable_id, line, row.aim);
+        const std::string what = std::string("neg line n=") + std::to_string(row.n) + " w=" + std::to_string(row.width_ft) + " " + row.dir;
+        expect_tiles(what, tiles, row.tiles);
+        // The old truncating centre put a 5-ft east band on the upper row. That row is outside this set.
+        if (row.n == 2 && row.width_ft == 5 && std::string(row.dir) == "E") {
+            CHECK(std::find(tiles.begin(), tiles.end(), Vec2i{-8, -9}) == tiles.end());
+        }
+    }
+    // Aiming at the lower centre tile is refused. The truncating centre would have named (-9,-9) instead.
+    {
+        world::Chunk ch = world_board("t.large", anchor);
+        ecs::Registry reg;
+        std::string err;
+        const world::Chunk* chunks[] = {&ch};
+        auto combat = Combat::create(reg, std::span<const world::Chunk* const>(chunks), lib, 1, &err);
+        REQUIRE_MESSAGE(combat, err);
+        std::string preview_err = "unset";
+        CHECK(combat->area_preview(ch.spawns[0].stable_id, tmpl(AreaShape::Line, 0, 30, 5), {-10, -10}, &preview_err).empty());
+        CHECK(preview_err == "aim must differ from the caster's tile");
+        preview_err = "unset";
+        CHECK_FALSE(combat->area_preview(ch.spawns[0].stable_id, tmpl(AreaShape::Line, 0, 30, 5), {-9, -9}, &preview_err).empty());
+    }
+}

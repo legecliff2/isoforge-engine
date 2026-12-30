@@ -394,7 +394,9 @@ struct AreaTemplate {
                 // Direction is taken from the cube centre tile (the lower of an even pair), so an even footprint can
                 // aim on a cardinal. Cardinal bands use the cube centering rule: extra width goes toward +x / +y.
                 if (t.x >= cs.p.x && t.x < cs.p.x + cs.n && t.y >= cs.p.y && t.y < cs.p.y + cs.n) return false;
-                const int mid_x = c2.x / 2, mid_y = c2.y / 2;
+                // Lower tile of an even pair: p + (n-1)/2. c2/2 truncates toward zero and picks the upper tile
+                // when the anchor is negative.
+                const int mid_x = cs.p.x + (cs.n - 1) / 2, mid_y = cs.p.y + (cs.n - 1) / 2;
                 const int dx = aim.x - mid_x, dy = aim.y - mid_y;
                 if (dx == 0 && dy == 0) return false;
                 const int L = size, W = width;
@@ -558,7 +560,7 @@ std::optional<AreaTemplate> make_area_template(const Grid& grid, Combat::Spot cs
         if (g.a2.x == 0 && g.a2.y == 0) return fail("aim must differ from the caster's tile");
         // Even footprints have no centre tile, so a2 is never zero. A line still needs a direction from the
         // cube centre tile (the lower of an even pair).
-        if (def.area == AreaShape::Line && aim.x == g.c2.x / 2 && aim.y == g.c2.y / 2)
+        if (def.area == AreaShape::Line && aim.x == cs.p.x + (cs.n - 1) / 2 && aim.y == cs.p.y + (cs.n - 1) / 2)
             return fail("aim must differ from the caster's tile");
     }
     return g;
