@@ -758,6 +758,34 @@ TEST_CASE("Gust of Wind: walking the line off Stinking Cloud clears the exposure
     f.same_replay();
 }
 
+TEST_CASE("Gust of Wind: ending the gust clears Stinking Cloud exposure so a recast does not disperse it") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {10, 16}}, {kCaster, {10, 10}}, {kStrong, {28, 28}}}, 5);
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_toward({14, 10}, spell_id_of("srd51.spell.stinking_cloud"), 3).ok);
+    f.end_turn();
+    f.advance_to(f.id(1));
+    REQUIRE(f.cast_toward({16, 10}).ok);
+    const auto stink_zone = [&]() -> const rules5e::ActiveZone* {
+        for (const auto& z : f.c->state().zones) if (z.spell_id == spell_id_of("srd51.spell.stinking_cloud")) return &z;
+        return nullptr;
+    };
+    REQUIRE(stink_zone());
+    CHECK(stink_zone()->gust_round != 0);
+    Command end;
+    end.request = {f.id(1), ActionKind::EndConcentration};
+    REQUIRE(f.settle(f.c->submit(end)).ok);
+    CHECK_FALSE(f.gust());
+    REQUIRE(stink_zone());
+    CHECK(stink_zone()->gust_round == 0);
+    f.end_turn();
+    f.advance_to(f.id(1));
+    REQUIRE(f.cast_toward({16, 10}).ok);
+    REQUIRE(stink_zone());
+    CHECK(stink_zone()->gust_round == f.c->state().round);
+    f.same_replay();
+}
+
 TEST_CASE("Gust of Wind: event schema 14 and monster schema 7 stay put") {
     CHECK(sim::kSimEventSchemaVersion == 14);
     CHECK(assets::kMonsterSchemaVersion == 7);

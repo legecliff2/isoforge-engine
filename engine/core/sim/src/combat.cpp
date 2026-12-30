@@ -4106,7 +4106,13 @@ void Combat::apply_gust() {
         const rules5e::SpellDef* d = spells_->find(z.spell_id);
         if (d && rules5e::zone_blast_line(d->zone)) gusts.push_back(z);
     }
-    if (gusts.empty()) return;
+    if (gusts.empty()) {
+        for (auto& m : state_.zones) {
+            const rules5e::SpellDef* d = spells_->find(m.spell_id);
+            if (d && d->zone.gas_or_vapor) m.gust_round = 0;
+        }
+        return;
+    }
     auto covered = [&](Vec2i t) {
         for (const auto& g : gusts) if (zone_covers(g, t)) return true;
         return false;
