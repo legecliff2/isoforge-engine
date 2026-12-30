@@ -50,7 +50,11 @@ const ContentLibrary& lib() {
         ContentLibrary x;
         REQUIRE(x.load(sample_set()).empty());
         for (const char* n : {"vampiric_touch", "enhance_ability", "flaming_sphere", "sleet_storm"}) {
-            auto e = x.add_spell(specimen(n));
+            Json spec = specimen(n);
+            // Once Tools & Content packs a specimen into srd51.core, the sample set already holds it
+            // under the same id; adding the specimen again would be a duplicate spell id.
+            if (x.spells() && x.spells()->find(rules5e::spell_id_of(spec.at("id").get<std::string>()))) continue;
+            auto e = x.add_spell(spec);
             REQUIRE_MESSAGE(!e, (e ? *e : ""));
         }
         Json h = load_json("content/packs/srd51.core/characters/cleric_level_2.json");
