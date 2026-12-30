@@ -2120,6 +2120,7 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     jump_takeoff_ground_ = -1;
     sync_creature_lights(ls.request);
     dispel_daylight_darkness();
+    apply_gust();   // after sync_ecs has committed the step's positions
     step_to_.reset();
     ready_to_.reset();
 }
@@ -2269,9 +2270,7 @@ SubmitResult Combat::finish(rules5e::StepResult sr) {
     if (ls.request.kind == ActionKind::CastSpell && derived_area_) to = aim_to_;   // the aim tile (log_hash folds it)
     if (ls.request.kind == ActionKind::LegendaryAction) to = legendary_log_to_;   // MUST-1: the destination tile
     derived_area_ = false;
-    std::vector<rules5e::Event> gust_events = sr.events;
-    apply_gust(gust_events);
-    complete(ls, gust_events, to, sr.teardown_begin);
+    complete(ls, sr.events, to, sr.teardown_begin);
     charge_end(ls, sr.events, to);   // C-CHG trail
     log_.push_back({ls, to});
     r.reactions = std::move(sr.reactions);
@@ -4100,7 +4099,7 @@ uint64_t Combat::log_hash() const {
     return h.value();
 }
 
-void Combat::apply_gust(std::vector<rules5e::Event>& ev) {
+void Combat::apply_gust() {
     if (!spells_) return;
     std::vector<rules5e::ActiveZone> gusts;
     for (const auto& z : state_.zones) {
@@ -4133,7 +4132,11 @@ void Combat::apply_gust(std::vector<rules5e::Event>& ev) {
             drop.push_back(z.zone_id);
         }
     }
-    for (uint32_t id : drop) rules5e::disperse_zone(state_, id, ev);
+    for (uint32_t id : drop) {
+        std::vector<rules5e::Event> ev;
+        rules5e::disperse_zone(state_, id, ev);
+        for (const rules5e::Event& e : ev) push_rules_event(e, nullptr);
+    }
 }
 
 bool Combat::blast_line_aim(CombatantId actor, Vec2i aim, int& dir_x, int& dir_y, std::string* err) const {
@@ -4894,9 +4897,7 @@ std::optional<Combat> replay(ecs::Registry& reg, std::span<const world::Chunk* c
             return std::nullopt;
         }
         c->derived_area_ = false;
-        std::vector<rules5e::Event> gust_events = sr.events;
-        c->apply_gust(gust_events);
-        c->complete(*sr.logged, gust_events, e.to, sr.teardown_begin);
+        c->complete(*sr.logged, sr.events, e.to, sr.teardown_begin);
         c->charge_end(*sr.logged, sr.events, e.to);
         c->log_.push_back({*sr.logged, e.to});
     }

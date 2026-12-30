@@ -719,6 +719,45 @@ TEST_CASE("Gust of Wind: Lightning Bolt line tiles stay the ordinary line templa
     CHECK(tiles == exp);
 }
 
+TEST_CASE("Gust of Wind: walking the line onto Fog Cloud disperses it after the move commits") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {10, 16}}, {kCaster, {10, 10}}, {kStrong, {28, 28}}}, 5);
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_toward({16, 16}, kFog, 1).ok);
+    f.end_turn();
+    f.advance_to(f.id(1));
+    REQUIRE(f.cast_toward({16, 10}).ok);
+    bool fog_left = false;
+    for (const auto& z : f.c->state().zones) fog_left = fog_left || z.spell_id == kFog;
+    CHECK(fog_left);   // east band is y=10 and y=11; the fog starts at y=12
+    REQUIRE(f.step({10, 11}).ok);
+    REQUIRE(f.step({10, 12}).ok);
+    fog_left = false;
+    for (const auto& z : f.c->state().zones) fog_left = fog_left || z.spell_id == kFog;
+    CHECK_FALSE(fog_left);
+    f.same_replay();
+}
+
+TEST_CASE("Gust of Wind: walking the line off Stinking Cloud clears the exposure round") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {10, 16}}, {kCaster, {10, 10}}, {kStrong, {28, 28}}}, 5);
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_toward({14, 10}, spell_id_of("srd51.spell.stinking_cloud"), 3).ok);
+    f.end_turn();
+    f.advance_to(f.id(1));
+    REQUIRE(f.cast_toward({16, 10}).ok);
+    const rules5e::ActiveZone* stink = nullptr;
+    for (const auto& z : f.c->state().zones) if (z.spell_id == spell_id_of("srd51.spell.stinking_cloud")) stink = &z;
+    REQUIRE(stink);
+    CHECK(stink->gust_round != 0);
+    for (int y = 11; y <= 15; ++y) REQUIRE(f.step({10, y}).ok);   // band ends at y=15 and y=16, past the cloud
+    stink = nullptr;
+    for (const auto& z : f.c->state().zones) if (z.spell_id == spell_id_of("srd51.spell.stinking_cloud")) stink = &z;
+    REQUIRE(stink);
+    CHECK(stink->gust_round == 0);
+    f.same_replay();
+}
+
 TEST_CASE("Gust of Wind: event schema 14 and monster schema 7 stay put") {
     CHECK(sim::kSimEventSchemaVersion == 14);
     CHECK(assets::kMonsterSchemaVersion == 7);
