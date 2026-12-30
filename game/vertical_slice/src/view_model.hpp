@@ -110,6 +110,11 @@ struct ActorView {
     // spawn copies the archetype size. Small maps to the short paperdoll body when the
     // short-body hook is on. Medium and every other category keep the medium table.
     BodySize    body_size = BodySize::Medium;
+    // Enlarge/Reduce (CONTENT_CONVENTIONS §88). Copied from Combatant::size_steps and
+    // Combatant::size_base. 0 / Medium when the spell is off. Presentation only; never
+    // written back into sim. The cue draws only while size_steps != 0.
+    int8_t      size_steps = 0;
+    BodySize    size_base = BodySize::Medium;
     std::string clip;
     std::vector<EquipVisual> equipment;   // held + slung items, slot order then instance order (empty: nothing drawn)
     // Visible figure (CONTENT_CONVENTIONS §52). Body art stays the true form: kit / visual_kind /
