@@ -402,8 +402,12 @@ TEST_CASE("repulsion breath: either breath spends the one shared recharge, and t
         const auto* arch = lib.find(age.id);
         REQUIRE(arch);
         Vec2i dir{};
-        const Vec2i at = east_tile(arch->footprint, &dir, false);
+        const Vec2i cone_at = east_tile(arch->footprint, &dir, false);
+        // A line starts at the front edge on the cube centre row, so the victim stands on that first tile.
+        const int mid_y = kAnchorY + (arch->footprint - 1) / 2;
+        const Vec2i line_at{kAnchorX + arch->footprint, mid_y};
         for (const rules5e::SpellDef* which : {lead, alt}) {
+            const Vec2i at = which == lead ? line_at : cone_at;
             auto ch = arena({{age.id, kAnchorX, kAnchorY, ""}, {"t.rep.weak", at.x, at.y, "foes"}});
             ecs::Registry reg;
             auto c = Combat::create(reg, ch, lib, 1);
@@ -420,7 +424,7 @@ TEST_CASE("repulsion breath: either breath spends the one shared recharge, and t
             CHECK(rules5e::find_action_use(c->state(), dragon, lead->id)->expended);
             CHECK(rules5e::find_action_use(c->state(), dragon, alt->id) == nullptr);
         }
-        auto ch = arena({{age.id, kAnchorX, kAnchorY, ""}, {"t.rep.weak", at.x, at.y, "foes"}});
+        auto ch = arena({{age.id, kAnchorX, kAnchorY, ""}, {"t.rep.weak", cone_at.x, cone_at.y, "foes"}});
         ecs::Registry reg;
         auto c = Combat::create(reg, ch, lib, 4);
         REQUIRE(c);
