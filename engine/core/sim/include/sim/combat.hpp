@@ -412,8 +412,9 @@ public:
 
     // Area templates (VERSION_BUMP_BATCH row 7). The creatures (other than the caster) a spell's template catches when
     // aimed at `aim`, in combatant order; empty with *error set when the aim is invalid. Geometry is over footprint tiles
-    // (see docs/SIM_EVENTS.md "Area templates"): range 0 is a self origin (cone / line / cube start at the caster and
-    // point toward `aim`; sphere / cylinder are centred on the caster), range > 0 a point origin at `aim` (must be within
+    // (see docs/SIM_EVENTS.md "Area templates"): range 0 is a self origin (a cone starts at the footprint centre, a
+    // line starts at the caster's front edge, a cube starts at the caster and points toward `aim`; sphere / cylinder
+    // are centred on the caster), range > 0 a point origin at `aim` (must be within
     // range and in line of sight of the caster). Creatures need line of sight from the origin to a tile of their footprint.
     // area_preview is that same template as a tile list (one geometry path).
     std::vector<CombatantId> area_targets(CombatantId caster, const rules5e::SpellDef& def, Vec2i aim,
@@ -475,9 +476,13 @@ public:
     // footprint). Walls (shape Line / rings) are not modelled yet: they cover no tile. `owner_at` overrides the owner's
     // footprint and `anchor_at` the anchor tile (a move being evaluated).
     bool zone_covers(const rules5e::ActiveZone& z, Vec2i tile, const Spot* owner_at = nullptr, const Vec2i* anchor_at = nullptr) const;
+    // §87 aim: the eight grid rays from any tile of the caster's footprint. Every footprint tile that names a ray must name the same ray.
+    bool blast_line_aim(CombatantId actor, Vec2i aim, int& dir_x, int& dir_y, std::string* err = nullptr) const;
     // Every tile zone_covers reports for `z`, in row-scan order (y, then x) over the shape's bounding box.
     // Empty for rings and shapes that cover nothing (walls). The renderer's zone overlay uses this list.
     std::vector<Vec2i> zone_tiles(const rules5e::ActiveZone& z) const;
+    // §87: while a blast line is active, disperse overlapping zones whose own text says gas, vapor, vapour, or fog.
+    void apply_gust();
     // Is creature `id` standing at `at` in zone `z` (any footprint tile, or every tile when `completely`)?
     bool zone_holds(const rules5e::ActiveZone& z, CombatantId id, Spot at, bool completely, const Spot* owner_at = nullptr,
                     const Vec2i* anchor_at = nullptr) const;
