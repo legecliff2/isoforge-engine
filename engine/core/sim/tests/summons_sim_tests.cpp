@@ -397,7 +397,7 @@ TEST_CASE("summon max_count: absent cr_band = 32 (SRD slot-9 maximum); a present
         ecs::Registry reg;
         auto c = Combat::create(reg, ch, lib, 3);
         REQUIRE(c);
-        CHECK(d->summon.max_count >= 32);   // slot 9: 8 x 4 CR 1/4 creatures fit under "no cap"
+        CHECK(d->summon.max_count >= 32);   // slot 9: 8 x 4 CR 1/4 creatures fit the default CrBand cap of 32 (absent max_count)
         to_actor(*c, w);
         auto r = submit(*c, summon(w, kConjure, std::vector<uint8_t>(16, 0), 5));   // slot 5: 16 wolves (8 x 2)
         REQUIRE_MESSAGE(r.ok, r.error);
