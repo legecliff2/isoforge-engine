@@ -30,6 +30,15 @@ constexpr ZoneLook kLooks[] = {
      ZoneObscure::Heavy, false},
     {ZoneKind::Darkness, "srd51.spell.darkness", {0.12f, 0.05f, 0.22f, 0.90f}, ZonePattern::Wash, ZoneEdge::Solid,
      ZoneObscure::Heavy, false},
+    // Ink Cloud reuses the Fog Cloud look (PR #315) and its heavy fill, which replaces the generic
+    // heavy-obscurement haze (PR #270). One row per monster: the radii differ, the read does not.
+    {ZoneKind::InkCloud, "srd51.monster.octopus#ink_cloud", {0.55f, 0.64f, 0.82f, 0.68f}, ZonePattern::Wash,
+     ZoneEdge::Soft, ZoneObscure::Heavy, false},
+    {ZoneKind::InkCloud, "srd51.monster.giant_octopus#ink_cloud", {0.55f, 0.64f, 0.82f, 0.68f}, ZonePattern::Wash,
+     ZoneEdge::Soft, ZoneObscure::Heavy, false},
+    // Darkness Aura reuses the Darkness look and the magical-dark heavy fill.
+    {ZoneKind::DarknessAura, "srd51.monster.darkmantle#darkness_aura", {0.12f, 0.05f, 0.22f, 0.90f}, ZonePattern::Wash,
+     ZoneEdge::Solid, ZoneObscure::Heavy, false},
 };
 
 float pattern_gain(const ZoneLook& look, int x, int y, uint32_t phase) noexcept {

@@ -2734,6 +2734,42 @@ The built-in AI does not choose a `create_zone` action.
 
 Deferred, not this section: a significant current dispersing Ink Cloud; Darkness Aura dispelling a light spell of 2nd level or lower (`dispels_light` is not a sim flag); sight in a combat with no light driver (those fights stay Bright and clear, so a zone does not block sight there). Ledger rows are not flipped. Darkmantle stays partial for attach. The counts on `docs/SRD_MONSTERS_DEFERRED.md` are 298 authored, 2 deferred, 107 partial.
 
+## 89. Phase 3: Bestow Curse (`curse_options`, `ActionRequest::curse_option`) (provisional)
+
+SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`, `bestow-curse`):
+
+> You touch a creature, and that creature must succeed on a wisdom saving throw or become cursed for the duration of the spell. When you cast this spell, choose the nature of the curse from the following options:
+> - Choose one ability score. While cursed, the target has disadvantage on ability checks and saving throws made with that ability score.
+> - While cursed, the target has disadvantage on attack rolls against you.
+> - While cursed, the target must make a wisdom saving throw at the start of each of its turns. If it fails, it wastes its action that turn doing nothing.
+> - While the target is cursed, your attacks and spells deal an extra 1d8 necrotic damage to the target.
+>
+> A remove curse spell ends this effect. At the GM's option, you may choose an alternative curse effect, but it should be no more powerful than those described above. The GM has final say on such a curse's effect.
+
+The specimen is `tests/validate/fixtures/phase3/bestow_curse.json`. Tools & Content packs it into `srd51.core` after merge.
+
+| key | rule | loader error |
+|---|---|---|
+| `curse_options` | `true`. The caster chooses one of the four printed options at cast. Needs a concentration spell whose first effect is an `apply_modifier` with `save: {ability: wis, dc: caster}`. | `curse_options must be true`; `curse_options needs a concentration spell`; `curse_options needs an apply_modifier as the first effect`; `curse_options needs save {ability: wis, dc: caster}` |
+| modifier `ability: "chosen"` | Now also allowed on a `save` modifier (saving throws made with the chosen ability), besides `ability_check`. | `modifier ability chosen: ability_check and save modifiers only` |
+
+**Chooser.** `ActionRequest::curse_option` on the CastSpell, in SRD order: 1 chosen ability score, 2 attack rolls against the caster, 3 start-of-turn Wisdom save, 4 extra 1d8 necrotic. Option 1 also needs `mark_ability` 1..6 (Str..Cha); the other options refuse a non-zero `mark_ability`. 0 or above 4 is refused, and so is a non-zero `curse_option` on a spell without `curse_options`. Every refusal happens before the action or slot is spent. No new `ActionKind`.
+
+**Curse rows.** The target makes the Wisdom save against the caster's spell save DC. On a failure the engine writes modifier rows on the target, with the caster as `caster` and the spell as `source`, so they are hashed with the other modifiers:
+
+* Option 1: an `ability_check` row and a `save` row, both disadvantage, both with `has_ability` and the chosen ability. `mod_in_scope` limits each row to that ability.
+* Option 2: an `attack_roll` disadvantage row with `when: [{kind: subject_is_caster}]`, as Chill Touch does.
+* Option 3: a `CurseWastedAction` marker. At the start of each of the target's turns, after the budget reset, the target makes a Wisdom save against the caster's spell save DC. A failure sets `budget.action = false` and `budget.action_lost = true`; movement and the bonus action remain. A success does not end the curse. The save is rolled only while the curse row exists.
+* Option 4: a `CurseExtraDamage` marker. When the curse's caster deals damage to that target with an attack hit (weapon or spell attack, a critical hit doubles the d8) or with a spell (save spells, the `also_damage` component, Acid Arrow's miss half, zone spells, delayed-only and sustained damage, Heat Metal), one extra 1d8 necrotic joins the same damage packet. The extra 1d8 applies once per attack roll that hits, so each Scorching Ray beam that hits gets it. Acid Arrow's delayed tick is the first-damage-instance case for that spell against that target: after a hit, the extra is suppressed on the delayed tick, as coded, and the tick gets the extra only if the curse landed after the hit. Acid Arrow's miss still deals the halved extra. Heat Metal's bonus-action sustain damage and zone re-triggers get the extra on each damage instance. That follows the SRD's literal text, "your attacks and spells deal an extra 1d8". A possible future cap is tracked as a Rules follow-up. If the curse ends and is recast between Acid Arrow's hit and its tick, the tick gets the extra again, because the recast is a new curse. A save for half halves the extra too, rounded down; a save that deals no damage adds no extra (Design ruling 2026-12-23). The extra follows the spell's own halving everywhere: Acid Arrow's miss half and a failed save under Evasion halve it, and a successful Evasion save drops it. Magic Missile is deferred: "Magic Missile gets no Bestow Curse extra damage; SRD 5.1 doesn't say whether it applies once per cast or per dart."
+
+The two marker stats are appended to `ModStat` and are never authored.
+
+**Duration.** The cast also leaves a `no_condition` concentration effect on the target with the spell's duration (10 rounds). When it runs out, the caster's concentration ends, and the curse rows end with it. Concentration ending for any other reason, and Dispel Magic on the target, remove the rows the same way as for other spell modifiers.
+
+**Hash.** `log_hash` tag **0xF0** (provisional) folds `ActionRequest::curse_option` as one byte, only when it is non-zero. Every existing replay and pin is unchanged. The curse rows fold under the existing modifier digest. No new `Combat::hash` tag, `EventKind` or `ActionKind`. `kSimEventSchemaVersion` stays 14. Monster schema stays 7.
+
+**Deferred.** D-5: Remove Curse is not authored; "Remove Curse can't end this curse yet; Dispel Magic can." D-6: "Alternative curses chosen by the GM aren't available." D-7: a slot above 3rd level is refused; "Bestow Curse can be cast only with a 3rd-level slot (concentration, up to 1 minute); casting it at higher levels is not available yet." The built-in AI does not choose a curse option, so it does not cast Bestow Curse.
+
 ## 90. Creature summons (`summon`: Find Familiar, Conjure Animals)
 
 SRD 5.1 text from 5e-database commit `a6212be` (`src/2014/en/5e-SRD-Spells.json`). Specimens live in `tests/validate/fixtures/phase3_summons` until Tools & Content packs them. Event schema stays 14. Monster schema stays 7. No new `EventKind` or `ActionKind`. Existing summon state stays on `Combat::hash` 0xAF and `log_hash` 0xBC. Hash tag **0xF1** is reserved for §90 Summons and is not folded: these spells set no new hashed field. 0xED is used by #544's bonus Dash. Next free on this branch is **0xEE**. In-flight claims still open: 0xEE (Gust of Wind #557), 0xEF (Enlarge/Reduce #552), 0xF0 (Bestow Curse #565). 0xF2 is a gated sub-byte inside 0xAB from #544, not a registry tag. Daylight claims no tag.
