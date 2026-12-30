@@ -1,5 +1,5 @@
 {
-  "description": "Art manifest for 2 tiny, 40 medium, 3 large, 22 Huge, and 5 Gargantuan SRD stand-in kits (9 clips × 4 facings). Twenty-six medium kits from PR #449 (Mapping B in PR #458), plus 11 Group D / couatl medium kits, plus 22 Huge kits (every size:huge row in srd51.core, including the five adult chromatics and the five adult metallics), plus 5 ancient chromatic Gargantuan kits (real 96×128 art; L3 content rows are not on main yet). Plus 7 formerly held kits (imp, quasit, doppelganger, mimic, aboleth, solar, unicorn). Art-side clip entries only. The engine still loads generic standin kits from content/art/monster_standins/frames/{bin}/ and content/packs/srd51.core/art/clips.json; this file is not that registry. Held back (kept local): chain-devil, rakshasa, and the remaining D-list Huge creatures with no pack row yet. mirrored_from is null: SW/NW are hand-retouched flips, not exact flip+1px mirrors. Frames are Long Dusk Mapping B. fps/mode follow the engine 9-clip template (same rates as the medium and Huge rows).",
+  "description": "Art manifest for 2 tiny, 1 small, 40 medium, 3 large, 22 Huge, and 5 Gargantuan SRD stand-in kits (9 clips × 4 facings). Twenty-six medium kits from PR #449 (Mapping B in PR #458), plus 11 Group D / couatl medium kits, plus 22 Huge kits (every size:huge row in srd51.core, including the five adult chromatics and the five adult metallics), plus 5 ancient chromatic Gargantuan kits (real 96×128 art; L3 content rows are not on main yet). Plus 7 formerly held kits (imp, quasit, doppelganger, mimic, aboleth, solar, unicorn). Art-side clip entries only. The engine still loads generic standin kits from content/art/monster_standins/frames/{bin}/ and content/packs/srd51.core/art/clips.json; this file is not that registry. Held back (kept local): chain-devil, rakshasa, and the remaining D-list Huge creatures with no pack row yet. mirrored_from is null: SW/NW are hand-retouched flips, not exact flip+1px mirrors. Frames are Long Dusk Mapping B. fps/mode follow the engine 9-clip template (same rates as the medium and Huge rows).",
   "spec": "content/art/monster_standins/MONSTER_STANDIN_SPEC.md",
   "rows": "SE,SW,NE,NW",
   "source_smokes": [
@@ -206702,16 +206702,16 @@
       "lift": [
         0,
         1,
-        0,
         1,
         0,
-        1
+        0,
+        -1
       ],
       "dx": [
         0,
         0,
-        1,
-        1,
+        0,
+        0,
         0,
         0
       ],
@@ -206781,8 +206781,8 @@
       "scope": "all",
       "dx_applied": [
         0,
-        0,
-        0
+        -1,
+        -1
       ],
       "dx_ref": [
         0,
@@ -206801,8 +206801,8 @@
       ],
       "lift": [
         0,
-        0,
-        0
+        -1,
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -206858,8 +206858,8 @@
       "dx_applied": [
         0,
         0,
-        1,
-        1,
+        0,
+        0,
         0,
         0
       ],
@@ -206975,8 +206975,8 @@
       ],
       "lift": [
         0,
-        0,
-        0,
+        1,
+        2,
         0
       ],
       "mirrored_from": null,
@@ -207035,7 +207035,7 @@
         0,
         0,
         0,
-        0
+        -1
       ],
       "dx_ref": [
         0,
@@ -207057,9 +207057,9 @@
       ],
       "lift": [
         0,
+        -1,
         0,
-        0,
-        0
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -207115,10 +207115,10 @@
       "scope": "all",
       "dx_applied": [
         0,
-        0,
-        1,
-        0,
-        0
+        0.5,
+        0.5,
+        0.5,
+        0.5
       ],
       "dx_ref": [
         0,
@@ -207143,10 +207143,10 @@
       ],
       "lift": [
         0,
-        2,
-        3,
-        5,
-        6
+        -1,
+        -4,
+        -7,
+        -7
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -207204,7 +207204,7 @@
       "dx_applied": [
         0,
         0,
-        1
+        0
       ],
       "dx_ref": [
         0,
@@ -207223,7 +207223,7 @@
       ],
       "lift": [
         2,
-        4,
+        3,
         2
       ],
       "mirrored_from": null,
@@ -207279,7 +207279,7 @@
       "scope": "all",
       "dx_applied": [
         0,
-        0,
+        0.5,
         0
       ],
       "dx_ref": [
@@ -207298,8 +207298,8 @@
         1
       ],
       "lift": [
-        6,
-        3,
+        -3,
+        -1,
         0
       ],
       "mirrored_from": null,
@@ -207410,14 +207410,14 @@
       "lift": [
         0,
         1,
-        0,
         1,
         0,
-        1
+        0,
+        -1
       ],
       "dx": [
         0,
-        0,
+        -1,
         -1,
         -1,
         0,
@@ -207509,8 +207509,8 @@
       ],
       "lift": [
         0,
-        0,
-        0
+        -1,
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -207568,7 +207568,7 @@
         0,
         -1,
         -1,
-        0,
+        -1,
         0
       ],
       "dx_ref": [
@@ -207683,8 +207683,8 @@
       ],
       "lift": [
         0,
-        0,
-        0,
+        1,
+        2,
         0
       ],
       "mirrored_from": null,
@@ -207743,7 +207743,7 @@
         0,
         0,
         0,
-        0
+        -1
       ],
       "dx_ref": [
         0,
@@ -207765,9 +207765,9 @@
       ],
       "lift": [
         0,
+        -1,
         0,
-        0,
-        0
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -207823,10 +207823,10 @@
       "scope": "all",
       "dx_applied": [
         0,
-        0,
-        -1,
-        0,
-        0
+        -0.5,
+        -0.5,
+        -0.5,
+        -0.5
       ],
       "dx_ref": [
         0,
@@ -207851,10 +207851,10 @@
       ],
       "lift": [
         0,
-        2,
-        3,
-        5,
-        6
+        -1,
+        -4,
+        -7,
+        -7
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -207912,7 +207912,7 @@
       "dx_applied": [
         0,
         0,
-        -1
+        0
       ],
       "dx_ref": [
         0,
@@ -207931,7 +207931,7 @@
       ],
       "lift": [
         2,
-        4,
+        3,
         2
       ],
       "mirrored_from": null,
@@ -207987,7 +207987,7 @@
       "scope": "all",
       "dx_applied": [
         0,
-        0,
+        -0.5,
         0
       ],
       "dx_ref": [
@@ -208006,8 +208006,8 @@
         1
       ],
       "lift": [
-        6,
-        3,
+        -3,
+        -1,
         0
       ],
       "mirrored_from": null,
@@ -208118,16 +208118,16 @@
       "lift": [
         0,
         1,
-        0,
         1,
         0,
-        1
+        0,
+        -1
       ],
       "dx": [
         0,
         0,
-        -1,
-        -1,
+        0,
+        0,
         0,
         0
       ],
@@ -208197,8 +208197,8 @@
       "scope": "all",
       "dx_applied": [
         0,
-        0,
-        0
+        -1,
+        -1
       ],
       "dx_ref": [
         0,
@@ -208217,8 +208217,8 @@
       ],
       "lift": [
         0,
-        0,
-        0
+        -2,
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -208274,8 +208274,8 @@
       "dx_applied": [
         0,
         0,
-        -1,
-        -1,
+        0,
+        0,
         0,
         0
       ],
@@ -208306,9 +208306,9 @@
       "lift": [
         0,
         0,
-        0,
-        0,
-        0,
+        -1,
+        -1,
+        -1,
         0
       ],
       "mirrored_from": null,
@@ -208391,8 +208391,8 @@
       ],
       "lift": [
         0,
-        0,
-        0,
+        1,
+        2,
         0
       ],
       "mirrored_from": null,
@@ -208451,7 +208451,7 @@
         0,
         0,
         0,
-        0
+        -1.5
       ],
       "dx_ref": [
         0,
@@ -208473,9 +208473,9 @@
       ],
       "lift": [
         0,
+        -1,
         0,
-        0,
-        0
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -208532,7 +208532,7 @@
       "dx_applied": [
         0,
         0,
-        -1,
+        0,
         0,
         0
       ],
@@ -208559,10 +208559,10 @@
       ],
       "lift": [
         0,
-        2,
-        3,
-        5,
-        6
+        -2,
+        -4,
+        -5,
+        -8
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -208620,7 +208620,7 @@
       "dx_applied": [
         0,
         0,
-        -1
+        0
       ],
       "dx_ref": [
         0,
@@ -208639,7 +208639,7 @@
       ],
       "lift": [
         2,
-        4,
+        3,
         2
       ],
       "mirrored_from": null,
@@ -208714,8 +208714,8 @@
         1
       ],
       "lift": [
-        6,
-        3,
+        -3,
+        -2,
         0
       ],
       "mirrored_from": null,
@@ -208826,14 +208826,14 @@
       "lift": [
         0,
         1,
-        0,
         1,
         0,
-        1
+        0,
+        -1
       ],
       "dx": [
         0,
-        0,
+        -1,
         -1,
         -1,
         0,
@@ -208905,8 +208905,8 @@
       "scope": "all",
       "dx_applied": [
         0,
-        0,
-        0
+        1,
+        1
       ],
       "dx_ref": [
         0,
@@ -208925,8 +208925,8 @@
       ],
       "lift": [
         0,
-        0,
-        0
+        -2,
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -208984,7 +208984,7 @@
         0,
         -1,
         -1,
-        0,
+        -1,
         0
       ],
       "dx_ref": [
@@ -209015,8 +209015,8 @@
         0,
         0,
         0,
-        0,
-        0,
+        -1,
+        -1,
         0
       ],
       "mirrored_from": null,
@@ -209099,8 +209099,8 @@
       ],
       "lift": [
         0,
-        0,
-        0,
+        1,
+        2,
         0
       ],
       "mirrored_from": null,
@@ -209157,9 +209157,9 @@
       "scope": "all",
       "dx_applied": [
         0,
+        1.5,
         0,
-        0,
-        0
+        -0.5
       ],
       "dx_ref": [
         0,
@@ -209181,9 +209181,9 @@
       ],
       "lift": [
         0,
+        -1,
         0,
-        0,
-        0
+        -1
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -209240,7 +209240,7 @@
       "dx_applied": [
         0,
         0,
-        -1,
+        0,
         0,
         0
       ],
@@ -209267,10 +209267,10 @@
       ],
       "lift": [
         0,
-        2,
-        3,
-        5,
-        6
+        -2,
+        -4,
+        -5,
+        -8
       ],
       "mirrored_from": null,
       "source": "own idle_00",
@@ -209328,7 +209328,7 @@
       "dx_applied": [
         0,
         0,
-        -1
+        0
       ],
       "dx_ref": [
         0,
@@ -209347,7 +209347,7 @@
       ],
       "lift": [
         2,
-        4,
+        3,
         2
       ],
       "mirrored_from": null,
@@ -209422,8 +209422,8 @@
         1
       ],
       "lift": [
-        6,
-        3,
+        -3,
+        -2,
         0
       ],
       "mirrored_from": null,

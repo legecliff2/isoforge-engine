@@ -83,6 +83,8 @@ imp, quasit (tiny); doppelganger, mimic (medium); aboleth, solar, unicorn (large
 
 `wererat-rat-form` (small): Long Dusk Palette B shapechanger kit, canvas 24×32, pivot (12,31). 9 clips × 4 facings = 36 entries in `clips.json`, 152 PNG frames. `clips.json` now has 2,628 entries (previously 2,592). fps and mode follow the engine 9-clip template; `mirrored_from` is null for all entries of this kit.
 
+This kit will not show on the live creature until Render & Platform's paperdoll stand-in path lands (RPM-21), because lycanthropes render as paperdolls.
+
 ## Held back (kept local, not in this tree)
 
 `chain-devil` and `rakshasa` still have no content spec row on main (held for Rules contracts). The other 10 D-list Huge creatures (tyrannosaurus-rex, balor, cloud/fire/frost/storm giant, behir, hydra, remorhaz, treant) have local art but no pack row yet. The gargantuan bin is in the engine (96×128, pivot (48, 127); added in [PR #484](https://github.com/legecliff2/isoforge-engine/pull/484)); the five ancient chromatic dragons are its first per-monster kits (see Added above).
