@@ -1,0 +1,50 @@
+{
+  "$schema": "spell@1",
+  "id": "srd51.spell.vampiric_touch",
+  "name": "Vampiric Touch",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "description": "The touch of your shadow-wreathed hand can siphon life force from others to heal your wounds. Make a melee spell attack against a creature within your reach. On a hit, the target takes 3d6 necrotic damage, and you regain hit points equal to half the amount of necrotic damage dealt. Until the spell ends, you can make the attack again on each of your turns as an action. At Higher Levels: When you cast this spell using a spell slot of 4th level or higher, the damage increases by 1d6 for each slot level above 3rd. (Modelled: range self with a melee spell attack against a creature within your 5-foot reach, the 3d6 necrotic hit, healing half the necrotic damage the target takes after resistance and vulnerability (heal_caster half_damage), the repeat attack with an action on each of your turns while you concentrate (repeat, ActionRequest::sustain; no slot, at the cast's slot level), and upcasting.)",
+  "level": 3,
+  "school": "necromancy",
+  "classes": [
+    "warlock",
+    "wizard"
+  ],
+  "casting_time": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "self"
+  },
+  "components": {
+    "v": true,
+    "s": true
+  },
+  "duration": {
+    "kind": "minutes",
+    "amount": 1,
+    "concentration": true
+  },
+  "repeat": {
+    "action": "action"
+  },
+  "effects": [
+    {
+      "kind": "spell_attack",
+      "attack": "melee",
+      "damage": {
+        "dice": "3d6",
+        "type": "necrotic"
+      },
+      "heal_caster": "half_damage"
+    }
+  ],
+  "scaling": {
+    "upcast": {
+      "dice": 1
+    }
+  }
+}
