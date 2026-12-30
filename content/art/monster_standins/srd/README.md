@@ -1,6 +1,6 @@
 # SRD per-monster art
 
-This directory stores the canonical 4-facing, 9-clip kits for **2 tiny**, **40 medium**, **3 large**, **22 Huge**, and **5 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
+This directory stores the canonical 4-facing, 9-clip kits for **2 tiny**, **41 medium**, **3 large**, **22 Huge**, and **6 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
 
 Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 22 Huge kits (every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`).
 
@@ -20,7 +20,7 @@ content/art/monster_standins/srd/{slug}/medium/{facing}/mon_{slug}_medium_{facin
 content/art/monster_standins/srd/{slug}/large/{facing}/mon_{slug}_large_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/huge/{facing}/mon_{slug}_huge_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/gargantuan/{facing}/mon_{slug}_gargantuan_{facing}_{clip}_{ff:02d}.png
-content/art/monster_standins/srd/clips.json          # art manifest for the 2 tiny + 40 medium + 3 large + 22 Huge + 5 Gargantuan kits
+content/art/monster_standins/srd/clips.json          # art manifest for the 2 tiny + 41 medium + 3 large + 22 Huge + 6 Gargantuan kits
 content/art/monster_standins/srd/SMOKE21.md … SMOKE30.md
 ```
 
@@ -76,6 +76,10 @@ Softs: white and green NE/NW are SE-as-NE copies (byte-identical to the front fa
 ## Added (7 formerly held)
 
 imp, quasit (tiny); doppelganger, mimic (medium); aboleth, solar, unicorn (large). Released from the held list on 2026-12-23. Art only: no content rows are added here. Remapped from the local construction-grey sources with the same Mapping B swap; no new image generation.
+
+## Added (kraken and mimic object form)
+
+kraken (gargantuan, 96×128, pivot (48,127)) and mimic-object-form (medium, 32×48, pivot (16,47)). Each is a full 152-frame kit (9 clips × 4 facings). Kraken NE/NW are soft SE-as-NE copies (NW = SW). Kraken clips are deterministic pose shifts of the approved idle_00 stills. mimic-object-form idle holds the closed chest; walk, react, attack, cast, stun, death, fall, and fall_impact reuse the mimic true-form frames (reveal and lunge), renamed. The mimic revealed-form stills are not in this tree.
 
 ## Held back (kept local, not in this tree)
 
