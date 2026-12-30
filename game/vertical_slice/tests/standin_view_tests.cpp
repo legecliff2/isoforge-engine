@@ -1195,3 +1195,160 @@ TEST_CASE("session paperdoll wererat draws the published form kit") {
     }
     std::filesystem::remove_all(root, ec);
 }
+
+void write_medium_idle_clips(const std::filesystem::path& root) {
+    std::ofstream clips(root / "clips.json");
+    clips << R"({
+  "kits": [{
+    "id": "standin.medium",
+    "kind": "standin",
+    "bin": "medium",
+    "clips": [{"id": "idle", "frames": 1, "fps": 6, "mode": "loop"}]
+  }]
+})";
+}
+
+ActorView standin_medium(std::string_view content_id, std::string_view form_id) {
+    ActorView a = body(1, {3, 3});
+    a.visual_kind = "standin";
+    a.standin_bin = "medium";
+    a.kit = "standin.medium";
+    a.clip = "idle";
+    a.content_id = std::string(content_id);
+    a.form_id = std::string(form_id);
+    a.body_size = BodySize::Medium;
+    return a;
+}
+
+const Quad* medium_body(const std::vector<Quad>& qs) {
+    const Quad* body = quad_tex(qs, 32, 48);
+    REQUIRE(body);
+    return body;
+}
+
+// kit_for caches a missing form kit and does not stat the tree again. A stand-in
+// actor keeps the base or shared kit even after that form directory appears.
+TEST_CASE("kit_for cached form miss keeps the stand-in fallback") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-kit-form-miss-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    write_solid_png(root / "frames" / "medium" / "se" / "mon_medium_se_idle_00.png", 32, 48, 20, 40, 220);
+    write_solid_png(root / "srd" / "werewolf" / "medium" / "se" / "mon_werewolf_medium_se_idle_00.png", 32, 48, 20, 180, 40);
+    write_medium_idle_clips(root);
+
+    const std::string root_s = root.string();
+    const std::string clips_s = (root / "clips.json").string();
+    const auto form_png = root / "srd" / "werewolf-hybrid-form" / "medium" / "se" /
+                          "mon_werewolf-hybrid-form_medium_se_idle_00.png";
+    const auto shared_form_png = root / "srd" / "wererat-hybrid-form" / "medium" / "se" /
+                                 "mon_wererat-hybrid-form_medium_se_idle_00.png";
+
+    {
+        CaptureDevice dev;
+        SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const ViewModel wolf = scene(standin_medium("srd51.monster.werewolf", "hybrid"));
+        const Quad* first = medium_body(draw_quads(dev, view, wolf));
+        CHECK(first->r == 20);
+        CHECK(first->g == 180);
+        CHECK(first->b == 40);
+        const Quad* second = medium_body(draw_quads(dev, view, wolf));
+        CHECK(second->r == 20);
+        CHECK(second->g == 180);
+        CHECK(second->b == 40);
+
+        write_solid_png(form_png, 32, 48, 220, 30, 30);
+        const Quad* cached = medium_body(draw_quads(dev, view, wolf));
+        CHECK(cached->r == 20);
+        CHECK(cached->g == 180);
+        CHECK(cached->b == 40);
+    }
+    {
+        CaptureDevice fresh_dev;
+        SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const Quad* loaded = medium_body(draw_quads(fresh_dev, fresh, scene(standin_medium("srd51.monster.werewolf", "hybrid"))));
+        CHECK(loaded->r == 220);
+        CHECK(loaded->g == 30);
+        CHECK(loaded->b == 30);
+    }
+
+    {
+        CaptureDevice dev;
+        SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const ViewModel rat = scene(standin_medium("srd51.monster.wererat", "hybrid"));
+        const Quad* first = medium_body(draw_quads(dev, view, rat));
+        CHECK(first->r == 20);
+        CHECK(first->g == 40);
+        CHECK(first->b == 220);
+        const Quad* second = medium_body(draw_quads(dev, view, rat));
+        CHECK(second->r == 20);
+        CHECK(second->g == 40);
+        CHECK(second->b == 220);
+
+        write_solid_png(shared_form_png, 32, 48, 220, 140, 20);
+        const Quad* cached = medium_body(draw_quads(dev, view, rat));
+        CHECK(cached->r == 20);
+        CHECK(cached->g == 40);
+        CHECK(cached->b == 220);
+    }
+    {
+        CaptureDevice fresh_dev;
+        SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const Quad* loaded = medium_body(draw_quads(fresh_dev, fresh, scene(standin_medium("srd51.monster.wererat", "hybrid"))));
+        CHECK(loaded->r == 220);
+        CHECK(loaded->g == 140);
+        CHECK(loaded->b == 20);
+    }
+
+    std::filesystem::remove_all(root, ec);
+}
+
+// form_kit_only caches a missing form kit. A paperdoll in that form stays on the
+// pawn even after the form directory appears. A new view picks the kit up.
+TEST_CASE("form_kit_only cached miss keeps the paperdoll") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-paperdoll-form-miss-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    write_solid_png(root / "frames" / "medium" / "se" / "mon_medium_se_idle_00.png", 32, 48, 20, 40, 220);
+    write_solid_png(root / "srd" / "wererat" / "medium" / "se" / "mon_wererat_medium_se_idle_00.png", 32, 48, 20, 180, 40);
+    write_medium_idle_clips(root);
+
+    const std::string root_s = root.string();
+    const std::string clips_s = (root / "clips.json").string();
+    const auto form_png = root / "srd" / "wererat-hybrid-form" / "medium" / "se" /
+                          "mon_wererat-hybrid-form_medium_se_idle_00.png";
+    const ViewModel vm = scene(paperdoll_rat("hybrid", BodySize::Medium));
+
+    {
+        CaptureDevice dev;
+        SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const std::vector<Quad> first = draw_quads(dev, view, vm);
+        CHECK(quad_tex(first, 28, 44));
+        CHECK(quad_tex(first, 32, 48) == nullptr);
+        const std::vector<Quad> second = draw_quads(dev, view, vm);
+        CHECK(quad_tex(second, 28, 44));
+        CHECK(quad_tex(second, 32, 48) == nullptr);
+
+        write_solid_png(form_png, 32, 48, 220, 140, 20);
+        const std::vector<Quad> cached = draw_quads(dev, view, vm);
+        CHECK(quad_tex(cached, 28, 44));
+        CHECK(quad_tex(cached, 32, 48) == nullptr);
+        for (const Quad& q : cached) {
+            const bool base = q.r == 20 && q.g == 180 && q.b == 40;
+            const bool shared = q.r == 20 && q.g == 40 && q.b == 220;
+            const bool form = q.r == 220 && q.g == 140 && q.b == 20;
+            CHECK_FALSE(base);
+            CHECK_FALSE(shared);
+            CHECK_FALSE(form);
+        }
+    }
+    {
+        CaptureDevice fresh_dev;
+        SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const Quad* loaded = medium_body(draw_quads(fresh_dev, fresh, vm));
+        CHECK(loaded->r == 220);
+        CHECK(loaded->g == 140);
+        CHECK(loaded->b == 20);
+    }
+
+    std::filesystem::remove_all(root, ec);
+}
