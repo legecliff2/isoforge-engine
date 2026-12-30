@@ -103,6 +103,8 @@ struct ActorView {
     // Active Shapechanger Shape::id ("hybrid"). Empty in the true form, and for Wild
     // Shape, Polymorph, and Change Shape MERGE. Stand-in art tries
     // srd/{creature}-{form}-form/{bin} from this id, then the base creature kit.
+    // A paperdoll draws that form kit only when the directory exists at the live
+    // body_size bin. A missing form kit leaves the paperdoll drawn.
     // Copied from live combatant state each frame. Not a sim field.
     std::string form_id;
     bool        size_short = false;   // authored; plates and scale are not applied in M0
