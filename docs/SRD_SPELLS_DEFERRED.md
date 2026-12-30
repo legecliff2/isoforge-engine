@@ -221,9 +221,9 @@ Text-only spells (CONTENT_CONVENTIONS §28; Rules PR #309, feat/rules-spell-desc
 
 No character class list in srd51.core is changed by this batch: the spells are on the SRD class lists above, and the acolyte and cult fanatic (authored on this branch) are their first users.
 
-## Deferred (81 spells; reasons re-checked against main at `8b8d8c9`)
+## Deferred (76 spells, plus 5 rows packed in `srd51.core`; reasons re-checked against main at `8b8d8c9`)
 
-Charm Person, Calm Emotions, Suggestion, and Fly left this table when they were authored from the 7.2zj specimens. The 81 rows below are the previous 85 minus those four. Needs-a-mechanic stays 13. Out of combat scope stays 68.
+Charm Person, Calm Emotions, Suggestion, and Fly left this table when they were authored from the 7.2zj specimens. The 81 rows below are the previous 85 minus those four. Needs-a-mechanic stays 13. Out of combat scope stays 68. Enhance Ability, Flaming Sphere, Daylight, Sleet Storm, and Vampiric Touch are now packed in `srd51.core`; their rows stay below, marked "Packed in `srd51.core`." The table has 81 rows: 76 still deferred (8 needs-a-mechanic: level 1: 1, level 2: 2, level 3: 5; 68 out of combat scope) and 5 packed. This matches the Counts table: 92 in `srd51.core` (17 / 28 / 29 / 18) + 8 + 68 = 168.
 
 **Planned descriptive-only, not yet authored.** `light`, `thaumaturgy`, `dancing_lights` and `minor_illusion` are planned as `{"kind":"descriptive"}` (the spell's only effect; `docs/CONTENT_CONVENTIONS.md` section 28). They are not in `srd51.core`, so the counts in this file are unchanged and the four rows below stay deferred. Light authored this way sheds no light: `append_active_zones` in `engine/core/sim/src/light_driver.cpp` keeps a spell only when its kind is `SpellEffectKind::Zone`. The real light mechanics stay deferred.
 
