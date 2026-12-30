@@ -2338,7 +2338,7 @@ The wight prints the same sentence with "the wight". The condition is the creatu
 |---|---|---|
 | (none) | `kind` only. The sentence has no parameters | `sunlight_sensitivity: unknown key '...'` |
 
-Below monster@5 the loader says `sunlight_sensitivity needs a monster@5 file`. On a character it says `sunlight_sensitivity: only valid on monsters`. An identical second declaration adds nothing (validator warning). The loader sets `Combatant::sunlight_sensitive`, copied onto the combatant at spawn. It is static content, not hashed. `FormStats` does not carry it.
+Below monster@5 the loader says `sunlight_sensitivity needs a monster@5 file`. On a character it says `sunlight_sensitivity: only valid on monsters`. An identical second declaration adds nothing (validator warning). The loader sets `Combatant::sunlight_sensitive`, copied onto the combatant at spawn. It is static content, not hashed. `FormStats` does not carry it. Change Shape REPLACE (§92) is the exception: the form's Sunlight Sensitivity carries for the life of the form and drops on revert.
 
 What the sentence fixes:
 
@@ -2354,7 +2354,7 @@ Limitations (not approximated):
 * **Surprise.** `surprised_by_stealth` has no per-pair light fact (§30), so a sunlit creature's passive Perception at the start of an encounter is not reduced. This is the same limit dim light has.
 * **Active Perception without a subject** is the one place a light fact is read with no target. A check that names sight but is not about a subject uses the creature's own sunlight only.
 * **Other rows.** The shadow's wider Sunlight Weakness (attack rolls, ability checks and saving throws) is not this kind and stays a description-only trait.
-* **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity.
+* **Forms.** `FormStats` does not carry `sunlight_sensitive`. A transform does not add it or clear it (the Flyby peer). A couatl that Change Shapes into a kobold therefore does not gain Sunlight Sensitivity. Change Shape REPLACE (§92) is the exception: duergar and kobold Sunlight Sensitivity carries with the form.
 * **Shade and roofs.** An `Ambient` of kind `Sun` is world-wide. There is no per-tile shade or roof model. Sunlight at a tile is that ambient Sun, or a `kSunlight` source that reaches the tile. A scenario author should not expect an indoor tile to be shaded. The SRD prints "sunlight", not "direct sunlight".
 
 `srd51.monster.kobold`, `wight`, `drow`, `duergar`, `specter`, `wraith` and `drider` author this trait (P0.3 added the last five). Wight's Life Drain zombie rising 24 hours after a humanoid dies is out-of-encounter text and stays in the description (accepted as final on the ledger). Counts are 298 authored and 2 deferred.
@@ -2493,7 +2493,7 @@ No new `Combat::hash` tag, no new `SIM_EVENTS` tag, and no new `EventKind`. `kSi
 
 Limitations:
 
-* **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list).
+* **Forms.** The flag stays on the creature's own combatant. A shapechange form that sets senses (`FormStats::set_senses`, Change Shape MERGE) replaces `blindsight_ft` but not `echolocation`; none of the five monsters changes shape and none is in a reachable shapechange pool (the couatl Change Shape pool of 42, the player Wild Shape list). Change Shape REPLACE (§92) is the exception: bat, giant bat, and killer whale Echolocation carries with the form and drops on revert.
 
 `srd51.monster.bat`, `srd51.monster.giant_bat`, `srd51.monster.swarm_of_bats`, `srd51.monster.darkmantle` and `srd51.monster.killer_whale` author this trait. The ledger partial flags and counts were 292 authored, 4 deferred, 149 partial when #513 merged: these rows only lose the "Echolocation descriptive" note (the darkmantle row stays partial for Crush's attach clauses, which are description only, and for Darkness Aura's dispel of light from spells of 2nd level or lower, which is not wired; Darkness Aura itself is live as `create_zone` since #544, §86).
 
@@ -2665,7 +2665,7 @@ The built-in AI does not toggle the flame.
 
 Deferred, not this section: will-o'-wisp variable illumination, fire elemental illumination, the warlock invocation Devil's Sight (a different sentence), and light by height (lighting stays 2D; a flying nightmare lights the tile under it). Ledger rows are not flipped here.
 
-Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`.
+Limitations: the light is read from the spawn archetype on the slot. A form does not replace it. No authored carrier of this light changes shape. The ablaze bit stays on the slot, not on `FormStats`. Change Shape REPLACE (§92) is the exception: giant fire beetle Illumination carries with the form and drops on revert.
 
 ## 85. Devil's Sight (monster@5 trait `devils_sight`)
 
