@@ -512,6 +512,44 @@ bool possession_attack_ok(const rules5e::Combatant& me, uint8_t i) {
     return i < me.attacks.size() && rules5e::possession_attack_refusal(me, me.attacks[i]).empty();
 }
 
+// Same predicate encounter.cpp uses for Attack, legendary use.attack, and legal_actions:
+// attack_locked. An exclusive grapple made with this attack may target only the held creature.
+bool attack_hold_allows(const rules5e::EncounterState& s, CombatantId actor, uint8_t attack_index, CombatantId target) {
+    return !rules5e::attack_locked(s, actor, attack_index, target);
+}
+
+// The living hostile this exclusive attack is holding, or 0. Call only when attack_locked is true
+// for the candidate target: a non-exclusive grapple never locks, so every held creature would match.
+CombatantId attack_hold_target(const Combat& c, CombatantId self, uint8_t attack_index) {
+    const auto& s = c.state();
+    CombatantId held = 0;
+    for (CombatantId id : rules5e::grappled_by(s, self)) {
+        if (!attack_hold_allows(s, self, attack_index, id)) continue;
+        const auto* k = rules5e::find(s, id);
+        if (!k || k->dead || k->gone || !rules5e::is_conscious(*k) || !c.hostile(self, id)) continue;
+        if (rules5e::charmed_by(s, self, id)) continue;   // rules refuse an attack on the charmer
+        if (held == 0 || id < held) held = id;
+    }
+    return held;
+}
+
+bool attack_reaches(const Combat& c, CombatantId self, uint8_t attack_index, CombatantId target) {
+    const auto* me = rules5e::find(c.state(), self);
+    if (!me || attack_index >= me->attacks.size()) return false;
+    const rules5e::Attack& at = me->attacks[attack_index];
+    return at.ranged ? c.can_shoot(self, attack_index, target)
+                     : c.distance_tiles(self, target) <= reach_tiles(at.reach_or_range_ft);
+}
+
+// Legal target for this attack: `want` when the hold allows it, else the held creature when that
+// creature is in reach. 0 = this attack cannot be made.
+CombatantId attack_hold_aim(const Combat& c, CombatantId self, uint8_t attack_index, CombatantId want) {
+    if (attack_hold_allows(c.state(), self, attack_index, want)) return want;
+    const CombatantId held = attack_hold_target(c, self, attack_index);
+    if (held != 0 && attack_reaches(c, self, attack_index, held)) return held;
+    return 0;
+}
+
 // Rampage / bonus_attack_grant. The granted attack index is grant - 1. `who` must be living and in reach
 // (melee) or legal to shoot. `hostile_only` is the retarget scan: another foe, never the charmer. The sticky
 // target itself is not re-checked for hostility (a caller already chose it).
@@ -534,6 +572,7 @@ std::optional<Command> granted_bonus_attack(const Combat& c, CombatantId self, c
     const bool ok = at.ranged ? c.can_shoot(self, gi, who)
                               : c.distance_tiles(self, who) <= reach_tiles(at.reach_or_range_ft);
     if (!ok) return std::nullopt;
+    if (!attack_hold_allows(s, self, gi, who)) return std::nullopt;
     Command b;
     b.request = {self, ActionKind::Attack, who};
     b.request.attack_index = gi;
@@ -1080,12 +1119,15 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
                 for (std::size_t i = 0; i < me->attacks.size() && bi < 0; ++i) if (!me->attacks[i].ranged) bi = int(i);
             }
             if (bi < 0 || !possession_attack_ok(*me, uint8_t(bi)) || !usable(std::size_t(bi))) return std::nullopt;
+            const CombatantId aim = attack_hold_aim(c, self, uint8_t(bi), t->id);
+            if (aim == 0) return std::nullopt;
+            const auto* aimed = rules5e::find(s, aim);
             const bool ok = me->attacks[std::size_t(bi)].ranged
-                                ? c.can_shoot(self, uint8_t(bi), t->id)
-                                : c.distance_tiles(self, t->id) <= reach_tiles(me->attacks[std::size_t(bi)].reach_or_range_ft);
-            if (!ok || !rules5e::is_conscious(*t)) return std::nullopt;
+                                ? c.can_shoot(self, uint8_t(bi), aim)
+                                : c.distance_tiles(self, aim) <= reach_tiles(me->attacks[std::size_t(bi)].reach_or_range_ft);
+            if (!ok || !aimed || !rules5e::is_conscious(*aimed)) return std::nullopt;
             Command b;
-            b.request = {self, ActionKind::Attack, t->id};
+            b.request = {self, ActionKind::Attack, aim};
             b.request.attack_index = uint8_t(bi);
             b.request.as_bonus_action = true;
             b.request.bonus_option = uint8_t(k + 1);
@@ -1112,23 +1154,43 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
     if (!eq) {
         bool found = false;
         for (uint8_t i = 0; i < me->attacks.size(); ++i)
-            if (!me->attacks[i].ranged && possession_attack_ok(*me, i)) { ai = i; found = true; break; }
+            if (!me->attacks[i].ranged && possession_attack_ok(*me, i) && attack_hold_allows(s, self, i, t->id)) {
+                ai = i; found = true; break;
+            }
         if (!found) {
             for (uint8_t i = 0; i < me->attacks.size(); ++i)
-                if (possession_attack_ok(*me, i)) { ai = i; found = true; break; }
+                if (possession_attack_ok(*me, i) && attack_hold_allows(s, self, i, t->id)) { ai = i; found = true; break; }
             if (!found) no_weapon = true;
+        }
+        // Exclusive hold: every attack is locked against the sticky target. Use the holding attack on the held creature.
+        if (!found) {
+            for (uint8_t i = 0; i < me->attacks.size(); ++i) {
+                if (!possession_attack_ok(*me, i)) continue;
+                if (attack_hold_aim(c, self, i, t->id) == 0) continue;
+                ai = i; found = true; no_weapon = false; break;
+            }
         }
     } else {   // the usable melee attack with the best attack_score (earliest on ties), else the first usable attack
         int best_score = -1;
         for (std::size_t i = 0; i < me->attacks.size() && i < 255; ++i) {
             if (me->attacks[i].ranged || !usable(i) || !possession_attack_ok(*me, uint8_t(i))) continue;
+            if (!attack_hold_allows(s, self, uint8_t(i), t->id)) continue;
             const int sc = attack_score(*me, uint8_t(i), *t, false);
             if (sc > best_score) { best_score = sc; ai = uint8_t(i); }
         }
         if (best_score < 0) {
             no_weapon = true;
             for (std::size_t i = 0; i < me->attacks.size() && i < 255 && no_weapon; ++i)
-                if (usable(i) && possession_attack_ok(*me, uint8_t(i))) { ai = uint8_t(i); no_weapon = false; }
+                if (usable(i) && possession_attack_ok(*me, uint8_t(i)) && attack_hold_allows(s, self, uint8_t(i), t->id)) {
+                    ai = uint8_t(i); no_weapon = false;
+                }
+        }
+        if (no_weapon) {
+            for (std::size_t i = 0; i < me->attacks.size() && i < 255; ++i) {
+                if (!usable(i) || !possession_attack_ok(*me, uint8_t(i))) continue;
+                if (attack_hold_aim(c, self, uint8_t(i), t->id) == 0) continue;
+                ai = uint8_t(i); no_weapon = false; break;
+            }
         }
     }
     if (me->attacks.empty()) return end;
@@ -1142,10 +1204,17 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
             if (!possession_attack_ok(*me, uint8_t(next))) return end;
             const auto& seq = me->multiattacks[s.budget.sequence - 1];
             ai = swallow_slot(seq, uint8_t(next));
+            // Exclusive grapple: this slot may target only the held creature (attack_locked). Prefer that
+            // creature when it is in reach; otherwise the sequence stops rather than submit a refused attack.
+            CombatantId slot_target = t->id;
+            if (!attack_hold_allows(s, self, ai, slot_target)) {
+                slot_target = attack_hold_aim(c, self, ai, slot_target);
+                if (slot_target == 0) return end;
+            }
             // Phase 2.2: a Multiattack condition refuses this attack at the target (tyrannosaurus rex: not the bitten creature
             // again; grick: no beak after a missed tentacles). Make it at the first other hostile the rules list for it and
             // that is in reach, in combatant order; with none, the sequence stops here.
-            if (!rules5e::multiattack_refusal(s, *me, s.budget.sequence, ai, t->id, false).empty()) {
+            if (!rules5e::multiattack_refusal(s, *me, s.budget.sequence, ai, slot_target, false).empty()) {
                 const int r = reach_tiles(me->attacks[ai].reach_or_range_ft);
                 for (const auto& q : c.legal_actions()) {
                     if (q.kind != ActionKind::Attack || q.attack_index != ai || q.special != 0 || q.as_bonus_action || q.grapple_instead) continue;
@@ -1153,12 +1222,19 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
                     if (!k || !c.hostile(self, k->id) || !rules5e::is_conscious(*k) || me->attacks[ai].ranged ||
                         c.distance_tiles(self, k->id) > r)
                         continue;
+                    if (!attack_hold_allows(s, self, ai, k->id)) continue;
                     Command a;
                     a.request = {self, ActionKind::Attack, k->id};
                     a.request.attack_index = ai;
                     return a;
                 }
                 return end;
+            }
+            if (slot_target != t->id) {
+                Command a;
+                a.request = {self, ActionKind::Attack, slot_target};
+                a.request.attack_index = ai;
+                return a;
             }
         }
     } else {
@@ -1194,7 +1270,13 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
             const auto& seq = me->multiattacks[std::size_t(melee_i)];
             const uint8_t a0 = seq.attacks[0];
             const uint8_t use = swallow_slot(seq, a0);
-            if (c.distance_tiles(self, t->id) <= reach_tiles(me->attacks[use].reach_or_range_ft)) {
+            if (c.distance_tiles(self, t->id) <= reach_tiles(me->attacks[use].reach_or_range_ft) &&
+                attack_hold_allows(s, self, use, t->id)) {
+                ai = use;
+                multi = uint8_t(melee_i + 1);
+            } else if (!attack_hold_allows(s, self, use, t->id) && attack_hold_aim(c, self, use, t->id) != 0) {
+                // Opener is the holding attack and the sticky target is not the held creature: start the
+                // Multiattack only when the held creature is in reach. The continuation retargets the slot.
                 ai = use;
                 multi = uint8_t(melee_i + 1);
             }
@@ -1202,7 +1284,8 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
         if (multi == 0 && ranged_i >= 0) {
             const uint8_t a0 = me->multiattacks[std::size_t(ranged_i)].attacks[0];
             const bool action_ready = (s.budget.action || s.budget.extra_actions > 0 || s.budget.attacks_remaining > 0) && !no_weapon;
-            if (action_ready && rules5e::is_conscious(*t) && c.can_shoot(self, a0, t->id)) {
+            if (action_ready && rules5e::is_conscious(*t) && c.can_shoot(self, a0, t->id) &&
+                attack_hold_allows(s, self, a0, t->id)) {
                 ai = a0;
                 multi = uint8_t(ranged_i + 1);
             }
@@ -1215,12 +1298,15 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
     const Vec2i mp = c.pos(self), tp = c.pos(t->id);
     const int mn = c.footprint_size(self), tn = c.footprint_size(t->id);
     const bool can_attack = (s.budget.action || s.budget.extra_actions > 0 || s.budget.attacks_remaining > 0) && !no_weapon;
+    // Exclusive hold: aim the chosen attack at the held creature when the sticky target is locked out.
+    const CombatantId aim_id = no_weapon ? t->id : attack_hold_aim(c, self, ai, t->id);
+    const auto* aim = aim_id != 0 ? rules5e::find(s, aim_id) : nullptr;
     // Equipment: with no usable melee attack the chosen attack may be ranged; it is never "in reach" (shoot or close in below).
     const bool eq_ranged = eq && me->attacks[ai].ranged;
-    if (!eq_ranged && c.distance_tiles(self, t->id) <= reach) {
-        if (can_attack && rules5e::is_conscious(*t)) {
+    if (!eq_ranged && aim && c.distance_tiles(self, aim_id) <= reach) {
+        if (can_attack && rules5e::is_conscious(*aim)) {
             Command a;
-            a.request = {self, ActionKind::Attack, t->id};
+            a.request = {self, ActionKind::Attack, aim_id};
             a.request.attack_index = ai;
             if (s.budget.attacks_remaining == 0) a.request.multiattack = multi;   // only the opener names the option
             return a;
@@ -1230,9 +1316,9 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
     // Ranged multiattack opener past normal range. can_shoot includes long range; the reach test above uses the
     // attack's normal range, so a legal long-range opener would otherwise become a step or a plain shot.
     // Continuation (multi == 0) stays on the path below.
-    if (multi != 0 && me->attacks[ai].ranged && can_attack && rules5e::is_conscious(*t) && c.can_shoot(self, ai, t->id)) {
+    if (multi != 0 && aim && me->attacks[ai].ranged && can_attack && rules5e::is_conscious(*aim) && c.can_shoot(self, ai, aim_id)) {
         Command a;
-        a.request = {self, ActionKind::Attack, t->id};
+        a.request = {self, ActionKind::Attack, aim_id};
         a.request.attack_index = ai;
         if (s.budget.attacks_remaining == 0) a.request.multiattack = multi;
         return a;
@@ -1275,6 +1361,7 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
         for (std::size_t i = 0; i < me->attacks.size() && i < 255; ++i) {
             const uint8_t ii = uint8_t(i);
             if (!me->attacks[i].ranged || !usable(i) || !possession_attack_ok(*me, ii) || !c.can_shoot(self, ii, t->id)) continue;
+            if (!attack_hold_allows(s, self, ii, t->id)) continue;
             const bool dis = c.ranged_disadvantage(self, ii, t->id);
             const int sc = attack_score(*me, ii, *t, dis);
             if (!best || sc > best_score) { best = ii; best_score = sc; best_dis = dis; }
@@ -1292,6 +1379,7 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
                 for (std::size_t i = 0; i < me->attacks.size() && i < 255; ++i) {
                     if (me->attacks[i].ranged || !usable(i) || !possession_attack_ok(*me, uint8_t(i)) ||
                         reach_tiles(me->attacks[i].reach_or_range_ft) < 1) continue;
+                    if (!attack_hold_allows(s, self, uint8_t(i), near)) continue;
                     const int sc = attack_score(*me, uint8_t(i), *nk, false);
                     if (!mi || sc > msc) { mi = uint8_t(i); msc = sc; }
                 }
@@ -1314,6 +1402,7 @@ Command tactical_command(const Combat& c, std::optional<CombatantId> target) {
         bool best_clean = false;
         for (uint8_t i = 0; i < me->attacks.size(); ++i) {
             if (!me->attacks[i].ranged || !possession_attack_ok(*me, i) || !c.can_shoot(self, i, t->id)) continue;
+            if (!attack_hold_allows(s, self, i, t->id)) continue;
             const bool clean = !c.ranged_disadvantage(self, i, t->id);
             if (!best || (clean && !best_clean)) { best = i; best_clean = clean; }
         }
@@ -1402,6 +1491,8 @@ bool choose_grapple_instead(const Combat& c, const rules5e::ActionRequest& q) {
 
 Command next_command(const Combat& c, std::optional<CombatantId> target) {
     if (c.state().legendary_window.x != 0) {   // C-T T12: the built-in policy never spends a legendary action
+        // A legendary use.attack is gated by the same attack_locked check in encounter.cpp
+        // (legendary_attack_target_refusal). This chooser never emits one.
         Command pass;
         pass.request = {c.state().legendary_window.candidate, ActionKind::LegendaryAction};
         return pass;
@@ -1409,6 +1500,27 @@ Command next_command(const Combat& c, std::optional<CombatantId> target) {
     Command cmd = tactical_command(c, target);
     rules5e::ActionRequest& q = cmd.request;
     if (cmd.kind == CommandKind::Rules) complete_request(c, q);   // 7.2zc mark_ability / 7.2zd ward_alternate
+    // Last gate: an Attack the rules would refuse with attack_locked is retargeted to the held creature,
+    // or dropped. Covers own-turn attacks, Multiattack slots, bonus attacks, and Rampage grants.
+    if (cmd.kind == CommandKind::Rules && q.kind == ActionKind::Attack && q.special == 0) {
+        const CombatantId self = rules5e::turn_body(c.state());
+        if (!attack_hold_allows(c.state(), self, q.attack_index, q.target)) {
+            const CombatantId held = attack_hold_aim(c, self, q.attack_index, q.target);
+            if (held != 0) {
+                q.target = held;
+            } else {
+                Command end;
+                end.request = {rules5e::current_actor(c.state()), ActionKind::EndTurn};
+                const auto* body = rules5e::find(c.state(), self);
+                if (body && c.state().budget.action && !rules5e::counts_as_incapacitated(*body)) {
+                    Command dodge;
+                    dodge.request = {self, ActionKind::Dodge};
+                    return dodge;
+                }
+                return end;
+            }
+        }
+    }
     if (cmd.kind != CommandKind::Rules || q.kind != ActionKind::Attack || q.special != 0 || q.as_bonus_action) return cmd;
     const auto* me = rules5e::find(c.state(), q.actor);
     if (!me || q.attack_index >= me->attacks.size()) return cmd;
@@ -1479,20 +1591,26 @@ std::optional<Command> fallback_after_refusal(const Combat& c, std::optional<Com
         const bool can_attack = s.budget.action || s.budget.extra_actions > 0 || s.budget.attacks_remaining > 0;
         if (t && !t->dead && !t->gone && rules5e::is_conscious(*t) && can_attack && c.hostile(self, t->id)) {
             int ai = -1;
+            CombatantId aim = t->id;
             for (uint8_t i = 0; i < me->attacks.size() && i < 255; ++i) {
                 if (me->attacks[i].ranged) continue;
-                if (c.distance_tiles(self, t->id) <= reach_tiles(me->attacks[i].reach_or_range_ft)) { ai = int(i); break; }
+                const CombatantId who = attack_hold_aim(c, self, i, t->id);
+                if (who == 0) continue;
+                if (c.distance_tiles(self, who) <= reach_tiles(me->attacks[i].reach_or_range_ft)) { ai = int(i); aim = who; break; }
             }
             if (ai < 0) {
                 for (uint8_t i = 0; i < me->attacks.size() && i < 255; ++i) {
-                    if (!me->attacks[i].ranged || !c.can_shoot(self, i, t->id)) continue;
+                    if (!me->attacks[i].ranged) continue;
+                    const CombatantId who = attack_hold_aim(c, self, i, t->id);
+                    if (who == 0 || !c.can_shoot(self, i, who)) continue;
                     ai = int(i);
+                    aim = who;
                     break;
                 }
             }
             if (ai >= 0) {
                 Command a;
-                a.request = {self, ActionKind::Attack, t->id};
+                a.request = {self, ActionKind::Attack, aim};
                 a.request.attack_index = uint8_t(ai);
                 return a;
             }
@@ -1516,6 +1634,7 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
     RunResult rr;
     std::optional<Combat::TurnKey> turn;   // R-G12 (§3.4): (round, current actor, TurnStarted count), not (round, turn_index)
     std::optional<CombatantId> target;
+    IActorPolicy* actor_policy = nullptr;
     // Sync adapter: answer each NeedsDecision with the reactor's policy.
     const ReactionDeciderFn decider = [&](const Combat& cc, const NeedsDecision& n) {
         IActorPolicy* p = policy_for(rules5e::controller_of(cc.state(), n.reactor));
@@ -1541,10 +1660,14 @@ RunResult run_to_end(Combat& c, const PolicyFor& policy_for, uint32_t max_comman
             turn = c.turn_key();
             const CombatantId who = rules5e::controller_of(c.state(), self);
             IActorPolicy* p = policy_for(who);
+            actor_policy = p;
             target = p ? p->choose_target(c, rules5e::turn_body(c.state())) : std::nullopt;   // sticky for this turn; a dead or downed one is retargeted only to spend a bonus_attack grant
         }
         const auto sc = summon_turn_command(c, self);
-        const Command cmd = sc ? *sc : next_command(c, target);
+        std::optional<Command> injected;
+        if (!sc && actor_policy)
+            injected = actor_policy->choose_command(c, rules5e::turn_body(c.state()), target);
+        const Command cmd = sc ? *sc : injected ? *injected : next_command(c, target);
         auto r = c.submit(cmd);
         if (r.ok && r.status == StepStatus::NeedsDecision) r = c.settle(decider);
         ++rr.commands;
