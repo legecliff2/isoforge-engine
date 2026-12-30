@@ -7585,7 +7585,7 @@ class MonsterTable(unittest.TestCase):
 
     def test_imp_quasit_unicorn(self):
         # Imp and quasit: Shapechanger is §58 (statistics the same except speed). Not couatl MERGE.
-        # Invisibility stays description only. Unicorn: Charge is charged_straight on the horn,
+        # Imp Invisibility is invisible_passage. Quasit Invisibility stays description only. Unicorn: Charge is charged_straight on the horn,
         # Healing Touch is §56, legendary Hooves is live. Innate spells, Teleport, Shimmering Shield,
         # and Heal Self stay description only. Dispel Evil and Good is 5th level and stays deferred.
 
