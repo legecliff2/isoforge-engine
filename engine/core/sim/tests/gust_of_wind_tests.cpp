@@ -786,6 +786,131 @@ TEST_CASE("Gust of Wind: ending the gust clears Stinking Cloud exposure so a rec
     f.same_replay();
 }
 
+TEST_CASE("Gust of Wind: a Large caster at a negative anchor keeps the exact 24-tile raster") {
+    ContentLibrary lib = make_lib(1);
+    auto open_chunk = [](world::ChunkCoord coord, const std::vector<std::pair<std::string, Vec2i>>& spawns) {
+        world::Chunk c{};
+        c.coord = coord;
+        c.origin = world::Chunk::Origin::Handcrafted;
+        c.palette = {"", "floor"};
+        for (auto& cell : c.layers[0]) cell.tile = 1;
+        for (std::size_t i = 0; i < spawns.size(); ++i)
+            c.spawns.push_back({spawns[i].first, spawns[i].second, world::spawn_stable_id(c.coord, uint32_t(i)), ""});
+        c.content_hash = world::compute_content_hash(c);
+        return c;
+    };
+    // Chunk (-1,-1) is world x,y in [-32,-1]. Local (22,22) is world (-10,-10). Chunk (0,-1) holds the east ray.
+    world::Chunk sw = open_chunk({-1, -1, 0}, {{kLarge, {22, 22}}, {kCaster, {12, 12}}});
+    world::Chunk se = open_chunk({0, -1, 0}, {});
+    const world::Chunk* chunks[] = {&sw, &se};
+    ecs::Registry reg;
+    std::string err;
+    auto combat = Combat::create(reg, std::span<const world::Chunk* const>(chunks), lib, 5, &err);
+    REQUIRE_MESSAGE(combat, err);
+    CombatantId large = 0, other = 0;
+    for (const auto& k : combat->state().combatants) {
+        if (combat->pos(k.id) == Vec2i{-10, -10}) large = k.id;
+        else other = k.id;
+    }
+    REQUIRE(large != 0);
+    REQUIRE(combat->pos(large) == Vec2i{-10, -10});
+    auto settle = [&](SubmitResult r) {
+        while (r.ok && r.needs) r = combat->decide({r.needs->window_seq, false, 0});
+        return r;
+    };
+    auto end_turn = [&] {
+        Command e;
+        e.request = {rules5e::current_actor(combat->state()), ActionKind::EndTurn};
+        auto r = settle(combat->submit(e));
+        REQUIRE_MESSAGE(r.ok, r.error);
+    };
+    for (int i = 0; i < 16 && rules5e::current_actor(combat->state()) != large; ++i) end_turn();
+    REQUIRE(rules5e::current_actor(combat->state()) == large);
+
+    auto expected_open = [](Vec2i p, int n, int dx, int dy) {
+        std::vector<Vec2i> out;
+        const int mid_y = p.y + (n - 1) / 2;
+        auto add = [&](int x, int y) {
+            if (x >= p.x && x < p.x + n && y >= p.y && y < p.y + n) return;
+            out.push_back({x, y});
+        };
+        if (dx != 0 && dy == 0) {
+            for (int k = 0; k < 12; ++k) {
+                const int x = dx > 0 ? p.x + n + k : p.x - 1 - k;
+                add(x, mid_y);
+                add(x, mid_y + 1);
+            }
+        } else {
+            Vec2i c{p.x + n - 1, p.y};   // NE front corner
+            for (int k = 1; k <= 12; ++k) {
+                const Vec2i lead{c.x + k * dx, c.y + k * dy};
+                add(lead.x, lead.y);
+                add(lead.x - dx, lead.y);
+            }
+        }
+        std::sort(out.begin(), out.end(), [](Vec2i a, Vec2i b) { return a.y < b.y || (a.y == b.y && a.x < b.x); });
+        out.erase(std::unique(out.begin(), out.end()), out.end());
+        return out;
+    };
+    auto covered = [&](const rules5e::ActiveZone& z) {
+        std::vector<Vec2i> got;
+        for (int y = -32; y <= 0; ++y)
+            for (int x = -32; x <= 8; ++x)
+                if (combat->zone_covers(z, {x, y})) got.push_back({x, y});
+        std::sort(got.begin(), got.end(), [](Vec2i a, Vec2i b) { return a.y < b.y || (a.y == b.y && a.x < b.x); });
+        return got;
+    };
+    auto cast = [&](Vec2i aim) {
+        Command cmd;
+        cmd.request = {large, ActionKind::CastSpell, large};
+        cmd.request.spell_id = kGust;
+        cmd.request.spell_level = 2;
+        cmd.request.has_zone_dest = true;
+        cmd.request.zone_x = aim.x;
+        cmd.request.zone_y = aim.y;
+        return settle(combat->submit(cmd));
+    };
+
+    auto east = cast({-2, -10});
+    INFO(east.error);
+    REQUIRE(east.ok);
+    const rules5e::ActiveZone* gust = nullptr;
+    for (const auto& z : combat->state().zones) if (z.spell_id == kGust) gust = &z;
+    REQUIRE(gust);
+    CHECK(gust->dir_x == 1);
+    CHECK(gust->dir_y == 0);
+    const auto east_exp = expected_open({-10, -10}, 2, 1, 0);
+    CHECK(east_exp.size() == 24);
+    CHECK(covered(*gust) == east_exp);
+    CHECK(combat->zone_covers(*gust, {-8, -10}));
+    CHECK_FALSE(combat->zone_covers(*gust, {-8, -11}));
+    CHECK_FALSE(combat->zone_covers(*gust, {4, -10}));
+
+    Command redirect;
+    redirect.request = {large, ActionKind::CastSpell, large};
+    redirect.request.spell_id = kGust;
+    redirect.request.spell_level = gust->slot_level;
+    redirect.request.zone_move = gust->zone_id;
+    redirect.request.has_zone_dest = true;
+    redirect.request.zone_x = -6;
+    redirect.request.zone_y = -13;
+    auto turned = settle(combat->submit(redirect));
+    INFO(turned.error);
+    REQUIRE(turned.ok);
+    gust = nullptr;
+    for (const auto& z : combat->state().zones) if (z.spell_id == kGust) gust = &z;
+    REQUIRE(gust);
+    CHECK(gust->dir_x == 1);
+    CHECK(gust->dir_y == -1);
+    const auto ne_exp = expected_open({-10, -10}, 2, 1, -1);
+    CHECK(ne_exp.size() == 24);
+    CHECK(covered(*gust) == ne_exp);
+    CHECK(combat->zone_covers(*gust, {-8, -11}));
+    CHECK(combat->zone_covers(*gust, {-9, -11}));
+    CHECK_FALSE(combat->zone_covers(*gust, {-10, -10}));
+    (void)other;
+}
+
 TEST_CASE("Gust of Wind: event schema 14 and monster schema 7 stay put") {
     CHECK(sim::kSimEventSchemaVersion == 14);
     CHECK(assets::kMonsterSchemaVersion == 7);
