@@ -71,7 +71,7 @@
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The efreeti's innate spellcasting ability is Charisma (spell save DC 15, +7 to hit with spell attacks). It can innately cast the following spells, requiring no material components:\nAt will: detect magic\n3/day: enlarge/reduce, tongues\n1/day each: conjure elemental (fire elemental only), gaseous form, invisibility, major image, plane shift, wall of fire\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry. The list includes spells of 4th level or higher (conjure elemental, plane shift and wall of fire; Z2: description-only, as oni, night hag and lamia), and the SRD prints no caster level. No partial spell list. See docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The efreeti's innate spellcasting ability is Charisma (spell save DC 15, +7 to hit with spell attacks). It can innately cast the following spells, requiring no material components:\nAt will: detect magic\n3/day: enlarge/reduce, tongues\n1/day each: conjure elemental (fire elemental only), gaseous form, invisibility, major image, plane shift, wall of fire\n(Descriptive only: The SRD 5.1 print gives no caster level, and since #556 an innate-only spellcasting.innate block may omit caster_level (CONTENT_CONVENTIONS §94), but this innate list is not authored yet. The list includes spells of 4th level or higher (conjure elemental, plane shift and wall of fire; Z2: description-only, as oni, night hag and lamia). No partial spell list. Not in the pack: detect magic, enlarge/reduce, tongues, conjure elemental, gaseous form, major image, plane shift, wall of fire. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "multiattack",
