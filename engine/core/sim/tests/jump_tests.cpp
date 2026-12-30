@@ -721,7 +721,7 @@ TEST_CASE("phase 2 jump: invariants stay byte-identical") {
     CHECK(src.find("0xEC (creature lights") != std::string::npos);   // the fold is the ablaze bit
     CHECK(src.find("ablaze") != std::string::npos);
     CHECK(src.find("byte(0xED)") != std::string::npos);   // §86 bonus Dash grant, folded only while held
-    CHECK(src.find("Next free is 0xEE") != std::string::npos);
+    CHECK(src.find("byte(0xEE)") != std::string::npos);   // §87 blast direction, folded only while set
 
     Json beast = load_json("content/packs/srd51.core/monsters/goblin.json");
     beast["$schema"] = "monster@7";
