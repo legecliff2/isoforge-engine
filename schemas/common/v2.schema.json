@@ -4631,14 +4631,14 @@
           ]
         }
       ],
-      "description": "Change Shape MERGE (contract v0.1.2 P1). Reuses FormKind::Shapechanger with a sim-side sub-kind on FormFeature. profile is merge only; REPLACE is not built. select compiles a pool at load: rated monsters of the named types whose CR is at most the creature's own, in the id byte order of the monsters loaded into that library (a different loaded set is a different order), minus spellcasting or innate spellcasting, a live shapechanger or Change Shape form feature, the swarm tag, a non-attack action or any reactions[] or bonus_actions[] entry, a bite attack (D4, D4(e)), and a form with bonus_action_grant, aggressive, or reckless_attack, or any usage kind per_rest, per_day, recharge, or pool, or a resources[] pool (D4(f), the same reason as Parry: the bonus action or trait is lost, or a limited use becomes unlimited). An explicit forms[] list overrides select and bypasses that D4 / D4(e) / D4(f) filtering. Only ContentLibrary::load() rejects an unknown explicit form, after every monster in the load; add() does not. That check is existence-only: it does not apply the pool rules. More than 255 select forms is a load error naming the refused document and the owner whose pool overflowed (D17). equipment[] on the creature is a load error (D8). The AI never uses it (D12).",
+      "description": "Change Shape (contract v0.1.2 P1). Reuses FormKind::Shapechanger with a sim-side sub-kind on FormFeature. profile is merge (CONTENT_CONVENTIONS §60) or replace (CONTENT_CONVENTIONS §92). The select rules below are the MERGE filter. REPLACE uses its own filter and does not drop bite forms, reactions, or forms that print legendary actions. select compiles a pool at load: rated monsters of the named types whose CR is at most the creature's own, in the id byte order of the monsters loaded into that library (a different loaded set is a different order), minus spellcasting or innate spellcasting, a live shapechanger or Change Shape form feature, the swarm tag, a non-attack action or any reactions[] or bonus_actions[] entry, a bite attack (D4, D4(e)), and a form with bonus_action_grant, aggressive, or reckless_attack, or any usage kind per_rest, per_day, recharge, or pool, or a resources[] pool (D4(f), the same reason as Parry: the bonus action or trait is lost, or a limited use becomes unlimited). An explicit forms[] list overrides select and bypasses that D4 / D4(e) / D4(f) filtering. Only ContentLibrary::load() rejects an unknown explicit form, after every monster in the load; add() does not. That check is existence-only: it does not apply the pool rules. More than 255 select forms is a load error naming the refused document and the owner whose pool overflowed (D17). equipment[] on the creature is a load error (D8). The AI never uses it (D12).",
       "properties": {
         "kind": {
           "const": "change_shape"
         },
         "profile": {
-          "const": "merge",
-          "description": "MERGE keeps the creature's size and creature type (D5) and one hit point pool."
+          "enum": ["merge", "replace"],
+          "description": "MERGE keeps the creature's size and creature type (D5) and one hit point pool. REPLACE is the dragon sentence (CONTENT_CONVENTIONS §92): size, type, and the form's other statistics replace the creature's, while hit points, proficiencies, and Intelligence, Wisdom, and Charisma stay."
         },
         "cost": {
           "$ref": "../common/v1.schema.json#/$defs/effect_cost",
@@ -4866,13 +4866,53 @@
       "$ref": "#/$defs/trait"
     },
     "spellcasting": {
-      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block.",
+      "description": "monster@4 / character@4: strict superset of common@1 spellcasting (all v1 fields, same meaning) plus dc / attack_bonus overrides and an innate block. On a monster, caster_level and spells may be omitted only when the block has innate spells and no non-empty spells list, slots, or pact; the loader then uses the monster's challenge rating (CONTENT_CONVENTIONS §94). A character still requires caster_level: the loader rejects an omitted level because a character has no challenge rating. A slot or pact block still requires caster_level. The spells array may be empty.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "ability",
-        "caster_level",
-        "spells"
+        "ability"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "slots"
+                ]
+              },
+              {
+                "required": [
+                  "pact"
+                ]
+              },
+              {
+                "required": [
+                  "spells"
+                ],
+                "properties": {
+                  "spells": {
+                    "type": "array",
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "not": {
+                  "required": [
+                    "innate"
+                  ]
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "caster_level",
+              "spells"
+            ]
+          }
+        }
       ],
       "properties": {
         "ability": {
@@ -4886,7 +4926,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 20,
-          "description": "Character / caster level (cantrip scaling tiers)."
+          "description": "Character / caster level (cantrip scaling tiers). On a monster innate-only block it may be omitted; the loader then uses the monster's challenge rating, floored, so CR 0 through 1/2 resolve to 0. The omitted level is non-zero when CR is known and at least 1. A character still requires caster_level."
         },
         "slots": {
           "type": "object",

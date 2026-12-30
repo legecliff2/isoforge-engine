@@ -1,6 +1,6 @@
 // L4: the five SRD 5.1 ancient metallic dragons (monster@7, Gargantuan).
 // Mirrors ancient_chromatic_dragon_tests.cpp (L3) and adult_metallic_dragon_tests.cpp (L2). The second breath
-// Change Shape is description only (kind special). Silver, brass, bronze, copper, and gold also compile a second cone breath.
+// Change Shape is the live REPLACE trait (CONTENT_CONVENTIONS §92). Silver, brass, bronze, copper, and gold also compile a second cone breath.
 #include <doctest/doctest.h>
 
 #include <algorithm>

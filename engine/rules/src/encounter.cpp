@@ -199,6 +199,67 @@ void consume_modifiers(EncounterState& s, int kind, CombatantId id, int reason, 
 
 int aura_save_bonus(const EncounterState& s, const Combatant& t, Ability ab);   // R-G11 PR 2 (D7), below spell_def
 DamageApplied zone_apply_damage(const EncounterState& s, const Combatant& t, int16_t amount, DamageType type, uint8_t qualifiers);
+DamageApplied zone_apply_damage_parts(const EncounterState& s, const Combatant& t, std::span<const DamagePiece> parts, uint8_t qualifiers);
+
+// ---- Phase 3 Bestow Curse (CONTENT_CONVENTIONS §89, provisional) ----
+// The curse rows are modifiers on the cursed target (caster = the curser), so they are hashed with the other modifiers,
+// end with the caster's concentration and are removed by Dispel Magic like any spell modifier. The option is known from
+// which rows exist. Nothing here runs unless such a row exists.
+bool curse_row(const EncounterState& s, CombatantId target, CombatantId caster, uint8_t option) {
+    for (const auto& m : s.modifiers) {
+        if (m.possession_held || m.target != target || m.caster != caster) continue;
+        const ModStat st = m.spec.stat;
+        if (option == 4 && st == ModStat::CurseExtraDamage) return true;
+        if (option == 3 && st == ModStat::CurseWastedAction) return true;
+        if (option == 1 && (st == ModStat::AbilityCheck || st == ModStat::Save) && m.spec.chosen_ability) return true;
+        if (option == 2 && st == ModStat::AttackRoll && m.spec.when.size() == 1 &&
+            m.spec.when[0].kind == PredicateKind::SubjectIsCaster) return true;
+    }
+    return false;
+}
+
+// Option 4: "your attacks and spells deal an extra 1d8 necrotic damage to the target". The d8 (doubled on a critical hit)
+// joins the same damage packet, so the packet is mitigated once and concentration is checked once.
+void curse_extra_damage(EncounterState& s, CombatantId caster, const Combatant& t, bool crit, std::vector<DamagePiece>& parts, bool halved = false);
+// The packet for `amount` of `type` from `caster`, plus the extra 1d8 necrotic when `t` is cursed by `caster` (option 4).
+// Without a curse row it is exactly zone_apply_damage, and no die is rolled.
+// halved: the spell's own damage to `t` was halved (save for half, Evasion on a failed save, Acid Arrow's miss), so the
+// extra 1d8 is halved too (Design ruling 2026-12-23). When the spell deals no damage the caller adds nothing.
+DamageApplied curse_packet(EncounterState& s, CombatantId caster, const Combatant& t, int amount, DamageType type, uint8_t qualifiers,
+                           bool halved = false) {
+    std::vector<DamagePiece> cp;
+    if (!s.modifiers.empty() && caster != 0) curse_extra_damage(s, caster, t, false, cp, halved);
+    if (cp.empty()) return zone_apply_damage(s, t, int16_t(amount), type, qualifiers);
+    cp.insert(cp.begin(), {int16_t(amount), type});
+    return zone_apply_damage_parts(s, t, cp, qualifiers);
+}
+
+void curse_extra_damage(EncounterState& s, CombatantId caster, const Combatant& t, bool crit, std::vector<DamagePiece>& parts, bool halved) {
+    if (s.modifiers.empty() || !curse_row(s, t.id, caster, 4)) return;
+    int x = std::max(0, roll_dice(s.rng, DiceExpr{1, 8, 0}, crit));
+    if (halved) x /= 2;
+    parts.push_back({int16_t(x), DamageType::Necrotic});
+}
+
+// True when this caster's Bestow Curse holder on `delayed.target` sits before `delayed` in `s.effects`.
+// Effects stay in application order (hashed under 0xA5), so that order is whether the curse was already
+// on when the delayed rider was written. The delayed-damage record itself is unchanged.
+bool curse_holder_before_effect(const EncounterState& s, const ActiveSpellEffect& delayed) {
+    std::size_t delayed_at = s.effects.size(), curse_at = s.effects.size();
+    for (std::size_t i = 0; i < s.effects.size(); ++i) {
+        const ActiveSpellEffect& o = s.effects[i];
+        if (delayed_at == s.effects.size() && o.spell_id == delayed.spell_id && o.caster == delayed.caster &&
+            o.target == delayed.target && o.damage_when == delayed.damage_when && o.cast_stamp == delayed.cast_stamp)
+            delayed_at = i;
+        if (curse_at == s.effects.size() && o.caster == delayed.caster && o.target == delayed.target &&
+            o.no_condition && o.damage_when == 0) {
+            const SpellDef* cd = spell_def(s, o.spell_id);
+            if (cd && cd->curse_options) curse_at = i;
+        }
+    }
+    return curse_at < s.effects.size() && delayed_at < s.effects.size() && curse_at < delayed_at;
+}
+
 
 // 7.2z: the creature whose effect forces the save in progress (a cast's caster; 0 = unknown: a trap, a zone's later turn).
 thread_local CombatantId g_save_from = 0;
@@ -751,6 +812,24 @@ bool held_in_form_lock(const EncounterState& s, const Combatant& a) {
 }
 
 // Removes zone `i`: ZoneEnded{owner, a = zone id, b = reason}, then its "while in the zone" effects end.
+void end_zone(EncounterState& s, std::size_t i, int32_t reason, std::vector<Event>& ev);
+void disperse_zone_impl(EncounterState& s, uint32_t zone_id, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.zones.size(); ++i) {
+        if (s.zones[i].zone_id != zone_id) continue;
+        const CombatantId owner = s.zones[i].owner;
+        const uint32_t spell = s.zones[i].spell_id;
+        const bool conc = s.zones[i].concentration;
+        end_zone(s, i, 3, ev);
+        if (conc) {
+            bool left = false;
+            for (const auto& z : s.zones) if (z.owner == owner && z.spell_id == spell) left = true;
+            for (const auto& e : s.effects) if (e.caster == owner && e.spell_id == spell) left = true;
+            if (!left) end_concentration(s, owner, ev);
+        }
+        return;
+    }
+}
+
 void end_zone(EncounterState& s, std::size_t i, int32_t reason, std::vector<Event>& ev) {
     const ActiveZone z = s.zones[i];
     s.zones.erase(s.zones.begin() + std::ptrdiff_t(i));
@@ -964,7 +1043,21 @@ void deal_effect_damage(EncounterState& s, const ActiveSpellEffect& e, std::vect
     if (!t || t->dead) return;
     if (const Combatant* src = find(s, e.caster); src && !plane_affect_refusal(*src, *t).empty()) return;   // B19: no roll
     const int dmg = std::max(0, roll_dice(s.rng, e.damage));
-    damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), e.damage_type, e.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev, nullptr, nullptr);
+    // Phase 3 Bestow Curse option 4 (§89): the extra 1d8 applies once per attack roll that hits (each Scorching Ray
+    // beam counts). For spells without attack rolls, it applies once per cast per target on the first damage instance
+    // while the target is cursed; Heat Metal's sustain damage and zone re-triggers get it on each instance (§89). A
+    // SpellAttack's delayed tick (Acid Arrow) gets the extra
+    // only when the curse landed after the hit, so the hit itself carried none. If the curse holder already precedes
+    // this delayed rider, the hit carried the extra and this tick gets none (curser 0).
+    const SpellDef* sd = spell_def(s, e.spell_id);
+    const bool spell_attack_later = sd && sd->kind == SpellEffectKind::SpellAttack;
+    const CombatantId curser = spell_attack_later && curse_row(s, e.target, e.caster, 4) && curse_holder_before_effect(s, e)
+                                   ? CombatantId(0)
+                                   : e.caster;
+    if (dmg > 0)
+        damage_creature(s, *t, curse_packet(s, curser, *t, dmg, e.damage_type, e.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev, nullptr, nullptr);
+    else
+        damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), e.damage_type, e.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev, nullptr, nullptr);
 }
 
 // EC loader durations (flagged rules5e edit): a condition effect's timer. EndOfCasterNextTurn counts the caster's turns
@@ -1244,6 +1337,7 @@ struct Ctx {
     bool forced_resolved = false;
     // R-G11: the cast's zone choices (set by cast_spell around resolve_spell only).
     bool has_zone_dest = false; int32_t zone_x = 0, zone_y = 0;
+    int32_t zone_dir_x = 0, zone_dir_y = 0;
     // §86: footprint snapshot taken before the action is spent. Not a request field.
     bool has_footprint_anchor = false; int32_t footprint_x = 0, footprint_y = 0; uint8_t footprint_n = 0;
     const std::vector<CombatantId>* zone_excluded = nullptr;
@@ -3123,7 +3217,11 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
             for (const DamagePiece& p : ps)
                 if (int(p.type) == atk.drain_damage_type) typed_dealt += zone_apply_damage(s, t, p.amount, p.type, atk.qualifiers).dealt;
         };
-        if (!riders.pieces.empty() || !modp.empty() || vs_any) {
+        // Phase 3 Bestow Curse option 4: the attacker's extra 1d8 necrotic against a target it cursed (crit doubles it)
+        std::vector<DamagePiece> curse_parts;
+        if (!s.modifiers.empty()) curse_extra_damage(s, a.id, t, crit, curse_parts);
+        const bool cursed_extra = !curse_parts.empty();
+        if (!riders.pieces.empty() || !modp.empty() || vs_any || cursed_extra) {
             std::vector<DamagePiece> parts{{int16_t(dmg), atk.type}};
             if (atk.vs_types & tbit) parts.push_back({int16_t(std::max(0, roll_dice(s.rng, atk.vs_dice, crit))), atk.type});
             for (const DamagePart& p : atk.extra_damage) {
@@ -3135,9 +3233,10 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
             for (const auto& mp : modp) parts.push_back({int16_t(mp.first), mp.second});
             if (smite_piece) parts.push_back(*smite_piece);
             for (auto& p : parts) p.amount = int16_t(halve_piece(p.amount));
+            for (const auto& p : curse_parts) parts.push_back(p);
             note_typed(parts);
             damage_creature(s, t, zone_apply_damage_parts(s, t, parts, atk.qualifiers), crit, ev, &tsrc, &ctx);
-        } else if (atk.extra_damage.empty() && !smite_piece) {
+        } else if (atk.extra_damage.empty() && !smite_piece && !cursed_extra) {
             note_typed({{int16_t(halve_piece(dmg)), atk.type}});
             damage_creature(s, t, zone_apply_damage(s, t, int16_t(halve_piece(dmg)), atk.type, atk.qualifiers), crit, ev, &tsrc, &ctx);
         } else {   // multi-component hit: one DamageDealt carrying the per-type-modified sum
@@ -3146,6 +3245,7 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
                 parts.push_back({int16_t(std::max(0, roll_dice(s.rng, p.dice, crit))), p.type});
             if (smite_piece) parts.push_back(*smite_piece);
             for (auto& p : parts) p.amount = int16_t(halve_piece(p.amount));
+            for (const auto& p : curse_parts) parts.push_back(p);
             note_typed(parts);
             damage_creature(s, t, zone_apply_damage_parts(s, t, parts, atk.qualifiers), crit, ev, &tsrc, &ctx);
         }
@@ -3330,6 +3430,8 @@ bool zone_affects(const ActiveZone& z, const SpellDef& def, const Combatant& c) 
 // FeatureTriggered{owner, who, a = spell id, b = TriggerOn::Zone*, c = 0 saved / 1 no save / 3 failed}, then the save,
 // damage and condition exactly as a Save / ApplyCondition effect would. Nothing is copied by pointer: damage can end the
 // owner's concentration and with it the zone.
+void zone_membership(EncounterState& s, Ctx* ctx, CombatantId who, const std::vector<uint32_t>& entered,
+                     const std::vector<uint32_t>& left, const std::vector<uint32_t>& within, std::vector<Event>& ev);
 void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_index, CombatantId who, bool hook_membership,
               std::vector<Event>& ev, bool explicit_look = false) {
     const ActiveZone* zp = find_zone(s, zone_id);
@@ -3411,7 +3513,8 @@ void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_ind
         dealt = failed ? dmg / 2 : 0;   // Evasion
     if (dealt > 0) {
         const TrigSrc ts{owner, nullptr, true};
-        damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(std::min(dealt, 32767)), dtype, def->magical ? uint8_t(kAttackMagical) : uint8_t(0)),
+        damage_creature(s, *t, curse_packet(s, z.owner, *t, std::min(dealt, 32767), dtype, def->magical ? uint8_t(kAttackMagical) : uint8_t(0),
+                                     dealt < dmg),   // Phase 3: the extra follows the spell's halving (save for half, Evasion)
                         false, ev, owner ? &ts : nullptr, ctx);
     }
     // Stinking Cloud (D9): the creature spends its action this turn (only on its own turn; movement and bonus action remain)
@@ -3447,6 +3550,25 @@ void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_ind
                                 make_timed(Expiry::StartOfTargetNextTurn, 1, current_actor(s) == who), z.slot_level, false};
             x.no_condition = untracked_prior;   // the instance is keyed (spell_id, owner); it clears only what it owns
             s.effects.push_back(x);
+        }
+    }
+    // §87 Gust of Wind: a failed Strength save pushes 15 ft along the line, away from the caster.
+    if (failed && e.forced.feet != 0 && e.forced.mode == 3 && !t->dead) {
+        ForcedMoveQuery q;
+        q.mover = who; q.source = z.owner; q.mode = 3; q.feet = e.forced.feet;
+        q.dir_x = int8_t((z.dir_x > 0) - (z.dir_x < 0));
+        q.dir_y = int8_t((z.dir_y > 0) - (z.dir_y < 0));
+        if (q.dir_x == 0 && q.dir_y == 0) q.dir_x = 1;
+        if (ctx) {
+            ctx->forced_queue.push_back(q);
+        } else if (s.hooks.forced_move) {
+            const ForcedMoveResult res = s.hooks.forced_move(s, q);
+            emit(ev, EventKind::Moved, who, z.owner, int32_t(res.feet_moved), 0, kMovedForced);
+            Combatant* moved = find_mut(s, who);
+            if (res.fell_ft > 0 && moved && !moved->dead) land_fall(s, who, int(res.fell_ft), ev, true);
+            for (CombatantId other : res.out_of_reach_of) end_grapple_pair(s, who, other, ev);
+            if (moved && !moved->dead && (!res.zones_entered.empty() || !res.zones_left.empty() || !res.zones_within.empty()))
+                zone_membership(s, nullptr, who, res.zones_entered, res.zones_left, res.zones_within, ev);
         }
     }
 }
@@ -3843,6 +3965,30 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
             case DeathSaveOutcome::Pending: break;
         }
     }
+    // Phase 3 Bestow Curse option 3. SRD 5.1: "While cursed, the target must make a Wisdom saving throw at the start of
+    // each of its turns. If it fails, it wastes its action that turn doing nothing." Possession is no exception: a cursed
+    // possessor saves on its own turn and on a failure wastes that turn's action (the one it would take with the body).
+    auto curse_wasted_action = [&] {
+        if (s.modifiers.empty() || c.dead || c.hp <= 0 || !s.budget.action) return;
+        std::vector<std::pair<CombatantId, uint32_t>> curses;
+        for (const auto& m : s.modifiers)
+            if (!m.possession_held && m.target == c.id && m.spec.stat == ModStat::CurseWastedAction &&
+                std::find(curses.begin(), curses.end(), std::make_pair(m.caster, m.spec.source)) == curses.end())
+                curses.emplace_back(m.caster, m.spec.source);
+        for (const auto& [caster_id, src] : curses) {
+            const Combatant* caster = find(s, caster_id);
+            if (!caster || caster->dead || !s.budget.action) continue;
+            const SpellDef* cd = spell_def(s, src);
+            const int dc = cd ? spell_save_dc(*caster, *cd) : spell_save_dc(*caster);
+            const SaveSource ssrc{cd ? cd->magical : true, 0, 0};
+            Combatant* t = find_mut(s, c.id);
+            auto r = save_roll(s, *t, Ability::Wis, dc, RollMode::Normal, ev, &ssrc);
+            emit(ev, EventKind::SavingThrowRolled, c.id, CombatantId(Ability::Wis), r.roll.natural, r.roll.total, int32_t(r.success));
+            if (!r.success) {   // "it wastes its action that turn doing nothing"; a success does not end the curse
+                s.budget.action = false; s.budget.action_lost = true;
+            }
+        }
+    };
     if (c.possessed_by != 0) {
         // Default member initializers leave action/bonus/reaction true. The slot is bookkeeping only.
         s.budget = TurnBudget{false, false, false, 0, 0, 0, 0};
@@ -3857,12 +4003,14 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
         } else if (act && !s.modifiers.empty() && has_marker(s, body.id, ModStat::Haste)) {
             s.budget.haste_action = true;
         }
+        curse_wasted_action();
         s.budget.gaze_pending = gaze_applies(s, body);
         s.budget.appearance_pending = !appearance_hits(s, body.id).empty();
     } else {
         const bool act = can_act(c);
         s.budget = TurnBudget{act, act, act, int16_t((c.hp > 0 || (!c.dead && c.form_cant_revert_at_zero)) ? modified_speed(s, c) : 0), 0, 0, 0};
         if (action_lost) { s.budget.action = false; s.budget.action_lost = true; }   // R-G11 PR 2 (D9): movement and bonus action remain
+        curse_wasted_action();
         if (c.lethargy != 0) {       // Haste ended: no move, action or bonus action this turn
             c.lethargy = 2;
             s.budget.action = s.budget.bonus_action = false;
@@ -4317,7 +4465,10 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
                 const int dealt = duplicate ? 0 : std::max(0, roll_dice(s.rng, batk.damage)) / 2;
                 if (dealt > 0) {
                     const TrigSrc ts{&a, nullptr, true};
-                    damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dealt), def.damage_type, batk.qualifiers), false, ev, &ts, &ctx);
+                    std::vector<DamagePiece> cp;   // Phase 3 Bestow Curse option 4
+                    if (!s.modifiers.empty()) curse_extra_damage(s, a.id, *t, false, cp, true);   // the miss halves the extra too
+                    if (cp.empty()) damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dealt), def.damage_type, batk.qualifiers), false, ev, &ts, &ctx);
+                    else { cp.insert(cp.begin(), {int16_t(dealt), def.damage_type}); damage_creature(s, *t, zone_apply_damage_parts(s, *t, cp, batk.qualifiers), false, ev, &ts, &ctx); }
                 }
             }
         }
@@ -4350,7 +4501,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
                 if (d != t || t->dead) continue;
                 if (t->reaction_blocks_spell == def.id) continue;   // Shield: no damage from the darts
                 int dmg = std::max(0, roll_dice(s.rng, def.dice));
-                { const TrigSrc ts{&a, nullptr, true}; damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), def.damage_type, kAttackMagical), false, ev, &ts, &ctx); }
+                { const TrigSrc ts{&a, nullptr, true}; damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), def.damage_type, kAttackMagical), false, ev, &ts, &ctx); }   // Magic Missile: no curse extra (deferred)
             }
         }
         break;
@@ -4456,7 +4607,13 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             const int16_t hp_before = t->hp;
             int drained = 0;   // B16: the mitigated packet, before temporary hit points and before a reduce-damage reaction
             if (dealt > 0) {
-                const DamageApplied preview = zone_apply_damage(s, *t, int16_t(std::min(dealt, 32767)), def.damage_type, dq);
+                DamageApplied preview = zone_apply_damage(s, *t, int16_t(std::min(dealt, 32767)), def.damage_type, dq);
+                std::vector<DamagePiece> cp;   // Phase 3 Bestow Curse option 4: the caster's spell damage
+                if (!s.modifiers.empty()) curse_extra_damage(s, a.id, *t, false, cp, dealt < dmg);   // the extra follows the spell's halving
+                if (!cp.empty()) {
+                    cp.insert(cp.begin(), {int16_t(std::min(dealt, 32767)), def.damage_type});
+                    preview = zone_apply_damage_parts(s, *t, cp, dq);
+                }
                 drained = preview.dealt;
                 const TrigSrc ts{&a, nullptr, true};
                 damage_creature(s, *t, preview, false, ev, &ts, &ctx);
@@ -4466,7 +4623,8 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
                 int extra = r.success ? (def.on_save == OnSave::Half ? also_dmg / 2 : 0) : also_dmg;
                 if (spared && ctx.spared_no_damage) extra = 0;
                 if (t->evasion && ab == Ability::Dex && def.on_save == OnSave::Half) extra = r.success ? 0 : also_dmg / 2;
-                if (extra > 0) { const TrigSrc ts{&a, nullptr, true}; damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(extra), def.also_damage_type, dq), false, ev, &ts, &ctx); }
+                if (extra > 0) { const TrigSrc ts{&a, nullptr, true}; damage_creature(s, *t, dealt > 0 ? zone_apply_damage(s, *t, int16_t(extra), def.also_damage_type, dq)
+                                                                              : curse_packet(s, a.id, *t, extra, def.also_damage_type, dq, extra < also_dmg), false, ev, &ts, &ctx); }   // Phase 3: curse extra once
             }
             if (def.zero_hp_rounds > 0 && dealt > 0 && hp_before > 0 && t->hp <= 0 && !t->dead)   // EC spider follow-up (flagged)
                 zero_hp_clause(s, a, *t, def, ev);
@@ -4759,7 +4917,61 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
         affected.push_back(&a);
         break;
     }
-    case SpellEffectKind::ApplyModifier: {   // timed modifier on each target (applies_to Self: the caster)
+    case SpellEffectKind::ApplyModifier: if (def.curse_options) {   // Phase 3 Bestow Curse: the chosen curse option
+        const SaveSource src{def.magical, 0, 0};
+        bool applied = false;
+        for (Combatant* t : T) {
+            if (t->dead) continue;
+            auto r = save_roll(s, *t, def.modifier_save, spell_save_dc(a, def), RollMode::Normal, ev, &src);
+            emit(ev, EventKind::SavingThrowRolled, t->id, CombatantId(def.modifier_save), r.roll.natural, r.roll.total,
+                 int32_t(r.success) | 8);
+            if (r.success) continue;   // a success resists: not cursed
+            ModifierSpec base = def.modifier;
+            base.source = def.id; base.concentration = def.concentration; base.stack = true;
+            bool any = false;
+            auto put = [&](ModifierSpec m, const char* tag) {
+                m.id = spell_id_of(def.content_id + tag);
+                if (apply_modifier(s, a.id, t->id, m, ev)) {
+                    any = true;
+                    for (auto& am : s.modifiers) if (am.spec.id == m.id && am.target == t->id && am.caster == a.id) am.slot_level = lvl;
+                }
+            };
+            switch (def.curse_choice) {
+            case 1: {   // "disadvantage on ability checks and saving throws made with that ability score"
+                ModifierSpec c = base;
+                c.mode = RollMode::Disadvantage; c.has_ability = true; c.ability = Ability(def.curse_ability); c.chosen_ability = true;
+                c.stat = ModStat::AbilityCheck; put(c, "#curse_check");
+                c.stat = ModStat::Save; put(c, "#curse_save");
+                break;
+            }
+            case 2: {   // "disadvantage on attack rolls against you"
+                ModifierSpec c = base;
+                c.stat = ModStat::AttackRoll; c.mode = RollMode::Disadvantage;
+                c.when = {Predicate{PredicateKind::SubjectIsCaster, 0, 0, 0}};
+                put(c, "#curse_attack");
+                break;
+            }
+            case 3: {   // start of each of its turns: Wisdom save, a failure wastes its action (the curse stays)
+                ModifierSpec c = base; c.stat = ModStat::CurseWastedAction; c.mode = RollMode::Normal; put(c, "#curse_action");
+                break;
+            }
+            case 4: {   // "your attacks and spells deal an extra 1d8 necrotic damage to the target"
+                ModifierSpec c = base; c.stat = ModStat::CurseExtraDamage; c.mode = RollMode::Normal; put(c, "#curse_damage");
+                break;
+            }
+            default: break;
+            }
+            if (!any) continue;
+            // the spell's duration ("up to 1 minute"): a no_condition holder whose expiry ends the caster's concentration
+            ActiveSpellEffect x{def.id, a.id, t->id, Condition::Paralyzed, Ability::Wis, 0, RepeatSave::None, def.concentration,
+                                effect_timed(s, def, a.id, t->id), lvl, false};
+            x.no_condition = true;
+            s.effects.push_back(x);
+            affected.push_back(t); applied = true;
+        }
+        if (def.concentration && applied) a.concentration_spell = def.id;
+        break;
+    } else {   // timed modifier on each target (applies_to Self: the caster)
         ModifierSpec m = def.modifier;
         m.source = def.id; m.concentration = def.concentration;
         // 7.2zc: a marked row follows the spell's one target (cast_spell_impl checked it); a chosen ability is the cast's
@@ -4917,7 +5129,10 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             if (t->dead) continue;
             if (sustained) {
                 const int dmg = std::max(0, roll_dice(s.rng, dice));
-                damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), def.damage_type, def.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev);
+                if (dmg > 0)   // Phase 3 Bestow Curse option 4
+                    damage_creature(s, *t, curse_packet(s, a.id, *t, dmg, def.damage_type, def.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev);
+                else
+                    damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), def.damage_type, def.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, ev);
             }
             ActiveSpellEffect e{def.id, a.id, t->id, Condition::Blinded, Ability::Wis, 0, RepeatSave::None, def.concentration,
                                 effect_timed(s, def, a.id, t->id), lvl, false};
@@ -4947,6 +5162,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             z.has_anchor_tile = true; z.anchor_x = ctx.zone_x; z.anchor_y = ctx.zone_y;
             if (def.zone.footprint_fixed) z.anchor_n = ctx.footprint_n;
         }
+        if (zone_blast_line(def.zone)) { z.dir_x = int8_t(ctx.zone_dir_x); z.dir_y = int8_t(ctx.zone_dir_y); }
         // PR 2: the size after upcasting (Fog Cloud), or the ring's; a wall's end tile, side and form
         z.ring = ctx.zone_ring;
         if (z.ring) z.size_ft = def.zone.ring_size_ft;
@@ -5441,20 +5657,23 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         if (req.sustain) return fail("zone_move: not with sustain");
         const ActiveZone* z = find_zone(s, req.zone_move);
         if (!z || z->owner != a.id || z->spell_id != def.id) return fail("zone_move: not a zone of this spell of yours");
-        if (def.zone.move_cost == 0 || def.zone.anchor != ZoneAnchor::Point) return fail("zone_move: this zone cannot be moved");
-        if (z->cast_stamp == turn_stamp(s)) return fail("zone_move: not on the turn it was cast");
+        const bool redirect = zone_blast_line(def.zone) && def.zone.redirect_cost == 2;
+        if (!redirect && (def.zone.move_cost == 0 || def.zone.anchor != ZoneAnchor::Point)) return fail("zone_move: this zone cannot be moved");
+        if (!redirect && z->cast_stamp == turn_stamp(s)) return fail("zone_move: not on the turn it was cast");
         if (is_incapacitated(a)) return fail("incapacitated");
-        if (req.zone_move_ft % 5 != 0 || req.zone_move_ft > def.zone.move_ft) return fail("zone_move: beyond the zone's move distance");
+        if (!redirect && (req.zone_move_ft % 5 != 0 || req.zone_move_ft > def.zone.move_ft)) return fail("zone_move: beyond the zone's move distance");
+        if (redirect && (req.zone_dir_x == 0 && req.zone_dir_y == 0)) return fail("zone: a blast line needs a direction");
         if (!req.zone_excluded.empty()) return fail("zone_move: zone_excluded is chosen at the cast");
         if (req.has_zone_end || req.zone_side != 0 || req.zone_ring) return fail("zone_move: wall choices are made at the cast");
         if (req.metamagic != 0 || !req.spared.empty() || req.innate) return fail("zone_move: not a cast");
-        if (def.zone.move_cost == 2) {
+        if (redirect || def.zone.move_cost == 2) {
             if (!b.bonus_action) return fail("no bonus action available");
             b.bonus_action = false;
         } else if (!spend_action(b, a, ActionKind::CastSpell, false)) return fail("no action available");
         s.budget = b;
         ActiveZone* zm = find_zone_mut(s, req.zone_move);
-        if (req.has_zone_dest) { zm->has_anchor_tile = true; zm->anchor_x = req.zone_x; zm->anchor_y = req.zone_y; }
+        if (redirect) { zm->dir_x = int8_t(req.zone_dir_x); zm->dir_y = int8_t(req.zone_dir_y); }
+        else if (req.has_zone_dest) { zm->has_anchor_tile = true; zm->anchor_x = req.zone_x; zm->anchor_y = req.zone_y; }
         StepResult out{true, {}, {}};
         emit(out.events, EventKind::ZoneMoved, a.id, 0, int32_t(req.zone_move), int32_t(req.zone_move_ft));
         zone_changes(s, &ctx, req.zone_changes, out.events);   // only the final position counts (Q10)
@@ -5517,7 +5736,10 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         StepResult out{true, {}, {}};
         const ActiveSpellEffect copy = *e;
         const int dmg = std::max(0, roll_dice(s.rng, copy.damage));
-        damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), copy.damage_type, copy.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, out.events, nullptr, &ctx);
+        if (dmg > 0)   // Phase 3 Bestow Curse option 4
+            damage_creature(s, *t, curse_packet(s, a.id, *t, dmg, copy.damage_type, copy.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, out.events, nullptr, &ctx);
+        else
+            damage_creature(s, *t, zone_apply_damage(s, *t, int16_t(dmg), copy.damage_type, copy.magical ? uint8_t(kAttackMagical) : uint8_t(0)), false, out.events, nullptr, &ctx);
         if (def.held_object && !t->dead)   // 7.2zh: the same object, the same save
             for (auto& x : s.effects)
                 if (x.spell_id == copy.spell_id && x.caster == a.id && x.target == t->id && x.damage_when == 2) {
@@ -5695,7 +5917,10 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         break;
     case SpellEffectKind::Zone:   // R-G11: cast at a point (zone_x / zone_y) or on the caster; no creature targets
         if (T.size() != 1 || T[0] != &a) return fail("zone: no creature targets");
-        if (req.has_zone_dest && def.zone.anchor == ZoneAnchor::Creature) return fail("zone: an aura has no destination");
+        if (req.has_zone_dest && def.zone.anchor == ZoneAnchor::Creature && !zone_blast_line(def.zone))
+            return fail("zone: an aura has no destination");
+        if (zone_blast_line(def.zone) && !req.has_zone_dest) return fail("zone: a blast line needs a direction");
+        if (zone_blast_line(def.zone) && req.zone_dir_x == 0 && req.zone_dir_y == 0) return fail("zone: a blast line needs a direction");
         break;
     case SpellEffectKind::Descriptive:   // text-only: refused before a target is considered (also the switch's case)
         return fail("descriptive spells cannot be cast");
@@ -5706,6 +5931,8 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         for (const SpellEffect& x : def.extra_effects)
             if (x.kind == SpellEffectKind::ApplyModifier) { marked = marked || x.modifier.mark_scope != 0; chosen = chosen || x.modifier.chosen_ability; }
         if (marked && (T.size() != 1 || T[0] == &a)) return fail("marked: one creature other than the caster");
+        chosen = chosen || (def.curse_options && req.curse_option == 1);   // Phase 3: option 1 names the ability score
+        if (def.curse_options && req.curse_option != 1) chosen = false;
         if (chosen ? (req.mark_ability < 1 || req.mark_ability > 6) : req.mark_ability != 0)
             return fail(chosen ? "mark_ability: 1..6 (Str..Cha) for this spell" : "mark_ability: the spell has no chosen ability");
     }
@@ -5945,6 +6172,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         ctx.forced_feet = req.forced_feet; ctx.teleport_feet = req.teleport_feet;
         ctx.has_teleport_dest = req.has_teleport_dest; ctx.teleport_x = req.teleport_x; ctx.teleport_y = req.teleport_y;
         ctx.has_zone_dest = req.has_zone_dest; ctx.zone_x = req.zone_x; ctx.zone_y = req.zone_y;
+        ctx.zone_dir_x = req.zone_dir_x; ctx.zone_dir_y = req.zone_dir_y;
         if (def.zone.footprint_fixed && ctx.has_footprint_anchor) {
             ctx.has_zone_dest = true;
             ctx.zone_x = ctx.footprint_x;
@@ -5965,7 +6193,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         ctx.ranged_disadvantage = false;
         ctx.spared = nullptr; ctx.spared_no_damage = false; ctx.heighten = 0; ctx.empower = 0;
         ctx.forced_feet = 0; ctx.teleport_feet = 0; ctx.has_teleport_dest = false; ctx.teleport_x = 0; ctx.teleport_y = 0;
-        ctx.has_zone_dest = false; ctx.zone_x = 0; ctx.zone_y = 0; ctx.zone_excluded = nullptr;
+        ctx.has_zone_dest = false; ctx.zone_x = 0; ctx.zone_y = 0; ctx.zone_dir_x = 0; ctx.zone_dir_y = 0; ctx.zone_excluded = nullptr;
         ctx.has_zone_end = false; ctx.zone_x2 = 0; ctx.zone_y2 = 0; ctx.zone_side = 0; ctx.zone_ring = false;
         ctx.form_archetype = 0; ctx.command_word = 0; ctx.summon_archetypes = nullptr; ctx.summon_tiles = nullptr;
         ctx.heat_item = 0;
@@ -5990,6 +6218,17 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
 StepResult cast_spell(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget b, const SpellDef& def, const ActionRequest& req) {
     if (def.kind == SpellEffectKind::Descriptive) return fail("descriptive spells cannot be cast");
     SpellDef base = def;
+    if (req.curse_option != 0 && !def.curse_options) return fail("curse_option: the spell has no curse options");
+    if (def.curse_options) {   // Phase 3 Bestow Curse: the caster chooses the nature of the curse (SRD 5.1 order 1..4)
+        if (req.curse_option < 1 || req.curse_option > 4) return fail("curse_option: 1..4 (choose the nature of the curse)");
+        if (req.spell_level > def.level)
+            return fail("bestow curse: higher-level slots are not available");   // D-7
+        if (req.curse_option == 1) {
+            if (req.mark_ability < 1 || req.mark_ability > 6) return fail("mark_ability: 1..6 (Str..Cha) for this curse");
+        } else if (req.mark_ability != 0) return fail("mark_ability: only the chosen-ability curse option");
+        base.curse_choice = req.curse_option;
+        base.curse_ability = req.curse_option == 1 ? uint8_t(req.mark_ability - 1) : uint8_t(0);
+    }
     if (def.kind == SpellEffectKind::Restore) {   // before the !any return: choice 0 must still be refused
         if (req.condition_choice == 0 || std::size_t(req.condition_choice) > def.restore_options.size())
             return fail("bad restoration choice");
@@ -6166,6 +6405,10 @@ std::optional<EncounterOutcome> end_when_no_pc_or_no_opponent(const EncounterSta
 }
 
 // ---- Driving ----
+
+void disperse_zone(EncounterState& s, uint32_t zone_id, std::vector<Event>& ev) {
+    disperse_zone_impl(s, zone_id, ev);
+}
 
 EncounterState begin_encounter(std::vector<Combatant> cs, uint64_t seed, std::vector<Event>* out,
                                EncounterHooks hooks) {
@@ -8523,8 +8766,10 @@ std::vector<ActionRequest> legal_actions(const EncounterState& s) {
     if (s.hooks.spells && !is_incapacitated(a))   // R-G11: move a zone (Moonbeam); sim adds the destination (legal_zone_tiles)
         for (const auto& z : s.zones) {
             const SpellDef* d = s.hooks.spells->find(z.spell_id);
-            if (z.owner != a.id || !d || spell_blocked(d->id) || d->zone.move_cost == 0 || d->zone.anchor != ZoneAnchor::Point || z.cast_stamp == turn_stamp(s)) continue;
-            if (d->zone.move_cost == 2 ? !b.bonus_action : !can_act) continue;
+            const bool redirect = d && zone_blast_line(d->zone) && d->zone.redirect_cost == 2;
+            if (z.owner != a.id || !d || spell_blocked(d->id)) continue;
+            if (!redirect && (d->zone.move_cost == 0 || d->zone.anchor != ZoneAnchor::Point || z.cast_stamp == turn_stamp(s))) continue;
+            if (redirect ? !b.bonus_action : (d->zone.move_cost == 2 ? !b.bonus_action : !can_act)) continue;
             ActionRequest r{a.id, ActionKind::CastSpell, a.id};
             r.spell_id = z.spell_id; r.spell_level = z.slot_level; r.zone_move = z.zone_id;
             out.push_back(r);
@@ -8654,6 +8899,24 @@ const ActiveZone* find_zone(const EncounterState& s, uint32_t id) {
     return nullptr;
 }
 
+bool dispel_zone(EncounterState& s, uint32_t zone_id, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.zones.size(); ++i) {
+        if (s.zones[i].zone_id != zone_id) continue;
+        const CombatantId owner = s.zones[i].owner;
+        const uint32_t sp = s.zones[i].spell_id;
+        const bool conc = s.zones[i].concentration;
+        end_zone(s, i, 3, ev);
+        if (conc) {
+            const Combatant* c = find(s, owner);
+            const bool left = zone_alive(s, owner, sp) || std::any_of(s.effects.begin(), s.effects.end(), [&](const ActiveSpellEffect& o) {
+                return o.caster == owner && o.spell_id == sp; });
+            if (!left && c && c->concentration_spell == sp) end_concentration(s, owner, ev);
+        }
+        return true;
+    }
+    return false;
+}
+
 bool has_zone_state(const EncounterState& s) { return !s.zones.empty() || s.next_zone_id != 1; }   // a zone existed
 
 uint64_t zones_digest(const EncounterState& s, uint64_t h) {
@@ -8670,6 +8933,12 @@ uint64_t zones_digest(const EncounterState& s, uint64_t h) {
         // PR 2: size, wall end tile, side, ring, feature aura
         u32(z.size_ft); byte(uint8_t(z.has_end_tile)); u32(uint32_t(z.end_x)); u32(uint32_t(z.end_y));
         byte(uint8_t(z.side)); byte(uint8_t(z.ring)); byte(uint8_t(z.feature));
+    }
+    // §87: gust exposure, only once some zone has been covered by a blast line. A fight with no such exposure hashes as before.
+    {
+        bool any = false;
+        for (const auto& z : s.zones) if (z.gust_round != 0) any = true;
+        if (any) for (const auto& z : s.zones) { byte(uint8_t(z.gust_round)); byte(uint8_t(z.gust_round >> 8)); }
     }
     for (const auto& e : s.effects) {   // the zone-bound effects (Web's restraint), in application order
         if (e.zone_id == 0) continue;
@@ -9765,6 +10034,15 @@ FormStats own_stats(const Combatant& c) {
     f.set_senses = true;   // the saved block restores these on revert; a form that leaves set_senses false does not write them
     f.darkvision_ft = c.darkvision_ft; f.blindsight_ft = c.blindsight_ft;
     f.tremorsense_ft = c.tremorsense_ft; f.truesight_ft = c.truesight_ft;
+    f.set_replace_traits = true;   // revert restores the true-form flags; other form kinds leave the gate false
+    f.echolocation = c.echolocation;
+    f.sunlight_sensitive = c.sunlight_sensitive;
+    // Evasion is a class field. A possessed body is stripped, and class_live still holds the
+    // true value. Saving the live flag would make revert write the stripped false back over
+    // the value unlink just restored.
+    f.evasion = c.evasion;
+    if (c.possession_overlay && c.possession_overlay->class_live)
+        f.evasion = c.possession_overlay->class_live->evasion;
     // The live mental scores are the ghost's. The saved block is the body's own, so a revert
     // restores them and reapply_possession_overlay puts the ghost's mind back on top.
     if (c.possession_overlay) {
@@ -9802,6 +10080,11 @@ void put_stats(Combatant& c, const FormStats& f) {   // everything but hp / hp_m
     if (f.set_senses) {   // Shapechange B3: Wild Shape / Polymorph leave senses (set_senses stays false)
         c.darkvision_ft = f.darkvision_ft; c.blindsight_ft = f.blindsight_ft;
         c.tremorsense_ft = f.tremorsense_ft; c.truesight_ft = f.truesight_ft;
+    }
+    if (f.set_replace_traits) {   // REPLACE form traits, and the true-form restore on revert
+        c.echolocation = f.echolocation;
+        c.sunlight_sensitive = f.sunlight_sensitive;
+        c.evasion = f.evasion;
     }
 }
 template <class T> void append_all(std::vector<T>& to, const std::vector<T>& from) { to.insert(to.end(), from.begin(), from.end()); }
@@ -9846,6 +10129,19 @@ bool apply_form(Combatant& c, FormKind kind, const FormStats& f) {
         c.legendary.clear();
         c.legendary_pool = 0;
     }
+    // REPLACE: no legendary actions in the new form, neither the creature's nor the form's.
+    // Legendary Resistance stays on legendary_pool. la_suspended stays false so 0xE8 does not
+    // grow a Polymorph trailing section; dropping la_max to 0 is already a live-pool change
+    // and only happens once a REPLACE form is worn.
+    if (f.drop_legendary_actions && (c.la_max > 0 || !c.legendary.empty())) {
+        c.la_saved_max = c.la_max;
+        c.la_saved_cur = c.la_cur;
+        c.la_saved = c.legendary;
+        c.la_max = 0;
+        c.la_cur = 0;
+        c.legendary.clear();
+        c.la_actions_dropped = true;
+    }
     c.form = kind;
     c.form_no_actions = f.form_no_actions;
     c.form_cant_revert_at_zero = f.form_cant_revert_at_zero;
@@ -9880,6 +10176,14 @@ bool revert_form(Combatant& c) {
         c.la_saved_max = 0;
         c.la_saved_cur = 0;
         c.la_saved_pool = 0;
+    }
+    if (c.la_actions_dropped) {
+        c.la_max = c.la_saved_max;
+        c.la_cur = c.la_saved_cur;
+        c.legendary = std::move(c.la_saved);
+        c.la_actions_dropped = false;
+        c.la_saved_max = 0;
+        c.la_saved_cur = 0;
     }
     if (c.form_no_actions && c.la_saved_max > 0 && !c.la_suspended) {
         c.la_max = c.la_saved_max;

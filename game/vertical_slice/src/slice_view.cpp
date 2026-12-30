@@ -2,6 +2,7 @@
 
 #include "aoe_overlay.hpp"
 #include "breath_overlay.hpp"
+#include "daylight_radius.hpp"
 #include "equip_visuals.hpp"
 #include "footprint_visuals.hpp"
 #include "iso2d/altitude.hpp"
@@ -221,6 +222,10 @@ struct SliceView::StandinCache {
     // A per-monster key is "{content_id}|{bin}", or "{content_id}|{form_id}|{bin}" while a
     // Shapechanger form kit is in use. shared_fallback remembers a monster whose
     // srd/{slug}/{bin} directory is missing, so the next frame uses the shared bin kit.
+    // A missing form kit is cached as nullopt on that form key. Neither miss is retried:
+    // this view's stand-in root is fixed for its lifetime, and a retry would re-stat the
+    // tree every frame. Art that lands later is picked up by constructing a new SliceView.
+    // Map nodes stay put, so a Bin* already handed out stays valid.
     // mutable: a const focus / label query fills the same cache the draw uses.
     mutable std::map<std::string, std::optional<Bin>, std::less<>> bins;
     mutable std::set<std::string, std::less<>> shared_fallback;
@@ -320,6 +325,7 @@ struct SliceView::StandinCache {
                         presentation::resolve_standin_kit(root, monster_id, bin_name, form_id);
                     if (loc.per_monster && loc.slug == form_dir)
                         return load_bin(form_key, loc.root, bin_name, loc.slug);
+                    // Cached miss. See the StandinCache comment: no retry for this view.
                     bins.try_emplace(form_key, std::nullopt);
                 }
             }
@@ -718,6 +724,9 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             }
         }
     }
+    // Daylight bright radius and dim band. Reads published LightView sources only.
+    // No-op when no Daylight source is lit, so existing overlay goldens stay put.
+    paint_daylight_radius(DaylightRadiusGfx{world_, tex_->floor, tex_->ring, kTileW, kTileH, kElevPx}, vm);
     // Feet shown this frame. The tween starts when alt_ft changes. First sight snaps, so a
     // creature already aloft does not rise from 0. Drop a tween whose actor left the view.
     std::erase_if(alt_tween_, [&](const AltTween& t) {
