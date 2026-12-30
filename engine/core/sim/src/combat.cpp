@@ -2012,7 +2012,7 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     // `split` on (= tb: the teardown block, then EncounterEnded) are pushed at the end of this step, behind its sim events, each
     // teardown Reverted directly followed by its own form sim events and each teardown SummonEnded by its TokenRemoved (below).
     // Pre-v10 streams have split = size and keep today's order byte for byte (the teardown form events follow the step's).
-    flush_size_footprints(&teardown_sim);
+    flush_size_footprints(&teardown_sim, &evs, tb);
     if (split == evs.size())
         for (const auto& v : teardown_sim) events_.insert(events_.end(), v.begin(), v.end());
     // Aggressive (rules #111): remember the movement from before the bonus-action Dash; the actor's Moves this turn spend it first.
@@ -5077,38 +5077,50 @@ rules5e::SizePlace Combat::place_size(CombatantId id, rules5e::Size want, bool r
     return out;
 }
 
-void Combat::flush_size_footprints(const std::vector<std::vector<SimEvent>>* teardown_sim) {
-    auto form_emitted = [&](CombatantId id) {
+void Combat::flush_size_footprints(std::vector<std::vector<SimEvent>>* teardown_sim,
+                                 const std::vector<rules5e::Event>* step_events, std::size_t teardown_begin) {
+    auto latest_side = [&](CombatantId id) -> std::optional<int> {
+        std::optional<int> side;
         for (std::size_t i = size_flush_from_; i < events_.size(); ++i)
-            if (events_[i].kind == SimEvent::Kind::Footprint && events_[i].actor == id) return true;
-        if (!teardown_sim) return false;
-        for (const auto& block : *teardown_sim)
-            for (const auto& e : block)
-                if (e.kind == SimEvent::Kind::Footprint && e.actor == id) return true;
-        return false;
+            if (events_[i].kind == SimEvent::Kind::Footprint && events_[i].actor == id) side = events_[i].rules.a;
+        if (teardown_sim)
+            for (const auto& block : *teardown_sim)
+                for (const auto& e : block)
+                    if (e.kind == SimEvent::Kind::Footprint && e.actor == id) side = e.rules.a;
+        return side;
+    };
+    auto teardown_block = [&](CombatantId id) -> std::vector<SimEvent>* {
+        if (!teardown_sim || !step_events) return nullptr;
+        for (std::size_t i = teardown_begin; i < step_events->size(); ++i) {
+            const auto& e = (*step_events)[i];
+            if (e.actor == id && (e.kind == rules5e::EventKind::Reverted || e.kind == rules5e::EventKind::Transformed))
+                return &(*teardown_sim)[i - teardown_begin];
+        }
+        return nullptr;
     };
     for (const auto& c : state_.combatants) {
-        const int8_t prev = size_steps_seen_.count(c.id) ? size_steps_seen_[c.id] : int8_t(0);
+        const int8_t prev = size_steps_prev_.count(c.id) ? size_steps_prev_[c.id] : int8_t(0);
         const bool affected = c.size_steps != 0 || prev != 0;
-        size_steps_seen_[c.id] = c.size_steps;
-        const bool placed = std::find(size_placed_.begin(), size_placed_.end(), c.id) != size_placed_.end();
-        if (!affected && !placed) {
+        size_steps_prev_[c.id] = c.size_steps;
+        if (!affected) {
             size_side_.erase(c.id);
             continue;
         }
         const int side = footprint_size(c.id);
         auto it = size_side_.find(c.id);
         const int before = it == size_side_.end() ? side : it->second;
-        // form_footprint already emits the transform Footprint. Squeeze emits its own. The size flush
-        // emits only for a placement this step, and only when that form path did not already emit.
+        // form_footprint keeps the previously reported side. Suppress this event only when the latest
+        // Footprint for the actor this step already reports the live side.
         for (const auto& mv : size_sim_) if (mv.actor == c.id) events_.push_back(mv);
-        if (placed && side != before && !form_emitted(c.id)) {
+        const std::optional<int> reported = latest_side(c.id);
+        if (side != before && (!reported || *reported != side)) {
             SimEvent fe;
             fe.kind = SimEvent::Kind::Footprint;
             fe.actor = c.id;
             fe.tile = pos(c.id);
             fe.rules.a = side;
-            events_.push_back(fe);
+            if (std::vector<SimEvent>* block = teardown_block(c.id)) block->push_back(fe);
+            else events_.push_back(fe);
         }
         if (c.size_steps == 0) size_side_.erase(c.id);
         else size_side_[c.id] = side;
@@ -5126,10 +5138,7 @@ void Combat::form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out)
     const int after = footprint_size(id);
     if (e.kind == rules5e::EventKind::Transformed) form_side_[id] = after;
     else form_side_.erase(id);
-    if (after == before) {
-        if (size_side_.count(id)) size_side_[id] = after;
-        return;
-    }
+    if (after == before) return;
     if (after > before) {   // only a revert grows unchecked: move to the nearest free anchor (Chebyshev ring, row-major ties)
         auto fits = [&](Vec2i t) {
             if (!grid_.footprint_walkable(t, after)) return false;
@@ -5163,7 +5172,6 @@ void Combat::form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out)
     fe.tile = pos(id);
     fe.rules.a = after;
     out.push_back(fe);
-    if (size_side_.count(id)) size_side_[id] = after;
 }
 
 bool Combat::set_altitude(CombatantId id, int16_t alt_ft, uint8_t cause) {
@@ -5241,8 +5249,6 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
     }
     if (!has_shapechanger) return fail("no shapechanger trait");
     if (!known_form) return fail("unknown form");
-    size_flush_from_ = events_.size();
-    size_placed_.clear();
     install_hooks();   // shape_refused is empty until the first submit rebinds the hook table
     if (state_.hooks.shape_refused && state_.hooks.shape_refused(state_, *c))
         return fail("can't change shape in sunlight");
@@ -5267,13 +5273,18 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
             if (ff.shapes[i].id != form_id) continue;
             auto built = build_form(*c, rules5e::FormKind::Shapechanger, fid, uint8_t(i));
             if (!built) return fail("form not available");
+            size_flush_from_ = events_.size();
+            size_placed_.clear();
             if (c->form != rules5e::FormKind::None) {
                 const uint32_t old_src = c->form_source;
                 rules5e::revert_form(*c);
                 if (c->size_steps != 0) rules5e::adopt_natural_size(*c, c->size_base, &state_);
                 note(rules5e::EventKind::Reverted, old_src, 3, 0);
             }
-            if (!rules5e::apply_form(*c, rules5e::FormKind::Shapechanger, *built)) return fail("form refused");
+            if (!rules5e::apply_form(*c, rules5e::FormKind::Shapechanger, *built)) {
+                flush_size_footprints();
+                return fail("form refused");
+            }
             if (c->size_steps != 0) rules5e::adopt_natural_size(*c, c->size_base, &state_);
             c->form_source = fid;
             c->form_archetype = uint8_t(i + 1);

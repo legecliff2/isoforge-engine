@@ -633,7 +633,8 @@ private:
     // does not fit is moved to the nearest free anchor first); the events go to `out`.
     void form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out);
     rules5e::SizePlace place_size(CombatantId id, rules5e::Size want, bool revert);
-    void flush_size_footprints(const std::vector<std::vector<SimEvent>>* teardown_sim = nullptr);
+    void flush_size_footprints(std::vector<std::vector<SimEvent>>* teardown_sim = nullptr,
+                               const std::vector<rules5e::Event>* step_events = nullptr, std::size_t teardown_begin = 0);
     std::optional<Vec2i> moving_to(CombatantId id) const;   // destination of a move being resolved
     // A footprint at a position: anchor + side.
     Spot spot(CombatantId id) const { return {pos(id), footprint_size(id)}; }
@@ -671,7 +672,7 @@ private:
     std::vector<const Archetype*> beasts_;         // R-G12: Polymorph choices (see polymorph_forms)
     std::map<CombatantId, int> form_side_;         // R-G12: footprint side of each creature in a form (derived, not hashed)
     std::map<CombatantId, int> size_side_;         // §88: last footprint side of a creature the spell affects (derived, not hashed)
-    std::map<CombatantId, int8_t> size_steps_seen_; // §88: size_steps at the previous flush, so the return to 0 still emits
+    std::map<CombatantId, int8_t> size_steps_prev_; // §88: size_steps recorded by the previous flush; the step it returns to 0 is still affected
     std::vector<CombatantId> size_placed_;         // §88: creatures whose size placement ran this step
     std::size_t size_flush_from_ = 0;              // §88: events_ index where this step's sim events begin
     std::vector<SimEvent> size_sim_;              // §88: TileMoved from a size placement, flushed after the step
