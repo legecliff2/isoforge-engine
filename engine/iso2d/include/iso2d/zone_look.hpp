@@ -1,8 +1,10 @@
 #pragma once
 // Presentation for persistent spell zones (Entangle, Grease, Spike Growth, Spirit Guardians,
-// Stinking Cloud, Silence, Web, Fog Cloud, Darkness). The sim still owns obscurement; this table
-// only decides how a zone reads. Keyed by the spell's content id, which the game copies onto the
-// view next to the rules spell id. No gameplay state is read back from these colours.
+// Stinking Cloud, Silence, Web, Fog Cloud, Darkness) and the monster zones that reuse those
+// looks (octopus and giant octopus Ink Cloud, darkmantle Darkness Aura). The sim still owns
+// obscurement and which tiles a zone covers; this table only decides how a content id reads.
+// Keyed by the spell's content id, which the game copies onto the view next to the rules spell id.
+// No gameplay state is read back from these colours.
 //
 // Overlays occupy the same depth slot the heavy-obscurement haze already used: layer 0, z = 1,
 // entity key = tile.y * 32 + tile.x. That keeps them between the ground (z = the tile layer) and
@@ -35,6 +37,8 @@ enum class ZoneKind : uint8_t {
     Web,
     FogCloud,
     Darkness,
+    InkCloud,       // octopus and giant octopus: the Fog Cloud look
+    DarknessAura,   // darkmantle: the Darkness look
 };
 
 // How the fill alpha varies across tiles. Wash is flat; the others are a tile pattern.
