@@ -325,7 +325,7 @@ TEST_CASE("shared recharge: the loader rejects a bad shares_recharge_with") {
     CHECK(followers == 2);
 }
 
-TEST_CASE("shared recharge invariants: schema 14, wyrmling digest, pins, 0xEE free") {
+TEST_CASE("shared recharge invariants: schema 14, wyrmling digest, pins, hash tags") {
     CHECK(kSimEventSchemaVersion == 14);
     {
         std::ifstream g(kRoot + "/scenarios/wyrmling_breath/golden.txt");
@@ -337,7 +337,7 @@ TEST_CASE("shared recharge invariants: schema 14, wyrmling digest, pins, 0xEE fr
     std::string src((std::istreambuf_iterator<char>(combat)), std::istreambuf_iterator<char>());
     CHECK(src.find("byte(0xEC)") != std::string::npos);   // creature lights claim 0xEC
     CHECK(src.find("byte(0xED)") != std::string::npos);   // §86 bonus Dash grant, folded only while held
-    CHECK(src.find("Next free is 0xEE") != std::string::npos);
+    CHECK(src.find("byte(0xEE)") != std::string::npos);   // §87 blast direction, folded only while set
     std::ifstream pins(kRoot + "/engine/core/sim/tests/legendary_actions_tests.cpp");
     REQUIRE(pins.good());
     std::string pin_src((std::istreambuf_iterator<char>(pins)), std::istreambuf_iterator<char>());
