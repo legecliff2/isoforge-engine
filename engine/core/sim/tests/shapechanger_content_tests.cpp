@@ -959,6 +959,34 @@ TEST_CASE("shapechanger pack: mimic object form keeps the same statistics") {
     same_stats(f.who(0));
     CHECK(f.who(0).hp == 58);
 
+    // Adhesive is description only, so a Pseudopod hit in object form does not grapple.
+    f.end_turn();
+    f.advance_to(f.id(0));
+    const int foe_hp = f.who(1).hp;
+    bool pseudo_hit = false;
+    for (int turn = 0; turn < 40 && !pseudo_hit; ++turn) {
+        if (turn != 0) {
+            f.end_turn();
+            f.advance_to(f.id(0));
+        }
+        const int idx = [&] {
+            const auto& me = f.who(0);
+            for (int i = 0; i < int(me.attacks.size()); ++i)
+                if (me.attacks[std::size_t(i)].id == "pseudopod") return i;
+            return -1;
+        }();
+        REQUIRE(idx >= 0);
+        Command atk;
+        atk.request = {f.id(0), ActionKind::Attack, f.id(1), uint8_t(idx)};
+        REQUIRE(f.settle(f.c->submit(atk)).ok);
+        pseudo_hit = f.who(1).hp < foe_hp;
+        if (!pseudo_hit) f.end_turn();
+    }
+    REQUIRE(pseudo_hit);
+    REQUIRE(f.who(1).hp < foe_hp);
+    CHECK(f.c->current_shape_id(f.id(0)) == "object");
+    CHECK_FALSE(f.who(1).has(rules5e::Condition::Grappled));
+
     f.end_turn();
     f.advance_to(f.id(1));
     const int hp_before = f.who(0).hp;
