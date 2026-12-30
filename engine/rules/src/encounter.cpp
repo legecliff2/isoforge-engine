@@ -1025,8 +1025,10 @@ void deal_effect_damage(EncounterState& s, const ActiveSpellEffect& e, std::vect
     if (!t || t->dead) return;
     if (const Combatant* src = find(s, e.caster); src && !plane_affect_refusal(*src, *t).empty()) return;   // B19: no roll
     const int dmg = std::max(0, roll_dice(s.rng, e.damage));
-    // Phase 3 Bestow Curse option 4: extra 1d8 on the first damage instance of this spell against this target while
-    // the target is cursed, at most once per cast per target. A SpellAttack's delayed tick (Acid Arrow) gets the extra
+    // Phase 3 Bestow Curse option 4 (§89): the extra 1d8 applies once per attack roll that hits (each Scorching Ray
+    // beam counts). For spells without attack rolls, it applies once per cast per target on the first damage instance
+    // while the target is cursed; Heat Metal's sustain damage and zone re-triggers get it on each instance (§89). A
+    // SpellAttack's delayed tick (Acid Arrow) gets the extra
     // only when the curse landed after the hit, so the hit itself carried none. If the curse holder already precedes
     // this delayed rider, the hit carried the extra and this tick gets none (curser 0).
     const SpellDef* sd = spell_def(s, e.spell_id);
