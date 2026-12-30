@@ -39,7 +39,7 @@ it is not in this list.
 |---|---|---|---|
 | Wolf | Authored | `srd51.monster.wolf` | `monsters/wolf.json` |
 | Kobold | Partial | `srd51.monster.kobold` | `monsters/kobold.json` |
-| Mimic | Parked | `srd51.monster.mimic` | none |
+| Mimic | Partial | `srd51.monster.mimic` | `monsters/mimic.json` |
 
 The list opens on Wolf. Wolf has `derive: true`, so the derive pane shows
 `check_monster_derive` errors and warnings (none, on the shipped file).

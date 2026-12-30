@@ -284,13 +284,13 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Spider Climb | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Zone of Truth | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 3 | Animate Dead | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). | R-G2, R-G3 (B1, B2) |
+| 3 | Bestow Curse | NEW | Touch + chosen effect (R-G2/R-G3). Phase 3 (§89, provisional): all four printed options, chosen at cast with ActionRequest::curse_option. Deferred: Remove Curse can't end this curse yet; Dispel Magic can. Alternative curses chosen by the GM aren't available. Bestow Curse can be cast only with a 3rd-level slot (concentration, up to 1 minute); casting it at higher levels is not available yet. Magic Missile gets no Bestow Curse extra damage; SRD 5.1 doesn't say whether it applies once per cast or per dart. | R-G2, R-G3 (B1, B2) |
 | 3 | Blink | NEW | Phasing (R-G9). | R-G9 (C2) |
 | 3 | Call Lightning | NEW | Deferred whole in Phase 2.3 (§83): no room-for-the-cloud check (the spell fails where the cloud can't appear), no weather model (stormy conditions +1d10). | R-G11 (C4) |
 | 3 | Clairvoyance | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Conjure Animals | NEW | spell@1 `summon` is wired under CONTENT_CONVENTIONS §90. Still deferred: CA-2 "Conjured beasts keep the beast creature type; they are not treated as fey." CA-3 "You can command conjured beasts to act or to defend; you cannot give a specific order, target or destination." CA-4 "Frog, hawk and sea horse cannot be conjured yet." CA-6 "The caster chooses which of the four printed options appears. The encounter author supplies the beast for that option. A missing beast refuses the cast." Higher-slot scaling at 5th, 7th and 9th stays deferred under the D5 hold. | R-G12 (C5) |
 | 3 | Create Food and Water | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
-| 3 | Daylight | NEW | Light/obscurement dispelling (R-G13). | R-G13 (C7) |
+| 3 | Daylight | NEW | Phase 3 specimen (§91): 60 ft sphere, bright 60 / dim +60 magical light (not sunlight), Darkness spell of 3rd level or lower dispelled on overlap of the bright sphere. Deferred: object carry and movement (D4), opaque covering (D5), Dispel Magic on Daylight (D6), and the in-sight limit on the point (D8; `legal_zone_tiles` requires line of sight). Pack pending (T&C). | R-G13 (C7) |
 | 3 | Gaseous Form | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Glyph of Warding | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |
 | 3 | Magic Circle | OOS | none (out of combat scope): Utility / out of encounter casting time (1 minute or longer). | - |

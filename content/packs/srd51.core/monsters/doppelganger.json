@@ -1,0 +1,134 @@
+{
+  "$schema": "monster@5",
+  "derive": true,
+  "id": "srd51.monster.doppelganger",
+  "name": "Doppelganger",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "size": "medium",
+  "type": "monstrosity",
+  "alignment": "neutral",
+  "shapechanger": true,
+  "armor_class": {
+    "value": 14
+  },
+  "hands": 0,
+  "hit_points": {
+    "average": 52,
+    "formula": "8d8+16"
+  },
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 11,
+    "dex": 18,
+    "con": 14,
+    "int": 11,
+    "wis": 12,
+    "cha": 14
+  },
+  "skills": {
+    "deception": 6,
+    "insight": 3
+  },
+  "condition_immunities": [
+    "charmed"
+  ],
+  "senses": {
+    "darkvision": 60,
+    "passive_perception": 11
+  },
+  "languages": [
+    "Common"
+  ],
+  "challenge": {
+    "rating": "3",
+    "xp": 700
+  },
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "id": "shapechanger",
+      "name": "Shapechanger",
+      "description": "The doppelganger can use its action to polymorph into a Small or Medium humanoid it has seen, or back into its true form. Its statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (Descriptive only: depends on the coming Shapechanger engine (ECM). The form is a humanoid the doppelganger has seen, which CONTENT_CONVENTIONS §58 does not model. shapechanger: true is the printed (shapechanger) tag. Partial, named here and on the ledger row.)"
+    },
+    {
+      "id": "ambusher",
+      "name": "Ambusher",
+      "description": "In the first round of a combat, the doppelganger has advantage on attack rolls against any creature it has surprised. (Descriptive only; partial, named here and on the ledger row. No roll-trait condition covers round 1 or a surprised target. target_surprised exists as an on_event predicate (bugbear Surprise Attack), but an on_event effect is a rider on a hit that is already rolled, so it cannot grant the advantage (as assassin Assassinate). Engine limit.)"
+    },
+    {
+      "id": "surprise_attack",
+      "name": "Surprise Attack",
+      "description": "If the doppelganger surprises a creature and hits it with an attack during the first round of combat, the target takes an extra 10 (3d6) damage from the attack.",
+      "effect": {
+        "kind": "on_event",
+        "on": "hit",
+        "when": [
+          {
+            "kind": "target_surprised"
+          }
+        ],
+        "effects": [
+          {
+            "kind": "extra_damage",
+            "damage": [
+              {
+                "dice": "3d6",
+                "type": "same_as_weapon"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "multiattack",
+      "name": "Multiattack",
+      "description": "The doppelganger makes two melee attacks.",
+      "effect": {
+        "kind": "multiattack",
+        "options": [
+          {
+            "id": "slam_slam",
+            "attacks": [
+              "slam",
+              "slam"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "slam",
+      "name": "Slam",
+      "kind": "melee_weapon_attack",
+      "natural": {
+        "dice": "1d6",
+        "ability": "dex"
+      },
+      "ability": "dex",
+      "to_hit": 6,
+      "reach": 5,
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d6+4",
+          "type": "bludgeoning"
+        }
+      ],
+      "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 7 (1d6 + 4) bludgeoning damage."
+    },
+    {
+      "id": "read_thoughts",
+      "name": "Read Thoughts",
+      "kind": "special",
+      "description": "The doppelganger magically reads the surface thoughts of one creature within 60 feet of it. The effect can penetrate barriers, but 3 feet of wood or dirt, 2 feet of stone, 2 inches of metal, or a thin sheet of lead blocks it. While the target is in range, the doppelganger can continue reading its thoughts, as long as the doppelganger's concentration isn't broken (as if concentrating on a spell). While reading the target's mind, the doppelganger has advantage on Wisdom (Insight) and Charisma (Deception, Intimidation, and Persuasion) checks against the target. (Descriptive only; partial, named here and on the ledger row. No mind-reading channel, no barrier-thickness model, and no per-target advantage on Insight or Charisma (Deception, Intimidation, Persuasion) checks; with no reading effect there is nothing for concentration to hold.)"
+    }
+  ]
+}
