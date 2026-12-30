@@ -29,6 +29,10 @@ public:
                 if (n.options[i].kind == rules5e::ReactionOptionKind::ReduceDamage) { pick = uint8_t(i); break; }
         return {n.window_seq, true, pick};
     }
+    // Optional command override. Default nullopt: run_to_end uses next_command. Tests inject a refused command.
+    virtual std::optional<Command> choose_command(const Combat&, CombatantId, std::optional<CombatantId>) {
+        return std::nullopt;
+    }
 };
 
 // Built-in: nearest conscious hostile (Chebyshev), ties by lowest id.
@@ -43,6 +47,10 @@ struct RunResult {
     bool ended = false;
     uint32_t commands = 0;
     std::string error;
+    // Commands the rules refused during the run. A recovered refusal does not set `error`;
+    // `refusals` and `first_refusal` keep that masked refusal visible. Not hashed.
+    uint32_t refusals = 0;
+    std::string first_refusal;
 };
 
 // Drives `c` until the encounter ends, an error occurs, or `max_commands` were submitted.

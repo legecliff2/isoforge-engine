@@ -76,7 +76,7 @@
     {
       "id": "innate_spellcasting",
       "name": "Innate Spellcasting",
-      "description": "The drider's innate spellcasting ability is Wisdom (spell save DC 13). The drider can innately cast the following spells, requiring no material components:\nAt will: dancing lights\n1/day each: darkness, faerie fire\n(Descriptive only: monster spellcasting is slot-based, so this innate list is not a spellcasting entry; see docs/SRD_MONSTERS_DEFERRED.md.)"
+      "description": "The drider's innate spellcasting ability is Wisdom (spell save DC 13). The drider can innately cast the following spells, requiring no material components:\nAt will: dancing lights\n1/day each: darkness, faerie fire\n(Descriptive only: The SRD 5.1 print gives no caster level, and since #556 an innate-only spellcasting.innate block may omit caster_level (CONTENT_CONVENTIONS §94), but this innate list is not authored yet. Dancing lights is descriptive and cannot be cast. See docs/SRD_MONSTERS_DEFERRED.md.)"
     },
     {
       "id": "spider_climb",
