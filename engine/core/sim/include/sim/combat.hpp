@@ -475,6 +475,8 @@ public:
     // footprint). Walls (shape Line / rings) are not modelled yet: they cover no tile. `owner_at` overrides the owner's
     // footprint and `anchor_at` the anchor tile (a move being evaluated).
     bool zone_covers(const rules5e::ActiveZone& z, Vec2i tile, const Spot* owner_at = nullptr, const Vec2i* anchor_at = nullptr) const;
+    // §87 aim: the eight grid rays from any tile of the caster's footprint. Every footprint tile that names a ray must name the same ray.
+    bool blast_line_aim(CombatantId actor, Vec2i aim, int& dir_x, int& dir_y, std::string* err = nullptr) const;
     // Every tile zone_covers reports for `z`, in row-scan order (y, then x) over the shape's bounding box.
     // Empty for rings and shapes that cover nothing (walls). The renderer's zone overlay uses this list.
     std::vector<Vec2i> zone_tiles(const rules5e::ActiveZone& z) const;

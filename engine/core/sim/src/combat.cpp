@@ -2642,33 +2642,8 @@ SubmitResult Combat::do_rules(ActionRequest req, Vec2i to, bool aim) {
             req.zone_dir_x = 0; req.zone_dir_y = 0;
             auto fill_blast_dir = [&](std::string& err) -> bool {
                 if (!req.has_zone_dest) { err = "zone: a blast line needs a direction"; return false; }
-                const Vec2i aim{req.zone_x, req.zone_y};
-                if (!grid_.in_bounds(aim)) { err = "aim tile out of bounds"; return false; }
-                const Spot cs = spot(actor);
-                if (aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y && aim.y < cs.p.y + cs.n) {
-                    err = "aim must differ from the caster's tile"; return false;
-                }
-                // A Large footprint has more than one tile. The aim is a ray when it lies on one of the
-                // eight grid directions from any tile of that footprint, and every such tile names the same ray.
-                bool found = false;
                 int dir_x = 0, dir_y = 0;
-                for (int y = 0; y < cs.n; ++y) {
-                    for (int x = 0; x < cs.n; ++x) {
-                        const int dx = aim.x - (cs.p.x + x), dy = aim.y - (cs.p.y + y);
-                        const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
-                        const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
-                        if (!ray) continue;
-                        const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
-                        if (found && (sx != dir_x || sy != dir_y)) {
-                            err = "zone: a blast line aims along one of the eight grid directions";
-                            return false;
-                        }
-                        found = true;
-                        dir_x = sx;
-                        dir_y = sy;
-                    }
-                }
-                if (!found) { err = "zone: a blast line aims along one of the eight grid directions"; return false; }
+                if (!blast_line_aim(actor, {req.zone_x, req.zone_y}, dir_x, dir_y, &err)) return false;
                 req.zone_dir_x = dir_x;
                 req.zone_dir_y = dir_y;
                 return true;
@@ -4161,6 +4136,35 @@ void Combat::apply_gust(std::vector<rules5e::Event>& ev) {
     for (uint32_t id : drop) rules5e::disperse_zone(state_, id, ev);
 }
 
+bool Combat::blast_line_aim(CombatantId actor, Vec2i aim, int& dir_x, int& dir_y, std::string* err) const {
+    auto fail = [&](const char* m) { if (err) *err = m; return false; };
+    if (!grid_.in_bounds(aim)) return fail("aim tile out of bounds");
+    const Spot cs = spot(actor);
+    if (aim.x >= cs.p.x && aim.x < cs.p.x + cs.n && aim.y >= cs.p.y && aim.y < cs.p.y + cs.n)
+        return fail("aim must differ from the caster's tile");
+    // A Large footprint has more than one tile. The aim is a ray when it lies on one of the
+    // eight grid directions from any tile of that footprint, and every such tile names the same ray.
+    bool found = false;
+    dir_x = 0;
+    dir_y = 0;
+    for (int y = 0; y < cs.n; ++y) {
+        for (int x = 0; x < cs.n; ++x) {
+            const int dx = aim.x - (cs.p.x + x), dy = aim.y - (cs.p.y + y);
+            const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+            const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
+            if (!ray) continue;
+            const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
+            if (found && (sx != dir_x || sy != dir_y))
+                return fail("zone: a blast line aims along one of the eight grid directions");
+            found = true;
+            dir_x = sx;
+            dir_y = sy;
+        }
+    }
+    if (!found) return fail("zone: a blast line aims along one of the eight grid directions");
+    return true;
+}
+
 // ---- R-G11 zones (VERSION_BUMP_BATCH 7.2l hand-off, ZONES_AURAS.md §3) ----
 bool Combat::zone_spec_anchor_creature(const rules5e::ActiveZone& z) const {
     const rules5e::SpellDef* d = spells_ ? spells_->find(z.spell_id) : nullptr;
@@ -4177,18 +4181,36 @@ bool Combat::zone_covers(const rules5e::ActiveZone& z, Vec2i tile, const Spot* o
         const Spot o = owner_at ? *owner_at : spot(z.owner);
         if (rules5e::zone_blast_line(d->zone)) {
             if (z.dir_x == 0 && z.dir_y == 0) return false;
+            if (!grid_.in_bounds(tile)) return false;
             if (tile.x >= o.p.x && tile.x < o.p.x + o.n && tile.y >= o.p.y && tile.y < o.p.y + o.n) return false;
-            // Same line test as make_area_template, but the direction is the stored unit step. An even footprint's
-            // centre is between tiles, so an aim tile cannot name a cardinal ray from that centre.
-            const int c2x = 2 * o.p.x + o.n - 1, c2y = 2 * o.p.y + o.n - 1;
-            const int a2x = 2 * int(z.dir_x), a2y = 2 * int(z.dir_y);
-            const int v2x = 2 * tile.x - c2x, v2y = 2 * tile.y - c2y;
-            const int64_t dot = int64_t(v2x) * a2x + int64_t(v2y) * a2y;
-            const int64_t cross = int64_t(v2x) * a2y - int64_t(v2y) * a2x;
-            const int64_t aa = int64_t(a2x) * a2x + int64_t(a2y) * a2y;
-            const int size = int(d->zone.length_ft) / kFeetPerTile;
-            const int width = std::max(1, int(d->zone.width_ft) / kFeetPerTile);
-            if (!(dot > 0 && cross * cross <= int64_t(width) * width * aa && dot * dot <= 4 * int64_t(size) * size * aa)) return false;
+            // §87 raster. Absolute grid directions only, and only when dir != 0. No RNG and no iteration order.
+            // Cardinal cross band is {mid, mid+1}, mid = p + (n-1)/2, the extra column toward +x/+y.
+            // Diagonal second chain is one tile back along x toward the caster: R = L + (-dx, 0).
+            const int px = o.p.x, py = o.p.y, n = o.n;
+            const int dx = int(z.dir_x), dy = int(z.dir_y);
+            const int length = int(d->zone.length_ft) / kFeetPerTile;
+            const int mid_x = px + (n - 1) / 2, mid_y = py + (n - 1) / 2;
+            bool shaped = false;
+            if (dx != 0 && dy == 0) {
+                const bool along = dx > 0 ? (tile.x >= px + n && tile.x < px + n + length)
+                                          : (tile.x >= px - length && tile.x <= px - 1);
+                shaped = along && (tile.y == mid_y || tile.y == mid_y + 1);
+            } else if (dy != 0 && dx == 0) {
+                const bool along = dy > 0 ? (tile.y >= py + n && tile.y < py + n + length)
+                                          : (tile.y >= py - length && tile.y <= py - 1);
+                shaped = along && (tile.x == mid_x || tile.x == mid_x + 1);
+            } else if (dx != 0 && dy != 0) {
+                Vec2i corner{px, py};   // NW
+                if (dx > 0 && dy < 0) corner = {px + n - 1, py};                 // NE
+                else if (dx > 0 && dy > 0) corner = {px + n - 1, py + n - 1};    // SE
+                else if (dx < 0 && dy > 0) corner = {px, py + n - 1};            // SW
+                for (int k = 1; k <= length && !shaped; ++k) {
+                    const Vec2i lead{corner.x + k * dx, corner.y + k * dy};
+                    const Vec2i side{lead.x - dx, lead.y};
+                    shaped = tile == lead || tile == side;
+                }
+            }
+            if (!shaped) return false;
             for (int y = 0; y < o.n; ++y)
                 for (int x = 0; x < o.n; ++x)
                     if (grid_.line_of_sight({o.p.x + x, o.p.y + y}, tile)) return true;

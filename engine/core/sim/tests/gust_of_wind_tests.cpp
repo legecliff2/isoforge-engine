@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include "assets/content_migrations.hpp"
 #include "sample_set.hpp"
@@ -24,8 +25,10 @@ const char* kWeak = "test.monster.gust_weak";
 const char* kStrong = "test.monster.gust_strong";
 const char* kLarge = "test.monster.gust_large";
 const char* kHuge = "test.monster.gust_huge";
+const char* kGarg = "test.monster.gust_gargantuan";
 const uint32_t kGust = spell_id_of("srd51.spell.gust_of_wind");
 const uint32_t kFog = spell_id_of("srd51.spell.fog_cloud");
+const uint32_t kBolt = spell_id_of("srd51.spell.lightning_bolt");
 
 Json load_json(const std::string& rel) {
     std::ifstream f(kRoot + "/" + rel);
@@ -42,7 +45,7 @@ ContentLibrary make_lib(int dc) {
     c["hit_points"]["average"] = 80;
     c["spellcasting"] = {{"ability", "int"}, {"caster_level", 5}, {"dc", dc}, {"slots", {{"1", 2}, {"2", 3}, {"3", 2}}},
                          {"spells", {"srd51.spell.gust_of_wind", "srd51.spell.fog_cloud", "srd51.spell.stinking_cloud",
-                                     "srd51.spell.darkness"}}};
+                                     "srd51.spell.darkness", "srd51.spell.lightning_bolt"}}};
     REQUIRE_FALSE(lib.add(c, "character"));
     Json w = load_json("content/packs/srd51.core/monsters/goblin.json");
     w["id"] = kWeak;
@@ -65,7 +68,67 @@ ContentLibrary make_lib(int dc) {
     h["spellcasting"] = {{"ability", "int"}, {"caster_level", 3}, {"dc", dc}, {"slots", {{"2", 3}}},
                          {"spells", {"srd51.spell.gust_of_wind"}}};
     REQUIRE_FALSE(lib.add(h, "monster"));
+    Json g = load_json("content/packs/srd51.core/monsters/dragon_turtle.json");
+    g["id"] = kGarg;
+    g["hit_points"]["average"] = 80;
+    g["spellcasting"] = {{"ability", "int"}, {"caster_level", 3}, {"dc", dc}, {"slots", {{"2", 3}}},
+                         {"spells", {"srd51.spell.gust_of_wind"}}};
+    REQUIRE_FALSE(lib.add(g, "monster"));
     return lib;
+}
+
+std::vector<Vec2i> expected_gust(Vec2i p, int n, int dx, int dy) {
+    std::vector<Vec2i> out;
+    const int mid_x = p.x + (n - 1) / 2, mid_y = p.y + (n - 1) / 2;
+    auto add = [&](int x, int y) {
+        if (x < 0 || y < 0 || x > 31 || y > 31) return;
+        if (x >= p.x && x < p.x + n && y >= p.y && y < p.y + n) return;
+        out.push_back({x, y});
+    };
+    if (dx != 0 && dy == 0) {
+        for (int k = 0; k < 12; ++k) {
+            const int x = dx > 0 ? p.x + n + k : p.x - 1 - k;
+            add(x, mid_y);
+            add(x, mid_y + 1);
+        }
+    } else if (dy != 0 && dx == 0) {
+        for (int k = 0; k < 12; ++k) {
+            const int y = dy > 0 ? p.y + n + k : p.y - 1 - k;
+            add(mid_x, y);
+            add(mid_x + 1, y);
+        }
+    } else {
+        Vec2i c = p;
+        if (dx > 0 && dy < 0) c = {p.x + n - 1, p.y};
+        else if (dx > 0 && dy > 0) c = {p.x + n - 1, p.y + n - 1};
+        else if (dx < 0 && dy > 0) c = {p.x, p.y + n - 1};
+        for (int k = 1; k <= 12; ++k) {
+            const Vec2i lead{c.x + k * dx, c.y + k * dy};
+            add(lead.x, lead.y);
+            add(lead.x - dx, lead.y);
+        }
+    }
+    std::sort(out.begin(), out.end(), [](Vec2i a, Vec2i b) { return a.y < b.y || (a.y == b.y && a.x < b.x); });
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
+Vec2i aim_along(Vec2i p, int n, int dx, int dy) {
+    if (dx > 0 && dy == 0) return {p.x + n + 6, p.y};
+    if (dx < 0 && dy == 0) return {p.x - 7, p.y};
+    if (dy > 0 && dx == 0) return {p.x, p.y + n + 6};
+    if (dy < 0 && dx == 0) return {p.x, p.y - 7};
+    if (dx > 0 && dy < 0) return {p.x + n + 2, p.y - 3};
+    if (dx > 0 && dy > 0) return {p.x + n + 2, p.y + n + 2};
+    if (dx < 0 && dy > 0) return {p.x - 3, p.y + n + 2};
+    return {p.x - 3, p.y - 3};
+}
+
+const char* caster_of(int n) {
+    if (n == 1) return kCaster;
+    if (n == 2) return kLarge;
+    if (n == 3) return kHuge;
+    return kGarg;
 }
 
 world::Chunk arena(const std::vector<std::pair<std::string, Vec2i>>& spawns, const std::vector<Vec2i>& walls = {},
@@ -461,38 +524,199 @@ TEST_CASE("Gust of Wind: a Huge caster aiming east from its footprint stores tha
     CHECK(near.c->state().zones.empty());
 }
 
+TEST_CASE("Gust of Wind: a Gargantuan caster aiming east from its footprint stores that ray") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {2, 2}}, {kGarg, {8, 10}}, {kStrong, {28, 28}}});
+    f.advance_to(f.id(1));
+    auto aimed = f.cast_toward({20, 10});
+    INFO(aimed.error);
+    REQUIRE(aimed.ok);
+    REQUIRE(f.gust());
+    CHECK(f.gust()->dir_x == 1);
+    CHECK(f.gust()->dir_y == 0);
+    int dir_x = 0, dir_y = 0;
+    REQUIRE(f.c->blast_line_aim(f.id(1), {20, 11}, dir_x, dir_y));
+    CHECK(dir_x == 1);
+    CHECK(dir_y == 0);
+}
+
 TEST_CASE("Gust of Wind: near-footprint aims that name two rays are refused") {
-    auto refused_near = [](int n) {
+    ContentLibrary lib = make_lib(1);
+    auto refused_near = [&](const char* who, int n) {
+        Fight f(lib, {{kCaster, {1, 1}}, {who, {8, 10}}, {kStrong, {28, 28}}});
+        f.advance_to(f.id(1));
         int refused = 0;
         for (int ay = -1; ay <= n; ++ay) {
             for (int ax = -1; ax <= n; ++ax) {
                 const int dx0 = ax < 0 ? -ax : (ax >= n ? ax - (n - 1) : 0);
                 const int dy0 = ay < 0 ? -ay : (ay >= n ? ay - (n - 1) : 0);
                 if (std::max(dx0, dy0) != 1) continue;
-                bool found = false;
                 int dir_x = 0, dir_y = 0;
-                bool conflict = false;
-                for (int y = 0; y < n; ++y) {
-                    for (int x = 0; x < n; ++x) {
-                        const int dx = ax - x, dy = ay - y;
-                        const int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
-                        const bool ray = (dx == 0 && dy != 0) || (dy == 0 && dx != 0) || (dx != 0 && dy != 0 && adx == ady);
-                        if (!ray) continue;
-                        const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
-                        if (found && (sx != dir_x || sy != dir_y)) conflict = true;
-                        found = true;
-                        dir_x = sx;
-                        dir_y = sy;
-                    }
-                }
-                if (conflict) ++refused;
+                if (!f.c->blast_line_aim(f.id(1), {8 + ax, 10 + ay}, dir_x, dir_y)) ++refused;
             }
         }
         return refused;
     };
-    CHECK(refused_near(2) == 8);   // Large
-    CHECK(refused_near(3) == 12);  // Huge
-    CHECK(refused_near(4) == 16);  // Gargantuan
+    CHECK(refused_near(kLarge, 2) == 8);
+    CHECK(refused_near(kHuge, 3) == 12);
+    CHECK(refused_near(kGarg, 4) == 16);
+}
+
+TEST_CASE("Gust of Wind: exact raster for every footprint and direction") {
+    ContentLibrary lib = make_lib(1);
+    const int dirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
+    for (int n = 1; n <= 4; ++n) {
+        for (auto d : dirs) {
+            Fight f(lib, n == 1 ? std::vector<std::pair<std::string, Vec2i>>{{kCaster, {16, 16}}, {kStrong, {2, 2}}}
+                                : std::vector<std::pair<std::string, Vec2i>>{{caster_of(n), {16, 16}}, {kCaster, {2, 2}}}, 5);
+            f.advance_to(f.id(0));
+            const Vec2i aim = aim_along({16, 16}, n, d[0], d[1]);
+            auto cast = f.cast_toward(aim);
+            INFO("n=", n, " dir=", d[0], ",", d[1], " aim=", aim.x, ",", aim.y, " ", cast.error);
+            REQUIRE(cast.ok);
+            REQUIRE(f.gust());
+            CHECK(f.gust()->dir_x == d[0]);
+            CHECK(f.gust()->dir_y == d[1]);
+            auto got = f.c->zone_tiles(*f.gust());
+            std::sort(got.begin(), got.end(), [](Vec2i a, Vec2i b) { return a.y < b.y || (a.y == b.y && a.x < b.x); });
+            const auto exp = expected_gust({16, 16}, n, d[0], d[1]);
+            CHECK(got == exp);
+            CHECK(got.size() == 24);
+        }
+    }
+}
+
+TEST_CASE("Gust of Wind: worked diagonal examples") {
+    ContentLibrary lib = make_lib(1);
+    {
+        Fight f(lib, {{kCaster, {10, 10}}, {kStrong, {2, 2}}}, 5);
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast_toward({16, 4}).ok);
+        REQUIRE(f.gust());
+        CHECK(f.gust()->dir_x == 1);
+        CHECK(f.gust()->dir_y == -1);
+        // L = (11,9)..(22,-2), R = (10,9)..(21,-2). Off-map tiles clip and do not shift the rest.
+        for (int k = 1; k <= 12; ++k) {
+            const Vec2i lead{10 + k, 10 - k};
+            const Vec2i side{lead.x - 1, lead.y};
+            if (lead.y >= 0) CHECK(f.covers(lead));
+            if (side.y >= 0) CHECK(f.covers(side));
+        }
+        CHECK(f.covers({11, 9}));
+        CHECK(f.covers({10, 9}));
+        CHECK_FALSE(f.covers({11, 10}));
+        auto got = f.c->zone_tiles(*f.gust());
+        std::sort(got.begin(), got.end(), [](Vec2i a, Vec2i b) { return a.y < b.y || (a.y == b.y && a.x < b.x); });
+        CHECK(got == expected_gust({10, 10}, 1, 1, -1));
+    }
+    {
+        Fight f(lib, {{kCaster, {10, 10}}, {kStrong, {2, 2}}}, 5);
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast_toward({4, 16}).ok);
+        REQUIRE(f.gust());
+        CHECK(f.gust()->dir_x == -1);
+        CHECK(f.gust()->dir_y == 1);
+        // L = (9,11)..(-2,22), R = (10,11)..(-1,22).
+        for (int k = 1; k <= 12; ++k) {
+            const Vec2i lead{10 - k, 10 + k};
+            const Vec2i side{lead.x + 1, lead.y};
+            if (lead.x >= 0) CHECK(f.covers(lead));
+            if (side.x >= 0 && side.y <= 31) CHECK(f.covers(side));
+        }
+        CHECK(f.covers({9, 11}));
+        CHECK(f.covers({10, 11}));
+        CHECK_FALSE(f.covers({9, 10}));
+    }
+}
+
+TEST_CASE("Gust of Wind: length stops at 12 tiles on a cardinal and a diagonal") {
+    ContentLibrary lib = make_lib(1);
+    {
+        Fight f(lib, {{kCaster, {10, 10}}, {kStrong, {2, 2}}}, 5);
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast_toward({16, 10}).ok);
+        CHECK(f.covers({22, 10}));    // 12th tile east
+        CHECK(f.covers({22, 11}));
+        CHECK_FALSE(f.covers({23, 10}));
+        CHECK_FALSE(f.covers({23, 11}));
+    }
+    {
+        Fight f(lib, {{kCaster, {16, 16}}, {kStrong, {2, 2}}}, 5);
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast_toward({20, 12}).ok);
+        CHECK(f.covers({28, 4}));     // k=12 NE leading tile
+        CHECK(f.covers({27, 4}));     // its R partner
+        CHECK_FALSE(f.covers({29, 3}));
+        CHECK_FALSE(f.covers({28, 3}));
+    }
+}
+
+TEST_CASE("Gust of Wind: cross-axis boundary for n=1 and n=3") {
+    ContentLibrary lib = make_lib(1);
+    {
+        Fight f(lib, {{kCaster, {16, 16}}, {kStrong, {2, 2}}}, 5);
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast_toward({10, 16}).ok);   // west, n=1, band y=16 and y=17
+        CHECK(f.covers({10, 16}));
+        CHECK(f.covers({10, 17}));
+        CHECK_FALSE(f.covers({10, 15}));
+        CHECK_FALSE(f.covers({10, 18}));
+    }
+    {
+        Fight f(lib, {{kHuge, {16, 16}}, {kCaster, {2, 2}}}, 5);
+        f.advance_to(f.id(0));
+        REQUIRE(f.cast_toward({17, 24}).ok);   // south, n=3, mid=17, band x=17 and x=18
+        REQUIRE(f.gust());
+        CHECK(f.gust()->dir_x == 0);
+        CHECK(f.gust()->dir_y == 1);
+        CHECK(f.covers({17, 22}));
+        CHECK(f.covers({18, 22}));
+        CHECK_FALSE(f.covers({16, 22}));
+        CHECK_FALSE(f.covers({19, 22}));
+    }
+}
+
+TEST_CASE("Gust of Wind: a 2x2 target touching only the second chain is hit once") {
+    ContentLibrary lib = make_lib(1);
+    // Caster (16,16) aims NE. R includes (16,15). The 2x2 at (15,14) touches only that tile.
+    Fight f(lib, {{kCaster, {16, 16}}, {kLarge, {15, 14}}, {kStrong, {2, 2}}}, 5);
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_toward({20, 12}).ok);
+    int hits = 0;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 2; ++x)
+            if (f.covers({15 + x, 14 + y})) ++hits;
+    CHECK(hits == 1);
+    CHECK(f.covers({16, 15}));
+    CHECK_FALSE(f.covers({18, 16}));
+    CHECK(f.c->zone_holds(*f.gust(), f.id(1), {f.c->pos(f.id(1)), 2}, false));
+}
+
+TEST_CASE("Gust of Wind: map-edge clipping drops tiles and does not shift the band") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {16, 2}}, {kStrong, {2, 20}}}, 5);
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_toward({16, 0}).ok);
+    auto got = f.c->zone_tiles(*f.gust());
+    std::sort(got.begin(), got.end(), [](Vec2i a, Vec2i b) { return a.y < b.y || (a.y == b.y && a.x < b.x); });
+    const auto exp = expected_gust({16, 2}, 1, 0, -1);
+    CHECK(got == exp);
+    CHECK(got.size() == 4);   // y=1 and y=0, x=16 and x=17
+    CHECK(f.covers({16, 1}));
+    CHECK(f.covers({17, 0}));
+    CHECK_FALSE(f.covers({15, 1}));
+    CHECK_FALSE(f.covers({18, 0}));
+}
+
+TEST_CASE("Gust of Wind: Lightning Bolt line tiles stay the ordinary line template") {
+    ContentLibrary lib = make_lib(1);
+    Fight f(lib, {{kCaster, {10, 10}}, {kStrong, {20, 20}}}, 5);
+    const auto* bolt = lib.spells()->find(kBolt);
+    REQUIRE(bolt);
+    const auto tiles = f.c->area_preview(f.id(0), *bolt, {16, 10});
+    std::vector<Vec2i> exp;
+    for (int x = 11; x <= 30; ++x) exp.push_back({x, 10});
+    CHECK(tiles == exp);
 }
 
 TEST_CASE("Gust of Wind: event schema 14 and monster schema 7 stay put") {
