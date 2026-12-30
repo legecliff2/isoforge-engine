@@ -9974,6 +9974,15 @@ FormStats own_stats(const Combatant& c) {
     f.set_senses = true;   // the saved block restores these on revert; a form that leaves set_senses false does not write them
     f.darkvision_ft = c.darkvision_ft; f.blindsight_ft = c.blindsight_ft;
     f.tremorsense_ft = c.tremorsense_ft; f.truesight_ft = c.truesight_ft;
+    f.set_replace_traits = true;   // revert restores the true-form flags; other form kinds leave the gate false
+    f.echolocation = c.echolocation;
+    f.sunlight_sensitive = c.sunlight_sensitive;
+    // Evasion is a class field. A possessed body is stripped, and class_live still holds the
+    // true value. Saving the live flag would make revert write the stripped false back over
+    // the value unlink just restored.
+    f.evasion = c.evasion;
+    if (c.possession_overlay && c.possession_overlay->class_live)
+        f.evasion = c.possession_overlay->class_live->evasion;
     // The live mental scores are the ghost's. The saved block is the body's own, so a revert
     // restores them and reapply_possession_overlay puts the ghost's mind back on top.
     if (c.possession_overlay) {
@@ -10011,6 +10020,11 @@ void put_stats(Combatant& c, const FormStats& f) {   // everything but hp / hp_m
     if (f.set_senses) {   // Shapechange B3: Wild Shape / Polymorph leave senses (set_senses stays false)
         c.darkvision_ft = f.darkvision_ft; c.blindsight_ft = f.blindsight_ft;
         c.tremorsense_ft = f.tremorsense_ft; c.truesight_ft = f.truesight_ft;
+    }
+    if (f.set_replace_traits) {   // REPLACE form traits, and the true-form restore on revert
+        c.echolocation = f.echolocation;
+        c.sunlight_sensitive = f.sunlight_sensitive;
+        c.evasion = f.evasion;
     }
 }
 template <class T> void append_all(std::vector<T>& to, const std::vector<T>& from) { to.insert(to.end(), from.begin(), from.end()); }
@@ -10055,6 +10069,19 @@ bool apply_form(Combatant& c, FormKind kind, const FormStats& f) {
         c.legendary.clear();
         c.legendary_pool = 0;
     }
+    // REPLACE: no legendary actions in the new form, neither the creature's nor the form's.
+    // Legendary Resistance stays on legendary_pool. la_suspended stays false so 0xE8 does not
+    // grow a Polymorph trailing section; dropping la_max to 0 is already a live-pool change
+    // and only happens once a REPLACE form is worn.
+    if (f.drop_legendary_actions && (c.la_max > 0 || !c.legendary.empty())) {
+        c.la_saved_max = c.la_max;
+        c.la_saved_cur = c.la_cur;
+        c.la_saved = c.legendary;
+        c.la_max = 0;
+        c.la_cur = 0;
+        c.legendary.clear();
+        c.la_actions_dropped = true;
+    }
     c.form = kind;
     c.form_no_actions = f.form_no_actions;
     c.form_cant_revert_at_zero = f.form_cant_revert_at_zero;
@@ -10089,6 +10116,14 @@ bool revert_form(Combatant& c) {
         c.la_saved_max = 0;
         c.la_saved_cur = 0;
         c.la_saved_pool = 0;
+    }
+    if (c.la_actions_dropped) {
+        c.la_max = c.la_saved_max;
+        c.la_cur = c.la_saved_cur;
+        c.legendary = std::move(c.la_saved);
+        c.la_actions_dropped = false;
+        c.la_saved_max = 0;
+        c.la_saved_cur = 0;
     }
     if (c.form_no_actions && c.la_saved_max > 0 && !c.la_suspended) {
         c.la_max = c.la_saved_max;
