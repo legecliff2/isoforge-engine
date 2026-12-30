@@ -1021,8 +1021,12 @@ TEST_CASE("forced switch to an enlarged small form reports the final side") {
     REQUIRE(combat->force_shape_form(shifter_id, "small", &err));
     CHECK(combat->footprint_size(shifter_id) == 1);
     const auto sides = footprint_sides(*combat, shifter_id);
-    REQUIRE_FALSE(sides.empty());
-    CHECK(sides.back() == 1);
+    // Opening none (Medium). Enlarge reports 2, hybrid reports 3, the switch revert reports 2, the Small form reports 1.
+    REQUIRE(sides.size() == 4);
+    CHECK(sides[0] == 2);
+    CHECK(sides[1] == 3);
+    CHECK(sides[2] == 2);
+    CHECK(sides[3] == 1);
 }
 
 TEST_CASE("teardown revert while enlarged in a form emits the live side after Reverted") {
@@ -1110,6 +1114,11 @@ TEST_CASE("teardown revert while enlarged in a form emits the live side after Re
     REQUIRE(reverted >= 0);
     REQUIRE(foot >= 0);
     CHECK(foot == reverted + 1);
+    int teardown_feet = 0;
+    for (int i = reverted; i < int(ev.size()); ++i)
+        if (ev[std::size_t(i)].kind == SimEvent::Kind::Footprint && ev[std::size_t(i)].actor == shifter_id) ++teardown_feet;
+    CHECK(teardown_feet == 1);
+    CHECK(event_stream_version(ev) >= 10);
 }
 
 TEST_CASE("death in an enlarged form emits the live footprint side") {
@@ -1179,6 +1188,96 @@ TEST_CASE("death in an enlarged form emits the live footprint side") {
     }
     CHECK(added == 1);
     CHECK(side == 2);
+    const auto* dead = rules5e::find(combat->state(), shifter_id);
+    REQUIRE(dead);
+    CHECK(dead->dead);
+    CHECK(dead->form == rules5e::FormKind::None);
+}
+
+TEST_CASE("forced switch back to the start size reports the final live side") {
+    ContentLibrary lib;
+    REQUIRE(lib.load(sample_set()).empty());
+    Json caster = load_json("content/packs/srd51.core/characters/cleric_level_2.json");
+    caster["id"] = "test.character.enlarge_caster";
+    caster["spellcasting"]["spells"] = Json::array({"srd51.spell.enlarge_reduce"});
+    caster["spellcasting"]["slots"] = {{"1", 4}, {"2", 4}, {"3", 2}};
+    REQUIRE_FALSE(lib.add(caster, "character"));
+    REQUIRE_FALSE(lib.add(sized("medium"), "monster"));
+    Json shifter = size_shifter();
+    shifter["size"] = "large";
+    shifter["traits"][0]["effect"]["forms"] = Json::array({
+        Json{{"id", "medium"}, {"name", "Medium"}, {"size", "medium"}},
+        Json{{"id", "other"}, {"name", "Other"}, {"size", "medium"}}});
+    REQUIRE_FALSE(lib.add(shifter, "monster"));
+    world::Chunk chunk{};
+    chunk.coord = {5, 5, 0};
+    chunk.origin = world::Chunk::Origin::Handcrafted;
+    chunk.palette = {"", "floor"};
+    for (auto& cell : chunk.layers[0]) cell.tile = 1;
+    chunk.spawns.push_back({"test.character.enlarge_caster", {2, 2}, world::spawn_stable_id(chunk.coord, 0), "{\"team\":\"party\"}"});
+    chunk.spawns.push_back({"test.monster.size_shifter", {6, 6}, world::spawn_stable_id(chunk.coord, 1), "{\"team\":\"party\"}"});
+    chunk.spawns.push_back({"test.monster.medium", {22, 22}, world::spawn_stable_id(chunk.coord, 2), "{\"team\":\"monsters\"}"});
+    chunk.content_hash = world::compute_content_hash(chunk);
+    ecs::Registry reg;
+    auto combat = Combat::create(reg, chunk, lib, 11);
+    REQUIRE(combat);
+    const CombatantId caster_id = chunk.spawns[0].stable_id;
+    const CombatantId shifter_id = chunk.spawns[1].stable_id;
+    auto settle = [&](SubmitResult r) {
+        while (r.needs) r = combat->decide({r.needs->window_seq, false, 0});
+        return r;
+    };
+    std::string err;
+    REQUIRE(combat->force_shape_form(shifter_id, "medium", &err));
+    CHECK(combat->footprint_size(shifter_id) == 1);
+    for (int i = 0; i < 8 && rules5e::current_actor(combat->state()) != caster_id; ++i) {
+        Command e;
+        e.request = {rules5e::current_actor(combat->state()), ActionKind::EndTurn};
+        REQUIRE(settle(combat->submit(e)).ok);
+    }
+    Command cast;
+    cast.request = {caster_id, ActionKind::CastSpell, shifter_id};
+    cast.request.spell_id = kSpell;
+    cast.request.spell_level = 2;
+    cast.request.targets = {shifter_id};
+    cast.request.size_choice = 1;
+    cast.request.target_willing = true;
+    REQUIRE(settle(combat->submit(cast)).ok);
+    REQUIRE(combat->footprint_size(shifter_id) == 2);
+    const std::size_t before = combat->events().size();
+    REQUIRE(combat->force_shape_form(shifter_id, "other", &err));
+    CHECK(combat->footprint_size(shifter_id) == 2);
+    std::vector<int> sides;
+    for (std::size_t i = before; i < combat->events().size(); ++i) {
+        const auto& e = combat->events()[i];
+        if (e.kind == SimEvent::Kind::Footprint && e.actor == shifter_id) sides.push_back(e.rules.a);
+    }
+    REQUIRE_FALSE(sides.empty());
+    CHECK(sides.back() == 2);
+}
+
+TEST_CASE("a size shift is emitted when the spell starts and ends before the flush") {
+    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"},
+             {"test.monster.tiny", 20, 20, "monsters"}},
+            {{7, 6}, {7, 7}});
+    f.advance_to(f.id(0));
+    auto& state = CombatTestAccess::state(*f.c);
+    REQUIRE(state.hooks.size_place);
+    const rules5e::SizePlace grown = state.hooks.size_place(state, f.id(1), Size::Large, false);
+    REQUIRE(grown.placed);
+    REQUIRE(grown.moved);
+    f.who(1).size = Size::Large;
+    const rules5e::SizePlace back = state.hooks.size_place(state, f.id(1), Size::Medium, true);
+    REQUIRE(back.placed);
+    f.who(1).size = Size::Medium;
+    f.who(1).size_steps = 0;
+    Command end;
+    end.request = {f.id(0), ActionKind::EndTurn};
+    REQUIRE(f.settle(f.c->submit(end)).ok);
+    int moves = 0;
+    for (const auto& e : f.c->events())
+        if (e.kind == SimEvent::Kind::TileMoved && e.actor == f.id(1)) ++moves;
+    CHECK(moves >= 1);
 }
 
 TEST_CASE("ending enlarge while shapechanged returns the current form natural size") {

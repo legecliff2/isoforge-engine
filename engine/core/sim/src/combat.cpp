@@ -5009,7 +5009,6 @@ rules5e::SizePlace Combat::place_size(CombatantId id, rules5e::Size want, bool r
     // Unsqueezed side of the live size. footprint_size is one smaller while squeezing, but the
     // new footprint has to contain the space the size category occupies.
     if (!size_side_.count(id)) size_side_[id] = footprint_size(id);
-    if (std::find(size_placed_.begin(), size_placed_.end(), id) == size_placed_.end()) size_placed_.push_back(id);
     const int old_side = natural_footprint(id);
     auto fits_at = [&](Vec2i anchor, int side) {
         if (!grid_.footprint_walkable(anchor, side)) return false;
@@ -5102,18 +5101,21 @@ void Combat::flush_size_footprints(std::vector<std::vector<SimEvent>>* teardown_
         const int8_t prev = size_steps_prev_.count(c.id) ? size_steps_prev_[c.id] : int8_t(0);
         const bool affected = c.size_steps != 0 || prev != 0;
         size_steps_prev_[c.id] = c.size_steps;
-        if (!affected) {
+        const bool shifted = std::any_of(size_sim_.begin(), size_sim_.end(), [&](const SimEvent& e) { return e.actor == c.id; });
+        if (!affected && !shifted) {
             size_side_.erase(c.id);
             continue;
         }
         const int side = footprint_size(c.id);
         auto it = size_side_.find(c.id);
         const int before = it == size_side_.end() ? side : it->second;
-        // form_footprint keeps the previously reported side. Suppress this event only when the latest
-        // Footprint for the actor this step already reports the live side.
+        // form_footprint keeps the previously reported side. The last Footprint this step must report
+        // the live side. A net-zero change with no Footprint this step emits nothing.
         for (const auto& mv : size_sim_) if (mv.actor == c.id) events_.push_back(mv);
         const std::optional<int> reported = latest_side(c.id);
-        if (side != before && (!reported || *reported != side)) {
+        const bool stale = reported && *reported != side;
+        const bool unreported = !reported && side != before;
+        if (affected && (stale || unreported)) {
             SimEvent fe;
             fe.kind = SimEvent::Kind::Footprint;
             fe.actor = c.id;
@@ -5126,7 +5128,6 @@ void Combat::flush_size_footprints(std::vector<std::vector<SimEvent>>* teardown_
         else size_side_[c.id] = side;
     }
     size_sim_.clear();
-    size_placed_.clear();
 }
 
 void Combat::form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out) {
@@ -5274,7 +5275,6 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
             auto built = build_form(*c, rules5e::FormKind::Shapechanger, fid, uint8_t(i));
             if (!built) return fail("form not available");
             size_flush_from_ = events_.size();
-            size_placed_.clear();
             if (c->form != rules5e::FormKind::None) {
                 const uint32_t old_src = c->form_source;
                 rules5e::revert_form(*c);

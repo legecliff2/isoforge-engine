@@ -673,7 +673,6 @@ private:
     std::map<CombatantId, int> form_side_;         // R-G12: footprint side of each creature in a form (derived, not hashed)
     std::map<CombatantId, int> size_side_;         // §88: last footprint side of a creature the spell affects (derived, not hashed)
     std::map<CombatantId, int8_t> size_steps_prev_; // §88: size_steps recorded by the previous flush; the step it returns to 0 is still affected
-    std::vector<CombatantId> size_placed_;         // §88: creatures whose size placement ran this step
     std::size_t size_flush_from_ = 0;              // §88: events_ index where this step's sim events begin
     std::vector<SimEvent> size_sim_;              // §88: TileMoved from a size placement, flushed after the step
     std::vector<SimEvent> events_;
