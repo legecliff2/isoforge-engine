@@ -3134,6 +3134,18 @@ bool change_shape_excluded(const Archetype& o) {
     return o.pool_spellcasting || o.pool_shapechanger || o.swarm || o.pool_nonattack || o.pool_bite || o.pool_uncarried;
 }
 
+// Dragon REPLACE pool. Not the couatl filter: bite, reactions, bonus actions, and legendary
+// actions of the form stay eligible. Drop only what REPLACE cannot run honestly: spellcasting
+// (FormStats carries no slots), a nested form feature, the swarm tag (occupancy reads the slot
+// archetype), a save_effect or attack_effect the slot does not register for a form, and a
+// compiled trait FormStats does not copy (relentless and the other pool_uncarried rows).
+bool dragon_change_shape_excluded(const Archetype& o) {
+    if (o.pool_spellcasting || o.pool_shapechanger || o.swarm) return true;
+    if (!o.save_actions.empty()) return true;
+    if (o.pool_uncarried) return true;
+    return false;
+}
+
 // `all` is id byte order of the monsters loaded into this library (std::map order, the Polymorph
 // precedent). A different loaded set is a different order, and a later id's index can move.
 std::vector<std::string> change_shape_pool_ids(const Archetype& owner, const std::vector<const Archetype*>& all,
@@ -3142,7 +3154,11 @@ std::vector<std::string> change_shape_pool_ids(const Archetype& owner, const std
     for (const Archetype* o : all) {
         if (o->schema_type != "monster" || o->cr_x8 < 0 || o->cr_x8 > owner.cr_x8) continue;
         if (!change_shape_type_ok(o->base.creature_type, ff.select_types)) continue;
-        if (change_shape_excluded(*o)) continue;
+        if (ff.sub_kind == Archetype::FormSubKind::ChangeShapeReplace) {
+            if (dragon_change_shape_excluded(*o)) continue;
+        } else if (change_shape_excluded(*o)) {
+            continue;
+        }
         ids.push_back(o->id);
     }
     return ids;
@@ -3169,7 +3185,9 @@ std::optional<std::string> ContentLibrary::change_shape_pool_error(const Archety
     auto over = [&](const Archetype& owner) -> std::optional<std::string> {
         for (const auto& [fid, ff] : owner.form_features) {
             (void)fid;
-            if (!ff.select_pool || ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge) continue;
+            if (!ff.select_pool || (ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge &&
+                                    ff.sub_kind != Archetype::FormSubKind::ChangeShapeReplace))
+                continue;
             if (change_shape_pool_ids(owner, all, ff).size() > 255) {
                 // `candidate` is the document this add() refuses. `owner` is the selector whose pool
                 // overflowed (the same id when the selector itself is the 256th).
@@ -3191,7 +3209,9 @@ void ContentLibrary::commit_change_shape_pools() {
     for (auto& [id, owner] : by_id_) {
         (void)id;
         for (auto& [fid, ff] : owner.form_features) {
-            if (!ff.select_pool || ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge) continue;
+            if (!ff.select_pool || (ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge &&
+                                    ff.sub_kind != Archetype::FormSubKind::ChangeShapeReplace))
+                continue;
             ff.forms = change_shape_pool_ids(owner, all, ff);
             if (auto spec = owner.feature_specs.find(fid); spec != owner.feature_specs.end())
                 spec->second.form_choices = static_cast<uint8_t>(ff.forms.size());
@@ -3448,9 +3468,28 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         bool ok = false;
         for (int i = 0; i < 6; ++i) if (sc_ab == sc_abil[i]) { c.spellcasting_ability = rules5e::Ability(i); ok = true; }
         if (!ok) return a.id + ": bad spellcasting ability";
-        const int lvl = geti(*sc, "caster_level");
-        if (lvl < 1 || lvl > 20) return a.id + ": bad caster_level";
-        c.caster_level = uint8_t(lvl);
+        // Innate-only: innate present, no slots, no pact, and no prepared / known `spells`.
+        // SRD 5.1 Innate Spellcasting: "If a monster has a cantrip where its level matters and no
+        // level is given, use the monster's challenge rating." Omitted caster_level on that shape
+        // resolves from CR, rounded down (cr_x8 / 8). The omitted level is non-zero when CR is
+        // known and at least 1. CR 0 through 1/2 floors to 0. Authored caster_level stays 1..20.
+        // CONTENT_CONVENTIONS §94.
+        // The CR fallback is a monster@4 / character@4 rule. A pre-@4 document cannot omit caster_level.
+        const bool v4 = declared == 0 || declared >= 4;
+        const bool has_caster_level = sc->contains("caster_level");
+        if (has_caster_level) {
+            if (!(*sc)["caster_level"].is_number_integer()) return a.id + ": bad caster_level";
+            const int lvl = (*sc)["caster_level"].get<int>();
+            if (lvl < 1 || lvl > 20) return a.id + ": bad caster_level";
+            c.caster_level = uint8_t(lvl);
+        } else {
+            bool prepared = false;
+            if (auto sp = sc->find("spells"); sp != sc->end() && sp->is_array() && !sp->empty()) prepared = true;
+            const bool innate_only = v4 && sc->contains("innate") && !sc->contains("slots") && !sc->contains("pact") && !prepared;
+            if (!innate_only) return a.id + ": bad caster_level";
+            if (schema_type != "monster" || a.cr_x8 < 0) return a.id + ": bad caster_level";
+            c.caster_level = uint8_t(a.cr_x8 / 8);   // floor; fractional CR stays below 1
+        }
         if (auto sl = sc->find("slots"); sl != sc->end())
             for (auto it = sl->begin(); it != sl->end(); ++it) {
                 const int level = std::atoi(it.key().c_str());
@@ -3466,7 +3505,6 @@ std::optional<std::string> ContentLibrary::add(const Json& doc, const std::strin
         // monster@4 / character@4 `spellcasting` (VERSION_BUMP_BATCH row 8): `spells` is optional (an innate-only caster),
         // `dc` / `attack_bonus` override the derived values, `innate` lists spells cast without slots. A file that
         // declared < 4 cannot carry them (its schema refuses them); they are ignored, never half-applied.
-        const bool v4 = declared == 0 || declared >= 4;
         if (auto sp = sc->find("spells"); sp != sc->end()) {
             if (!sp->is_array()) return a.id + ": bad spell id";
             for (const Json& e : *sp) {
@@ -4844,7 +4882,10 @@ std::vector<std::string> ContentLibrary::load(const assets::PackSet& packs) {
     for (const auto& [id, a] : by_id_)
         for (const auto& [fid, ff] : a.form_features) {
             (void)fid;
-            if (ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge || ff.select_pool) continue;
+            if ((ff.sub_kind != Archetype::FormSubKind::ChangeShapeMerge &&
+                 ff.sub_kind != Archetype::FormSubKind::ChangeShapeReplace) ||
+                ff.select_pool)
+                continue;
             for (const std::string& form : ff.forms)
                 if (by_id_.find(form) == by_id_.end())
                     errors.push_back(a.pack_id + ":" + id + ": change_shape: unknown form '" + form + "'");
