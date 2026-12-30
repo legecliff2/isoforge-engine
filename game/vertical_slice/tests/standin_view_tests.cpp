@@ -1247,17 +1247,20 @@ TEST_CASE("kit_for cached form miss keeps the stand-in fallback") {
         CaptureDevice dev;
         SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
         const ViewModel wolf = scene(standin_medium("srd51.monster.werewolf", "hybrid"));
-        const Quad* first = medium_body(draw_quads(dev, view, wolf));
+        const std::vector<Quad> first_qs = draw_quads(dev, view, wolf);
+        const Quad* first = medium_body(first_qs);
         CHECK(first->r == 20);
         CHECK(first->g == 180);
         CHECK(first->b == 40);
-        const Quad* second = medium_body(draw_quads(dev, view, wolf));
+        const std::vector<Quad> second_qs = draw_quads(dev, view, wolf);
+        const Quad* second = medium_body(second_qs);
         CHECK(second->r == 20);
         CHECK(second->g == 180);
         CHECK(second->b == 40);
 
         write_solid_png(form_png, 32, 48, 220, 30, 30);
-        const Quad* cached = medium_body(draw_quads(dev, view, wolf));
+        const std::vector<Quad> cached_qs = draw_quads(dev, view, wolf);
+        const Quad* cached = medium_body(cached_qs);
         CHECK(cached->r == 20);
         CHECK(cached->g == 180);
         CHECK(cached->b == 40);
@@ -1265,7 +1268,9 @@ TEST_CASE("kit_for cached form miss keeps the stand-in fallback") {
     {
         CaptureDevice fresh_dev;
         SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
-        const Quad* loaded = medium_body(draw_quads(fresh_dev, fresh, scene(standin_medium("srd51.monster.werewolf", "hybrid"))));
+        const std::vector<Quad> loaded_qs =
+            draw_quads(fresh_dev, fresh, scene(standin_medium("srd51.monster.werewolf", "hybrid")));
+        const Quad* loaded = medium_body(loaded_qs);
         CHECK(loaded->r == 220);
         CHECK(loaded->g == 30);
         CHECK(loaded->b == 30);
@@ -1275,17 +1280,20 @@ TEST_CASE("kit_for cached form miss keeps the stand-in fallback") {
         CaptureDevice dev;
         SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
         const ViewModel rat = scene(standin_medium("srd51.monster.wererat", "hybrid"));
-        const Quad* first = medium_body(draw_quads(dev, view, rat));
+        const std::vector<Quad> first_qs = draw_quads(dev, view, rat);
+        const Quad* first = medium_body(first_qs);
         CHECK(first->r == 20);
         CHECK(first->g == 40);
         CHECK(first->b == 220);
-        const Quad* second = medium_body(draw_quads(dev, view, rat));
+        const std::vector<Quad> second_qs = draw_quads(dev, view, rat);
+        const Quad* second = medium_body(second_qs);
         CHECK(second->r == 20);
         CHECK(second->g == 40);
         CHECK(second->b == 220);
 
         write_solid_png(shared_form_png, 32, 48, 220, 140, 20);
-        const Quad* cached = medium_body(draw_quads(dev, view, rat));
+        const std::vector<Quad> cached_qs = draw_quads(dev, view, rat);
+        const Quad* cached = medium_body(cached_qs);
         CHECK(cached->r == 20);
         CHECK(cached->g == 40);
         CHECK(cached->b == 220);
@@ -1293,7 +1301,9 @@ TEST_CASE("kit_for cached form miss keeps the stand-in fallback") {
     {
         CaptureDevice fresh_dev;
         SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
-        const Quad* loaded = medium_body(draw_quads(fresh_dev, fresh, scene(standin_medium("srd51.monster.wererat", "hybrid"))));
+        const std::vector<Quad> loaded_qs =
+            draw_quads(fresh_dev, fresh, scene(standin_medium("srd51.monster.wererat", "hybrid")));
+        const Quad* loaded = medium_body(loaded_qs);
         CHECK(loaded->r == 220);
         CHECK(loaded->g == 140);
         CHECK(loaded->b == 20);
@@ -1344,7 +1354,8 @@ TEST_CASE("form_kit_only cached miss keeps the paperdoll") {
     {
         CaptureDevice fresh_dev;
         SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
-        const Quad* loaded = medium_body(draw_quads(fresh_dev, fresh, vm));
+        const std::vector<Quad> loaded_qs = draw_quads(fresh_dev, fresh, vm);
+        const Quad* loaded = medium_body(loaded_qs);
         CHECK(loaded->r == 220);
         CHECK(loaded->g == 140);
         CHECK(loaded->b == 20);
