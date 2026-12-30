@@ -4,6 +4,68 @@
   "cell": [24, 24],
   "items": [
     {
+      "content_id": "srd51.item.crowbar",
+      "parts": [
+        {
+          "part": "main_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        },
+        {
+          "part": "off_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.hammer",
+      "parts": [
+        {
+          "part": "main_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        },
+        {
+          "part": "off_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.shovel",
+      "parts": [
+        {
+          "part": "main_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
+      "content_id": "srd51.item.pick_miners",
+      "parts": [
+        {
+          "part": "main_hand",
+          "views": [
+            {"view": "se", "pivot": [12, 12]},
+            {"view": "ne", "pivot": [12, 12]}
+          ]
+        }
+      ]
+    },
+    {
       "content_id": "srd51.item.quiver",
       "back_role": "quiver",
       "parts": [
