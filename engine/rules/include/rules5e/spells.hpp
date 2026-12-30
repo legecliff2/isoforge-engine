@@ -221,7 +221,8 @@ enum class ZoneTrigger : uint8_t { Appear, Enter, StartTurn, EndTurn, MoveWithin
 // magical darkness and opaque are stored only until R-G13 (Q6). kZoneSilence is rules' (PR 2): a creature completely inside
 // can't cast a spell with a verbal component, is immune to thunder damage, and is deafened while it stays in the zone.
 inline constexpr uint8_t kZoneDifficult = 1, kZoneLightObscured = 2, kZoneHeavyObscured = 4, kZoneMagicalDarkness = 8,
-                         kZoneSilence = 16, kZoneHalveSpeed = 32, kZoneOpaque = 64;
+                         kZoneSilence = 16, kZoneHalveSpeed = 32, kZoneOpaque = 64,
+                         kZoneDaylight = 128;   // Daylight (CONTENT_CONVENTIONS §91): the zone is a 60/60 magical light source; Daylight's light is not sunlight
 // One trigger row. `effect` reuses SpellEffect for what happens: kind Save = a saving throw (save_ability, on_save) against the
 // zone's DC, damage `dice` of `damage_type` (half on a success with OnSave::Half) and, on a failure, `condition` when
 // applies_condition; any other kind = no save, the damage and condition always apply. Damage dice gain SpellDef::upcast_dice
