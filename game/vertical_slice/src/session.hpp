@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "view_model.hpp"
@@ -129,6 +130,9 @@ public:
     void set_frame_ms(uint32_t frame_ms);
 
     ViewModel view() const;
+    // Test seam. Forces a fixed Shapechanger form through Combat::force_shape_form so
+    // view() can be checked. The renderer itself never calls this.
+    bool force_shape_form(uint32_t actor, std::string_view form_id, std::string* error = nullptr);
 
 private:
     Session();

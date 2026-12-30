@@ -327,6 +327,12 @@ struct ActionRequest {
     // (no Strength check, no running start). 1 = long jump, 2 = high jump. Not a request for the running start
     // (the engine derives that). log_hash folds this byte inside 0xE4 only when it is non-zero.
     uint8_t jump_kind = 0;
+    // Appended (Phase 3 Bestow Curse, CONTENT_CONVENTIONS §89, provisional). CastSpell only: the curse option the caster
+    // chooses, in SRD 5.1 order. 0 = none; 1 = chosen ability score (ActionRequest::mark_ability 1..6 names it); 2 = attack
+    // rolls against the caster; 3 = Wisdom save at the start of each of the target's turns, a failure wastes its action;
+    // 4 = the caster's attacks and spells deal an extra 1d8 necrotic to the target. log_hash folds this byte under 0xF0 only
+    // when it is non-zero.
+    uint8_t curse_option = 0;
 };
 
 enum class EventKind : uint8_t {
@@ -1539,6 +1545,9 @@ uint64_t timed_effects_digest(const EncounterState&, uint64_t seed = 0xCBF29CE48
 
 // ---- R-G11 zones ----
 const ActiveZone* find_zone(const EncounterState&, uint32_t zone_id);
+// Daylight (CONTENT_CONVENTIONS §91): end zone `zone_id` with ZoneEnded reason 3 (dispelled). If that was the owner's last
+// zone or effect of a concentration spell, concentration ends too. False when the zone is not live. No new EventKind.
+bool dispel_zone(EncounterState&, uint32_t zone_id, std::vector<Event>&);
 // Zone state (sim folds zones_digest under Combat::hash tag 0xAB, only when has_zone_state: a zone exists or has existed):
 // next_zone_id, every ActiveZone field in order, and the zone-bound effects (ActiveSpellEffect::zone_id != 0).
 // Sub-byte 0xF2 (not a registry tag) follows action_lost only when some ActiveZone::anchor_n is non-zero.

@@ -221,7 +221,8 @@ enum class ZoneTrigger : uint8_t { Appear, Enter, StartTurn, EndTurn, MoveWithin
 // magical darkness and opaque are stored only until R-G13 (Q6). kZoneSilence is rules' (PR 2): a creature completely inside
 // can't cast a spell with a verbal component, is immune to thunder damage, and is deafened while it stays in the zone.
 inline constexpr uint8_t kZoneDifficult = 1, kZoneLightObscured = 2, kZoneHeavyObscured = 4, kZoneMagicalDarkness = 8,
-                         kZoneSilence = 16, kZoneHalveSpeed = 32, kZoneOpaque = 64;
+                         kZoneSilence = 16, kZoneHalveSpeed = 32, kZoneOpaque = 64,
+                         kZoneDaylight = 128;   // Daylight (CONTENT_CONVENTIONS §91): the zone is a 60/60 magical light source; Daylight's light is not sunlight
 // One trigger row. `effect` reuses SpellEffect for what happens: kind Save = a saving throw (save_ability, on_save) against the
 // zone's DC, damage `dice` of `damage_type` (half on a success with OnSave::Half) and, on a failure, `condition` when
 // applies_condition; any other kind = no save, the damage and condition always apply. Damage dice gain SpellDef::upcast_dice
@@ -726,6 +727,13 @@ struct SpellDef {
     // then_bonus_dash: after the zone resolves, TurnBudget::bonus_dash_grant is set for the rest of that turn.
     bool requires_water = false;
     bool then_bonus_dash = false;
+    // appended (Phase 3 Bestow Curse, CONTENT_CONVENTIONS §89, provisional). Static content. Not hashed.
+    // curse_options: "curse_options: true": the caster chooses one of the four printed curse options at cast
+    // (ActionRequest::curse_option). curse_choice: the option of this cast, copied from the request onto the cast's SpellDef;
+    // curse_ability: option 1's chosen ability score (ActionRequest::mark_ability - 1), else 0.
+    bool curse_options = false;
+    uint8_t curse_choice = 0;
+    uint8_t curse_ability = 0;
 };
 
 // B10 Whirlwind and B11 Whelm name creatures already in the user's space. Rules does not see tiles.

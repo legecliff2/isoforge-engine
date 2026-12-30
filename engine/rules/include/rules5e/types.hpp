@@ -489,7 +489,12 @@ enum class ModStat : uint8_t { AttackRoll, Save, AbilityCheck, Ac, Speed, Damage
                                // appended (7.2zi): BonusDash: the creature may take Dash as a bonus action (Expeditious Retreat).
                                // HalveWeaponDamage: weapon attacks using scope_ability (1 Str) deal half damage, round down.
                                // ShareDamage: when this creature takes damage, the caster takes the same amount (Warding Bond).
-                               BonusDash, HalveWeaponDamage, ShareDamage };
+                               BonusDash, HalveWeaponDamage, ShareDamage,
+                               // appended (Phase 3 Bestow Curse, §89 provisional): markers the engine writes for the chosen
+                               // curse option; never authored. CurseWastedAction: option 3 (start-of-turn Wisdom save, a
+                               // failure wastes the action). CurseExtraDamage: option 4 (the caster's attacks and spells deal
+                               // an extra 1d8 necrotic to this target).
+                               CurseWastedAction, CurseExtraDamage };
 // appended (7.2za): roll kinds for HeldDie and SubtractRoll (`applies_to` in content: attack, save, check, damage).
 inline constexpr uint8_t kRollAttack = 1, kRollSave = 2, kRollCheck = 4, kRollDamage = 8;
 enum class ModAppliesTo : uint8_t { Self, Target, AlliesWithin30,
@@ -722,7 +727,7 @@ struct Combatant {
     int8_t   reaction_ac_bonus = 0;         // Shield-style AC bump; until the start of this creature's turn
     // appended (spellcasting core, spells.hpp):
     Ability  spellcasting_ability = Ability::Int;
-    uint8_t  caster_level = 0;              // character level for cantrip scaling (monsters: caster level)
+    uint8_t  caster_level = 0;              // character level for cantrip scaling (monsters: caster level; innate-only omitted level is CR floored, CONTENT_CONVENTIONS §94)
     std::array<uint8_t, 10> spell_slots{};      // [1..9] remaining ([0] unused)
     std::array<uint8_t, 10> spell_slots_max{};  // [1..9] restored on a long rest
     uint8_t  pact_slot_level = 0, pact_slots = 0, pact_slots_max = 0;  // Pact Magic: short rest

@@ -2119,6 +2119,7 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     jump_must_land_ = false;
     jump_takeoff_ground_ = -1;
     sync_creature_lights(ls.request);
+    dispel_daylight_darkness();
     step_to_.reset();
     ready_to_.reset();
 }
@@ -3828,6 +3829,24 @@ bool Combat::ignited(CombatantId id) const {
     return false;
 }
 
+std::vector<Combat::DaylightLightSource> Combat::daylight_lights() const {
+    std::vector<DaylightLightSource> out;
+    for (const rules5e::ActiveZone& z : state_.zones) {
+        const rules5e::SpellDef* d = spell_def(z.spell_id);
+        if (!d || d->kind != rules5e::SpellEffectKind::Zone || (d->zone.flags & rules5e::kZoneDaylight) == 0) continue;
+        if (!z.has_anchor_tile) continue;
+        DaylightLightSource v;
+        v.id = kDaylightLightIdBase + z.zone_id;
+        v.zone_id = z.zone_id;
+        v.tile = {z.anchor_x, z.anchor_y};
+        v.bright_ft = kDaylightBrightFt;
+        v.dim_ft = kDaylightDimFt;
+        v.spell_level = z.slot_level;
+        out.push_back(v);
+    }
+    return out;
+}
+
 void Combat::sync_creature_lights(const rules5e::ActionRequest& q) {
     if (q.kind == ActionKind::UseFeature) {
         const ActiveFeature* f = find_active(archetype(q.actor), q.feature_id);
@@ -3838,6 +3857,39 @@ void Combat::sync_creature_lights(const rules5e::ActionRequest& q) {
     for (auto& sl : slots_) {
         const auto* c = rules5e::find(state_, sl.id);
         if (sl.gone || !c || c->dead) sl.ablaze = false;
+    }
+}
+
+void Combat::dispel_daylight_darkness() {
+    struct Day { uint32_t zone_id; const rules5e::ActiveZone* z; };
+    std::vector<Day> days;
+    std::vector<uint32_t> darks;
+    for (const rules5e::ActiveZone& z : state_.zones) {
+        const rules5e::SpellDef* d = spell_def(z.spell_id);
+        if (!d || d->kind != rules5e::SpellEffectKind::Zone) continue;
+        if (d->zone.flags & rules5e::kZoneDaylight) days.push_back({z.zone_id, &z});
+        // Darkness the spell (and any later spell zone with the same flag). Feature auras are not spells.
+        if ((d->zone.flags & rules5e::kZoneMagicalDarkness) && d->is_spell && z.slot_level <= 3) darks.push_back(z.zone_id);
+    }
+    if (days.empty() || darks.empty()) return;
+    std::sort(darks.begin(), darks.end());
+    std::vector<uint32_t> doomed;
+    for (uint32_t dark_id : darks) {
+        const rules5e::ActiveZone* dark = rules5e::find_zone(state_, dark_id);
+        if (!dark) continue;
+        bool overlap = false;
+        for (const Day& day : days) {
+            for (Vec2i t : zone_tiles(*day.z)) {
+                if (zone_covers(*dark, t)) { overlap = true; break; }
+            }
+            if (overlap) break;
+        }
+        if (overlap) doomed.push_back(dark_id);
+    }
+    for (uint32_t id : doomed) {
+        std::vector<rules5e::Event> ev;
+        if (!rules5e::dispel_zone(state_, id, ev)) continue;
+        for (const rules5e::Event& e : ev) push_rules_event(e, nullptr);
     }
 }
 
@@ -3919,6 +3971,7 @@ uint64_t Combat::log_hash() const {
         if (q.command_word != 0) { h.byte(0xC4); h.byte(q.command_word); }   // 7.2v Command's word on a CastSpell: folded only when set
         if (q.has_guess) { h.byte(0xC6); h.i32(q.guess_x); h.i32(q.guess_y); }   // vision 7.2x: guessed tile of a hidden target
         if (q.object_use != 0) { h.byte(0xCB); h.byte(q.object_use); h.i16(q.dc); }   // 7.2y UseObject (Fast Hands): folded only when set
+        if (q.curse_option != 0) { h.byte(0xF0); h.byte(q.curse_option); }   // Phase 3 Bestow Curse chooser: only when non-zero
         if (q.mark_ability != 0 || q.move_mark) { h.byte(0xCC); h.byte(q.mark_ability); h.byte(q.move_mark ? 1 : 0); }   // 7.2zc mark: only when set
         if (q.ward_alternate != 0) { h.byte(0xCD); h.u32(q.ward_alternate); }   // 7.2zd Sanctuary ward resolution: only when set
         if (!q.heal_split.empty()) {   // 7.2zd Preserve Life split: only when set
