@@ -27,7 +27,8 @@ TEST_CASE("zone looks: each persistent spell has one row, and unknown ids do not
     const char* ids[] = {"srd51.spell.entangle",        "srd51.spell.grease",     "srd51.spell.spike_growth",
                          "srd51.spell.spirit_guardians", "srd51.spell.stinking_cloud", "srd51.spell.silence",
                          "srd51.spell.web",              "srd51.spell.fog_cloud",  "srd51.spell.darkness"};
-    REQUIRE(zone_looks().size() == std::size(ids));
+    // Three monster zones share a spell look (two Ink Clouds with Fog Cloud, Darkness Aura with Darkness).
+    REQUIRE(zone_looks().size() == std::size(ids) + 3);
     for (size_t i = 0; i < std::size(ids); ++i) {
         const ZoneLook& a = look(ids[i]);
         CHECK(a.content_id == ids[i]);
@@ -43,6 +44,44 @@ TEST_CASE("zone looks: each persistent spell has one row, and unknown ids do not
     CHECK(zone_look_for("") == nullptr);
     CHECK(zone_look_for("srd51.spell.fire_bolt") == nullptr);
     CHECK(zone_look_for("fog_cloud") == nullptr);
+    CHECK(zone_look_for("ink_cloud") == nullptr);
+    CHECK(zone_look_for("srd51.monster.octopus") == nullptr);
+}
+
+bool same_presentation(const ZoneLook& a, const ZoneLook& b) {
+    return a.pattern == b.pattern && a.edge == b.edge && a.obscure == b.obscure && a.animates == b.animates &&
+           a.tint.r == b.tint.r && a.tint.g == b.tint.g && a.tint.b == b.tint.b && a.tint.a == b.tint.a;
+}
+
+TEST_CASE("zone looks: Ink Cloud reuses Fog Cloud, Darkness Aura reuses Darkness") {
+    const ZoneLook& fog = look("srd51.spell.fog_cloud");
+    const ZoneLook& dark = look("srd51.spell.darkness");
+    const ZoneLook& ink = look("srd51.monster.octopus#ink_cloud");
+    const ZoneLook& giant = look("srd51.monster.giant_octopus#ink_cloud");
+    const ZoneLook& aura = look("srd51.monster.darkmantle#darkness_aura");
+    CHECK(ink.kind == ZoneKind::InkCloud);
+    CHECK(giant.kind == ZoneKind::InkCloud);
+    CHECK(aura.kind == ZoneKind::DarknessAura);
+    CHECK(same_presentation(ink, fog));
+    CHECK(same_presentation(giant, fog));
+    CHECK(same_presentation(aura, dark));
+    CHECK(ink.obscure == ZoneObscure::Heavy);
+    CHECK(aura.obscure == ZoneObscure::Heavy);
+    const Color ink_fill = zone_fill_tint(ink, 4, 6, 2);
+    const Color fog_fill = zone_fill_tint(fog, 4, 6, 2);
+    CHECK(ink_fill.r == fog_fill.r);
+    CHECK(ink_fill.g == fog_fill.g);
+    CHECK(ink_fill.b == fog_fill.b);
+    CHECK(ink_fill.a == fog_fill.a);
+    const Color aura_fill = zone_fill_tint(aura, 4, 6, 2);
+    const Color dark_fill = zone_fill_tint(dark, 4, 6, 2);
+    CHECK(aura_fill.r == dark_fill.r);
+    CHECK(aura_fill.g == dark_fill.g);
+    CHECK(aura_fill.b == dark_fill.b);
+    CHECK(aura_fill.a == dark_fill.a);
+    CHECK(zone_edge_tint(ink, 1, 0).a == zone_edge_tint(fog, 1, 0).a);
+    CHECK(zone_edge_tint(aura, 1, 0).a == zone_edge_tint(dark, 1, 0).a);
+    CHECK_FALSE(same_presentation(ink, aura));
 }
 
 TEST_CASE("zone looks: Web reads apart from Fog Cloud and Darkness, and the ground spells do not obscure") {
@@ -90,7 +129,8 @@ TEST_CASE("zone looks: pattern and animation stay on the looks that asked for th
     CHECK(alpha_moved(look("srd51.spell.spirit_guardians")));
     CHECK(alpha_moved(look("srd51.spell.stinking_cloud")));
     for (const char* id : {"srd51.spell.entangle", "srd51.spell.spike_growth", "srd51.spell.silence", "srd51.spell.web",
-                           "srd51.spell.fog_cloud", "srd51.spell.darkness"})
+                           "srd51.spell.fog_cloud", "srd51.spell.darkness", "srd51.monster.octopus#ink_cloud",
+                           "srd51.monster.giant_octopus#ink_cloud", "srd51.monster.darkmantle#darkness_aura"})
         CHECK_FALSE(alpha_moved(look(id)));
     // Same inputs, same tint.
     const Color a = zone_fill_tint(look("srd51.spell.grease"), 4, -2, 3);
