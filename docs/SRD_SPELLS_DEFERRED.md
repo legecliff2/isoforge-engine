@@ -14,9 +14,9 @@ Owner: Tools & Content. Companion to `docs/SRD_COMBAT_COVERAGE.md` (Rules; secti
 |---|---|---|---|---|---|
 | 0 (cantrips) | 17 | 0 | 0 | 7 | 24 |
 | 1 | 28 | 0 | 1 | 19 | 48 |
-| 2 | 29 | 0 | 2 | 23 | 54 |
+| 2 | 30 | 0 | 1 | 23 | 54 |
 | 3 | 18 | 0 | 5 | 19 | 42 |
-| **total** | **92** | **0** | **8** | **68** | **168** |
+| **total** | **93** | **0** | **7** | **68** | **168** |
 
 Hunter's Mark is non-SRD, excluded (PHB-only; its text is not in SRD 5.1). Not NEW and not Authored. An earlier pass counted it, which is why the level-1 total and the overall total are one spell below the old 49 level 1 / 169 overall. Authored is 79: Expeditious Retreat is in the pack, and Hunter's Mark is not. Hex is non-SRD, excluded (PHB-only; not in SRD 5.1). Not NEW and not Authored. It was never in these counts and is not on the warlock lists. Spike Growth is already in the 79 (authored for the druid); putting it back on the ranger level-5 list does not change these totals. The ranger then knows 4 spells at level 5.
 
@@ -24,7 +24,7 @@ Hunter's Mark is non-SRD, excluded (PHB-only; its text is not in SRD 5.1). Not N
 
 7.2zj lands the combat mechanics for Charm Person, Calm Emotions, Suggestion, and Fly. Those four are authored in `srd51.core` (83 + 4 = 87 at that point; 92 after the Phase 2.3 / Daylight packing below). Rules-landed pack-pending was 0. Needs-a-mechanic stayed 13 then (8 after that packing). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Level 4–5 spells in the same batch (Cone of Cold, Ice Storm, Greater Invisibility, Dispel Evil and Good, Greater Restoration, Geas) stay outside this census and are not packed. Dream and Scrying stay unimplemented.
 
-Phase 2.3 (#538) and Phase 3 Daylight (#547) landed the rules for Enhance Ability, Flaming Sphere, Sleet Storm, Vampiric Touch, and Daylight as specimens, marked "Pack pending (T&C)" in the deferred table; the counts above were not moved then. This change packs those five into `srd51.core` from their specimens (87 + 5 = 92 authored). Rules-landed pack-pending is now 0. Needs-a-mechanic goes from 13 to 8 (level 2: 4 to 2; level 3: 8 to 5). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Bestow Curse and Gust of Wind are not packed here.
+Phase 2.3 (#538) and Phase 3 Daylight (#547) landed the rules for Enhance Ability, Flaming Sphere, Sleet Storm, Vampiric Touch, and Daylight as specimens, marked "Pack pending (T&C)" in the deferred table; the counts above were not moved then. This change packs those five into `srd51.core` from their specimens (87 + 5 = 92 authored). Rules-landed pack-pending is now 0. Needs-a-mechanic goes from 13 to 8 (level 2: 4 to 2; level 3: 8 to 5). Out of combat scope stays 68. Level totals stay 48 / 54 / 42 / 168. Bestow Curse is not packed here. Gust of Wind is packed in `srd51.core`.
 
 ## Authored in this change (9)
 
@@ -273,7 +273,7 @@ Gap ids are Rules' ids from `docs/SRD_COMBAT_COVERAGE.md` (section 11.2 maps the
 | 2 | Find Traps | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Flaming Sphere | NEW | Phase 2.3 rules landed (§83): zone in an unoccupied space and the end-of-turn Dex save. The bonus-action move and ram, light, and ignition deferred. Packed in `srd51.core`. | R-G11, R-G12 (C4, C5) |
 | 2 | Gentle Repose | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
-| 2 | Gust of Wind | NEW | Line + push (R-G9, R-G10). | R-G9, R-G10 (C2, C3) |
+| 2 | Gust of Wind | NEW | Phase 3 §87 rules landed: the 60 ft by 10 ft line, the start-of-turn Strength save and 15 ft push, the closer-movement cost, the bonus-action redirect, concentration, and dispersal of Fog Cloud and Stinking Cloud. zones have no tile mask, so if the line touches any tile of a gas zone, the whole zone disperses on that zone's own timing. Aiming is limited to the eight grid rays. The any-footprint-tile rule refuses a few near-footprint aims (8 for Large, 12 for Huge, 16 for Gargantuan). Flames stay deferred: no flame light-source driver. Packed in `srd51.core`. | R-G9, R-G10 (C2, C3) |
 | 2 | Knock | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Levitate | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
 | 2 | Locate Animals or Plants | OOS | none (out of combat scope): Utility / out of encounter casting time. | - |
