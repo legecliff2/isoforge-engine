@@ -78,7 +78,7 @@ void expect_tiles(const std::string& what, const std::vector<Vec2i>& got, const 
 }
 
 // Documented 1x1 membership on a clear map, scanned in row order and clipped to the chunk. Not the sim's doubled grid:
-// a cone is Chebyshev length with half-angle atan(1/2); a line is projection (0, length] and perpendicular <= width/2.
+// a cone is Chebyshev length with half-angle atan(1/2); a line starts at the caster's front edge (SRD 5.1).
 int tiles_of(int ft) { return ft / kFeetPerTile; }
 bool cone_1x1(Vec2i caster, Vec2i aim, Vec2i t, int size) {
     const int vx = t.x - caster.x, vy = t.y - caster.y;
@@ -91,14 +91,73 @@ bool cone_1x1(Vec2i caster, Vec2i aim, Vec2i t, int size) {
     return cr * 2 <= dot;
 }
 bool line_1x1(Vec2i caster, Vec2i aim, Vec2i t, int size, int width) {
-    const int vx = t.x - caster.x, vy = t.y - caster.y;
+    if (t.x == caster.x && t.y == caster.y) return false;
     const int dx = aim.x - caster.x, dy = aim.y - caster.y;
-    const int64_t dot = int64_t(vx) * dx + int64_t(vy) * dy;
-    const int64_t cross = int64_t(vx) * dy - int64_t(vy) * dx;
+    if (dx == 0 && dy == 0) return false;
+    const int lo = -((width - 1) / 2), hi = width / 2;
+    if (dy == 0) {
+        if (dx > 0) {
+            if (t.x < caster.x + 1 || t.x >= caster.x + 1 + size) return false;
+        } else if (t.x >= caster.x || t.x < caster.x - size) {
+            return false;
+        }
+        return t.y >= caster.y + lo && t.y <= caster.y + hi;
+    }
+    if (dx == 0) {
+        if (dy > 0) {
+            if (t.y < caster.y + 1 || t.y >= caster.y + 1 + size) return false;
+        } else if (t.y >= caster.y || t.y < caster.y - size) {
+            return false;
+        }
+        return t.x >= caster.x + lo && t.x <= caster.x + hi;
+    }
+    if (std::abs(dx) == std::abs(dy)) {
+        const int sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+        for (int k = 1; k <= size; ++k) {
+            const int lx = caster.x + k * sx, ly = caster.y + k * sy;
+            for (int i = 0; i < width; ++i)
+                if (t.x == lx + i * (-sx) && t.y == ly) return true;
+        }
+        return false;
+    }
+    const int Sx = 2 * caster.x + 1, Sy = 2 * caster.y + 1;
+    const int minx = 2 * caster.x, maxx = 2 * (caster.x + 1);
+    const int miny = 2 * caster.y, maxy = 2 * (caster.y + 1);
+    int un = 0, ud = 1;
+    bool have = false;
+    auto consider = [&](int num, int den) {
+        if (den <= 0) return;
+        if (!have || int64_t(num) * ud < int64_t(un) * den) {
+            un = num;
+            ud = den;
+            have = true;
+        }
+    };
+    if (dx > 0) consider(maxx - Sx, 2 * dx);
+    else if (dx < 0) consider(Sx - minx, -2 * dx);
+    if (dy > 0) consider(maxy - Sy, 2 * dy);
+    else if (dy < 0) consider(Sy - miny, -2 * dy);
+    if (!have) return false;
+    const int64_t Oxn = int64_t(Sx) * ud + int64_t(un) * 2 * dx;
+    const int64_t Oyn = int64_t(Sy) * ud + int64_t(un) * 2 * dy;
+    const int64_t Vxn = int64_t(2 * t.x + 1) * ud - Oxn;
+    const int64_t Vyn = int64_t(2 * t.y + 1) * ud - Oyn;
     const int64_t aa = int64_t(dx) * dx + int64_t(dy) * dy;
-    if (aa == 0 || dot <= 0) return false;
-    if (cross * cross * 4 > int64_t(width) * width * aa) return false;
-    return dot * dot <= int64_t(size) * size * aa;
+    const int64_t ud2 = int64_t(ud) * ud;
+    const int64_t dotn = Vxn * dx + Vyn * dy;
+    if (dotn <= 0) return false;
+    if (dotn * dotn > 4 * int64_t(size) * size * aa * ud2) return false;
+    const int64_t crossn = Vxn * dy - Vyn * dx;
+    const int64_t lhs = crossn * crossn;
+    const int64_t rhs = int64_t(width) * width * aa * ud2;
+    if (lhs < rhs) return true;
+    if (lhs > rhs) return false;
+    int px = -dy, py = dx;
+    if (px < 0 || (px == 0 && py < 0)) {
+        px = -px;
+        py = -py;
+    }
+    return Vxn * px + Vyn * py > 0;
 }
 bool cube_1x1(Vec2i caster, Vec2i aim, Vec2i t, int size, bool self) {
     const int lo = -((size - 1) / 2), hi = size / 2;
@@ -228,10 +287,13 @@ TEST_CASE("area preview: 1x1 cone, line, cube, sphere and cylinder match the doc
     CHECK(scan_1x1(AreaShape::Line, 0, 30, 5, caster, {12, 10}) == line_east);
     expect_tiles("line 30x5", preview(tmpl(AreaShape::Line, 0, 30, 5), {12, 10}), line_east);
     expect_tiles("line width 0 is one tile, same as width 5", preview(tmpl(AreaShape::Line, 0, 30, 0), {12, 10}), line_east);
+    expect_tiles("line 30x10", preview(tmpl(AreaShape::Line, 0, 30, 10), {12, 10}),
+                 {{11, 10}, {12, 10}, {13, 10}, {14, 10}, {15, 10}, {16, 10},
+                  {11, 11}, {12, 11}, {13, 11}, {14, 11}, {15, 11}, {16, 11}});
     expect_tiles("line 30x15", preview(tmpl(AreaShape::Line, 0, 30, 15), {12, 10}),
                  scan_1x1(AreaShape::Line, 0, 30, 15, caster, {12, 10}));
     expect_tiles("line diagonal", preview(tmpl(AreaShape::Line, 0, 30, 5), {12, 8}),
-                 scan_1x1(AreaShape::Line, 0, 30, 5, caster, {12, 8}));
+                 {{16, 4}, {15, 5}, {14, 6}, {13, 7}, {12, 8}, {11, 9}});
     // A line is directional: a non-zero range does not move its origin onto the aim or shorten it.
     expect_tiles("line ignores range", preview(tmpl(AreaShape::Line, 5, 30, 5), {12, 10}), line_east);
 
@@ -370,7 +432,7 @@ TEST_CASE("area preview: line of sight punches the same holes area_targets uses"
     CHECK(err == "aim not in line of sight");
 }
 
-TEST_CASE("area preview: footprints use the caster's centre, not the anchor tile") {
+TEST_CASE("area preview: footprints use the caster's centre, except a line which starts at the front edge") {
     auto lib = preview_lib();
     // Self sphere, radius 5 ft, is the footprint plus its adjacent ring (rect_distance), corners included.
     {
@@ -427,17 +489,17 @@ TEST_CASE("area preview: footprints use the caster's centre, not the anchor tile
         std::sort(exp.begin(), exp.end(), [](Vec2i p, Vec2i q) { return p.y != q.y ? p.y < q.y : p.x < q.x; });
         expect_tiles("huge cone probes", hit, exp);
     }
-    // Gargantuan 30x5 line aimed at (14,11). The centre sits between tiles, so the line is not the anchor's row.
+    // Gargantuan 30x5 line aimed east on the cube centre row. Length is six tiles past the front edge.
     {
-        const std::vector<Vec2i> inside{{14, 11}, {15, 11}, {16, 11}, {17, 10}};
-        const std::vector<Vec2i> outside{{17, 11}, {18, 10}};
+        const std::vector<Vec2i> inside{{14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}, {19, 11}};
+        const std::vector<Vec2i> outside{{17, 10}, {20, 11}};
         std::vector<Spawn> sp{{"t.gargantuan", 10, 10}};
         for (Vec2i t : inside) sp.push_back({kGoblin, t.x, t.y});
         for (Vec2i t : outside) sp.push_back({kGoblin, t.x, t.y});
         Board b(lib, sp);
         const auto line = tmpl(AreaShape::Line, 0, 30, 5);
         const auto tiles = b.view().area_preview(b.id(0), line, {14, 11});
-        for (Vec2i t : inside) CHECK(std::find(tiles.begin(), tiles.end(), t) != tiles.end());
+        expect_tiles("gargantuan line east", tiles, inside);
         for (Vec2i t : outside) CHECK(std::find(tiles.begin(), tiles.end(), t) == tiles.end());
         CHECK(b.view().area_targets(b.id(0), line, {14, 11}).size() == inside.size());
     }
@@ -537,5 +599,96 @@ TEST_CASE("area preview: a scan clamped to the grid matches the unclamped in-bou
         CHECK(b.view().hash() == hash);
         CHECK(b.view().log_hash() == log);
         CHECK(b.view().events().size() == events);
+    }
+}
+
+TEST_CASE("area preview: line tiles start at the front edge for Medium through Gargantuan") {
+    auto lib = preview_lib();
+    auto caster_id = [](int n) -> const char* {
+        return n == 1 ? kFighter : n == 2 ? "t.large" : n == 3 ? "t.huge" : "t.gargantuan";
+    };
+    struct Row {
+        int n;
+        int width_ft;
+        const char* dir;
+        Vec2i aim;
+        std::vector<Vec2i> tiles;
+    };
+    const Row rows[] = {
+        {1, 5, "E", {12, 10}, {{11, 10}, {12, 10}, {13, 10}, {14, 10}, {15, 10}, {16, 10}}},
+        {1, 5, "N", {10, 9}, {{10, 4}, {10, 5}, {10, 6}, {10, 7}, {10, 8}, {10, 9}}},
+        {1, 5, "W", {9, 10}, {{4, 10}, {5, 10}, {6, 10}, {7, 10}, {8, 10}, {9, 10}}},
+        {1, 5, "S", {10, 11}, {{10, 11}, {10, 12}, {10, 13}, {10, 14}, {10, 15}, {10, 16}}},
+        {1, 5, "NE", {12, 8}, {{16, 4}, {15, 5}, {14, 6}, {13, 7}, {12, 8}, {11, 9}}},
+        {1, 5, "OFF", {13, 9}, {{15, 8}, {16, 8}, {12, 9}, {13, 9}, {14, 9}, {11, 10}}},
+        {1, 10, "E", {12, 10}, {{11, 10}, {12, 10}, {13, 10}, {14, 10}, {15, 10}, {16, 10}, {11, 11}, {12, 11}, {13, 11}, {14, 11}, {15, 11}, {16, 11}}},
+        {1, 10, "N", {10, 9}, {{10, 4}, {11, 4}, {10, 5}, {11, 5}, {10, 6}, {11, 6}, {10, 7}, {11, 7}, {10, 8}, {11, 8}, {10, 9}, {11, 9}}},
+        {1, 10, "W", {9, 10}, {{4, 10}, {5, 10}, {6, 10}, {7, 10}, {8, 10}, {9, 10}, {4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}}},
+        {1, 10, "S", {10, 11}, {{10, 11}, {11, 11}, {10, 12}, {11, 12}, {10, 13}, {11, 13}, {10, 14}, {11, 14}, {10, 15}, {11, 15}, {10, 16}, {11, 16}}},
+        {1, 10, "NE", {12, 8}, {{15, 4}, {16, 4}, {14, 5}, {15, 5}, {13, 6}, {14, 6}, {12, 7}, {13, 7}, {11, 8}, {12, 8}, {10, 9}, {11, 9}}},
+        {1, 10, "OFF", {13, 9}, {{13, 8}, {14, 8}, {15, 8}, {16, 8}, {11, 9}, {12, 9}, {13, 9}, {14, 9}, {15, 9}, {16, 9}, {11, 10}, {12, 10}, {13, 10}}},
+        {2, 5, "E", {12, 10}, {{12, 10}, {13, 10}, {14, 10}, {15, 10}, {16, 10}, {17, 10}}},
+        {2, 5, "N", {10, 9}, {{10, 4}, {10, 5}, {10, 6}, {10, 7}, {10, 8}, {10, 9}}},
+        {2, 5, "W", {9, 10}, {{4, 10}, {5, 10}, {6, 10}, {7, 10}, {8, 10}, {9, 10}}},
+        {2, 5, "S", {10, 12}, {{10, 12}, {10, 13}, {10, 14}, {10, 15}, {10, 16}, {10, 17}}},
+        {2, 5, "NE", {12, 8}, {{17, 4}, {16, 5}, {15, 6}, {14, 7}, {13, 8}, {12, 9}}},
+        {2, 5, "OFF", {13, 9}, {{15, 8}, {16, 8}, {17, 8}, {12, 9}, {13, 9}, {14, 9}}},
+        {2, 10, "E", {12, 10}, {{12, 10}, {13, 10}, {14, 10}, {15, 10}, {16, 10}, {17, 10}, {12, 11}, {13, 11}, {14, 11}, {15, 11}, {16, 11}, {17, 11}}},
+        {2, 10, "N", {10, 9}, {{10, 4}, {11, 4}, {10, 5}, {11, 5}, {10, 6}, {11, 6}, {10, 7}, {11, 7}, {10, 8}, {11, 8}, {10, 9}, {11, 9}}},
+        {2, 10, "W", {9, 10}, {{4, 10}, {5, 10}, {6, 10}, {7, 10}, {8, 10}, {9, 10}, {4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}}},
+        {2, 10, "S", {10, 12}, {{10, 12}, {11, 12}, {10, 13}, {11, 13}, {10, 14}, {11, 14}, {10, 15}, {11, 15}, {10, 16}, {11, 16}, {10, 17}, {11, 17}}},
+        {2, 10, "NE", {12, 8}, {{16, 4}, {17, 4}, {15, 5}, {16, 5}, {14, 6}, {15, 6}, {13, 7}, {14, 7}, {12, 8}, {13, 8}, {11, 9}, {12, 9}}},
+        {2, 10, "OFF", {13, 9}, {{16, 7}, {13, 8}, {14, 8}, {15, 8}, {16, 8}, {17, 8}, {12, 9}, {13, 9}, {14, 9}, {15, 9}, {16, 9}, {12, 10}, {13, 10}}},
+        {3, 5, "E", {13, 11}, {{13, 11}, {14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}}},
+        {3, 5, "N", {11, 9}, {{11, 4}, {11, 5}, {11, 6}, {11, 7}, {11, 8}, {11, 9}}},
+        {3, 5, "W", {9, 11}, {{4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}}},
+        {3, 5, "S", {11, 13}, {{11, 13}, {11, 14}, {11, 15}, {11, 16}, {11, 17}, {11, 18}}},
+        {3, 5, "NE", {13, 9}, {{18, 4}, {17, 5}, {16, 6}, {15, 7}, {14, 8}, {13, 9}}},
+        {3, 5, "OFF", {14, 10}, {{16, 9}, {17, 9}, {18, 9}, {13, 10}, {14, 10}, {15, 10}}},
+        {3, 10, "E", {13, 11}, {{13, 11}, {14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}, {13, 12}, {14, 12}, {15, 12}, {16, 12}, {17, 12}, {18, 12}}},
+        {3, 10, "N", {11, 9}, {{11, 4}, {12, 4}, {11, 5}, {12, 5}, {11, 6}, {12, 6}, {11, 7}, {12, 7}, {11, 8}, {12, 8}, {11, 9}, {12, 9}}},
+        {3, 10, "W", {9, 11}, {{4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}, {4, 12}, {5, 12}, {6, 12}, {7, 12}, {8, 12}, {9, 12}}},
+        {3, 10, "S", {11, 13}, {{11, 13}, {12, 13}, {11, 14}, {12, 14}, {11, 15}, {12, 15}, {11, 16}, {12, 16}, {11, 17}, {12, 17}, {11, 18}, {12, 18}}},
+        {3, 10, "NE", {13, 9}, {{17, 4}, {18, 4}, {16, 5}, {17, 5}, {15, 6}, {16, 6}, {14, 7}, {15, 7}, {13, 8}, {14, 8}, {12, 9}, {13, 9}}},
+        {3, 10, "OFF", {14, 10}, {{17, 8}, {14, 9}, {15, 9}, {16, 9}, {17, 9}, {18, 9}, {13, 10}, {14, 10}, {15, 10}, {16, 10}, {17, 10}, {13, 11}, {14, 11}}},
+        {4, 5, "E", {14, 11}, {{14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}, {19, 11}}},
+        {4, 5, "N", {11, 9}, {{11, 4}, {11, 5}, {11, 6}, {11, 7}, {11, 8}, {11, 9}}},
+        {4, 5, "W", {9, 11}, {{4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}}},
+        {4, 5, "S", {11, 14}, {{11, 14}, {11, 15}, {11, 16}, {11, 17}, {11, 18}, {11, 19}}},
+        {4, 5, "NE", {13, 9}, {{19, 4}, {18, 5}, {17, 6}, {16, 7}, {15, 8}, {14, 9}}},
+        {4, 5, "OFF", {14, 10}, {{19, 8}, {16, 9}, {17, 9}, {18, 9}, {14, 10}, {15, 10}}},
+        {4, 10, "E", {14, 11}, {{14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}, {19, 11}, {14, 12}, {15, 12}, {16, 12}, {17, 12}, {18, 12}, {19, 12}}},
+        {4, 10, "N", {11, 9}, {{11, 4}, {12, 4}, {11, 5}, {12, 5}, {11, 6}, {12, 6}, {11, 7}, {12, 7}, {11, 8}, {12, 8}, {11, 9}, {12, 9}}},
+        {4, 10, "W", {9, 11}, {{4, 11}, {5, 11}, {6, 11}, {7, 11}, {8, 11}, {9, 11}, {4, 12}, {5, 12}, {6, 12}, {7, 12}, {8, 12}, {9, 12}}},
+        {4, 10, "S", {11, 14}, {{11, 14}, {12, 14}, {11, 15}, {12, 15}, {11, 16}, {12, 16}, {11, 17}, {12, 17}, {11, 18}, {12, 18}, {11, 19}, {12, 19}}},
+        {4, 10, "NE", {13, 9}, {{18, 4}, {19, 4}, {17, 5}, {18, 5}, {16, 6}, {17, 6}, {15, 7}, {16, 7}, {14, 8}, {15, 8}, {13, 9}, {14, 9}}},
+        {4, 10, "OFF", {14, 10}, {{17, 8}, {18, 8}, {19, 8}, {14, 9}, {15, 9}, {16, 9}, {17, 9}, {18, 9}, {19, 9}, {14, 10}, {15, 10}, {16, 10}, {17, 10}, {14, 11}}},
+    };
+    const Vec2i anchor{10, 10};
+    for (const Row& row : rows) {
+        std::vector<Spawn> sp{{caster_id(row.n), anchor.x, anchor.y}};
+        for (Vec2i t : row.tiles) sp.push_back({kGoblin, t.x, t.y});
+        Board b(lib, sp);
+        const auto line = tmpl(AreaShape::Line, 0, 30, row.width_ft);
+        const auto tiles = b.view().area_preview(b.id(0), line, row.aim);
+        const std::string what = std::string("line n=") + std::to_string(row.n) + " w=" + std::to_string(row.width_ft) + " " + row.dir;
+        expect_tiles(what, tiles, row.tiles);
+        for (Vec2i t : tiles) {
+            const bool on_caster = t.x >= anchor.x && t.x < anchor.x + row.n && t.y >= anchor.y && t.y < anchor.y + row.n;
+            CHECK_FALSE(on_caster);
+        }
+        if (std::string(row.dir) == "E") {
+            int max_x = tiles.front().x;
+            for (Vec2i t : tiles) max_x = std::max(max_x, t.x);
+            CHECK(max_x == anchor.x + row.n + 5);   // 30 ft = 6 tiles past the front edge
+        }
+        std::vector<Vec2i> hit;
+        std::string err;
+        for (CombatantId id : b.view().area_targets(b.id(0), line, row.aim, &err))
+            for (std::size_t i = 1; i < b.at.size(); ++i)
+                if (b.id(i) == id) hit.push_back(b.at[i]);
+        CHECK(err.empty());
+        std::sort(hit.begin(), hit.end(), [](Vec2i p, Vec2i q) { return p.y != q.y ? p.y < q.y : p.x < q.x; });
+        expect_tiles(what + " targets", hit, row.tiles);
     }
 }

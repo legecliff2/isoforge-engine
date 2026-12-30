@@ -9,7 +9,7 @@ Status: PR 1 accepted (footprint tests). PR 2 is the monster `area_effect` loade
   - Line: perpendicular distance <= width/2.
   - Cube: either self-adjacent or centred on the aim tile.
   - Sphere and Cylinder: Chebyshev radius.
-  - It already handles footprints: the origin is the centre of the caster's footprint, LoS is taken from any caster tile, and a target is hit if any of its footprint tiles is inside and seen.
+  - It already handles footprints: a cone starts at the centre of the caster's footprint, a line starts at the caster's front edge, LoS is taken from any caster tile, and a target is hit if any of its footprint tiles is inside and seen.
 - Saves: `SpellEffectKind::Save` with `OnSave::Half` (`spells.hpp:26`, enum at `:90`, fields at `:142` and `:331`). Half damage is integer division.
 - Recharge: `recharge_min` on innate spells (`engine/rules/include/rules5e/types.hpp:192-203`) and on triggers (`:274-276`). A trigger `usage.recharge` is compiled at `content.cpp:533` (the comment at `:500` still says recharge is listed and not compiled; the branch below it does compile `recharge_min`). An action `usage.recharge` is compiled by `compile_action_usage` at `content.cpp:626` (`min` 2..6, `usage_kind` 1). The d6 is rolled at the start of the owner's turn and emits `RechargeRolled` (v7, `encounter.hpp:291`; `ActionUse` at `:521-524`).
 - Multi-tile (#50/#51/#55/#180): `docs/proposals/LARGE_CREATURE_FOOTPRINT_AUDIT.md`, PRs A, B and C are done. That covers the footprint, occupancy, pathing, LoS, reach, OAs and the event schema v6 `Footprint` kind. Still open (listed again in the PR description; not this stack's work):
@@ -26,7 +26,7 @@ Status: PR 1 accepted (footprint tests). PR 2 is the monster `area_effect` loade
 1. **Reuse, don't fork.** A monster area action compiles into a synthetic `SpellDef` that has `area`, `area_size_ft`, `area_width_ft`, `save_ability`, `on_save=Half`, its dice and a fixed `save_dc`. This is the same pattern recharge actions already use (`encounter.hpp:521`, keyed by actor plus synthetic spell id). Targets come from `Combat::area_targets`, so nothing new is needed in rules for geometry.
 2. **Recharge.** Use the existing `ActionUse` with `recharge_min`. Firing it expends the use, and the turn-start d6 restores it, so no new RNG draw site is added. Per-day uses (`uses_max`) take the same path.
 3. **Saves.** Each target in `area_targets` order (slot order, which is deterministic) rolls once. A multi-tile creature is one target and rolls once, however many of its tiles are covered (SRD). Evasion and Legendary Resistance hooks stay where they already are for spells.
-4. **Multi-tile origins.** A cone or a line starts at the centre of the footprint. A self-adjacent cube touches the edge of the footprint. The centre is what the sim does; it is not the SRD origin. Length measured from the centre stops short of the creature's edge (section 6). PR 1 pins that behaviour for 2x2, 3x3 and 4x4, odd and even centres, in every one of the 8 directions.
+4. **Multi-tile origins.** A cone starts at the centre of the footprint. A line starts at the caster's front edge (SRD 5.1): the authored length lies entirely past that edge, and no tile of the caster's own footprint is inside. A self-adjacent cube touches the edge of the footprint. Cone length measured from the centre still stops short of the creature's edge (section 6).
 5. **Altitude forward-compat** (owned by another engineer; this note only reserves the hooks):
    - Absolute height is `h = ground_elev*5 + alt_ft`.
    - Keep `inside()` as the 2D test and add an optional vertical predicate that defaults to true:
@@ -143,7 +143,7 @@ Follow-ups. This PR does not change them, and the tests pin the current behaviou
 - **Cover on area saves.** Cover from footprints is unmodelled (`AttackContext::cover_ac_bonus` is caller-supplied and the area path does not set it), so a Dexterity save against an area never gains a cover bonus.
 - **Square sphere.** Sphere membership is a Chebyshev radius, a square on this grid. That matches the sim's distance metric. It is not a circle.
 - **Cylinder height.** A cylinder is the same 2D test as a sphere. `area_height_ft` is stored and ignored.
-- **Centre origin shortens reach.** Cone and line length is measured from the footprint centre. The SRD origin is the creature's edge, so a Large or bigger caster loses the distance from that edge back to the centre. A 30 ft line from a 2×2 reaches 25 ft past the footprint, a 30 ft cone from a 3×3 reaches 25 ft past it, and a 30 ft line from a 4×4 reaches 20 ft. `area geometry: centre origin stops short of the printed length` pins those three. This PR does not move the origin.
+- **Centre origin shortens cone reach.** Cone length is measured from the footprint centre. The SRD origin is the creature's edge, so a Large or bigger caster loses the distance from that edge back to the centre. A 30 ft cone from a 3×3 reaches 25 ft past it. Line length is measured from the front edge: the full authored length lies past that edge, and the caster's own tiles are excluded. `area geometry: centre origin stops short of the printed length` still pins the cone.
 
 Also, checked at this commit and left as they are:
 
