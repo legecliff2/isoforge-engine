@@ -1,0 +1,65 @@
+{
+  "$schema": "spell@1",
+  "id": "srd51.spell.flaming_sphere",
+  "name": "Flaming Sphere",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "description": "A 5-foot-diameter sphere of fire appears in an unoccupied space of your choice within range and lasts for the duration. Any creature that ends its turn within 5 feet of the sphere must make a Dexterity saving throw. The creature takes 2d6 fire damage on a failed save, or half as much damage on a successful one. As a bonus action, you can move the sphere up to 30 feet. If you ram the sphere into a creature, that creature must make the saving throw against the sphere's damage, and the sphere stops moving this turn. When you move the sphere, you can direct it over barriers up to 5 feet tall and jump it across pits up to 10 feet wide. The sphere ignites flammable objects not being worn or carried, and it sheds bright light in a 20-foot radius and dim light for an additional 20 feet. At Higher Levels: When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d6 for each slot level above 2nd. (Modelled: the sphere appears in an unoccupied space within range (zone unoccupied; the anchor tile is the sphere's space and the 5-foot zone is the area within 5 feet of it), the end-of-turn Dexterity save for 2d6 fire (half on a success), and upcasting. Deferred: moving the sphere with a bonus action, ramming, and the barrier and pit limits (the sim's zone move has no path or ram model), the light it sheds (zones carry no light source), and igniting objects.)",
+  "level": 2,
+  "school": "conjuration",
+  "classes": [
+    "druid",
+    "wizard"
+  ],
+  "casting_time": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 60
+  },
+  "components": {
+    "v": true,
+    "s": true,
+    "m": {
+      "text": "A bit of tallow, a pinch of brimstone, and a dusting of powdered iron"
+    }
+  },
+  "duration": {
+    "kind": "minutes",
+    "amount": 1,
+    "concentration": true
+  },
+  "effects": [
+    {
+      "kind": "zone",
+      "zone": {
+        "shape": "sphere",
+        "size_ft": 5,
+        "anchor": "point",
+        "unoccupied": true,
+        "triggers": [
+          {
+            "on": "zone_end_turn",
+            "effect": {
+              "kind": "save",
+              "ability": "dex",
+              "damage": {
+                "dice": "2d6",
+                "type": "fire"
+              },
+              "on_success": "half"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scaling": {
+    "upcast": {
+      "dice": 1
+    }
+  }
+}
