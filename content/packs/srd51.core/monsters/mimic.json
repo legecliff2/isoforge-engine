@@ -58,17 +58,40 @@
     {
       "id": "shapechanger",
       "name": "Shapechanger",
-      "description": "The mimic can use its action to polymorph into an object or back into its true, amorphous form. Its statistics are the same in each form. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (Descriptive only: depends on the coming Shapechanger engine (ECM). The object form is not a CONTENT_CONVENTIONS §58 form, so no form state exists and the object-form-only clauses below have no gate. shapechanger: true is the printed (shapechanger) tag. Partial, named here and on the ledger row.)"
+      "description": "The mimic can use its action to polymorph into an object or back into its true, amorphous form. Its statistics are the same in each form. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies. (CONTENT_CONVENTIONS §58, §93. One generic object form with the same statistics; arbitrary objects and their appearances are not modelled. Partial, named here and on the ledger row.)",
+      "effect": {
+        "kind": "shapechanger",
+        "cost": "action",
+        "trait": true,
+        "true_form": {
+          "traits": [
+            "shapechanger",
+            "grappler"
+          ]
+        },
+        "forms": [
+          {
+            "id": "object",
+            "name": "Object",
+            "traits": [
+              "shapechanger",
+              "adhesive",
+              "false_appearance",
+              "grappler"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "adhesive",
       "name": "Adhesive (Object Form Only)",
-      "description": "The mimic adheres to anything that touches it. A Huge or smaller creature adhered to the mimic is also grappled by it (escape DC 13). Ability checks made to escape this grapple have disadvantage. (Descriptive only; partial, named here and on the ledger row. The object-form gate depends on the coming Shapechanger engine (ECM). Adhesion to anything that touches the mimic, including a creature that touches or melee-attacks it, has no construct: grapple riders fire only on the mimic's own hit. Adhesive against Huge targets is deferred: the engine's one-size-larger rule caps a Medium grappler at Large, so a Huge target would be refused even with max_size huge. Escape checks always roll normally, so the printed disadvantage has no key.)"
+      "description": "The mimic adheres to anything that touches it. A Huge or smaller creature adhered to the mimic is also grappled by it (escape DC 13). Ability checks made to escape this grapple have disadvantage. (Descriptive only; partial, named here and on the ledger row. The object form's traits list includes this trait, but the trait is still description only. Adhesion to anything that touches the mimic, including a creature that touches or melee-attacks it, has no construct: grapple riders fire only on the mimic's own hit. Adhesive against Huge targets is deferred: the engine's one-size-larger rule caps a Medium grappler at Large, so a Huge target would be refused even with max_size huge. Escape checks always roll normally, so the printed disadvantage has no key.)"
     },
     {
       "id": "false_appearance",
       "name": "False Appearance (Object Form Only)",
-      "description": "While the mimic remains motionless, it is indistinguishable from an ordinary object. (Descriptive only; partial, named here and on the ledger row (T&C, from the Combat Researcher spec). No disguise or object-appearance model, and the object-form gate depends on the coming Shapechanger engine (ECM). Other rows treat False Appearance as descriptive; this row names it as a partial reason per that ruling.)"
+      "description": "While the mimic remains motionless, it is indistinguishable from an ordinary object. (Descriptive only; partial, named here and on the ledger row (T&C, from the Combat Researcher spec). The object form's traits list includes this trait, but the trait is still description only. No disguise or object-appearance model. Other rows treat False Appearance as descriptive; this row names it as a partial reason per that ruling.)"
     },
     {
       "id": "grappler",
@@ -94,7 +117,7 @@
           "type": "bludgeoning"
         }
       ],
-      "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) bludgeoning damage. If the mimic is in object form, the target is subjected to its Adhesive trait. (The Adhesive clause is descriptive only: no object-form state until the coming Shapechanger engine (ECM), and Adhesive itself is not encoded. See the Adhesive trait.)"
+      "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) bludgeoning damage. If the mimic is in object form, the target is subjected to its Adhesive trait. (The object-form state exists. The Adhesive clause is descriptive only: Adhesive is not encoded yet. See the Adhesive trait.)"
     },
     {
       "id": "bite",

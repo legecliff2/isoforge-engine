@@ -198,7 +198,7 @@ DEVIATIONS = {
     "warhorse-skeleton": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index warhorse-skeleton (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. AC 13 'barding scraps' is ac_adjust +2 (10 + Dex 1 + 2), as skeleton 'armor scraps'. The print has no Trampling Charge.",
     "ogre-zombie": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index ogre-zombie (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Undead Fortitude is the zombie's on_event drop_to_zero set_hp effect verbatim. a6212be writes 'a DC of 5+the damage taken'; the description uses the PDF's '5 + the damage taken'. Morningstar is the item with weapon_dice_multiplier 2 (2d8 + 4), as ogre.",
     "homunculus": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index homunculus (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. The Bite's fail-by-5 clause (instead poisoned for 1d10 minutes and unconscious) is description only: CONTENT_CONVENTIONS §26 also_on_fail_by is save_effect-only and adds rather than replaces, so the print does not fit it (engine limit; partial). Telepathic Bond is description only. The descriptions use the PDF wording.",
-    "mimic": "The fixture row was absent while deferred (tests asserted the index was not in the table). Appended at authoring from 5e-database a6212be index mimic (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Print vs DB: a6212be Shapechanger writes 'isn 't' with a stray space; the description uses the SRD 5.1 PDF wording 'isn't'. Shapechanger, Adhesive, Grappler and the Pseudopod adhesive clause are description only (Shapechanger and the object-form gate depend on the coming Shapechanger engine, ECM); False Appearance is descriptive. Partial.",
+    "mimic": "The fixture row was absent while deferred (tests asserted the index was not in the table). Appended at authoring from 5e-database a6212be index mimic (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Print vs DB: a6212be Shapechanger writes 'isn 't' with a stray space; the description uses the SRD 5.1 PDF wording 'isn't'. Shapechanger is CONTENT_CONVENTIONS §58: one generic object form with the same statistics and no size, type, AC, speed, or action overrides. Arbitrary objects, Adhesive, Grappler, False Appearance, and the Pseudopod adhesive clause stay description only. Partial.",
     "doppelganger": "The fixture row was absent while deferred (tests asserted the index was not in the table). Appended at authoring from 5e-database a6212be index doppelganger (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Print vs DB: a6212be alignment is unaligned; SRD 5.1 p.279 prints neutral. The print wins. Surprise Attack is the bugbear target_surprised rider (3d6). Shapechanger (coming Shapechanger engine, ECM), Ambusher and Read Thoughts are description only. Partial.",
     "assassin": "The fixture row was absent. Appended at authoring (MISC) from 5e-database a6212be index assassin (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. Shortsword and Light Crossbow: a6212be lists the 7d6 poison as a second hit-damage entry; SRD 5.1 p.396 prints it as a Con DC 15 save for half, so the content carries it as a save_condition rider and the table match is the piercing component alone (ATTACK_DAMAGE_DB_PDF_GAP; the print wins). DC 15 is the print (print-vs-formula note, not errata: 8 + PB 3 + Con 2 derives 13). Sneak Attack: a6212be names it 'Sneak Attack (1/Turn)' and writes 'The assassin deals an extra 13 (4d6) damage' and 'within 5 ft.'; SRD 5.1 p.396 prints 'Sneak Attack.' with 'Once per turn, the assassin deals an extra 14 (4d6) damage' and 'within 5 feet', which the content uses (the dice are 4d6 either way). Assassinate is description only (no monster key for the first-turn advantage or the crit against a surprised creature; engine limit; partial). Evasion compiles as the evasion trait kind.",
     "gold-dragon-wyrmling": "The fixture row was absent. Appended at authoring from 5e-database a6212be index gold-dragon-wyrmling (src/2014/en/5e-SRD-Monsters.json, a6212beb4b27), reduced like the other rows; the pinned fields match that object. a6212be nests Fire Breath and Weakening Breath under one Breath Weapons action. Authored Fire Breath as the mechanical save_effect (usage recharge min 5, on_success half; a6212be success_type half agrees) and Weakening Breath as a cone save_effect that shares that recharge (CONTENT_CONVENTIONS 29). Amphibious is description-only (as black dragon wyrmling). Fire Breath and Weakening Breath are not attack rows.",
@@ -7368,9 +7368,10 @@ class MonsterTable(unittest.TestCase):
 
     def test_mimic_and_doppelganger(self):
         # Mimic and doppelganger left Deferred (Zach lifted the shapechanging and held-monster holds, t1273u).
-        # Surprise Attack (doppelganger) is the bugbear's on_event hit target_surprised rider (3d6). Everything that
-        # depends on the coming Shapechanger engine (ECM), plus Adhesive, Grappler, the Pseudopod adhesive clause,
-        # Ambusher and Read Thoughts, is description only, named in the JSON notes and on the ledger rows (partial).
+        # Surprise Attack (doppelganger) is the bugbear's on_event hit target_surprised rider (3d6). Mimic Shapechanger
+        # is CONTENT_CONVENTIONS §58 with one generic object form. Doppelganger Shapechanger stays description only.
+        # Adhesive, Grappler, the Pseudopod adhesive clause, Ambusher and Read Thoughts stay description only, named
+        # in the JSON notes and on the ledger rows (partial).
 
         def traits(idx):
             return {t["id"]: t for t in load(idx).get("traits", [])}
@@ -7388,10 +7389,11 @@ class MonsterTable(unittest.TestCase):
             self.assertNotIn("legendary_actions", d)
             self.assertNotIn("keen_senses", traits(idx))
             shape = traits(idx)["shapechanger"]
-            self.assertNotIn("effect", shape)
-            self.assertIn("coming Shapechanger engine (ECM)", shape["description"])
             self.assertIn("Print vs DB", DEVIATIONS[idx])
             self.assertNotIn(idx, DEFERRED)
+            if idx == "doppelganger":
+                self.assertNotIn("effect", shape)
+                self.assertIn("coming Shapechanger engine (ECM)", shape["description"])
 
         m = load("mimic")
         self.assertEqual((m["armor_class"], m["natural_armor"]), ({"value": 12, "note": "natural armor"}, {"base": 11, "dex": True}))
@@ -7407,13 +7409,27 @@ class MonsterTable(unittest.TestCase):
         self.assertTrue(mt["shapechanger"]["description"].startswith(
             "The mimic can use its action to polymorph into an object or back into its true, amorphous form."))
         self.assertIn("isn't transformed", mt["shapechanger"]["description"])   # a6212be writes "isn 't"
+        self.assertEqual(mt["shapechanger"]["effect"], {
+            "kind": "shapechanger", "cost": "action", "trait": True,
+            "true_form": {"traits": ["shapechanger", "grappler"]},
+            "forms": [{"id": "object", "name": "Object",
+                       "traits": ["shapechanger", "adhesive", "false_appearance", "grappler"]}]})
+        form = mt["shapechanger"]["effect"]["forms"][0]
+        for key in ("size", "creature_type", "type", "armor_class", "speed", "actions",
+                    "senses", "weapon_dice_multiplier", "cant_revert_at_zero", "no_actions",
+                    "immune_nonmagical", "save_advantage"):
+            self.assertNotIn(key, form)
+        self.assertNotIn("actions", mt["shapechanger"]["effect"]["true_form"])
         self.assertEqual(mt["adhesive"]["name"], "Adhesive (Object Form Only)")
         self.assertNotIn("effect", mt["adhesive"])
         self.assertIn("escape DC 13", mt["adhesive"]["description"])
-        self.assertIn("coming Shapechanger engine (ECM)", mt["adhesive"]["description"])
+        self.assertIn("object form's traits list includes this trait", mt["adhesive"]["description"])
+        self.assertIn("still description only", mt["adhesive"]["description"])
         self.assertEqual(mt["false_appearance"]["name"], "False Appearance (Object Form Only)")
         self.assertNotIn("effect", mt["false_appearance"])
         self.assertIn("partial, named here and on the ledger row", mt["false_appearance"]["description"])   # T&C: False Appearance is a partial reason on this row
+        self.assertIn("object form's traits list includes this trait", mt["false_appearance"]["description"])
+        self.assertIn("still description only", mt["false_appearance"]["description"])
         self.assertIn("Adhesive against Huge targets is deferred", mt["adhesive"]["description"])
         self.assertNotIn("effect", mt["grappler"])
         self.assertIn("Engine limit, named here and on the ledger row", mt["grappler"]["description"])
@@ -7422,6 +7438,8 @@ class MonsterTable(unittest.TestCase):
                          (5, 5, {"dice": "1d8", "ability": "str"}, [{"dice": "1d8+3", "type": "bludgeoning"}]))
         self.assertNotIn("on_hit", pp)   # Adhesive in object form is not encoded
         self.assertIn("subjected to its Adhesive trait", pp["description"])
+        self.assertIn("object-form state exists", pp["description"])
+        self.assertIn("Adhesive is not encoded yet", pp["description"])
         b = act("mimic", "bite")
         self.assertEqual((b["to_hit"], b["natural"], b["damage"]),
                          (5, {"dice": "1d8", "ability": "str"},
