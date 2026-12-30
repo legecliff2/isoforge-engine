@@ -583,6 +583,7 @@
             "descriptive",
             "grant_fly",
             "restore",
+            "size_change",
             "summon"
           ]
         }
@@ -1067,6 +1068,30 @@
               }
             },
             "description": "VERSION_BUMP_BATCH 7.2zj (Greater Restoration): first effect only. One option per cast. Touch. Instantaneous."
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "size_change"
+              }
+            }
+          },
+          "then": {
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "size_change"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "description": "CONTENT_CONVENTIONS §88 Enlarge/Reduce: first effect only. The cast chooses Enlarge or Reduce with ActionRequest::size_choice."
           }
         },
         {

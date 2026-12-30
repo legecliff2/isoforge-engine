@@ -1455,6 +1455,10 @@ SpellLoad spell_from_json(const Json& j) {
             if (!e.contains(zj::kFlyFt) || !small_int(e[zj::kFlyFt], 5, 255, ft) || ft % 5 != 0)
                 return ("effect fly_ft must be a positive multiple of 5");
             s.fly_ft = uint8_t(ft);
+        } else if (kind == "size_change") {   // CONTENT_CONVENTIONS §88 Enlarge/Reduce
+            s.kind = SpellEffectKind::SizeChange;
+            std::string bad;
+            if (!only_keys(e, {"kind", "description"}, bad)) return ("size_change effect: unknown key '" + bad + "'");
         } else if (kind == zj::kRestore) {   // 7.2zj Greater Restoration
             s.kind = SpellEffectKind::Restore;
             if (!e.contains(zj::kOptions) || !e[zj::kOptions].is_array() || e[zj::kOptions].empty())
@@ -1578,7 +1582,8 @@ SpellLoad spell_from_json(const Json& j) {
         if (xe.is_object() && (xe.value("kind", "") == zg::kHaste || xe.value("kind", "") == zg::kSlow ||
                                xe.value("kind", "") == zg::kSummonWeapon || xe.value("kind", "") == zg::kTempHp ||
                                xe.value("kind", "") == zh::kWeaponSmite || xe.value("kind", "") == zi::kStabilize ||
-                               xe.value("kind", "") == zj::kGrantFly || xe.value("kind", "") == zj::kRestore))   // 7.2zg, 7.2zh, 7.2zi, 7.2zj
+                               xe.value("kind", "") == zj::kGrantFly || xe.value("kind", "") == zj::kRestore ||
+                               xe.value("kind", "") == "size_change"))   // 7.2zg, 7.2zh, 7.2zi, 7.2zj, §88
             return err("effects[" + std::to_string(i) + "]: " + xe.value("kind", "") + " is only allowed as the first effect");
         if (xe.is_object() && xe.contains("heal_caster"))   // Phase 2.3: the heal reads the primary attack's damage
             return err("effects[" + std::to_string(i) + "]: heal_caster is only allowed on the first effect");
@@ -1669,6 +1674,14 @@ SpellLoad spell_from_json(const Json& j) {
             else if (s.duration == SpellDuration::Hours) rounds = int(s.duration_amount) * 600;
             if (rounds >= 1 && rounds <= 32767) { s.expiry = 1; s.duration_rounds = uint16_t(rounds); }
         }
+        if (s.kind == SpellEffectKind::SizeChange) {
+            if (!lasting) return err("effect size_change needs concentration or a rounds, minutes or hours duration");
+            int rounds = 0;
+            if (s.duration == SpellDuration::Rounds) rounds = int(s.duration_amount);
+            else if (s.duration == SpellDuration::Minutes) rounds = int(s.duration_amount) * 10;
+            else if (s.duration == SpellDuration::Hours) rounds = int(s.duration_amount) * 600;
+            if (rounds >= 1 && rounds <= 32767) { s.expiry = 1; s.duration_rounds = uint16_t(rounds); }
+        }
         if (s.difficult_until == 1) {   // 7.2zj Ice Storm: sim reads SpellDef::zone.flags, not ActiveZone
             if (s.area == AreaShape::None) return err("effect difficult_terrain needs an area");
             s.zone.flags = uint8_t(s.zone.flags | kZoneDifficult);
@@ -1739,7 +1752,7 @@ SpellLoad spell_from_json(const Json& j) {
     }
     if (has_targets && s.kind != SpellEffectKind::Save && s.kind != SpellEffectKind::Polymorph && s.kind != SpellEffectKind::Heal && s.kind != SpellEffectKind::ApplyCondition &&
         s.kind != SpellEffectKind::MaxHpBonus && s.kind != SpellEffectKind::ApplyModifier &&
-        s.kind != SpellEffectKind::GrantFly)   // 7.2zd Aid; 7.2ze Bless / Bane; 7.2zj Fly
+        s.kind != SpellEffectKind::GrantFly && s.kind != SpellEffectKind::SizeChange)   // 7.2zd Aid; 7.2ze Bless / Bane; 7.2zj Fly; §88
         return err("targets not allowed on a " + kind + " effect (one target, per dart/beam, or self)");
     // R-G15: an HP pool's condition and a sustained effect last the spell's duration (Sleep 1 minute = 10 rounds; Color Spray
     // 1 round, the proposal's approximation of "until the end of your next turn"; Heat Metal 1 minute, and also ends with

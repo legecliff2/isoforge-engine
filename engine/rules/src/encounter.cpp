@@ -20,6 +20,10 @@
 
 namespace rules5e {
 
+void revert_size(EncounterState& s, Combatant& t, std::vector<Event>& ev);
+void apply_size_change(EncounterState& s, Combatant& caster, Combatant& t, const SpellDef& def, uint8_t choice,
+                       uint8_t lvl, bool willing, std::vector<Event>& ev);
+
 namespace {
 
 // True when `id` is a class, background, or proficiency-race feature, or the synthetic spell id of a
@@ -47,14 +51,17 @@ void emit(std::vector<Event>& ev, EventKind k, CombatantId actor, CombatantId ta
 }
 
 // R-G12: a transform ends (Reverted{actor, a = source, b = reason, c = overflow}); no-op when not transformed.
-void form_reverted(Combatant& c, int reason, int overflow, std::vector<Event>& ev) {
+void form_reverted(EncounterState& s, Combatant& c, int reason, int overflow, std::vector<Event>& ev) {
     const uint32_t src = c.form_source;
     if (!revert_form(c)) return;
+    if (c.size_steps != 0) adopt_natural_size(c, c.size_base, &s);
     emit(ev, EventKind::Reverted, c.id, 0, int32_t(src), reason, overflow);
 }
 
 void kill(Combatant& c, std::vector<Event>& ev) {
-    form_reverted(c, 4, 0, ev);   // R-G12: a creature that dies in a form reverts (shapechanger: "reverts on death")
+    // Death has no encounter here. revert_form still resteps the category from the restored natural size.
+    const uint32_t src = c.form_source;
+    if (revert_form(c)) emit(ev, EventKind::Reverted, c.id, 0, int32_t(src), 4, 0);
     c.dead = true;
     c.hp = 0;
     c.form_lock_zones.clear();   // a corpse cannot leave the light; keeping the lock would fold 0xEA until the zone ends
@@ -480,7 +487,7 @@ void check_end(EncounterState& s, std::vector<Event>& ev) {
         std::vector<CombatantId> ids;
         for (const auto& c : s.combatants) if (c.form != FormKind::None) ids.push_back(c.id);
         std::sort(ids.begin(), ids.end());
-        for (CombatantId id : ids) form_reverted(*find_mut(s, id), 5, 0, ev);
+        for (CombatantId id : ids) form_reverted(s, *find_mut(s, id), 5, 0, ev);
     }
     emit(ev, EventKind::EncounterEnded, 0, 0, int32_t(o->reason));
     s.outcome = std::move(*o);
@@ -500,7 +507,7 @@ void after_damage(EncounterState& s, Combatant& t, const DamageApplied& d, bool 
         const int overflow = std::max(0, to_hp - int(t.hp));
         commit_damage(t, d);
         emit(ev, EventKind::DamageDealt, 0, t.id, int32_t(d.dealt) - overflow, 0);   // what the form (and temp HP) absorbed
-        form_reverted(t, 2, overflow, ev);   // the carried DamageDealt below holds the overflow: the two sum to the hit
+        form_reverted(s, t, 2, overflow, ev);   // the carried DamageDealt below holds the overflow: the two sum to the hit
         if (overflow > 0) {
             const DamageApplied carried{int16_t(std::min(overflow, 32767)), t.temp_hp, t.hp, false, false, d.types_dealt};
             after_damage(s, t, reduce_applied(t, carried, 0), critical, ev);
@@ -551,7 +558,7 @@ void after_damage(EncounterState& s, Combatant& t, const DamageApplied& d, bool 
 void drop_to_zero_hp(EncounterState& s, Combatant& t, std::vector<Event>& ev) {
     if (t.dead || t.hp <= 0) return;
     if (t.form == FormKind::Polymorph || t.form == FormKind::WildShape) {
-        form_reverted(t, 2, 0, ev);
+        form_reverted(s, t, 2, 0, ev);
         return;
     }
     t.hp = 0;
@@ -613,6 +620,8 @@ void end_effect(EncounterState& s, std::size_t i, std::vector<Event>& ev) {
     const ActiveSpellEffect e = s.effects[i];
     s.effects.erase(s.effects.begin() + std::ptrdiff_t(i));
     if (e.granted_fly != 0) revoke_fly(s, e.target, e.spell_id, ev);   // 7.2zj Fly: aloft creatures fall unless they still fly
+    if (Combatant* sized = find_mut(s, e.target); sized && sized->size_spell == e.spell_id && sized->size_steps != 0)
+        revert_size(s, *sized, ev);
     if (!e.no_condition && (e.condition == Condition::Charmed || e.condition == Condition::Frightened)) {
         const bool other = std::any_of(s.effects.begin(), s.effects.end(), [&](const ActiveSpellEffect& o) {
             return o.target == e.target && o.caster == e.caster && !o.no_condition && o.condition == e.condition; });
@@ -767,7 +776,7 @@ void end_concentration(EncounterState& s, CombatantId caster, std::vector<Event>
     c->concentration_spell = 0;
     emit(ev, EventKind::ConcentrationEnded, caster, 0, int32_t(sp));
     for (auto& t : s.combatants)   // R-G12: Polymorph ends with its caster's concentration (Reverted b = 1)
-        if (t.form == FormKind::Polymorph && t.form_caster == caster && t.form_source == sp) form_reverted(t, 1, 0, ev);
+        if (t.form == FormKind::Polymorph && t.form_caster == caster && t.form_source == sp) form_reverted(s, t, 1, 0, ev);
     // TODO(R-G12 D5): Conjure Elemental's elemental turns hostile (its own turn, not controlled) instead of ending; later PR.
     for (auto& t : s.combatants)   // R-G12 PR 2 (D10): concentration summons end with it (SummonEnded b = 1), ascending order
         if (t.summoner == caster && t.summon_source == sp && t.summon_concentration && !t.gone) end_summon(s, t, 1, ev);
@@ -1047,7 +1056,7 @@ void tick_effects_turn_end(EncounterState& s, CombatantId cid, std::vector<Event
 void sweep_concentration(EncounterState& s, std::vector<Event>& ev) {
     if (s.transforms != 0 && !s.ended) {
         for (auto& c : s.combatants)   // R-G12: Wild Shape also ends when the druid falls unconscious (Reverted b = 2)
-            if (c.form == FormKind::WildShape && c.has(Condition::Unconscious)) form_reverted(c, 2, 0, ev);
+            if (c.form == FormKind::WildShape && c.has(Condition::Unconscious)) form_reverted(s, c, 2, 0, ev);
         for (const auto& c : s.combatants) {   // a Polymorph whose target reverted (0 HP, death) ends: the caster's concentration
             if (c.concentration_spell == 0 || !s.hooks.spells) continue;
             const SpellDef* d = s.hooks.spells->find(c.concentration_spell);
@@ -1273,6 +1282,8 @@ struct Ctx {
     // ActionRequest::mark_ability (a marked `ability: "chosen"` row).
     bool slot_cast = false;
     uint8_t mark_ability = 0;
+    uint8_t size_choice = 0;       // §88 Enlarge/Reduce
+    bool target_willing = false;   // §88: unwilling targets make the Constitution save
     // C-CHG (set by the Attack handler around do_attack only): ActionRequest::charge_straight_ft when the creature being
     // attacked is the request's target, else 0.
     uint16_t charge_ft = 0;
@@ -3095,6 +3106,12 @@ bool do_attack(EncounterState& s, Ctx& ctx, Combatant& a, Combatant& t, const At
                                                           : roll_dice(s.rng, wdice, crit));
         dmg += roll_window(s, ctx, a, t.id, kRollDamage, dmg, 0, atk.ranged, spell_id, ev);   // 7.2za: the attack's damage roll
         if (dmg < 0) dmg = 0;
+        // §88: weapon attacks, including monster natural weapons. Spell attacks are unchanged.
+        // The d4 is rolled after the weapon dice. A critical hit doubles the d4 (roll_dice critical).
+        if (spell_id == 0 && a.size_steps != 0) {
+            const int rolled = roll_dice(s.rng, DiceExpr{1, 4, 0}, crit);
+            dmg = size_adjusted_weapon_damage(dmg, a.size_steps, rolled);
+        }
         std::vector<std::pair<int, DamageType>> modp;   // Damage modifiers (Rage): weapon attacks only; marked rows: any attack
         if (!s.modifiers.empty()) {
             for (const auto& m : s.modifiers) {
@@ -3400,7 +3417,7 @@ void zone_row(EncounterState& s, Ctx* ctx, uint32_t zone_id, std::size_t row_ind
         // "Instantly reverts" only when it is in a Shapechanger form; a true form still takes the lock.
         // trait:false (no shapechanger fact), Wild Shape, and Polymorph are not this sentence. Reason 6 is not a new EventKind.
         if (failed && row.shapechanger_disadvantage && t->shapechanger) {
-            if (t->form == FormKind::Shapechanger) form_reverted(*t, 6, 0, ev);
+            if (t->form == FormKind::Shapechanger) form_reverted(s, *t, 6, 0, ev);
             if (!t->dead) add_form_lock(*t, zone_id);
         }
         if (!failed && row.success_immunity_hours != 0)   // batch 3: "immune to the ghast's Stench for 24 hours"
@@ -3709,7 +3726,7 @@ void start_turn(EncounterState& s, std::vector<Event>& ev) {
     if (!c.dead) disease_checks(s, c, ev);   // B6: the 24-hour disease save, before the rest of the turn
     for (auto& e : s.effects)   // 7.2zh Heat Metal: disadvantage lasts until the start of the caster's next turn
         if (e.caster == c.id) e.while_held = false;
-    if (c.form != FormKind::None && c.form_end_round != 0 && s.round >= c.form_end_round) form_reverted(c, 0, 0, ev);   // R-G12
+    if (c.form != FormKind::None && c.form_end_round != 0 && s.round >= c.form_end_round) form_reverted(s, c, 0, 0, ev);   // R-G12
     for (std::size_t k = 0; k < s.summon_weapons.size();) {   // R-G12 PR 3: a Spiritual Weapon's minute ends (SummonEnded b = 0)
         const ActiveSummonWeapon w = s.summon_weapons[k];
         if (w.owner != c.id || w.end_round == 0 || s.round < w.end_round) { ++k; continue; }
@@ -4990,6 +5007,7 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             const auto f = s.hooks.build_form ? s.hooks.build_form(s, *t, FormKind::Polymorph, def.id, uint8_t(ctx.form_archetype - 1))
                                               : std::optional<FormStats>{};
             if (!f || !apply_form(*t, FormKind::Polymorph, *f)) continue;
+            if (t->size_steps != 0) adopt_natural_size(*t, t->size_base, &s);
             t->form_source = def.id; t->form_caster = a.id; t->form_archetype = ctx.form_archetype; t->form_end_round = 0;
             ++s.transforms;
             emit(ev, EventKind::Transformed, t->id, 0, int32_t(def.id), int32_t(ctx.form_archetype - 1), int32_t(FormKind::Polymorph));
@@ -5170,6 +5188,18 @@ std::vector<Combatant*> resolve_effect(EncounterState& s, Ctx& ctx, Combatant& a
             s.effects.push_back(x);
             affected.push_back(t);
             applied = true;
+        }
+        if (def.concentration && applied) a.concentration_spell = def.id;
+        break;
+    }
+    case SpellEffectKind::SizeChange: {   // §88 Enlarge/Reduce
+        bool applied = false;
+        for (Combatant* t : T) {
+            const bool willing = t->id == a.id ||
+                (ctx.target_willing && side_of(s, *t) == side_of(s, a));   // an enemy is never willing
+            const int8_t before = t->size_steps;
+            apply_size_change(s, a, *t, def, ctx.size_choice, lvl, willing, ev);
+            if (t->size_steps != before) { affected.push_back(t); applied = true; }
         }
         if (def.concentration && applied) a.concentration_spell = def.id;
         break;
@@ -5683,6 +5713,11 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         for (Combatant* t : T)
             if (side_of(s, *t) != side_of(s, a) && t->id != a.id) return fail("fly: the target is not willing");
         break;
+    case SpellEffectKind::SizeChange:
+        if (req.size_choice != 1 && req.size_choice != 2) return fail("size_choice: 1 enlarge or 2 reduce");
+        if (T.size() != 1) return fail("enlarge/reduce: one creature");
+        if (T[0]->size_steps != 0) return fail("enlarge/reduce: target already affected");
+        break;
     case SpellEffectKind::Restore:   // 7.2zj Greater Restoration: one creature; the choice was checked in cast_spell
         if (def.restore_options.size() != 1) return fail("bad restoration choice");
         if (T.size() != 1) return fail("restore: one creature");
@@ -5725,6 +5760,8 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         if (x.kind == SpellEffectKind::GrantFly) return fail("grant_fly: primary effect only");
     for (const SpellEffect& x : def.extra_effects)
         if (x.kind == SpellEffectKind::Restore) return fail("restore: primary effect only");
+    for (const SpellEffect& x : def.extra_effects)
+        if (x.kind == SpellEffectKind::SizeChange) return fail("size_change: primary effect only");
     if (def.requires_hearing && def.area == AreaShape::None) {   // 7.2zj Suggestion: a deafened target cannot hear
         bool hears = false;
         for (Combatant* t : T) if (!t->has(Condition::Deafened)) hears = true;
@@ -5746,6 +5783,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
     if (!req.summon_ids.empty() && def.kind != SpellEffectKind::Summon && def.kind != SpellEffectKind::SummonWeapon)
         return fail("summon: not a summon spell");
     if (req.form_archetype != 0 && def.kind != SpellEffectKind::Polymorph) return fail("form_archetype: not a polymorph spell");
+    if (req.size_choice != 0 && def.kind != SpellEffectKind::SizeChange) return fail("size_choice: not an enlarge/reduce spell");
     if (req.has_zone_dest && def.kind != SpellEffectKind::Zone) return fail("zone: not a zone spell");
     if (!req.zone_excluded.empty() && def.kind != SpellEffectKind::Zone && !def.chooses_targets) return fail("zone: not a zone spell");
     if (!req.zone_excluded.empty() && !def.zone.chooses_excluded && !def.chooses_targets) return fail("zone_excluded: the spell does not let the caster choose");
@@ -5780,7 +5818,9 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         return fail("targets too far apart");
     // 7.2zd Sanctuary (ward follow-ups): a harmful spell without an area, cast by anyone but the warded creature at it, meets the ward
     std::vector<std::size_t> warded_at;
-    if (def.area == AreaShape::None && spell_harmful(def))
+    // Enlarge is a buff. spell_harmful(SizeChange) stays true because the choice is per cast, and Reduce is harmful.
+    const bool size_buff = def.kind == SpellEffectKind::SizeChange && req.size_choice == 1;
+    if (def.area == AreaShape::None && spell_harmful(def) && !size_buff)
         for (std::size_t i = 0; i < T.size(); ++i)
             if (T[i] != &a && ward_index(s, *T[i], a.id) != 0) warded_at.push_back(i);
     Combatant* ward_alt = nullptr;
@@ -5954,6 +5994,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         ctx.has_zone_end = req.has_zone_end; ctx.zone_x2 = req.zone_x2; ctx.zone_y2 = req.zone_y2;
         ctx.zone_side = req.zone_side; ctx.zone_ring = req.zone_ring;
         ctx.form_archetype = req.form_archetype; ctx.command_word = req.command_word;
+        ctx.size_choice = req.size_choice; ctx.target_willing = req.target_willing;
         ctx.summon_archetypes = &req.summon_archetypes; ctx.summon_tiles = &req.summon_tiles;
         ctx.heat_item = req.equip_item;   // 7.2zh Heat Metal: the object the cast names
         ctx.has_area_origin = req.has_area_origin; ctx.area_x = req.area_x; ctx.area_y = req.area_y;
@@ -5968,6 +6009,7 @@ StepResult cast_spell_impl(EncounterState& s, Ctx& ctx, Combatant& a, TurnBudget
         ctx.has_zone_dest = false; ctx.zone_x = 0; ctx.zone_y = 0; ctx.zone_excluded = nullptr;
         ctx.has_zone_end = false; ctx.zone_x2 = 0; ctx.zone_y2 = 0; ctx.zone_side = 0; ctx.zone_ring = false;
         ctx.form_archetype = 0; ctx.command_word = 0; ctx.summon_archetypes = nullptr; ctx.summon_tiles = nullptr;
+        ctx.size_choice = 0; ctx.target_willing = false;
         ctx.heat_item = 0;
         ctx.has_area_origin = false; ctx.area_x = 0; ctx.area_y = 0;
         defer_forced(s, ctx, out.events);   // R-G9: placeholders after every save and damage of the spell, before SpellResolved
@@ -7523,8 +7565,9 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
         s.budget = b;
         if (fu && fu->max > 0) ++fu->used;
         emit(out.events, EventKind::FeatureUsed, a.id, 0, int32_t(req.feature_id), req.as_bonus_action ? 1 : 0);
-        if (form_stats && switch_shape) form_reverted(a, 3, 0, out.events);   // B4: Reverted b = 3, then Transformed
+        if (form_stats && switch_shape) form_reverted(s, a, 3, 0, out.events);   // B4: Reverted b = 3, then Transformed
         if (form_stats && apply_form(a, FormKind(fs->form), *form_stats)) {   // R-G12: Transformed after FeatureUsed
+            if (a.size_steps != 0) adopt_natural_size(a, a.size_base, &s);
             a.form_source = req.feature_id; a.form_caster = 0; a.form_archetype = req.form_archetype;
             a.form_end_round = fs->form_rounds != 0 ? uint32_t(s.round) + fs->form_rounds : 0u;
             ++s.transforms;
@@ -7663,7 +7706,7 @@ StepResult step_impl_core(EncounterState& s, Ctx& ctx, const ActionRequest& req)
             b.bonus_action = false;
         } else if (!spend_action(b, a, req.kind, false)) return fail("no action available");
         s.budget = b;
-        form_reverted(a, 3, 0, out.events);
+        form_reverted(s, a, 3, 0, out.events);
         check_end(s, out.events);
         return out;
     }
@@ -8994,6 +9037,103 @@ namespace rules5e {
 
 bool size_within_one(Size g, Size t) { return int(t) <= int(g) + 1; }
 
+Size size_step(Size from, int delta) {
+    int v = int(from) + delta;
+    if (v < int(Size::Tiny)) v = int(Size::Tiny);
+    if (v > int(Size::Gargantuan)) v = int(Size::Gargantuan);
+    return Size(uint8_t(v));
+}
+
+int size_adjusted_weapon_damage(int weapon, int8_t steps, int rolled) {
+    if (steps > 0) return weapon + rolled;
+    if (steps < 0) return std::max(1, weapon - rolled);
+    return weapon;
+}
+
+}  // namespace rules5e
+
+namespace rules5e {
+
+void drop_size_modifiers(EncounterState& s, CombatantId target, uint32_t spell, std::vector<Event>& ev) {
+    for (std::size_t i = 0; i < s.modifiers.size();) {
+        if (s.modifiers[i].target == target && s.modifiers[i].spec.source == spell) remove_modifier(s, i, 0, ev);
+        else ++i;
+    }
+}
+
+void adopt_natural_size(Combatant& c, Size natural, EncounterState* s) {
+    if (c.size_steps == 0) {
+        c.size = natural;
+        return;
+    }
+    c.size_base = natural;
+    c.size = natural;
+    const Size want = size_step(natural, c.size_steps);
+    Size attained = want;
+    if (s && s->hooks.size_place) {
+        const SizePlace p = s->hooks.size_place(*s, c.id, want, c.size_steps < 0);
+        if (p.placed) attained = p.attained;
+    }
+    c.size = attained;
+}
+
+void revert_size(EncounterState& s, Combatant& t, std::vector<Event>& ev) {
+    if (t.size_steps == 0) return;
+    const Size back = t.size_base;
+    if (s.hooks.size_place) s.hooks.size_place(s, t.id, back, true);
+    t.size = back;
+    t.size_steps = 0;
+    t.size_base = Size::Medium;
+    const uint32_t sp = t.size_spell;
+    t.size_spell = 0;
+    drop_size_modifiers(s, t.id, sp, ev);
+}
+
+bool spell_alters_form(SpellEffectKind kind) { return kind == SpellEffectKind::SizeChange; }
+
+bool immune_to_form_alteration(const Combatant& target) { return target.immutable_form; }
+
+void apply_size_change(EncounterState& s, Combatant& caster, Combatant& t, const SpellDef& def, uint8_t choice,
+                       uint8_t lvl, bool willing, std::vector<Event>& ev) {
+    if (t.dead || t.size_steps != 0) return;
+    // Design reading (ruling-iron-golem-immutable-form.md): no effect, no save. The cast already spent the slot.
+    if (spell_alters_form(def.kind) && immune_to_form_alteration(t)) return;
+    if (!willing) {
+        SaveSource src{def.magical, 0u, 0u};
+        const SaveResult r = save_roll(s, t, Ability::Con, spell_save_dc(caster, def), RollMode::Normal, ev, &src);
+        emit(ev, EventKind::SavingThrowRolled, t.id, CombatantId(Ability::Con), r.roll.natural, r.roll.total, int32_t(r.success));
+        if (r.success) return;
+    }
+    const int delta = choice == 1 ? 1 : -1;
+    const Size want = size_step(t.size, delta);
+    Size attained = want;
+    if (s.hooks.size_place) {
+        const SizePlace p = s.hooks.size_place(s, t.id, want, false);
+        if (p.placed) attained = p.attained;
+    }
+    t.size_base = t.size;
+    t.size = attained;
+    t.size_steps = int8_t(delta);
+    t.size_spell = def.id;
+    const RollMode mode = delta > 0 ? RollMode::Advantage : RollMode::Disadvantage;
+    for (ModStat st : {ModStat::AbilityCheck, ModStat::Save}) {
+        ModifierSpec m{};
+        m.id = spell_id_of(def.content_id + (st == ModStat::Save ? "#str_save" : "#str_check"));
+        m.source = def.id;
+        m.stat = st;
+        m.mode = mode;
+        m.ability = Ability::Str;
+        m.has_ability = true;
+        m.applies_to = ModAppliesTo::Target;
+        m.concentration = def.concentration;
+        apply_modifier(s, caster.id, t.id, m, ev);
+    }
+    ActiveSpellEffect x{def.id, caster.id, t.id, Condition::Paralyzed, Ability::Con, 0, RepeatSave::None,
+                        def.concentration, effect_timed(s, def, caster.id, t.id), lvl, false};
+    x.no_condition = true;
+    s.effects.push_back(x);
+}
+
 bool apply_sourced_condition(EncounterState& s, CombatantId source, CombatantId target, Condition c, int escape_dc, std::vector<Event>& ev) {
     Combatant* t = find_mut(s, target);
     const Combatant* src = find(s, source);
@@ -9829,6 +9969,15 @@ bool apply_form(Combatant& c, FormKind kind, const FormStats& f) {
     }
     c.base = own;
     put_stats(c, n);
+    // §88: the spell stays up. The snapshot keeps the unstepped natural size, so revert can restore it.
+    // A form that writes its own size makes that size the new natural size. MERGE sets keep_own_size
+    // and keeps the creature's own size. own_actions_gate is not the size discriminator: REPLACE sets it too.
+    if (c.size_steps != 0) {
+        const Size true_base = c.size_base;
+        c.base->size = true_base;
+        const Size form_base = f.keep_own_size ? true_base : c.size;
+        adopt_natural_size(c, form_base);
+    }
     if (kind == FormKind::Shapechanger) {   // one HP pool: hp / hp_max stay
     } else {
         c.hp_max = n.hp_max; c.hp = n.hp_max;   // a fresh pool (temp HP stay on the creature, D8)
@@ -9871,6 +10020,8 @@ bool revert_form(Combatant& c) {
     const FormStats b = *c.base;
     const bool poly = c.form == FormKind::Polymorph;
     put_stats(c, b);
+    // §88: the snapshot holds the unstepped true-form size. Restore that natural size, then step it again.
+    if (c.size_steps != 0) adopt_natural_size(c, c.size);
     if (poly && c.la_suspended) {   // the value at transformation, not a refill
         c.la_max = c.la_saved_max;
         c.la_cur = c.la_saved_cur;
@@ -10095,6 +10246,7 @@ bool spell_harmful(const SpellDef& def) {
         case SpellEffectKind::ApplyModifier: return negative_modifier(d.modifier);
         case SpellEffectKind::Descriptive: return false;   // text-only: not a harmful cast
         case SpellEffectKind::GrantFly: case SpellEffectKind::Restore: return false;   // 7.2zj: beneficial
+        case SpellEffectKind::SizeChange: return true;   // §88: Reduce is harmful; the choice is per cast
         default: return false;
         }
     };
@@ -10112,6 +10264,7 @@ std::optional<std::size_t> meets_ward(const EncounterState& s, const ActionReque
     } else if (req.kind == ActionKind::CastSpell && !req.sustain && req.zone_move == 0 && !req.move_mark) {
         const SpellDef* d = spell_def(s, req.spell_id);
         if (!d || d->area != AreaShape::None || !spell_harmful(*d)) return std::nullopt;
+        if (d->kind == SpellEffectKind::SizeChange && req.size_choice == 1) return std::nullopt;   // Enlarge is not harmful
         std::vector<CombatantId> ids = req.targets;
         if (ids.empty() && req.target != 0) ids.push_back(req.target);
         for (CombatantId id : ids)
