@@ -2663,10 +2663,11 @@
               "magical_darkness",
               "silence",
               "halve_speed",
-              "opaque"
+              "opaque",
+              "daylight"
             ]
           },
-          "description": "Terrain / sense data for sim (kZone* bits, in this order: 1 difficult, 2 light_obscured, 4 heavy_obscured, 8 magical_darkness, 16 silence, 32 halve_speed, 64 opaque). light_obscured and heavy_obscured are exclusive (validator)."
+          "description": "Terrain / sense data for sim (kZone* bits, in this order: 1 difficult, 2 light_obscured, 4 heavy_obscured, 8 magical_darkness, 16 silence, 32 halve_speed, 64 opaque, 128 daylight). light_obscured and heavy_obscured are exclusive (validator). daylight marks a Daylight source (CONTENT_CONVENTIONS §91)."
         },
         "move": {
           "type": "object",
