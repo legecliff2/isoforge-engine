@@ -268,7 +268,7 @@ struct SliceView::StandinCache {
     // stand-in draws, pawn height at pawn_scale when it falls back to the grown pawn.
     LabelBodyAnchor label_anchor(const ActorView& a, float pawn_h, float pawn_scale) const {
         if (!draws_standin(a)) return label_body_anchor(false, 0.f, pawn_h, pawn_scale);
-        const std::string_view bin = a.standin_bin.empty() ? std::string_view("medium") : std::string_view(a.standin_bin);
+        const std::string bin = draw_bin(a);
         return label_body_anchor(true, float(presentation::standin_canvas(bin).h), pawn_h, pawn_scale);
     }
 
@@ -308,6 +308,44 @@ struct SliceView::StandinCache {
     }
 
     Bin* bin_for(const std::string& name) const { return load_bin(name, root, name, {}); }
+
+    // Live size bin. Paperdoll actors publish an empty standin_bin; the form's size
+    // is ActorView::body_size, copied from Combatant::size after the form change.
+    static const char* bin_of_size(BodySize size) {
+        switch (size) {
+        case BodySize::Tiny: return "tiny";
+        case BodySize::Small: return "small";
+        case BodySize::Medium: return "medium";
+        case BodySize::Large: return "large";
+        case BodySize::Huge: return "huge";
+        case BodySize::Gargantuan: return "gargantuan";
+        }
+        return "medium";
+    }
+
+    std::string draw_bin(const ActorView& a) const {
+        if (a.visual_kind == "paperdoll") return bin_of_size(a.body_size);
+        return a.standin_bin.empty() ? std::string("medium") : a.standin_bin;
+    }
+
+    // Form kit only. resolve_standin_kit falls back to the base creature kit; a slug
+    // that is not shape_form_art_dir is a miss. A paperdoll with no form kit stays a
+    // paperdoll and must not pick up that fallback or the shared bin.
+    Bin* form_kit_only(std::string_view monster_id, const std::string& bin_name, std::string_view form_id) const {
+        if (monster_id.empty() || form_id.empty()) return nullptr;
+        const std::string form_dir = presentation::shape_form_art_dir(monster_id, form_id);
+        if (form_dir.empty()) return nullptr;
+        const std::string form_key = std::string(monster_id) + "|" + std::string(form_id) + "|" + bin_name;
+        if (const auto it = bins.find(form_key); it != bins.end())
+            return it->second ? &*it->second : nullptr;
+        const presentation::StandinKitLoc loc =
+            presentation::resolve_standin_kit(root, monster_id, bin_name, form_id);
+        if (loc.per_monster && loc.slug == form_dir)
+            return load_bin(form_key, loc.root, bin_name, loc.slug);
+        // Cached miss. See the StandinCache comment: no retry for this view.
+        bins.try_emplace(form_key, std::nullopt);
+        return nullptr;
+    }
 
     // Shapechanger form kit when srd/{creature}-{form}-form/{bin} exists, else the
     // per-monster kit when srd/{slug}/{bin} exists, otherwise the shared bin kit.
@@ -364,11 +402,16 @@ struct SliceView::StandinCache {
     // A UV swap would miss the bin kit's 1px shift.
     // size_short is stored by Core and not applied. Aliases come only from ClipRegistry::resolve.
     // `commit` records the tile for the next frame. draws_standin passes false.
+    // A paperdoll stays on this path only while form_id is set and the form kit directory
+    // exists at the live size bin. True form, and a form with no kit, return nullopt so
+    // the pawn draw is unchanged. form_id is the published current_shape_id.
     std::optional<Body> resolve_body(const ActorView& a, double t, bool commit) const {
-        if (a.visual_kind != "standin") return std::nullopt;
-        const std::string name = a.standin_bin.empty() ? std::string("medium") : a.standin_bin;
+        const bool paperdoll_form = a.visual_kind == "paperdoll" && !a.form_id.empty();
+        if (a.visual_kind != "standin" && !paperdoll_form) return std::nullopt;
+        const std::string name = draw_bin(a);
         const assets::ClipRegistry* reg = registry(name);
-        Bin* bin = kit_for(a.content_id, name, a.form_id);
+        Bin* bin = paperdoll_form ? form_kit_only(a.content_id, name, a.form_id)
+                                  : kit_for(a.content_id, name, a.form_id);
         if (!reg || !bin) return std::nullopt;
         std::string clip = a.clip.empty() ? std::string("idle") : a.clip;
         if (a.dead) clip = "death";
@@ -913,7 +956,10 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             p.tint = mul(tint_for(a), af == iso2d::Fog::Visible ? at : iso2d::light_tint(0, iso2d::Fog::Visible));
             if (L.present) p.tint = mul(p.tint, {1.6f, 1.6f, 1.6f, 1.f});
         }
-        if (a.equipment.empty()) {
+        // A paperdoll form kit is the whole body. Worn gear stays on the paperdoll
+        // pawn, and is not layered over the form canvas.
+        const bool paperdoll_form_kit = standin && a.visual_kind == "paperdoll";
+        if (a.equipment.empty() || paperdoll_form_kit) {
             world_.draw(p, iso, actor_sort, 1, a.id, kZBody, height_tiles);
         } else {
             // Equipment layers (equip_visuals.hpp): fixed z around the body inside the actor's sort key.

@@ -2144,7 +2144,7 @@ Stand-in kits for a live Shapechanger form use the directory slug `{creature}-{f
 
 The renderer reads `Combat::current_shape_id` each frame. That accessor returns the content `Shape::id` while a fixed Shapechanger form is worn. Wild Shape, Polymorph, and Change Shape MERGE keep the current kit. For a Change Shape pool form, `current_shape_id` returns the form's archetype id; the kit lookup ignores that string and stays on the current kit. The lookup does not follow `Transformed` or `Reverted` events.
 
-When `srd/{creature}-{form}-form/{bin}/` is missing, the lookup falls back to the base creature kit `srd/{creature}/{bin}/`, then to the shared bin kit. No active form uses that same base kit. Form art files themselves land in separate art PRs.
+When `srd/{creature}-{form}-form/{bin}/` is missing, a stand-in actor's lookup falls back to the base creature kit `srd/{creature}/{bin}/`, then to the shared bin kit. No active form uses that same base kit. A paperdoll actor draws the form kit only when that directory exists at the live size bin (`ActorView::body_size`, copied from `Combatant::size`). True form, and a form with no kit directory, keep the paperdoll. That miss does not fall back to the base kit or the shared bin. Form art files themselves land in separate art PRs.
 
 ### Form tags
 

@@ -83,7 +83,7 @@ imp, quasit (tiny); doppelganger, mimic (medium); aboleth, solar, unicorn (large
 
 `wererat-rat-form` (small): Long Dusk Palette B shapechanger kit, canvas 24×32, pivot (12,31). 9 clips × 4 facings = 36 entries in `clips.json`, 152 PNG frames. `clips.json` now has 2,628 entries (previously 2,592). fps and mode follow the engine 9-clip template; `mirrored_from` is null for all entries of this kit.
 
-This kit will not show on the live creature until Render & Platform's paperdoll stand-in path lands (RPM-21), because lycanthropes render as paperdolls.
+Paperdoll creatures such as the wererat and werewolf draw this form kit when the matching shapechanger form is worn. True form, and a form with no kit directory, stay on the paperdoll.
 
 ## Held back (kept local, not in this tree)
 
