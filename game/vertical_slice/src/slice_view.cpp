@@ -956,7 +956,10 @@ void SliceView::prepare(const ViewModel& vm, const iso2d::Camera& cam, uint32_t 
             p.tint = mul(tint_for(a), af == iso2d::Fog::Visible ? at : iso2d::light_tint(0, iso2d::Fog::Visible));
             if (L.present) p.tint = mul(p.tint, {1.6f, 1.6f, 1.6f, 1.f});
         }
-        if (a.equipment.empty()) {
+        // A paperdoll form kit is the whole body. Worn gear stays on the paperdoll
+        // pawn, and is not layered over the form canvas.
+        const bool paperdoll_form_kit = standin && a.visual_kind == "paperdoll";
+        if (a.equipment.empty() || paperdoll_form_kit) {
             world_.draw(p, iso, actor_sort, 1, a.id, kZBody, height_tiles);
         } else {
             // Equipment layers (equip_visuals.hpp): fixed z around the body inside the actor's sort key.

@@ -796,104 +796,17 @@ TEST_CASE("kit_for form branch picks the form kit, then the base kit, then the s
     std::filesystem::remove_all(root, ec);
 }
 
-namespace {
-
-uint32_t crc32_of(const uint8_t* data, size_t n) {
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; ++i) {
-        c ^= data[i];
-        for (int b = 0; b < 8; ++b) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-    }
-    return ~c;
-}
-
-void put_be32(std::vector<uint8_t>& out, uint32_t v) {
-    out.push_back(uint8_t(v >> 24));
-    out.push_back(uint8_t(v >> 16));
-    out.push_back(uint8_t(v >> 8));
-    out.push_back(uint8_t(v));
-}
-
-void png_chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_t>& data) {
-    put_be32(out, uint32_t(data.size()));
-    const size_t start = out.size();
-    out.insert(out.end(), type, type + 4);
-    out.insert(out.end(), data.begin(), data.end());
-    put_be32(out, crc32_of(out.data() + start, out.size() - start));
-}
-
-// 32x48 RGBA PNG, one solid color. Stored deflate, so the test needs no zlib encoder.
-void write_solid_png(const std::filesystem::path& path, uint8_t r, uint8_t g, uint8_t b) {
-    constexpr uint32_t w = 32, h = 48;
-    std::vector<uint8_t> raw;
-    raw.reserve(h * (1 + w * 4));
-    for (uint32_t y = 0; y < h; ++y) {
-        raw.push_back(0);
-        for (uint32_t x = 0; x < w; ++x) {
-            raw.push_back(r);
-            raw.push_back(g);
-            raw.push_back(b);
-            raw.push_back(255);
-        }
-    }
-    std::vector<uint8_t> z;
-    z.push_back(0x78);
-    z.push_back(0x01);
-    size_t off = 0;
-    while (off < raw.size()) {
-        const size_t n = std::min<size_t>(65535, raw.size() - off);
-        z.push_back(off + n == raw.size() ? 1 : 0);
-        z.push_back(uint8_t(n));
-        z.push_back(uint8_t(n >> 8));
-        z.push_back(uint8_t(~n));
-        z.push_back(uint8_t((~n) >> 8));
-        z.insert(z.end(), raw.begin() + std::ptrdiff_t(off), raw.begin() + std::ptrdiff_t(off + n));
-        off += n;
-    }
-    uint32_t a = 1, ad = 0;
-    for (uint8_t v : raw) {
-        a += v;
-        if (a >= 65521) a -= 65521;
-        ad += a;
-        if (ad >= 65521) ad -= 65521;
-    }
-    put_be32(z, (ad << 16) | a);
-
-    std::vector<uint8_t> png = {137, 80, 78, 71, 13, 10, 26, 10};
-    std::vector<uint8_t> ihdr;
-    put_be32(ihdr, w);
-    put_be32(ihdr, h);
-    ihdr.push_back(8);
-    ihdr.push_back(6);
-    ihdr.push_back(0);
-    ihdr.push_back(0);
-    ihdr.push_back(0);
-    png_chunk(png, "IHDR", ihdr);
-    png_chunk(png, "IDAT", z);
-    png_chunk(png, "IEND", {});
-    std::filesystem::create_directories(path.parent_path());
-    std::ofstream out(path, std::ios::binary);
-    REQUIRE(out.good());
-    out.write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
-    REQUIRE(out.good());
-}
-
-const Quad* body_quad(const std::vector<Quad>& qs) {
-    for (const Quad& q : qs)
-        if (q.tw == 32 && q.th == 48) return &q;
-    return nullptr;
-}
-
-} // namespace
+void write_solid_png(const std::filesystem::path& path, uint32_t w, uint32_t h, uint8_t r, uint8_t g, uint8_t b);
+const Quad* body_quad(const std::vector<Quad>& qs);
 
 TEST_CASE("SliceView draws the form kit, the base kit, and the shared bin as distinct pixels") {
     const auto root = std::filesystem::temp_directory_path() / ("isoforge-kit-identity-" + form_test_suffix());
     std::error_code ec;
     std::filesystem::remove_all(root, ec);
-    write_solid_png(root / "frames" / "medium" / "se" / "mon_medium_se_idle_00.png", 20, 40, 220);
-    write_solid_png(root / "srd" / "werewolf" / "medium" / "se" / "mon_werewolf_medium_se_idle_00.png", 20, 180, 40);
+    write_solid_png(root / "frames" / "medium" / "se" / "mon_medium_se_idle_00.png", 32, 48, 20, 40, 220);
+    write_solid_png(root / "srd" / "werewolf" / "medium" / "se" / "mon_werewolf_medium_se_idle_00.png", 32, 48, 20, 180, 40);
     write_solid_png(root / "srd" / "werewolf-hybrid-form" / "medium" / "se" / "mon_werewolf-hybrid-form_medium_se_idle_00.png",
-                    220, 30, 30);
+                    32, 48, 220, 30, 30);
     {
         std::ofstream clips(root / "clips.json");
         clips << R"({
@@ -1078,6 +991,12 @@ const Quad* quad_tex(const std::vector<Quad>& qs, uint32_t tw, uint32_t th) {
         if (q.tw == tw && q.th == th) { found = &q; ++n; }
     if (n != 1) return nullptr;
     return found;
+}
+
+const Quad* body_quad(const std::vector<Quad>& qs) {
+    for (const Quad& q : qs)
+        if (q.tw == 32 && q.th == 48) return &q;
+    return nullptr;
 }
 
 ActorView paperdoll_rat(std::string_view form_id, BodySize size) {
@@ -1497,6 +1416,156 @@ TEST_CASE("form_kit_only cached miss keeps the paperdoll") {
         CHECK(loaded->g == 140);
         CHECK(loaded->b == 20);
     }
+
+    std::filesystem::remove_all(root, ec);
+}
+
+// Two form-kit misses on one view use separate cache keys. Adding one kit later
+// does not make the other miss resolve, and neither miss is retried.
+TEST_CASE("two cached form misses on one view stay separate") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-two-form-miss-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    write_solid_png(root / "frames" / "medium" / "se" / "mon_medium_se_idle_00.png", 32, 48, 20, 40, 220);
+    write_solid_png(root / "srd" / "werewolf" / "medium" / "se" / "mon_werewolf_medium_se_idle_00.png", 32, 48, 20, 180, 40);
+    write_medium_idle_clips(root);
+
+    const std::string root_s = root.string();
+    const std::string clips_s = (root / "clips.json").string();
+    const ViewModel wolf = scene(standin_medium("srd51.monster.werewolf", "hybrid"));
+    const ViewModel rat = scene(standin_medium("srd51.monster.wererat", "hybrid"));
+
+    {
+        CaptureDevice dev;
+        SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const std::vector<Quad> wolf_qs = draw_quads(dev, view, wolf);
+        const Quad* wolf_body = medium_body(wolf_qs);
+        CHECK(wolf_body->r == 20);
+        CHECK(wolf_body->g == 180);
+        CHECK(wolf_body->b == 40);
+        const std::vector<Quad> rat_qs = draw_quads(dev, view, rat);
+        const Quad* rat_body = medium_body(rat_qs);
+        CHECK(rat_body->r == 20);
+        CHECK(rat_body->g == 40);
+        CHECK(rat_body->b == 220);
+
+        write_solid_png(root / "srd" / "werewolf-hybrid-form" / "medium" / "se" /
+                            "mon_werewolf-hybrid-form_medium_se_idle_00.png",
+                        32, 48, 220, 30, 30);
+        const std::vector<Quad> wolf_cached = draw_quads(dev, view, wolf);
+        const Quad* wolf_still = medium_body(wolf_cached);
+        CHECK(wolf_still->r == 20);
+        CHECK(wolf_still->g == 180);
+        CHECK(wolf_still->b == 40);
+        const std::vector<Quad> rat_cached = draw_quads(dev, view, rat);
+        const Quad* rat_still = medium_body(rat_cached);
+        CHECK(rat_still->r == 20);
+        CHECK(rat_still->g == 40);
+        CHECK(rat_still->b == 220);
+    }
+    {
+        CaptureDevice fresh_dev;
+        SliceView fresh(fresh_dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        const std::vector<Quad> wolf_qs = draw_quads(fresh_dev, fresh, wolf);
+        const Quad* wolf_form = medium_body(wolf_qs);
+        CHECK(wolf_form->r == 220);
+        CHECK(wolf_form->g == 30);
+        CHECK(wolf_form->b == 30);
+        const std::vector<Quad> rat_qs = draw_quads(fresh_dev, fresh, rat);
+        const Quad* rat_shared = medium_body(rat_qs);
+        CHECK(rat_shared->r == 20);
+        CHECK(rat_shared->g == 40);
+        CHECK(rat_shared->b == 220);
+    }
+
+    std::filesystem::remove_all(root, ec);
+}
+
+// A large form kit is the 48x64 canvas, feet pivot (24, 63).
+TEST_CASE("paperdoll large form kit draws the 48x64 canvas") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-paperdoll-large-form-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    write_solid_png(root / "srd" / "werebear-hybrid-form" / "large" / "se" /
+                        "mon_werebear-hybrid-form_large_se_idle_00.png",
+                    48, 64, 180, 90, 20);
+    {
+        std::ofstream clips(root / "clips.json");
+        clips << R"({
+  "kits": [{
+    "id": "standin.large",
+    "kind": "standin",
+    "bin": "large",
+    "clips": [{"id": "idle", "frames": 1, "fps": 6, "mode": "loop"}]
+  }]
+})";
+    }
+
+    CaptureDevice dev;
+    const std::string root_s = root.string();
+    const std::string clips_s = (root / "clips.json").string();
+    SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+    ActorView bear;
+    bear.id = 1;
+    bear.name = "BEAR";
+    bear.tile = {3, 3};
+    bear.hp = bear.hp_max = 34;
+    bear.visual_kind = "paperdoll";
+    bear.kit = "paperdoll";
+    bear.content_id = "srd51.monster.werebear";
+    bear.form_id = "hybrid";
+    bear.body_size = BodySize::Large;
+    bear.footprint = 1;
+    const ViewModel vm = scene(bear);
+    const FootprintGeom fp = footprint_geom(bear.tile, 1, 64.f, 32.f);
+    const Vec2f centre = view.tile_center_px(fp.centre_iso.x, fp.centre_iso.y);
+    const std::vector<Quad> qs = draw_quads(dev, view, vm);
+    const Quad* form_body = quad_tex(qs, 48, 64);
+    REQUIRE(form_body);
+    CHECK(form_body->r == 180);
+    CHECK(form_body->g == 90);
+    CHECK(form_body->b == 20);
+    CHECK(std::fabs(form_body->w() - 48.f) < 0.01f);
+    CHECK(std::fabs(form_body->h() - 64.f) < 0.01f);
+    CHECK(form_body->x0 + 24.f == doctest::Approx(centre.x));
+    CHECK(form_body->y0 + 63.f == doctest::Approx(centre.y));
+    CHECK(quad_tex(qs, 28, 44) == nullptr);
+
+    std::filesystem::remove_all(root, ec);
+}
+
+// A paperdoll form kit hides equipment overlays. The same gear still draws on
+// the paperdoll pawn when no form kit is worn.
+TEST_CASE("paperdoll form kit skips equipment overlays") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-paperdoll-form-equip-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    write_solid_png(root / "srd" / "wererat-hybrid-form" / "medium" / "se" /
+                        "mon_wererat-hybrid-form_medium_se_idle_00.png",
+                    32, 48, 220, 140, 20);
+    write_medium_idle_clips(root);
+
+    const std::string root_s = root.string();
+    const std::string clips_s = (root / "clips.json").string();
+    CaptureDevice dev;
+    SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+
+    ActorView doll = paperdoll_rat("", BodySize::Medium);
+    doll.equipment.push_back(sword());
+    const std::vector<Quad> pawn_qs = draw_quads(dev, view, scene(doll));
+    CHECK(quad_tex(pawn_qs, 28, 44));
+    CHECK(count_sized(pawn_qs, 3.f, 16.f) == 1);
+
+    ActorView shaped = paperdoll_rat("hybrid", BodySize::Medium);
+    shaped.equipment.push_back(sword());
+    const std::vector<Quad> form_qs = draw_quads(dev, view, scene(shaped));
+    const Quad* form = quad_tex(form_qs, 32, 48);
+    REQUIRE(form);
+    CHECK(form->r == 220);
+    CHECK(form->g == 140);
+    CHECK(form->b == 20);
+    CHECK(count_sized(form_qs, 3.f, 16.f) == 0);
+    CHECK(quad_tex(form_qs, 28, 44) == nullptr);
 
     std::filesystem::remove_all(root, ec);
 }
