@@ -27,15 +27,28 @@ bool tile_visible(const LightView& L, eng::Vec2i t) noexcept {
     return c->seen(lx, ly);
 }
 
-uint8_t packed_at(const LightView& L, eng::Vec2i t) noexcept {
-    if (!L.present) return 0;
+bool packed_at(const LightView& L, eng::Vec2i t, uint8_t& packed) noexcept {
+    packed = 0;
+    if (!L.present) return false;
     const LightChunkView* c = L.chunk_of_tile(t);
-    if (!c) return 0;
+    if (!c) return false;
     const int32_t cx = t.x >= 0 ? t.x / 32 : -((-t.x + 31) / 32);
     const int32_t cy = t.y >= 0 ? t.y / 32 : -((-t.y + 31) / 32);
     const int lx = t.x - cx * 32, ly = t.y - cy * 32;
-    if (lx < 0 || ly < 0 || lx >= 32 || ly >= 32) return 0;
-    return c->samples[std::size_t(ly * 32 + lx)];
+    if (lx < 0 || ly < 0 || lx >= 32 || ly >= 32) return false;
+    packed = c->samples[std::size_t(ly * 32 + lx)];
+    return true;
+}
+
+// Fill follows the published combined level, capped by Daylight's geometric reach.
+// No sample or published Dark: no fill. Published Dim: at most the Dim fill.
+// Published Bright inside the geometric bright band: Bright fill. Geometric dim stays Dim.
+DaylightBand daylight_fill_band(DaylightBand geometric, bool have_sample, uint8_t packed) noexcept {
+    if (geometric == DaylightBand::None || !have_sample) return DaylightBand::None;
+    const eng::iso2d::LightLevel lvl = eng::iso2d::light_level(packed);
+    if (lvl == eng::iso2d::LightLevel::Dark) return DaylightBand::None;
+    if (lvl == eng::iso2d::LightLevel::Dim) return DaylightBand::Dim;
+    return geometric;
 }
 
 void diamond(eng::iso2d::SpriteBatch& world, eng::render::TextureId tex, eng::Color tint, int32_t z, float w, float h,
@@ -100,15 +113,17 @@ void paint_daylight_radius(const DaylightRadiusGfx& g, const ViewModel& vm) {
             const DaylightBand band = daylight_band(src, tv.tile);
             if (band == DaylightBand::None) continue;
 
-            const uint8_t packed = packed_at(vm.light, tv.tile);
-            const bool magical_dark = (packed & eng::iso2d::light_bits::kMagicalDark) != 0;
+            uint8_t packed = 0;
+            const bool have_sample = packed_at(vm.light, tv.tile, packed);
+            const bool magical_dark = have_sample && (packed & eng::iso2d::light_bits::kMagicalDark) != 0;
+            const DaylightBand fill = daylight_fill_band(band, have_sample, packed);
             const float lift = float(tv.elevation) * float(g.elev_px);
             const eng::Vec2f iso{float(tv.tile.x), float(tv.tile.y)};
             const uint32_t key = uint32_t(tv.tile.y * 32 + tv.tile.x);
 
             // Magical darkness keeps the Darkness look. Geometric rims still mark Daylight's reach.
-            if (!magical_dark)
-                diamond(g.world, g.floor, daylight_fill_tint(band), kDaylightFillZ, tw, th, tw * 0.5f, lift, iso, key);
+            if (!magical_dark && fill != DaylightBand::None)
+                diamond(g.world, g.floor, daylight_fill_tint(fill), kDaylightFillZ, tw, th, tw * 0.5f, lift, iso, key);
             if (daylight_band_edge(src, tv.tile, band))
                 diamond(g.world, g.ring, daylight_rim_tint(band), kDaylightRimZ, tw, th, tw * 0.5f, lift, iso, key);
         }

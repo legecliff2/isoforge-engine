@@ -28,6 +28,7 @@ inline bool daylight_source(const LightSourceView& s) noexcept {
     if (!s.lit) return false;
     if (s.bright_ft == 0 && s.dim_ft == 0) return false;
     if (s.preset == kDaylightLightPreset) return true;
+    if (!s.preset.empty()) return false;
     return s.attached && s.index >= kDaylightLightIdBase && s.index < kInterimLightIdFloor;
 }
 

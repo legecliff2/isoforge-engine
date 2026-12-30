@@ -150,6 +150,59 @@ int ring_count_w(const std::vector<iso2d::PlacedSprite>& placed, float want_w) {
     return n;
 }
 
+bool tint_near(Color a, Color b) {
+    return std::fabs(a.r - b.r) < 0.01f && std::fabs(a.g - b.g) < 0.01f && std::fabs(a.b - b.b) < 0.01f &&
+           std::fabs(a.a - b.a) < 0.01f;
+}
+
+uint32_t tile_key(Vec2i t) { return uint32_t(t.y * 32 + t.x); }
+
+bool fill_on(const std::vector<iso2d::PlacedSprite>& placed, Vec2i t, DaylightBand band) {
+    const Color want = daylight_fill_tint(band);
+    for (const auto& p : placed)
+        if (p.key.layer == 0 && p.key.z == kDaylightFillZ && p.key.entity_id == tile_key(t) && tint_near(p.tint, want))
+            return true;
+    return false;
+}
+
+bool any_fill_on(const std::vector<iso2d::PlacedSprite>& placed, Vec2i t) {
+    return fill_on(placed, t, DaylightBand::Bright) || fill_on(placed, t, DaylightBand::Dim);
+}
+
+bool rim_on(const std::vector<iso2d::PlacedSprite>& placed, Vec2i t, DaylightBand band) {
+    const Color want = daylight_rim_tint(band);
+    for (const auto& p : placed)
+        if (p.key.layer == 0 && p.key.z == kDaylightRimZ && p.key.entity_id == tile_key(t) && tint_near(p.tint, want))
+            return true;
+    return false;
+}
+
+int daylight_mark_count(const std::vector<iso2d::PlacedSprite>& placed) {
+    int n = 0;
+    for (const auto& p : placed)
+        if (p.key.layer == 0 && (p.key.z == kDaylightFillZ || p.key.z == kDaylightRimZ || p.key.z == kDaylightRingZ)) ++n;
+    return n;
+}
+
+void mark_seen(LightChunkView& ch, Vec2i t) {
+    const int bit = t.y * 32 + t.x;
+    ch.seen_now[std::size_t(bit / 64)] |= 1ull << (bit % 64);
+    ch.explored[std::size_t(bit / 64)] |= 1ull << (bit % 64);
+}
+
+bool magical_dark_at(const LightView& L, Vec2i t) {
+    const LightChunkView* c = L.chunk_of_tile(t);
+    REQUIRE(c);
+    return (c->samples[std::size_t((t.y - c->cy * 32) * 32 + (t.x - c->cx * 32))] & iso2d::light_bits::kMagicalDark) != 0;
+}
+
+iso2d::LightLevel published_level(const LightView& L, Vec2i t) {
+    const LightChunkView* c = L.chunk_of_tile(t);
+    REQUIRE(c);
+    const int lx = t.x - c->cx * 32, ly = t.y - c->cy * 32;
+    return iso2d::light_level(c->samples[std::size_t(ly * 32 + lx)]);
+}
+
 Json load_json_under_content(const std::string& rel) {
     std::ifstream f(std::string(SLICE_PACK_ROOT) + "/../" + rel);
     REQUIRE(f.good());
@@ -200,12 +253,17 @@ sim::ContentLibrary& day_lib() {
     return lib;
 }
 
-world::Chunk arena(std::string foe = "test.dl.gob", Vec2i foe_at = {14, 14}) {
+world::Chunk arena(std::string foe = "test.dl.gob", Vec2i foe_at = {14, 14}, int wall_x = -1) {
     world::Chunk c{};
     c.coord = {0, 0, 0};
     c.origin = world::Chunk::Origin::Handcrafted;
     c.palette = {"", "floor"};
     for (auto& cell : c.layers[0]) cell.tile = 1;
+    if (wall_x >= 0) {
+        for (int y = 0; y < 32; ++y)
+            c.layers[2][std::size_t(y * 32 + wall_x)].flags =
+                world::tile_flags::kBlocksSight | world::tile_flags::kBlocksMove;
+    }
     c.spawns.push_back({"test.dl.caster", {2, 2}, world::spawn_stable_id(c.coord, 0), ""});
     c.spawns.push_back({std::move(foe), foe_at, world::spawn_stable_id(c.coord, 1), ""});
     c.content_hash = world::compute_content_hash(c);
@@ -217,9 +275,12 @@ struct Fight {
     world::Chunk chunk;
     std::unique_ptr<sim::LightDriver> driver;
     std::optional<sim::Combat> c;
-    explicit Fight(std::string foe = "test.dl.gob", Vec2i foe_at = {14, 14}, uint64_t seed = 1) : chunk(arena(std::move(foe), foe_at)) {
+    explicit Fight(std::string foe = "test.dl.gob", Vec2i foe_at = {14, 14}, uint64_t seed = 1, int wall_x = -1,
+                   sim::Ambient ambient = {})
+        : chunk(arena(std::move(foe), foe_at, wall_x)) {
         sim::LightProviderInputs in;
         in.chunks = {&chunk};
+        in.ambient = ambient;
         driver = std::make_unique<sim::LightDriver>(std::move(in));
         std::string err;
         c = sim::Combat::create(reg, chunk, day_lib(), seed, &err);
@@ -340,6 +401,13 @@ TEST_CASE("daylight radius geom: Chebyshev bright and dim bands match published 
     torch.preset = "srd51.core.light.torch";
     torch.index = 1;
     CHECK_FALSE(daylight_source(torch));
+
+    LightSourceView ranged = daylight_at({1, 1}, 20, 20);
+    ranged.index = kDaylightLightIdBase + 3;
+    ranged.preset = "srd51.core.light.torch";
+    CHECK_FALSE(daylight_source(ranged));
+    ranged.preset.clear();
+    CHECK(daylight_source(ranged));
 }
 
 TEST_CASE("daylight radius overlay: bright and dim rings draw; clearing the source restores the frame") {
@@ -366,11 +434,11 @@ TEST_CASE("daylight radius overlay: bright and dim rings draw; clearing the sour
     CHECK(shifted.hash != on.hash);
     CHECK(ring_count_w(shifted.placed, bright_w) == 1);
 
-    ViewModel cleared = bare;
-    const Frame off = render_frame(cleared);
-    CHECK(off.hash == plain.hash);
-    CHECK(off.world == plain.world);
-    CHECK(ring_count_w(off.placed, bright_w) == 0);
+    CHECK(fill_on(on.placed, {8, 8}, DaylightBand::Bright));
+    CHECK(fill_on(on.placed, {8, 11}, DaylightBand::Dim));   // bright 2 tiles, dim outer 4
+    CHECK(rim_on(on.placed, {8, 10}, DaylightBand::Bright));
+    CHECK(rim_on(on.placed, {8, 12}, DaylightBand::Dim));
+    CHECK(daylight_mark_count(plain.placed) == 0);
 }
 
 TEST_CASE("daylight radius overlay: magical darkness keeps the dark tile; unseen tiles stay bare") {
@@ -381,13 +449,31 @@ TEST_CASE("daylight radius overlay: magical darkness keeps the dark tile; unseen
         iso2d::pack_light(iso2d::LightLevel::Dark, 1);   // sim kMagicalDark
     vm.light.sources.push_back(src);
     const Frame dark = render_frame(vm);
+    CHECK_FALSE(any_fill_on(dark.placed, {8, 8}));
+    CHECK(fill_on(dark.placed, {9, 8}, DaylightBand::Bright));
+    CHECK(fill_on(dark.placed, {8, 11}, DaylightBand::Dim));
     CHECK(ring_count_w(dark.placed, 64.f * float(2 * daylight_bright_tiles(src) + 1)) == 1);
+    CHECK(ring_count_w(dark.placed, 64.f * float(2 * daylight_dim_outer_tiles(src) + 1)) == 1);
 
     ViewModel fogged = vm;
     fogged.light.fog = true;
-    fogged.light.chunks[0].has_fog = true;   // masks stay zero: unseen
+    fogged.light.chunks[0].has_fog = true;
+    mark_seen(fogged.light.chunks[0], {9, 8});
+    mark_seen(fogged.light.chunks[0], {8, 11});
+    const Frame partial = render_frame(fogged);
+    CHECK(fill_on(partial.placed, {9, 8}, DaylightBand::Bright));
+    CHECK(fill_on(partial.placed, {8, 11}, DaylightBand::Dim));
+    CHECK_FALSE(any_fill_on(partial.placed, {8, 8}));
+    CHECK_FALSE(any_fill_on(partial.placed, {7, 8}));
+    CHECK(ring_count_w(partial.placed, 64.f * float(2 * daylight_bright_tiles(src) + 1)) == 0);   // source tile unseen
+
+    fogged.light.chunks[0].seen_now = {};
+    fogged.light.chunks[0].explored = {};
     const Frame hidden = render_frame(fogged);
+    CHECK_FALSE(any_fill_on(hidden.placed, {9, 8}));
+    CHECK_FALSE(any_fill_on(hidden.placed, {8, 11}));
     CHECK(ring_count_w(hidden.placed, 64.f * float(2 * daylight_bright_tiles(src) + 1)) == 0);
+    CHECK(ring_count_w(hidden.placed, 64.f * float(2 * daylight_dim_outer_tiles(src) + 1)) == 0);
 }
 
 TEST_CASE("daylight radius overlay: creature carrier uses the live footprint centre") {
@@ -451,7 +537,7 @@ TEST_CASE("daylight radius session view: default slice has no Daylight source an
     CHECK(s->combat_log_hash() == lh);
 }
 
-TEST_CASE("daylight radius combat copy: cast publishes 60/60, overlap and end drop the overlay") {
+TEST_CASE("daylight radius combat copy: cast publishes 60/60; 4th-level Darkness stays dark") {
     Fight f;
     const uint64_t before = f.c->hash();
     f.advance_to(f.id(0));
@@ -486,16 +572,95 @@ TEST_CASE("daylight radius combat copy: cast publishes 60/60, overlap and end dr
     REQUIRE(ch);
     CHECK((ch->samples[std::size_t(10 * 32 + 10)] & iso2d::light_bits::kMagicalDark) != 0);
     const Frame df = render_frame(dv);
+    CHECK_FALSE(any_fill_on(df.placed, {10, 10}));
+    CHECK(fill_on(df.placed, {10, 14}, DaylightBand::Bright));   // outside the 15 ft Darkness sphere
+    CHECK(fill_on(df.placed, {10, 23}, DaylightBand::Dim));      // Daylight dim ring, still outside Darkness
     CHECK(ring_count_w(df.placed, 64.f * 25.f) == 1);
+    CHECK(ring_count_w(df.placed, 64.f * 49.f) == 1);
+}
 
-    Fight gone;
-    gone.advance_to(gone.id(0));
-    REQUIRE(gone.cast_at("srd51.spell.daylight", 3, {6, 6}).ok);
-    CHECK(daylight_in(view_from(gone).light));
-    ViewModel ended = view_from(gone);
-    ended.light.sources.clear();
+TEST_CASE("daylight radius combat copy: slot-3 Darkness is dispelled and the Daylight fill returns") {
+    Fight f;
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_at("srd51.spell.darkness", 3, {10, 10}).ok);
+    ViewModel before = view_from(f);
+    CHECK(magical_dark_at(before.light, {10, 10}));
+    CHECK_FALSE(daylight_in(before.light));
+    f.next_turn(f.id(0));
+    REQUIRE(f.cast_at("srd51.spell.daylight", 3, {10, 10}).ok);
+    ViewModel after = view_from(f);
+    REQUIRE(daylight_in(after.light));
+    CHECK_FALSE(magical_dark_at(after.light, {10, 10}));
+    CHECK_FALSE(magical_dark_at(after.light, {10, 12}));
+    CHECK(published_level(after.light, {10, 10}) == iso2d::LightLevel::Bright);
+    const Frame fr = render_frame(after);
+    CHECK(fill_on(fr.placed, {10, 10}, DaylightBand::Bright));
+    CHECK(fill_on(fr.placed, {10, 23}, DaylightBand::Dim));
+    CHECK(ring_count_w(fr.placed, 64.f * 25.f) == 1);
+    CHECK(ring_count_w(fr.placed, 64.f * 49.f) == 1);
+}
+
+TEST_CASE("daylight radius combat copy: Daylight expiry drops the published source and the overlay") {
+    Fight f;
+    f.advance_to(f.id(0));
+    REQUIRE(f.cast_at("srd51.spell.daylight", 3, {8, 8}).ok);
+    ViewModel lit = view_from(f);
+    REQUIRE(daylight_in(lit.light));
+    const Frame on = render_frame(lit);
+    CHECK(fill_on(on.placed, {8, 8}, DaylightBand::Bright));
+    CHECK(ring_count_w(on.placed, 64.f * 25.f) == 1);
+    CHECK(ring_count_w(on.placed, 64.f * 49.f) == 1);
+
+    const int start = f.c->state().round;
+    for (int i = 0; i < 1400 && daylight_in(view_from(f).light); ++i) f.end_turn();
+    CHECK(f.c->state().round >= start + 600);
+    ViewModel ended = view_from(f);
+    CHECK_FALSE(daylight_in(ended.light));
     CHECK_FALSE(daylight_any(ended.light));
-    CHECK(ring_count_w(render_frame(ended).placed, 64.f * 25.f) == 0);
+    CHECK(f.c->daylight_lights().empty());
+    const Frame off = render_frame(ended);
+    CHECK(daylight_mark_count(off.placed) == 0);
+    CHECK_FALSE(any_fill_on(off.placed, {8, 8}));
+    CHECK(ring_count_w(off.placed, 64.f * 25.f) == 0);
+    CHECK(ring_count_w(off.placed, 64.f * 49.f) == 0);
+}
+
+TEST_CASE("daylight radius overlay: wall-blocked Dark tile gets no fill; Dim sample inside bright band gets Dim fill") {
+    const Vec2i src_at{8, 8};
+    const Vec2i edge{20, 8};   // Chebyshev 12: geometric bright edge
+    auto mark_wall = [](ViewModel& vm, int wall_x) {
+        for (TileView& tv : vm.tiles)
+            if (tv.tile.x == wall_x) tv.kind = TileKind::Wall;
+    };
+
+    Fight dark("test.dl.gob", {14, 14}, 1, 11, sim::Ambient{sim::AmbientKind::None, sim::Light::Dark});
+    dark.advance_to(dark.id(0));
+    REQUIRE(dark.cast_at("srd51.spell.daylight", 3, src_at).ok);
+    ViewModel dark_vm = view_from(dark);
+    mark_wall(dark_vm, 11);
+    const LightSourceView* dark_src = daylight_in(dark_vm.light);
+    REQUIRE(dark_src);
+    CHECK(daylight_band(*dark_src, edge) == DaylightBand::Bright);
+    CHECK(daylight_band_edge(*dark_src, edge, DaylightBand::Bright));
+    CHECK(published_level(dark_vm.light, edge) == iso2d::LightLevel::Dark);
+    const Frame dark_fr = render_frame(dark_vm);
+    CHECK_FALSE(any_fill_on(dark_fr.placed, edge));
+    CHECK(rim_on(dark_fr.placed, edge, DaylightBand::Bright));
+    CHECK(ring_count_w(dark_fr.placed, 64.f * 25.f) == 1);
+
+    Fight dim("test.dl.gob", {14, 14}, 1, 11, sim::Ambient{sim::AmbientKind::None, sim::Light::Dim});
+    dim.advance_to(dim.id(0));
+    REQUIRE(dim.cast_at("srd51.spell.daylight", 3, src_at).ok);
+    ViewModel dim_vm = view_from(dim);
+    mark_wall(dim_vm, 11);
+    const LightSourceView* dim_src = daylight_in(dim_vm.light);
+    REQUIRE(dim_src);
+    CHECK(daylight_band(*dim_src, edge) == DaylightBand::Bright);
+    CHECK(published_level(dim_vm.light, edge) == iso2d::LightLevel::Dim);
+    const Frame dim_fr = render_frame(dim_vm);
+    CHECK(fill_on(dim_fr.placed, edge, DaylightBand::Dim));
+    CHECK_FALSE(fill_on(dim_fr.placed, edge, DaylightBand::Bright));
+    CHECK(rim_on(dim_fr.placed, edge, DaylightBand::Bright));
 }
 
 TEST_CASE("daylight radius combat copy: Large, Huge, and Gargantuan keep a centre-tied source") {
