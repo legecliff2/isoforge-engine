@@ -76,6 +76,9 @@ struct AttachedLight {
 // Creature lights (emits_light and ignited_illumination). Indexed by combatant order.
 // Equipment light ids start at 1. Interim carried lights start at 0x40000000.
 inline constexpr uint32_t kCreatureLightIdBase = 0x20000000u;
+// Daylight zone sources (CONTENT_CONVENTIONS §91). Id = base + zone_id.
+inline constexpr uint32_t kDaylightLightIdBase = 0x30000000u;
+inline constexpr uint16_t kDaylightBrightFt = 60, kDaylightDimFt = 60;
 
 // §10 LightId: stable and unique across kinds. Static: chunk coord + index in the chunk's light list. Attached: the
 // sim-allocated id (index), tagged by kind so the two never collide. Ordered: Static before Attached, then fields.
