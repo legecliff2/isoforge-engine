@@ -272,7 +272,7 @@ std::optional<Combat> Combat::create(ecs::Registry& reg, std::span<const world::
         c.state_.next_summon_id = c.summon_ids_exhausted_ ? UINT32_MAX : top + 1;
     }
     c.created_count_ = c.slots_.size();
-    for (const auto& sl : c.slots_) c.size_side_[sl.id] = c.footprint_size(sl.id);
+    // §88: size_side_ is filled only when a size placement runs. A fight that never casts Enlarge/Reduce keeps it empty.
     // Limited-use features live in the rules state (hashed, rebuilt by replay).
     for (const auto& sl : c.slots_)
         for (const auto& f : sl.archetype->active)
@@ -1670,6 +1670,7 @@ int Combat::material_entry(CombatantId caster, const rules5e::SpellDef& d) const
 void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::Event>& evs, std::optional<Vec2i> to,
                       std::optional<std::size_t> teardown_begin) {
     const auto& q = ls.request;
+    size_flush_from_ = events_.size();
     // R-G12 (SUMMONS_TRANSFORMS.md §3.5, v10 gate): in a v10 stream the step that ends the encounter places its sim events before
     // the teardown block and EncounterEnded: rules events [0, split) now, the rest after the sim events. Every older stream
     // (no R-G12 construct) keeps split = size, today's order byte for byte.
@@ -2011,7 +2012,7 @@ void Combat::complete(const rules5e::LoggedStep& ls, const std::vector<rules5e::
     // `split` on (= tb: the teardown block, then EncounterEnded) are pushed at the end of this step, behind its sim events, each
     // teardown Reverted directly followed by its own form sim events and each teardown SummonEnded by its TokenRemoved (below).
     // Pre-v10 streams have split = size and keep today's order byte for byte (the teardown form events follow the step's).
-    flush_size_footprints();
+    flush_size_footprints(&teardown_sim);
     if (split == evs.size())
         for (const auto& v : teardown_sim) events_.insert(events_.end(), v.begin(), v.end());
     // Aggressive (rules #111): remember the movement from before the bonus-action Dash; the actor's Moves this turn spend it first.
@@ -5007,6 +5008,8 @@ rules5e::SizePlace Combat::place_size(CombatantId id, rules5e::Size want, bool r
     out.y = at.y;
     // Unsqueezed side of the live size. footprint_size is one smaller while squeezing, but the
     // new footprint has to contain the space the size category occupies.
+    if (!size_side_.count(id)) size_side_[id] = footprint_size(id);
+    if (std::find(size_placed_.begin(), size_placed_.end(), id) == size_placed_.end()) size_placed_.push_back(id);
     const int old_side = natural_footprint(id);
     auto fits_at = [&](Vec2i anchor, int side) {
         if (!grid_.footprint_walkable(anchor, side)) return false;
@@ -5074,18 +5077,32 @@ rules5e::SizePlace Combat::place_size(CombatantId id, rules5e::Size want, bool r
     return out;
 }
 
-void Combat::flush_size_footprints() {
+void Combat::flush_size_footprints(const std::vector<std::vector<SimEvent>>* teardown_sim) {
+    auto form_emitted = [&](CombatantId id) {
+        for (std::size_t i = size_flush_from_; i < events_.size(); ++i)
+            if (events_[i].kind == SimEvent::Kind::Footprint && events_[i].actor == id) return true;
+        if (!teardown_sim) return false;
+        for (const auto& block : *teardown_sim)
+            for (const auto& e : block)
+                if (e.kind == SimEvent::Kind::Footprint && e.actor == id) return true;
+        return false;
+    };
     for (const auto& c : state_.combatants) {
+        const int8_t prev = size_steps_seen_.count(c.id) ? size_steps_seen_[c.id] : int8_t(0);
+        const bool affected = c.size_steps != 0 || prev != 0;
+        size_steps_seen_[c.id] = c.size_steps;
+        const bool placed = std::find(size_placed_.begin(), size_placed_.end(), c.id) != size_placed_.end();
+        if (!affected && !placed) {
+            size_side_.erase(c.id);
+            continue;
+        }
         const int side = footprint_size(c.id);
         auto it = size_side_.find(c.id);
         const int before = it == size_side_.end() ? side : it->second;
-        if (it == size_side_.end() && c.size_steps == 0) { size_side_[c.id] = side; continue; }
-        if (side == before && std::none_of(size_sim_.begin(), size_sim_.end(), [&](const SimEvent& e) { return e.actor == c.id; })) {
-            size_side_[c.id] = side;
-            continue;
-        }
+        // form_footprint already emits the transform Footprint. Squeeze emits its own. The size flush
+        // emits only for a placement this step, and only when that form path did not already emit.
         for (const auto& mv : size_sim_) if (mv.actor == c.id) events_.push_back(mv);
-        if (side != before) {
+        if (placed && side != before && !form_emitted(c.id)) {
             SimEvent fe;
             fe.kind = SimEvent::Kind::Footprint;
             fe.actor = c.id;
@@ -5093,9 +5110,11 @@ void Combat::flush_size_footprints() {
             fe.rules.a = side;
             events_.push_back(fe);
         }
-        size_side_[c.id] = side;
+        if (c.size_steps == 0) size_side_.erase(c.id);
+        else size_side_[c.id] = side;
     }
     size_sim_.clear();
+    size_placed_.clear();
 }
 
 void Combat::form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out) {
@@ -5107,7 +5126,10 @@ void Combat::form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out)
     const int after = footprint_size(id);
     if (e.kind == rules5e::EventKind::Transformed) form_side_[id] = after;
     else form_side_.erase(id);
-    if (after == before) return;
+    if (after == before) {
+        if (size_side_.count(id)) size_side_[id] = after;
+        return;
+    }
     if (after > before) {   // only a revert grows unchecked: move to the nearest free anchor (Chebyshev ring, row-major ties)
         auto fits = [&](Vec2i t) {
             if (!grid_.footprint_walkable(t, after)) return false;
@@ -5141,6 +5163,7 @@ void Combat::form_footprint(const rules5e::Event& e, std::vector<SimEvent>& out)
     fe.tile = pos(id);
     fe.rules.a = after;
     out.push_back(fe);
+    if (size_side_.count(id)) size_side_[id] = after;
 }
 
 bool Combat::set_altitude(CombatantId id, int16_t alt_ft, uint8_t cause) {
@@ -5218,6 +5241,8 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
     }
     if (!has_shapechanger) return fail("no shapechanger trait");
     if (!known_form) return fail("unknown form");
+    size_flush_from_ = events_.size();
+    size_placed_.clear();
     install_hooks();   // shape_refused is empty until the first submit rebinds the hook table
     if (state_.hooks.shape_refused && state_.hooks.shape_refused(state_, *c))
         return fail("can't change shape in sunlight");
@@ -5254,6 +5279,7 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
             c->form_archetype = uint8_t(i + 1);
             state_.transforms += 1;
             note(rules5e::EventKind::Transformed, fid, int(i), int32_t(rules5e::FormKind::Shapechanger));
+            flush_size_footprints();
             return true;
         }
     }

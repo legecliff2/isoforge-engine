@@ -812,6 +812,96 @@ TEST_CASE("enlarge opens the shove and grapple size gate against a huge target")
     CHECK_FALSE(rules5e::size_within_one(Size::Medium, Size::Huge));
 }
 
+namespace {
+int footprint_events(const Combat& c, CombatantId id) {
+    int n = 0;
+    for (const auto& e : c.events())
+        if (e.kind == SimEvent::Kind::Footprint && e.actor == id) ++n;
+    return n;
+}
+}  // namespace
+
+TEST_CASE("shapechange without enlarge emits one Footprint for the change") {
+    ShapeFight f;
+    const int before = footprint_events(*f.c, f.id(1));
+    f.shape("hybrid");
+    CHECK(f.c->footprint_size(f.id(1)) == 2);
+    CHECK(footprint_events(*f.c, f.id(1)) == before + 1);
+    f.revert_shape();
+    CHECK(f.c->footprint_size(f.id(1)) == 1);
+    CHECK(footprint_events(*f.c, f.id(1)) == before + 2);
+    const auto& ev = f.c->events();
+    int reverted = -1, foot = -1;
+    for (int i = int(ev.size()) - 1; i >= 0; --i) {
+        if (foot < 0 && ev[std::size_t(i)].kind == SimEvent::Kind::Footprint && ev[std::size_t(i)].actor == f.id(1)) foot = i;
+        if (reverted < 0 && ev[std::size_t(i)].kind == SimEvent::Kind::Rules &&
+            ev[std::size_t(i)].rules.kind == rules5e::EventKind::Reverted && ev[std::size_t(i)].rules.actor == f.id(1))
+            reverted = i;
+        if (foot >= 0 && reverted >= 0) break;
+    }
+    REQUIRE(reverted >= 0);
+    REQUIRE(foot >= 0);
+    CHECK(foot > reverted);
+}
+
+TEST_CASE("squeeze without enlarge emits the same Footprint count as the move path") {
+    // Main emits one opening Footprint for the Large creature, one on the squeeze step, none while the
+    // squeezed side stays 1, and one when the full footprint fits again (squeeze flag 2).
+    Fight f({{"test.monster.large", 4, 4, "monsters"}, {"test.monster.medium", 20, 20, "party"}}, {{6, 3}, {6, 5}});
+    const CombatantId L = f.id(0);
+    CHECK(footprint_events(*f.c, L) == 1);
+    f.advance_to(L);
+    Command squeeze;
+    squeeze.kind = CommandKind::Step;
+    squeeze.to = {5, 4};
+    squeeze.request.squeeze = 1;
+    REQUIRE(f.settle(f.c->submit(squeeze)).ok);
+    CHECK(f.c->footprint_size(L) == 1);
+    CHECK(footprint_events(*f.c, L) == 2);
+    Command through;
+    through.kind = CommandKind::Step;
+    through.to = {6, 4};
+    REQUIRE(f.settle(f.c->submit(through)).ok);
+    CHECK(f.c->footprint_size(L) == 1);
+    CHECK(footprint_events(*f.c, L) == 2);
+    Command out;
+    out.kind = CommandKind::Step;
+    out.to = {7, 4};
+    REQUIRE(f.settle(f.c->submit(out)).ok);
+    CHECK(f.c->footprint_size(L) == 2);
+    CHECK(footprint_events(*f.c, L) == 3);
+}
+
+TEST_CASE("enlarge emits one Footprint and the return to steps 0 emits one") {
+    Fight f({{"test.character.enlarge_caster", 2, 2, "party"}, {"test.monster.medium", 6, 6, "party"},
+             {"test.monster.tiny", 20, 20, "monsters"}});
+    f.advance_to(f.id(0));
+    const int before = footprint_events(*f.c, f.id(1));
+    REQUIRE(f.cast(1, 1, true).ok);
+    CHECK(f.c->footprint_size(f.id(1)) == 2);
+    CHECK(footprint_events(*f.c, f.id(1)) == before + 1);
+    REQUIRE(f.end_conc().ok);
+    CHECK(f.who(1).size_steps == 0);
+    CHECK(f.c->footprint_size(f.id(1)) == 1);
+    CHECK(footprint_events(*f.c, f.id(1)) == before + 2);
+}
+
+TEST_CASE("enlarge then shapechange emits one Footprint per footprint change") {
+    ShapeFight f;
+    f.cast(1);
+    REQUIRE(f.c->footprint_size(f.id(1)) == 2);
+    const int after_enlarge = footprint_events(*f.c, f.id(1));
+    CHECK(after_enlarge == 1);
+    f.shape("hybrid");
+    CHECK(f.who().size == Size::Huge);
+    CHECK(f.c->footprint_size(f.id(1)) == 3);
+    CHECK(footprint_events(*f.c, f.id(1)) == after_enlarge + 1);
+    f.revert_shape();
+    CHECK(f.who().size == Size::Large);
+    CHECK(f.c->footprint_size(f.id(1)) == 2);
+    CHECK(footprint_events(*f.c, f.id(1)) == after_enlarge + 2);
+}
+
 TEST_CASE("ending enlarge while shapechanged returns the current form natural size") {
     ShapeFight f;
     f.cast(1);
