@@ -19,7 +19,7 @@ using rules5e::CoverQuery;
 namespace {
 // SRD 5.1 radii (bright / additional dim).
 constexpr uint16_t kTorchB = 20, kTorchD = 20, kLanternB = 30, kLanternD = 30, kLightB = 20, kLightD = 20,
-                   kDaylightB = 60, kDaylightD = 60;
+                   kSunlitSourceB = 60, kSunlitSourceD = 60;
 
 world::Chunk room(const std::vector<Vec2i>& walls, std::vector<std::pair<std::string, Vec2i>> spawns = {}) {
     world::Chunk c{};
@@ -62,9 +62,9 @@ TEST_CASE("light: defaults are Dark everywhere (no sources, underground ambient)
     CHECK(light_at(w, {-40, 7}) == LightSample{});
 }
 
-TEST_CASE("light: SRD radii - torch 20/20, lantern 30/30, Light 20/20, Daylight 60/60 (Chebyshev, 5 ft tiles)") {
+TEST_CASE("light: SRD radii - torch 20/20, lantern 30/30, Light 20/20, a 60/60 sunlit source (Chebyshev, 5 ft tiles)") {
     struct Case { uint16_t b, d; };
-    for (Case c : {Case{kTorchB, kTorchD}, Case{kLanternB, kLanternD}, Case{kLightB, kLightD}, Case{kDaylightB, kDaylightD}}) {
+    for (Case c : {Case{kTorchB, kTorchD}, Case{kLanternB, kLanternD}, Case{kLightB, kLightD}, Case{kSunlitSourceB, kSunlitSourceD}}) {
         const auto w = world_of(nullptr, {src(1, {0, 0}, c.b, c.d)});
         const int bt = c.b / 5, dt = (c.b + c.d) / 5;
         CHECK(at(w, 0, 0) == Light::Bright);
@@ -100,9 +100,9 @@ TEST_CASE("light: composition is the max over sources, then the ambient floor; u
     // Sunlight flag: from Sun ambient, or a sunlight source at the winning level.
     LightWorld day; day.ambient = Ambient{AmbientKind::Sun, Light::Bright};
     CHECK(light_at(day, {5, 5}) == LightSample{Light::Bright, light_flags::kSunlight});
-    const auto dl = world_of(nullptr, {src(1, {0, 0}, kTorchB, kTorchD), src(2, {0, 1}, kDaylightB, kDaylightD,
+    const auto sunlit = world_of(nullptr, {src(1, {0, 0}, kTorchB, kTorchD), src(2, {0, 1}, kSunlitSourceB, kSunlitSourceD,
                                                                            light_src::kMagical | light_src::kSunlight, 3)});
-    CHECK(light_at(dl, {0, 0}) == LightSample{Light::Bright, light_flags::kSunlight});
+    CHECK(light_at(sunlit, {0, 0}) == LightSample{Light::Bright, light_flags::kSunlight});
     const auto tor = world_of(nullptr, {src(1, {0, 0}, kTorchB, kTorchD)});
     CHECK(light_at(tor, {0, 0}).flags == 0);
 }
@@ -171,7 +171,7 @@ TEST_CASE("light: magical darkness - R1 level rule (only magical light of a high
     const LightSource torch = src(1, {10, 10}, kTorchB, kTorchD);
     const LightSource light_cantrip = src(2, {10, 10}, kLightB, kLightD, light_src::kMagical, 0);
     const LightSource second = src(3, {10, 10}, kLightB, kLightD, light_src::kMagical, 2);
-    const LightSource daylight_src = src(4, {10, 10}, kDaylightB, kDaylightD, light_src::kMagical | light_src::kSunlight, 3);
+    const LightSource sunlit_src = src(4, {10, 10}, kSunlitSourceB, kSunlitSourceD, light_src::kMagical | light_src::kSunlight, 3);
     const Ambient sun{AmbientKind::Sun, Light::Bright};
     for (const LightSource& s : {torch, light_cantrip, second}) {
         const auto w = world_of(nullptr, {s}, {darkness}, sun);
@@ -179,11 +179,11 @@ TEST_CASE("light: magical darkness - R1 level rule (only magical light of a high
         CHECK(light_at(w, {13, 13}) == LightSample{Light::Dark, light_flags::kMagicalDark});
         CHECK(light_at(w, {14, 10}).level == Light::Bright);   // outside the darkness
     }
-    const auto dw = world_of(nullptr, {daylight_src}, {darkness});
-    CHECK(light_at(dw, {10, 10}) == LightSample{Light::Bright, uint8_t(light_flags::kMagicalDark | light_flags::kSunlight)});
+    const auto sunlit_w = world_of(nullptr, {sunlit_src}, {darkness});
+    CHECK(light_at(sunlit_w, {10, 10}) == LightSample{Light::Bright, uint8_t(light_flags::kMagicalDark | light_flags::kSunlight)});
     // Two overlapping darknesses: the higher level decides.
     const auto d3 = zone(2, rules5e::kZoneMagicalDarkness, 3, {10, 10}, 0);
-    const auto both = world_of(nullptr, {daylight_src}, {darkness, d3});
+    const auto both = world_of(nullptr, {sunlit_src}, {darkness, d3});
     CHECK(at(both, 10, 10) == Light::Dark);
     CHECK(at(both, 11, 10) == Light::Bright);
 }
@@ -241,7 +241,7 @@ TEST_CASE("light: deterministic - input order doesn't matter, and a fixed scene 
     const auto ch = room({{6, 4}, {6, 5}, {6, 6}, {15, 3}, {16, 3}, {17, 3}});
     const Grid g(ch);
     std::vector<LightSource> s = {src(1, {4, 5}, kTorchB, kTorchD), src(2, {20, 10}, kLanternB, kLanternD),
-                                  src(3, {10, 20}, kDaylightB, kDaylightD, light_src::kMagical | light_src::kSunlight, 3),
+                                  src(3, {10, 20}, kSunlitSourceB, kSunlitSourceD, light_src::kMagical | light_src::kSunlight, 3),
                                   static_source({0, 0, 0}, 0, StaticLight{{28, 28}, 20, 20, 0, 0})};
     std::vector<LightZone> z = {zone(1, rules5e::kZoneMagicalDarkness, 2, {16, 16}, 3), zone(2, rules5e::kZoneHeavyObscured, 1, {4, 20}, 4)};
     auto digest = [&](std::vector<LightSource> ss, std::vector<LightZone> zz) {

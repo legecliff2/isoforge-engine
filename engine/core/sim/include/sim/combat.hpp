@@ -412,8 +412,9 @@ public:
 
     // Area templates (VERSION_BUMP_BATCH row 7). The creatures (other than the caster) a spell's template catches when
     // aimed at `aim`, in combatant order; empty with *error set when the aim is invalid. Geometry is over footprint tiles
-    // (see docs/SIM_EVENTS.md "Area templates"): range 0 is a self origin (cone / line / cube start at the caster and
-    // point toward `aim`; sphere / cylinder are centred on the caster), range > 0 a point origin at `aim` (must be within
+    // (see docs/SIM_EVENTS.md "Area templates"): range 0 is a self origin (a cone starts at the footprint centre, a
+    // line starts at the caster's front edge, a cube starts at the caster and points toward `aim`; sphere / cylinder
+    // are centred on the caster), range > 0 a point origin at `aim` (must be within
     // range and in line of sight of the caster). Creatures need line of sight from the origin to a tile of their footprint.
     // area_preview is that same template as a tile list (one geometry path).
     std::vector<CombatantId> area_targets(CombatantId caster, const rules5e::SpellDef& def, Vec2i aim,
