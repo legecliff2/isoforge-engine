@@ -731,10 +731,10 @@ TEST_CASE("Gust of Wind: walking the line onto Fog Cloud disperses it after the 
     for (const auto& z : f.c->state().zones) fog_left = fog_left || z.spell_id == kFog;
     CHECK(fog_left);   // east band is y=10 and y=11; the fog starts at y=12
     REQUIRE(f.step({10, 11}).ok);
-    REQUIRE(f.step({10, 12}).ok);
     fog_left = false;
     for (const auto& z : f.c->state().zones) fog_left = fog_left || z.spell_id == kFog;
     CHECK_FALSE(fog_left);
+    REQUIRE(f.step({10, 12}).ok);
     f.same_replay();
 }
 

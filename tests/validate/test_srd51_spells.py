@@ -596,9 +596,9 @@ class SpellTable(unittest.TestCase):
         self.assertEqual(vt["effects"], [{"kind": "spell_attack", "attack": "melee", "damage": {"dice": "3d6", "type": "necrotic"},
                                           "heal_caster": "half_damage"}])
         self.assertEqual(vt["scaling"], {"upcast": {"dice": 1}})
-        # Bestow Curse and Gust of Wind are packed only after their rules merge
-        for left_out in ("bestow_curse", "gust_of_wind"):
-            self.assertFalse((PACK / "spells" / f"{left_out}.json").exists(), left_out)
+        # Gust of Wind is packed. Bestow Curse stays out until its rules merge.
+        self.assertTrue((PACK / "spells" / "gust_of_wind.json").exists(), "gust_of_wind")
+        self.assertFalse((PACK / "spells" / "bestow_curse.json").exists(), "bestow_curse")
 
 
 if __name__ == "__main__":
