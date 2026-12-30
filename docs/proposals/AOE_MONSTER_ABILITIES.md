@@ -6,7 +6,7 @@ Status: PR 1 accepted (footprint tests). PR 2 is the monster `area_effect` loade
 - Shapes: `rules5e::AreaShape {None, Cone, Cube, Cylinder, Line, Sphere}` (`engine/rules/include/rules5e/spells.hpp:21`). `SpellDef::area` / `area_size_ft` / `area_width_ft` / `area_height_ft` (`:361`). Content parse: `engine/core/sim/src/content.cpp:816`.
 - Membership: `Combat::area_targets` (`engine/core/sim/src/combat.cpp:229-317`). It works on a doubled-coordinate integer grid, with no floats.
   - Cone: half-angle atan(1/2).
-  - Line: perpendicular distance <= width/2.
+  - Line: a band starting past the caster's front edge, full authored length, the extra column toward +x / +y, diagonal chains from the front corner, never the caster's footprint; an aim on any tile of the caster's footprint is refused.
   - Cube: either self-adjacent or centred on the aim tile.
   - Sphere and Cylinder: Chebyshev radius.
   - It already handles footprints: a cone starts at the centre of the caster's footprint, a line starts at the caster's front edge, LoS is taken from any caster tile, and a target is hit if any of its footprint tiles is inside and seen.
