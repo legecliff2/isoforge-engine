@@ -1015,6 +1015,20 @@ TEST_CASE("Change Shape D8: equipment on a change_shape creature is a load error
     CHECK(err->find("equipment") != std::string::npos);
 }
 
+TEST_CASE("Change Shape REPLACE: equipment on a replace creature is a load error naming the creature") {
+    ContentLibrary lib;
+    Json m = goblin_base("test.change.replace_geared");
+    m["$schema"] = "monster@5";
+    m["equipment"] = Json::array({{{"item", "srd51.item.spear"}}});
+    m["traits"] = Json::array({{{"id", "change_shape"}, {"name", "Change Shape"},
+                                {"effect", {{"kind", "change_shape"}, {"profile", "replace"},
+                                            {"select", {{"types", Json::array({"beast"})}, {"max_cr", "own"}}}}}}});
+    auto err = lib.add(m, "monster");
+    REQUIRE(err);
+    CHECK(err->find("test.change.replace_geared") != std::string::npos);
+    CHECK(err->find("equipment") != std::string::npos);
+}
+
 namespace {
 // One temp root per construction. The process id keeps concurrent ctest runs apart, and the
 // counter keeps each test's directory distinct inside one process.
@@ -1715,7 +1729,7 @@ TEST_CASE("Change Shape test 18: the loader rejects a malformed change_shape eff
         REQUIRE(err);
         return *err;
     };
-    CHECK(bad({{"kind", "change_shape"}, {"profile", "replace"}, {"forms", Json::array({"x"})}}).find("profile must be merge") != std::string::npos);
+    CHECK(bad({{"kind", "change_shape"}, {"profile", "swap"}, {"forms", Json::array({"x"})}}).find("profile must be merge or replace") != std::string::npos);
     CHECK(bad({{"kind", "change_shape"}, {"profile", "merge"}}).find("needs forms or select") != std::string::npos);
     CHECK(bad({{"kind", "change_shape"}, {"profile", "merge"}, {"note", true},
                {"select", {{"types", Json::array({"beast"})}, {"max_cr", "own"}}}}).find("unknown key 'note'") != std::string::npos);

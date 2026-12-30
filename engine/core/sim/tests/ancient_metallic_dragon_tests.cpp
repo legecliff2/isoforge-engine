@@ -1,6 +1,6 @@
 // L4: the five SRD 5.1 ancient metallic dragons (monster@7, Gargantuan).
 // Mirrors ancient_chromatic_dragon_tests.cpp (L3) and adult_metallic_dragon_tests.cpp (L2). The second breath
-// Change Shape is description only (kind special). Silver, brass, bronze, copper, and gold also compile a second cone breath.
+// Change Shape is the live REPLACE trait (CONTENT_CONVENTIONS §92). Silver, brass, bronze, copper, and gold also compile a second cone breath.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -490,14 +490,11 @@ bool has_id(const std::vector<rules5e::CombatantId>& v, rules5e::CombatantId id)
 }  // namespace
 
 TEST_CASE("L4 breath from a 4x4 body: the cone and the line reach a creature in front and miss one past the length") {
-    // Dragon anchored (2,10) covers x 2..5, y 10..13. Aim east on the lower middle row (y 11), as
-    // area_footprint_tests.cpp does for an even footprint. An even footprint's centre sits between tiles, so a
-    // row-11 aim is half a tile off the centre and the template leans north by that half tile over the aim
-    // distance. The cones aim at (6,11). The 10-ft-wide lines aim far down row 11 so the line stays on rows
-    // 10..12 out to the "in" creature. Cone and line length is measured from the
-    // footprint centre (docs/proposals/AOE_MONSTER_ABILITIES.md, "Centre origin shortens reach"), so the
-    // "in" creature is well inside the printed length and the "out" creature is past the printed length
-    // measured from the body's edge.
+    // Dragon anchored (2,10) covers x 2..5, y 10..13. Aim east on the cube centre row (y 11).
+    // The cones aim at (6,11). The 10-ft-wide lines aim far down row 11. Cone length is measured from the
+    // footprint centre (docs/proposals/AOE_MONSTER_ABILITIES.md, "Centre origin shortens cone reach").
+    // Line length is measured from the front edge, so the "in" creature is well inside the printed
+    // length and the "out" creature is past the printed length measured from the body's edge.
     auto lib = library();
     struct Case { const char* id; int in_x; int out_x; int aim_x; };
     const Case cases[] = {

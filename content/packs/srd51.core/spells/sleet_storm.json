@@ -1,0 +1,69 @@
+{
+  "$schema": "spell@1",
+  "id": "srd51.spell.sleet_storm",
+  "name": "Sleet Storm",
+  "source": {
+    "ref": "SRD 5.1",
+    "license": "CC-BY-4.0"
+  },
+  "description": "Until the spell ends, freezing rain and sleet fall in a 20-foot-tall cylinder with a 40-foot radius centered on a point you choose within range. The area is heavily obscured, and exposed flames in the area are doused. The ground in the area is covered with slick ice, making it difficult terrain. When a creature enters the spell's area for the first time on a turn or starts its turn there, it must make a Dexterity saving throw. On a failed save, it falls prone. If a creature is concentrating in the spell's area, the creature must make a successful Constitution saving throw against your spell save DC or lose concentration. (Modelled: the heavily obscured, difficult-terrain cylinder and the enter / start-of-turn Dexterity save, once per turn, that knocks a creature prone; the prone condition outlasts the spell. Deferred: the dousing of exposed flames, and the concentration Constitution save, whose timing the SRD does not state.)",
+  "level": 3,
+  "school": "conjuration",
+  "classes": [
+    "druid",
+    "sorcerer",
+    "wizard"
+  ],
+  "casting_time": {
+    "kind": "action"
+  },
+  "range": {
+    "kind": "ranged",
+    "feet": 150
+  },
+  "components": {
+    "v": true,
+    "s": true,
+    "m": {
+      "text": "A pinch of dust and a few drops of water"
+    }
+  },
+  "duration": {
+    "kind": "minutes",
+    "amount": 1,
+    "concentration": true
+  },
+  "effects": [
+    {
+      "kind": "zone",
+      "zone": {
+        "shape": "cylinder",
+        "size_ft": 40,
+        "height_ft": 20,
+        "anchor": "point",
+        "flags": [
+          "difficult",
+          "heavy_obscured"
+        ],
+        "triggers": [
+          {
+            "on": "zone_enter",
+            "effect": {
+              "kind": "save",
+              "ability": "dex",
+              "condition": "prone"
+            }
+          },
+          {
+            "on": "zone_start_turn",
+            "effect": {
+              "kind": "save",
+              "ability": "dex",
+              "condition": "prone"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

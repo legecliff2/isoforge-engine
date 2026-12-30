@@ -680,7 +680,7 @@ TEST_CASE("shapechanger: a form keeps each loadout attack link on its attack id"
 
 ContentLibrary pack_lib() {
     ContentLibrary lib;
-    for (const char* m : {"werewolf", "wererat", "wereboar", "weretiger", "werebear", "succubus", "oni"}) {
+    for (const char* m : {"werewolf", "wererat", "wereboar", "weretiger", "werebear", "succubus", "oni", "mimic"}) {
         auto e = lib.add(load_json(std::string("content/packs/srd51.core/monsters/") + m + ".json"), "monster");
         INFO(m);
         INFO(e.value_or(""));
@@ -904,6 +904,170 @@ TEST_CASE("shapechanger pack: werewolf, werebear, succubus, and oni forms") {
     REQUIRE(back);
     CHECK(back->damage == rules5e::DiceExpr{2, 10, 4});
     CHECK(has_attack(oni.who(0), "claw"));
+}
+
+TEST_CASE("shapechanger pack: mimic object form keeps the same statistics") {
+    ContentLibrary lib = pack_lib();
+    const Archetype& arch = *lib.find("srd51.monster.mimic");
+    const uint32_t fid = shape_feature(arch);
+    REQUIRE(fid != 0);
+    Fight f(lib, {{"srd51.monster.mimic", {4, 4}}, {"srd51.character.fighter_1", {5, 4}}});
+    CHECK(f.c->in_true_form(f.id(0)));
+    CHECK(f.c->current_shape_id(f.id(0)).empty());
+    CHECK(f.who(0).form == FormKind::None);
+    CHECK(f.who(0).shapechanger);
+
+    auto same_stats = [](const rules5e::Combatant& c) {
+        CHECK(c.size == rules5e::Size::Medium);
+        CHECK(c.creature_type == rules5e::CreatureType::Monstrosity);
+        CHECK(c.ac == 12);
+        CHECK(c.speed_ft == 15);
+        CHECK(c.abilities[rules5e::Ability::Str] == 17);
+        CHECK(c.abilities[rules5e::Ability::Dex] == 12);
+        CHECK(c.abilities[rules5e::Ability::Con] == 15);
+        CHECK(c.abilities[rules5e::Ability::Int] == 5);
+        CHECK(c.abilities[rules5e::Ability::Wis] == 13);
+        CHECK(c.abilities[rules5e::Ability::Cha] == 8);
+        CHECK((c.immunities & rules5e::bit(rules5e::DamageType::Acid)) != 0);
+        CHECK((c.condition_immunities & rules5e::bit(rules5e::Condition::Prone)) != 0);
+        const auto* pseudo = attack_named(c, "pseudopod");
+        REQUIRE(pseudo);
+        CHECK(pseudo->to_hit == 5);
+        CHECK(pseudo->damage == rules5e::DiceExpr{1, 8, 3});
+        CHECK(pseudo->type == rules5e::DamageType::Bludgeoning);
+        CHECK(pseudo->extra_damage.empty());
+        const auto* bite = attack_named(c, "bite");
+        REQUIRE(bite);
+        CHECK(bite->to_hit == 5);
+        CHECK(bite->damage == rules5e::DiceExpr{1, 8, 3});
+        CHECK(bite->type == rules5e::DamageType::Piercing);
+        REQUIRE(bite->extra_damage.size() == 1);
+        CHECK(bite->extra_damage[0].dice == rules5e::DiceExpr{1, 8, 0});
+        CHECK(bite->extra_damage[0].type == rules5e::DamageType::Acid);
+        CHECK(c.hp_max == 58);
+    };
+    same_stats(f.who(0));
+    CHECK(f.who(0).hp == 58);
+
+    f.advance_to(f.id(0));
+    CHECK(f.c->state().budget.action);
+    REQUIRE(f.use(f.id(0), fid, 1).ok);
+    CHECK_FALSE(f.c->state().budget.action);
+    CHECK_FALSE(f.c->in_true_form(f.id(0)));
+    CHECK(f.c->current_shape_id(f.id(0)) == "object");
+    CHECK(f.who(0).form == FormKind::Shapechanger);
+    same_stats(f.who(0));
+    CHECK(f.who(0).hp == 58);
+
+    // Adhesive is description only, so a Pseudopod hit in object form does not grapple.
+    f.end_turn();
+    f.advance_to(f.id(0));
+    const int foe_hp = f.who(1).hp;
+    bool pseudo_hit = false;
+    for (int turn = 0; turn < 40 && !pseudo_hit; ++turn) {
+        if (turn != 0) {
+            f.end_turn();
+            f.advance_to(f.id(0));
+        }
+        const int idx = [&] {
+            const auto& me = f.who(0);
+            for (int i = 0; i < int(me.attacks.size()); ++i)
+                if (me.attacks[std::size_t(i)].id == "pseudopod") return i;
+            return -1;
+        }();
+        REQUIRE(idx >= 0);
+        Command atk;
+        atk.request = {f.id(0), ActionKind::Attack, f.id(1), uint8_t(idx)};
+        REQUIRE(f.settle(f.c->submit(atk)).ok);
+        pseudo_hit = f.who(1).hp < foe_hp;
+        if (!pseudo_hit) f.end_turn();
+    }
+    REQUIRE(pseudo_hit);
+    REQUIRE(f.who(1).hp < foe_hp);
+    CHECK(f.c->current_shape_id(f.id(0)) == "object");
+    CHECK_FALSE(f.who(1).has(rules5e::Condition::Grappled));
+
+    f.end_turn();
+    f.advance_to(f.id(1));
+    const int hp_before = f.who(0).hp;
+    bool hit = false;
+    for (int turn = 0; turn < 12 && !hit; ++turn) {
+        if (turn != 0) {
+            f.end_turn();
+            f.advance_to(f.id(1));
+        }
+        const int idx = [&] {
+            const auto& foe = f.who(1);
+            for (int i = 0; i < int(foe.attacks.size()); ++i)
+                if (foe.attacks[std::size_t(i)].id == "longsword") return i;
+            return -1;
+        }();
+        REQUIRE(idx >= 0);
+        Command atk;
+        atk.request = {f.id(1), ActionKind::Attack, f.id(0), uint8_t(idx)};
+        REQUIRE(f.settle(f.c->submit(atk)).ok);
+        hit = f.who(0).hp < hp_before;
+        if (!hit) f.end_turn();
+    }
+    REQUIRE(hit);
+    const int wounded = f.who(0).hp;
+    CHECK(wounded < 58);
+    CHECK(f.who(0).hp_max == 58);
+    CHECK(f.c->current_shape_id(f.id(0)) == "object");
+
+    f.end_turn();
+    f.advance_to(f.id(0));
+    auto same = f.use(f.id(0), fid, 1);
+    CHECK_FALSE(same.ok);
+    CHECK(same.error == "already in that form");
+    CHECK(f.c->state().budget.action);
+    CHECK(f.c->current_shape_id(f.id(0)) == "object");
+
+    CHECK(f.c->state().budget.action);
+    REQUIRE(f.revert(f.id(0)).ok);
+    CHECK_FALSE(f.c->state().budget.action);
+    CHECK(f.c->in_true_form(f.id(0)));
+    CHECK(f.c->current_shape_id(f.id(0)).empty());
+    CHECK(f.who(0).form == FormKind::None);
+    same_stats(f.who(0));
+    CHECK(f.who(0).hp == wounded);
+    CHECK(f.who(0).hp_max == 58);
+    f.check_replay();
+
+    Fight death(lib, {{"srd51.monster.mimic", {4, 4}}, {"srd51.character.fighter_1", {5, 4}}}, 2);
+    death.advance_to(death.id(0));
+    REQUIRE(death.use(death.id(0), fid, 1).ok);
+    CHECK(death.c->current_shape_id(death.id(0)) == "object");
+    death.end_turn();
+    death.advance_to(death.id(1));
+    const int mark = int(death.c->events().size());
+    bool died = false;
+    for (int turn = 0; turn < 24 && !died; ++turn) {
+        if (turn != 0) {
+            death.end_turn();
+            death.advance_to(death.id(1));
+        }
+        const int idx = [&] {
+            const auto& foe = death.who(1);
+            for (int i = 0; i < int(foe.attacks.size()); ++i)
+                if (foe.attacks[std::size_t(i)].id == "longsword") return i;
+            return -1;
+        }();
+        REQUIRE(idx >= 0);
+        Command atk;
+        atk.request = {death.id(1), ActionKind::Attack, death.id(0), uint8_t(idx)};
+        REQUIRE(death.settle(death.c->submit(atk)).ok);
+        died = death.who(0).dead || death.who(0).hp <= 0;
+        if (!died) death.end_turn();
+    }
+    REQUIRE(died);
+    const int rev = death.index_of(EventKind::Reverted, mark);
+    const int dead = death.index_of(EventKind::CombatantDied, mark);
+    REQUIRE(rev >= 0);
+    REQUIRE(dead > rev);
+    CHECK(death.c->events()[std::size_t(rev)].rules.b == 4);
+    CHECK(death.who(0).form == FormKind::None);
+    death.check_replay();
 }
 
 TEST_CASE("shapechanger pack: wereboar Charge and weretiger Pounce fire only in the proper forms") {

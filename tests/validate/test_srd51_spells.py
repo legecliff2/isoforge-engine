@@ -555,5 +555,51 @@ class SpellTable(unittest.TestCase):
                                           "effect": {"kind": "save", "ability": "str", "condition": "restrained"}}])
 
 
+    def test_pack_pending_spells(self):
+        # Phase 2.3 (#538) and Phase 3 Daylight (#547) specimens packed into srd51.core.
+        # Each pack file equals its specimen; the table rows above check the SRD 5.1 fields.
+        cases = {
+            "daylight": "tests/validate/fixtures/phase3_daylight/daylight.json",
+            "enhance-ability": "tests/validate/fixtures/phase2_3/enhance_ability.json",
+            "flaming-sphere": "tests/validate/fixtures/phase2_3/flaming_sphere.json",
+            "sleet-storm": "tests/validate/fixtures/phase2_3/sleet_storm.json",
+            "vampiric-touch": "tests/validate/fixtures/phase2_3/vampiric_touch.json",
+        }
+        man = json.loads((PACK / "manifest.json").read_text(encoding="utf-8"))
+        for idx, rel in cases.items():
+            with self.subTest(spell=idx):
+                spec = json.loads((ROOT / rel).read_text(encoding="utf-8"))
+                d = load(idx)
+                self.assertEqual(d, spec)
+                self.assertEqual(d["$schema"], "spell@1")
+                self.assertEqual(d["id"], "srd51.spell." + idx.replace("-", "_"))
+                self.assertEqual(d["source"], {"ref": "SRD 5.1", "license": "CC-BY-4.0"})
+                self.assertIn(f"spells/{idx.replace('-', '_')}.json", man["contents"])
+        # SRD 5.1 mechanics the specimens model
+        z = load("daylight")["effects"][0]["zone"]
+        self.assertEqual((z["shape"], z["size_ft"], z["anchor"], z["flags"]), ("sphere", 60, "point", ["daylight"]))
+        self.assertEqual(load("daylight")["duration"], {"kind": "hours", "amount": 1})
+        ea = load("enhance-ability")
+        self.assertEqual(ea["effects"][0], {"kind": "temp_hp", "dice": "2d6", "if_chosen_ability": "con", "lost_on_end": True})
+        self.assertEqual(ea["effects"][1]["chosen_fall_guard"], {"ability": "dex", "max_ft": 20})
+        self.assertEqual(ea["scaling"], {"upcast": {"targets": 1}})
+        fs = load("flaming-sphere")["effects"][0]["zone"]
+        self.assertEqual((fs["shape"], fs["size_ft"], fs["anchor"], fs["unoccupied"]), ("sphere", 5, "point", True))
+        self.assertEqual(fs["triggers"], [{"on": "zone_end_turn", "effect": {"kind": "save", "ability": "dex",
+                                                                            "damage": {"dice": "2d6", "type": "fire"}, "on_success": "half"}}])
+        self.assertEqual(load("flaming-sphere")["scaling"], {"upcast": {"dice": 1}})
+        ss = load("sleet-storm")["effects"][0]["zone"]
+        self.assertEqual((ss["shape"], ss["size_ft"], ss["height_ft"], ss["flags"]), ("cylinder", 40, 20, ["difficult", "heavy_obscured"]))
+        self.assertEqual([t["on"] for t in ss["triggers"]], ["zone_enter", "zone_start_turn"])
+        vt = load("vampiric-touch")
+        self.assertEqual(vt["repeat"], {"action": "action"})
+        self.assertEqual(vt["effects"], [{"kind": "spell_attack", "attack": "melee", "damage": {"dice": "3d6", "type": "necrotic"},
+                                          "heal_caster": "half_damage"}])
+        self.assertEqual(vt["scaling"], {"upcast": {"dice": 1}})
+        # Gust of Wind is packed. Bestow Curse stays out until its rules merge.
+        self.assertTrue((PACK / "spells" / "gust_of_wind.json").exists(), "gust_of_wind")
+        self.assertFalse((PACK / "spells" / "bestow_curse.json").exists(), "bestow_curse")
+
+
 if __name__ == "__main__":
     unittest.main()

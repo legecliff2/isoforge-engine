@@ -257,6 +257,7 @@ TEST_CASE("stand-in kit: per-monster directory, then the shared bin") {
     std::filesystem::create_directories(hybrid);
     CHECK(shape_form_art_dir("srd51.monster.werewolf", "hybrid") == "werewolf-hybrid-form");
     CHECK(shape_form_art_dir("srd51.monster.succubus", "small_humanoid") == "succubus-incubus-small-humanoid-form");
+    CHECK(shape_form_art_dir("srd51.monster.mimic", "object") == "mimic-object-form");
     const StandinKitLoc hybrid_present =
         resolve_standin_kit(base, "srd51.monster.werewolf", "medium", "hybrid");
     CHECK(hybrid_present.per_monster);

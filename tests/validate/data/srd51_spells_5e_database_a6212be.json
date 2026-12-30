@@ -1695,6 +1695,138 @@
     "ability": "wis",
     "success": "none"
    }
+  },
+  "daylight": {
+   "name": "Daylight",
+   "level": 3,
+   "range": "60 feet",
+   "components": [
+    "V",
+    "S"
+   ],
+   "ritual": false,
+   "duration": "1 hour",
+   "concentration": false,
+   "casting_time": "1 action",
+   "school": "evocation",
+   "classes": [
+    "cleric",
+    "druid",
+    "paladin",
+    "ranger",
+    "sorcerer"
+   ],
+   "area_of_effect": {
+    "type": "sphere",
+    "size": 60
+   }
+  },
+  "enhance-ability": {
+   "name": "Enhance Ability",
+   "level": 2,
+   "range": "Touch",
+   "components": [
+    "V",
+    "S",
+    "M"
+   ],
+   "ritual": false,
+   "duration": "Up to 1 hour",
+   "concentration": true,
+   "casting_time": "1 action",
+   "school": "transmutation",
+   "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "sorcerer"
+   ],
+   "material": "Fur or a feather from a beast."
+  },
+  "flaming-sphere": {
+   "name": "Flaming Sphere",
+   "level": 2,
+   "range": "60 feet",
+   "components": [
+    "V",
+    "S",
+    "M"
+   ],
+   "ritual": false,
+   "duration": "Up to 1 minute",
+   "concentration": true,
+   "casting_time": "1 action",
+   "school": "conjuration",
+   "classes": [
+    "druid",
+    "wizard"
+   ],
+   "material": "A bit of tallow, a pinch of brimstone, and a dusting of powdered iron.",
+   "damage_type": "fire",
+   "damage_at": {
+    "2": "2d6",
+    "3": "3d6",
+    "4": "4d6",
+    "5": "5d6",
+    "6": "6d6",
+    "7": "7d6",
+    "8": "8d6",
+    "9": "9d6"
+   }
+  },
+  "sleet-storm": {
+   "name": "Sleet Storm",
+   "level": 3,
+   "range": "150 feet",
+   "components": [
+    "V",
+    "S",
+    "M"
+   ],
+   "ritual": false,
+   "duration": "Up to 1 minute",
+   "concentration": true,
+   "casting_time": "1 action",
+   "school": "conjuration",
+   "classes": [
+    "druid",
+    "sorcerer",
+    "wizard"
+   ],
+   "material": "A pinch of dust and a few drops of water.",
+   "area_of_effect": {
+    "type": "cylinder",
+    "size": 40
+   }
+  },
+  "vampiric-touch": {
+   "name": "Vampiric Touch",
+   "level": 3,
+   "range": "Self",
+   "components": [
+    "V",
+    "S"
+   ],
+   "ritual": false,
+   "duration": "Up to 1 minute",
+   "concentration": true,
+   "casting_time": "1 action",
+   "school": "necromancy",
+   "classes": [
+    "warlock",
+    "wizard"
+   ],
+   "attack_type": "melee",
+   "damage_type": "necrotic",
+   "damage_at": {
+    "3": "3d6",
+    "4": "4d6",
+    "5": "5d6",
+    "6": "6d6",
+    "7": "7d6",
+    "8": "8d6",
+    "9": "9d6"
+   }
   }
  }
 }

@@ -331,7 +331,7 @@ TEST_CASE("area geometry: point-origin line of sight uses any caster tile, 2x2 3
     }
 }
 
-TEST_CASE("area geometry: cone and line from the footprint centre, 8 directions, odd and even") {
+TEST_CASE("area geometry: cone from the footprint centre, line from the front edge, 8 directions, odd and even") {
     auto lib = footprint_lib();
     // Hand check, not taken from the tables below. 3x3 anchor (10,10), centre tile (11,11), cone 30 ft aimed
     // due east at (13,11). Length is 6 tiles from the centre: (17,11) is in, (18,11) is out. The half-angle
@@ -341,43 +341,43 @@ TEST_CASE("area geometry: cone and line from the footprint centre, 8 directions,
                 {{kGoblin, {13, 11}}, {kGoblin, {17, 11}}, {kGoblin, {17, 8}}, {kGoblin, {18, 11}}, {kGoblin, {17, 7}}, {kGoblin, {9, 11}}});
         expect_tiles("huge cone east", b.hit_tiles(tmpl(AreaShape::Cone, 0, 30), {13, 11}), {{13, 11}, {17, 11}, {17, 8}});
     }
-    // 4x4 anchor (10,10). The centre sits between tiles (doubled centre 23), so an "east" aim at the lower
-    // middle row (14,11) is one doubled-unit north of the centre. The 30x5 line is those four tiles, not the
-    // row of a 1x1 standing on the anchor. (17,11) is off that width; (18,10) is past the length.
+    // 4x4 anchor (10,10). East aim on the cube centre row (14,11). The 30x5 line is six tiles past the
+    // front edge x=13, on row 11. (13,11) is the caster; (20,11) is past the length; (17,10) is off the width.
     {
         Board b(lib, "t.gargantuan", kAnchor,
-                {{kGoblin, {14, 11}}, {kGoblin, {15, 11}}, {kGoblin, {16, 11}}, {kGoblin, {17, 10}}, {kGoblin, {17, 11}}, {kGoblin, {18, 10}}});
+                {{kGoblin, {14, 11}}, {kGoblin, {15, 11}}, {kGoblin, {16, 11}}, {kGoblin, {17, 11}}, {kGoblin, {18, 11}},
+                 {kGoblin, {19, 11}}, {kGoblin, {17, 10}}, {kGoblin, {20, 11}}});
         expect_tiles("gargantuan line east", b.hit_tiles(tmpl(AreaShape::Line, 0, 30, 5), {14, 11}),
-                     {{14, 11}, {15, 11}, {16, 11}, {17, 10}});
+                     {{14, 11}, {15, 11}, {16, 11}, {17, 11}, {18, 11}, {19, 11}});
     }
-    // Full templates, every direction. Even centres (2 and 4) have no on-axis tile, so cardinal aims sit a
-    // half-tile off the centre; the 3x3 aims are on the centre row or column. Each listed tile is spawned,
-    // plus every in-bounds neighbour that is not a hit and not the caster, so a one-tile drift fails.
+    // Full line templates, every direction. Cardinal aims sit on the cube centre row or column, including
+    // even footprints. Each listed tile is spawned, plus every in-bounds neighbour that is not a hit and
+    // not the caster, so a one-tile drift fails.
     const std::vector<Golden> lines = {
-    {2,"E",{12,10},{{14,9},{15,9},{16,9},{12,10},{13,10}}},
-    {2,"NE",{12,9},{{14,7},{13,8},{12,9}}},
-    {2,"N",{10,9},{{9,5},{9,6},{9,7},{10,8},{10,9}}},
-    {2,"NW",{9,9},{{7,7},{8,8},{9,9}}},
-    {2,"W",{9,10},{{5,9},{6,9},{7,9},{8,10},{9,10}}},
-    {2,"SW",{9,11},{{8,11},{9,11},{5,12},{6,12},{7,12}}},
-    {2,"S",{10,12},{{10,12},{10,13},{9,14},{9,15},{9,16}}},
-    {2,"SE",{12,11},{{12,11},{13,11},{14,12},{15,12},{16,12}}},
-    {3,"E",{13,11},{{13,11},{14,11},{15,11},{16,11},{17,11}}},
-    {3,"NE",{13,10},{{16,8},{14,9},{15,9},{16,9},{13,10},{14,10}}},
-    {3,"N",{11,9},{{11,5},{11,6},{11,7},{11,8},{11,9}}},
-    {3,"NW",{9,10},{{6,8},{6,9},{7,9},{8,9},{8,10},{9,10}}},
-    {3,"W",{9,11},{{5,11},{6,11},{7,11},{8,11},{9,11}}},
-    {3,"SW",{9,12},{{8,12},{9,12},{6,13},{7,13},{8,13},{6,14}}},
-    {3,"S",{11,13},{{11,13},{11,14},{11,15},{11,16},{11,17}}},
-    {3,"SE",{13,12},{{13,12},{14,12},{14,13},{15,13},{16,13},{16,14}}},
-    {4,"E",{14,11},{{17,10},{14,11},{15,11},{16,11}}},
-    {4,"NE",{14,10},{{15,9},{16,9},{14,10}}},
-    {4,"N",{11,9},{{10,6},{11,7},{11,8},{11,9}}},
-    {4,"NW",{9,10},{{7,9},{8,9},{9,10}}},
-    {4,"W",{9,11},{{6,10},{7,11},{8,11},{9,11}}},
-    {4,"SW",{9,12},{{7,12},{8,12},{9,12},{6,13}}},
-    {4,"S",{11,14},{{11,14},{11,15},{11,16},{10,17}}},
-    {4,"SE",{14,12},{{14,12},{15,12},{16,12},{17,13}}},
+    {2,"E",{12,10},{{12,10},{13,10},{14,10},{15,10},{16,10},{17,10}}},
+    {2,"NE",{12,8},{{17,4},{16,5},{15,6},{14,7},{13,8},{12,9}}},
+    {2,"N",{10,9},{{10,4},{10,5},{10,6},{10,7},{10,8},{10,9}}},
+    {2,"NW",{8,8},{{4,4},{5,5},{6,6},{7,7},{8,8},{9,9}}},
+    {2,"W",{9,10},{{4,10},{5,10},{6,10},{7,10},{8,10},{9,10}}},
+    {2,"SW",{8,12},{{9,12},{8,13},{7,14},{6,15},{5,16},{4,17}}},
+    {2,"S",{10,12},{{10,12},{10,13},{10,14},{10,15},{10,16},{10,17}}},
+    {2,"SE",{12,12},{{12,12},{13,13},{14,14},{15,15},{16,16},{17,17}}},
+    {3,"E",{13,11},{{13,11},{14,11},{15,11},{16,11},{17,11},{18,11}}},
+    {3,"NE",{13,9},{{18,4},{17,5},{16,6},{15,7},{14,8},{13,9}}},
+    {3,"N",{11,9},{{11,4},{11,5},{11,6},{11,7},{11,8},{11,9}}},
+    {3,"NW",{9,9},{{4,4},{5,5},{6,6},{7,7},{8,8},{9,9}}},
+    {3,"W",{9,11},{{4,11},{5,11},{6,11},{7,11},{8,11},{9,11}}},
+    {3,"SW",{9,13},{{9,13},{8,14},{7,15},{6,16},{5,17},{4,18}}},
+    {3,"S",{11,13},{{11,13},{11,14},{11,15},{11,16},{11,17},{11,18}}},
+    {3,"SE",{13,13},{{13,13},{14,14},{15,15},{16,16},{17,17},{18,18}}},
+    {4,"E",{14,11},{{14,11},{15,11},{16,11},{17,11},{18,11},{19,11}}},
+    {4,"NE",{13,9},{{19,4},{18,5},{17,6},{16,7},{15,8},{14,9}}},
+    {4,"N",{11,9},{{11,4},{11,5},{11,6},{11,7},{11,8},{11,9}}},
+    {4,"NW",{9,9},{{4,4},{5,5},{6,6},{7,7},{8,8},{9,9}}},
+    {4,"W",{9,11},{{4,11},{5,11},{6,11},{7,11},{8,11},{9,11}}},
+    {4,"SW",{9,13},{{9,14},{8,15},{7,16},{6,17},{5,18},{4,19}}},
+    {4,"S",{11,14},{{11,14},{11,15},{11,16},{11,17},{11,18},{11,19}}},
+    {4,"SE",{15,15},{{14,14},{15,15},{16,16},{17,17},{18,18},{19,19}}},
     };
     const std::vector<Golden> cones = {
     {2,"E",{12,10},{{16,5},{15,6},{16,6},{14,7},{15,7},{16,7},{13,8},{14,8},{15,8},{16,8},{12,9},{13,9},{14,9},{15,9},{16,9},{12,10},{13,10},{14,10},{15,10},{16,10},{14,11},{15,11},{16,11}}},
@@ -410,21 +410,21 @@ TEST_CASE("area geometry: cone and line from the footprint centre, 8 directions,
 }
 
 TEST_CASE("area geometry: centre origin stops short of the printed length") {
-    // 30 ft is measured from the footprint centre, so the area dies before the printed length past the
-    // creature's edge. 2x2 line and 3x3 cone: 25 ft past the edge is in, 30 ft is out. 4x4 line: 20 ft is
-    // in, 25 ft is out. An origin on the edge would still cover the farther tile.
+    // Cone length is still measured from the footprint centre, so a 30 ft cone from a 3x3 reaches 25 ft
+    // past the edge and not 30 ft. Line length is measured from the front edge, so the printed length
+    // past that edge is in and the next tile is out.
     auto lib = footprint_lib();
     {
-        Board b(lib, "t.large", kAnchor, {{kGoblin, {16, 9}}, {kGoblin, {17, 9}}});
-        expect_tiles("2x2 line 25 ft", b.hit_tiles(tmpl(AreaShape::Line, 0, 30, 5), {12, 10}), {{16, 9}});
+        Board b(lib, "t.large", kAnchor, {{kGoblin, {17, 10}}, {kGoblin, {18, 10}}});
+        expect_tiles("2x2 line 30 ft", b.hit_tiles(tmpl(AreaShape::Line, 0, 30, 5), {12, 10}), {{17, 10}});
     }
     {
         Board b(lib, "t.huge", kAnchor, {{kGoblin, {17, 11}}, {kGoblin, {18, 11}}});
         expect_tiles("3x3 cone 25 ft", b.hit_tiles(tmpl(AreaShape::Cone, 0, 30), {13, 11}), {{17, 11}});
     }
     {
-        Board b(lib, "t.gargantuan", kAnchor, {{kGoblin, {17, 10}}, {kGoblin, {18, 10}}});
-        expect_tiles("4x4 line 20 ft", b.hit_tiles(tmpl(AreaShape::Line, 0, 30, 5), {14, 11}), {{17, 10}});
+        Board b(lib, "t.gargantuan", kAnchor, {{kGoblin, {19, 11}}, {kGoblin, {20, 11}}});
+        expect_tiles("4x4 line 30 ft", b.hit_tiles(tmpl(AreaShape::Line, 0, 30, 5), {14, 11}), {{19, 11}});
     }
 }
 

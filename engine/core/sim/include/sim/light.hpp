@@ -45,7 +45,7 @@ struct Ambient {
 // Source flags (StaticLight::flags, AttachedLight::flags, LightSource::flags).
 namespace light_src {
 inline constexpr uint8_t kMagical = 1;
-inline constexpr uint8_t kSunlight = 2;       // Daylight-class: its light is sunlight
+inline constexpr uint8_t kSunlight = 2;       // sunlight flag; SRD 5.1 Daylight is magical light, not sunlight
 inline constexpr uint8_t kStartsUnlit = 4;    // StaticLight only
 inline constexpr uint8_t kLit = 4;            // AttachedLight only (doc §3.4 bit2 lit)
 } // namespace light_src

@@ -813,7 +813,7 @@ RG12_CASES = [
     ("ws_pool_long_rest", B, [(["resources", 1, "recharge"], "long_rest")], [], "wild_shape: pool 'wild_shape' must recharge on short_rest"),
     ("ws_levels_not_ascending", B, [(WSF + ["max_cr_by_level", 1, "level"], 2)], [], "wild_shape: max_cr_by_level levels must be strictly ascending"),
     ("ws_levels_descending", B, [(WSF + ["max_cr_by_level", 1, "level"], 1)], [], "wild_shape: max_cr_by_level levels must be strictly ascending"),
-    ("ws_unknown_form", B, [(WSF + ["forms", 3], "srd51.monster.unicorn")], [], "wild_shape: unknown form 'srd51.monster.unicorn'"),
+    ("ws_unknown_form", B, [(WSF + ["forms", 3], "srd51.monster.mage")], [], "wild_shape: unknown form 'srd51.monster.mage'"),
     ("ws_not_a_beast", B, [(WSF + ["forms", 3], "srd51.monster.ogre")], [], "wild_shape: form 'srd51.monster.ogre' is not a beast"),
     ("ws_duplicate_form", B, [(WSF + ["forms", 3], WOLF)], [], f"wild_shape: duplicate form '{WOLF}'"),
     ("ws_two_declarations", B, [(["features", 2], _feat("ws2", WS))], [], "wild_shape: one declaration per document"),
@@ -856,8 +856,8 @@ RG12_CASES = [
     ("warn_rhf_without_wild_shape", D, [(["traits", 0, "requires_humanoid_form"], True)], [], "requires_humanoid_form has no effect without wild_shape"),
     ("rhf_not_boolean", B, [(["features", 0, "requires_humanoid_form"], 1)], [], "is not of type 'boolean'"),
     # change_shape MERGE (contract v0.1.2 P1). Appended so the dragon's other traits stay.
-    ("cs_unknown_form", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "forms": ["srd51.monster.unicorn"]}))], [],
-     "change_shape: unknown form 'srd51.monster.unicorn'"),
+    ("cs_unknown_form", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "forms": ["srd51.monster.mage"]}))], [],
+     "change_shape: unknown form 'srd51.monster.mage'"),
     ("cs_duplicate_form", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "forms": [WOLF, WOLF]}))], [],
      f"change_shape: duplicate form '{WOLF}'"),
     ("cs_two", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "select": {"types": ["beast"], "max_cr": "own"}})),
@@ -866,8 +866,8 @@ RG12_CASES = [
     ("warn_cs_forms_override", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "forms": [WOLF],
                                                                         "select": {"types": ["beast"], "max_cr": "own"}}))], [],
      "change_shape: forms overrides select"),
-    ("cs_bad_profile", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "replace", "forms": [WOLF]}))], [],
-     "'merge' was expected"),
+    ("cs_bad_profile", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "swap", "forms": [WOLF]}))], [],
+     "is not one of"),
     ("cs_cost_reaction", D, [(["traits", 6], _feat("change_shape", {"kind": "change_shape", "profile": "merge", "cost": "reaction", "forms": [WOLF]}))], [],
      "change_shape cost must be action or bonus_action"),
 ]
@@ -941,6 +941,16 @@ class RG12Transforms(unittest.TestCase):
         errs, warns = [], []
         checks_v4.check_change_shape(doc, "monster", {"monsters": {}}, errs, warns)
         self.assertTrue(any("test.change.geared" in e and "equipment[]" in e for e in errs), errs)
+        self.assertEqual(warns, [])
+
+    def test_replace_equipment_names_the_creature(self):
+        doc = {"id": "test.change.replace_geared", "equipment": [{"item": "srd51.item.spear"}],
+               "traits": [{"id": "change_shape", "name": "Change Shape",
+                           "effect": {"kind": "change_shape", "profile": "replace",
+                                      "select": {"types": ["beast"], "max_cr": "own"}}}]}
+        errs, warns = [], []
+        checks_v4.check_change_shape(doc, "monster", {"monsters": {}}, errs, warns)
+        self.assertTrue(any("test.change.replace_geared" in e and "equipment[]" in e for e in errs), errs)
         self.assertEqual(warns, [])
 
     def test_cases(self):
