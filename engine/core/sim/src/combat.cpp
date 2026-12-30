@@ -5272,8 +5272,9 @@ bool Combat::force_shape_form(CombatantId id, std::string_view form_id, std::str
     for (const auto& [fid, ff] : sl->archetype->form_features) {
         for (std::size_t i = 0; i < ff.shapes.size(); ++i) {
             if (ff.shapes[i].id != form_id) continue;
-            auto built = build_form(*c, rules5e::FormKind::Shapechanger, fid, uint8_t(i));
-            if (!built) return fail("form not available");
+            std::string why;
+            auto built = build_form(*c, rules5e::FormKind::Shapechanger, fid, uint8_t(i), &why);
+            if (!built) return fail(why.empty() ? "form not available" : why.c_str());
             size_flush_from_ = events_.size();
             if (c->form != rules5e::FormKind::None) {
                 const uint32_t old_src = c->form_source;

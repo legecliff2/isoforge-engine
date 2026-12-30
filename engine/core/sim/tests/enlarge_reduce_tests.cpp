@@ -637,7 +637,7 @@ Json size_shifter() {
 
 struct ShapeFight {
     ContentLibrary lib;
-    world::Chunk chunk;
+    world::Chunk chunk{};
     ecs::Registry reg;
     std::optional<Combat> c;
     ShapeFight() {
@@ -651,7 +651,7 @@ struct ShapeFight {
         chunk.coord = {5, 5, 0};
         chunk.origin = world::Chunk::Origin::Handcrafted;
         chunk.palette = {"", "floor"};
-        for (auto& cell : chunk.layers[0]) cell.tile = 1;
+        for (auto& cell : chunk.layers[0]) { cell.tile = 1; cell.flags = 0; }
         chunk.spawns.push_back({"test.character.enlarge_caster", {2, 2}, world::spawn_stable_id(chunk.coord, 0), "{\"team\":\"party\"}"});
         chunk.spawns.push_back({"test.monster.size_shifter", {6, 6}, world::spawn_stable_id(chunk.coord, 1), "{\"team\":\"party\"}"});
         chunk.spawns.push_back({"test.monster.size_shifter", {22, 22}, world::spawn_stable_id(chunk.coord, 2), "{\"team\":\"monsters\"}"});
@@ -691,7 +691,9 @@ struct ShapeFight {
     }
     void shape(const char* form) {
         std::string err;
-        REQUIRE(c->force_shape_form(id(1), form, &err));
+        const bool ok = c->force_shape_form(id(1), form, &err);
+        INFO(err);
+        REQUIRE(ok);
     }
     void revert_shape() {
         advance_to(id(1));
@@ -1016,9 +1018,14 @@ TEST_CASE("forced switch to an enlarged small form reports the final side") {
     cast.request.target_willing = true;
     REQUIRE(settle(combat->submit(cast)).ok);
     std::string err;
-    REQUIRE(combat->force_shape_form(shifter_id, "hybrid", &err));
+    const bool hybrid = combat->force_shape_form(shifter_id, "hybrid", &err);
+    INFO(err);
+    REQUIRE(hybrid);
     CHECK(combat->footprint_size(shifter_id) == 3);
-    REQUIRE(combat->force_shape_form(shifter_id, "small", &err));
+    err.clear();
+    const bool small = combat->force_shape_form(shifter_id, "small", &err);
+    INFO(err);
+    REQUIRE(small);
     CHECK(combat->footprint_size(shifter_id) == 1);
     const auto sides = footprint_sides(*combat, shifter_id);
     // Opening none (Medium). Enlarge reports 2, hybrid reports 3, the switch revert reports 2, the Small form reports 1.
@@ -1070,7 +1077,9 @@ TEST_CASE("teardown revert while enlarged in a form emits the live side after Re
         }
     };
     std::string err;
-    REQUIRE(combat->force_shape_form(shifter_id, "hybrid", &err));
+    const bool shaped = combat->force_shape_form(shifter_id, "hybrid", &err);
+    INFO(err);
+    REQUIRE(shaped);
     advance(caster_id);
     Command cast;
     cast.request = {caster_id, ActionKind::CastSpell, shifter_id};
@@ -1152,7 +1161,9 @@ TEST_CASE("death in an enlarged form emits the live footprint side") {
         return r;
     };
     std::string err;
-    REQUIRE(combat->force_shape_form(shifter_id, "hybrid", &err));
+    const bool shaped = combat->force_shape_form(shifter_id, "hybrid", &err);
+    INFO(err);
+    REQUIRE(shaped);
     for (int i = 0; i < 8 && rules5e::current_actor(combat->state()) != caster_id; ++i) {
         Command e;
         e.request = {rules5e::current_actor(combat->state()), ActionKind::EndTurn};
@@ -1228,7 +1239,9 @@ TEST_CASE("forced switch back to the start size reports the final live side") {
         return r;
     };
     std::string err;
-    REQUIRE(combat->force_shape_form(shifter_id, "medium", &err));
+    const bool medium = combat->force_shape_form(shifter_id, "medium", &err);
+    INFO(err);
+    REQUIRE(medium);
     CHECK(combat->footprint_size(shifter_id) == 1);
     for (int i = 0; i < 8 && rules5e::current_actor(combat->state()) != caster_id; ++i) {
         Command e;
@@ -1245,7 +1258,10 @@ TEST_CASE("forced switch back to the start size reports the final live side") {
     REQUIRE(settle(combat->submit(cast)).ok);
     REQUIRE(combat->footprint_size(shifter_id) == 2);
     const std::size_t before = combat->events().size();
-    REQUIRE(combat->force_shape_form(shifter_id, "other", &err));
+    err.clear();
+    const bool other = combat->force_shape_form(shifter_id, "other", &err);
+    INFO(err);
+    REQUIRE(other);
     CHECK(combat->footprint_size(shifter_id) == 2);
     std::vector<int> sides;
     for (std::size_t i = before; i < combat->events().size(); ++i) {
@@ -1283,6 +1299,9 @@ TEST_CASE("a size shift is emitted when the spell starts and ends before the flu
 TEST_CASE("ending enlarge while shapechanged returns the current form natural size") {
     ShapeFight f;
     f.cast(1);
+    REQUIRE(f.who().size == Size::Large);
+    REQUIRE(f.who().size_steps == 1);
+    REQUIRE(f.c->footprint_size(f.id(1)) == 2);
     f.shape("hybrid");
     REQUIRE(f.who().size == Size::Huge);
     REQUIRE(f.who().size_base == Size::Large);
