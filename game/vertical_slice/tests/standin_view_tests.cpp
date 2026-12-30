@@ -4,18 +4,33 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
+
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "assets/clip_registry.hpp"
 #include "footprint_visuals.hpp"
 #include "render/sprite.hpp"
+#include "presentation/standin.hpp"
 #include "render_null/null_device.hpp"
+#include "ecs/registry.hpp"
 #include "rules5e/types.hpp"
 #include "session.hpp"
 #include "shape_form.hpp"
+#include "sim/combat.hpp"
 #include "sim/content.hpp"
 #include "slice_view.hpp"
+#include "world/chunk.hpp"
+#include "world/chunk_codec.hpp"
 
 using namespace eng;
 using namespace slice;
@@ -77,43 +92,52 @@ TEST_CASE("session view: Core classifies the humanoid goblin and the fighter as 
     CHECK_FALSE(gob->size_short);
 }
 
-TEST_CASE("active_shape_id reads Shapechanger shapes[form_archetype - 1].id") {
-    eng::sim::Archetype arch;
-    eng::sim::Archetype::FormFeature ff;
-    ff.kind = uint8_t(rules5e::FormKind::Shapechanger);
-    eng::sim::Archetype::FormFeature::Shape hybrid;
-    hybrid.id = "hybrid";
-    eng::sim::Archetype::FormFeature::Shape wolf;
-    wolf.id = "wolf";
-    ff.shapes.push_back(hybrid);
-    ff.shapes.push_back(wolf);
-    arch.form_features[7] = ff;
+TEST_CASE("active_shape_id reads Combat::current_shape_id and ignores a MERGE pool id") {
+    sim::ContentLibrary lib;
+    REQUIRE(lib.load_pack((std::filesystem::path(SLICE_PACK_ROOT) / "srd51.core").string()).empty());
 
-    rules5e::Combatant cb;
-    CHECK(active_shape_id(cb, &arch).empty());
+    world::Chunk chunk{};
+    chunk.coord = {0, 0, 0};
+    chunk.origin = world::Chunk::Origin::Handcrafted;
+    chunk.palette = {"", "floor"};
+    for (auto& cell : chunk.layers[0]) cell.tile = 1;
+    chunk.spawns.push_back({"srd51.monster.werewolf", Vec2i{2, 2}, world::spawn_stable_id(chunk.coord, 0), R"({"team":"a"})"});
+    chunk.spawns.push_back({"srd51.monster.couatl", Vec2i{6, 2}, world::spawn_stable_id(chunk.coord, 1), R"({"team":"b"})"});
 
-    cb.form = rules5e::FormKind::Shapechanger;
-    cb.form_source = 7;
-    cb.form_archetype = 1;
-    CHECK(active_shape_id(cb, &arch) == "hybrid");
-    cb.form_archetype = 2;
-    CHECK(active_shape_id(cb, &arch) == "wolf");
+    ecs::Registry reg;
+    std::string create_err;
+    auto combat = sim::Combat::create(reg, chunk, lib, 2, &create_err);
+    REQUIRE_MESSAGE(combat, create_err);
+    const uint32_t wolfman = chunk.spawns[0].stable_id;
+    const uint32_t couatl = chunk.spawns[1].stable_id;
+    CHECK(active_shape_id(*combat, wolfman).empty());
+    std::string err;
+    REQUIRE(combat->force_shape_form(wolfman, "hybrid", &err));
+    CHECK(combat->current_shape_id(wolfman) == "hybrid");
+    CHECK(active_shape_id(*combat, wolfman) == "hybrid");
 
-    cb.form = rules5e::FormKind::WildShape;
-    CHECK(active_shape_id(cb, &arch).empty());
-    cb.form = rules5e::FormKind::Polymorph;
-    CHECK(active_shape_id(cb, &arch).empty());
-
-    eng::sim::Archetype merge;
-    eng::sim::Archetype::FormFeature pool;
-    pool.kind = uint8_t(rules5e::FormKind::Shapechanger);
-    pool.sub_kind = eng::sim::Archetype::FormSubKind::ChangeShapeMerge;
-    pool.forms.push_back("srd51.monster.wolf");
-    merge.form_features[3] = pool;
-    cb.form = rules5e::FormKind::Shapechanger;
-    cb.form_source = 3;
-    cb.form_archetype = 1;
-    CHECK(active_shape_id(cb, &merge).empty());
+    // Couatl MERGE reports the pool archetype id. The kit helper must stay empty.
+    const sim::Archetype* arch = combat->archetype(couatl);
+    REQUIRE(arch);
+    REQUIRE_FALSE(arch->form_features.empty());
+    const auto& ff = arch->form_features.begin()->second;
+    REQUIRE(ff.shapes.empty());
+    REQUIRE_FALSE(ff.forms.empty());
+    // force_shape_form only accepts shapes[]. Drive MERGE through UseFeature on the couatl's turn.
+    for (int i = 0; i < 8 && rules5e::current_actor(combat->state()) != couatl; ++i) {
+        sim::Command end;
+        end.request = {rules5e::current_actor(combat->state()), rules5e::ActionKind::EndTurn};
+        REQUIRE(combat->submit(end).ok);
+    }
+    REQUIRE(rules5e::current_actor(combat->state()) == couatl);
+    sim::Command use;
+    use.request = {couatl, rules5e::ActionKind::UseFeature};
+    use.request.feature_id = arch->form_features.begin()->first;
+    use.request.form_archetype = 1;
+    REQUIRE(combat->submit(use).ok);
+    CHECK_FALSE(combat->current_shape_id(couatl).empty());
+    CHECK(combat->current_shape_id(couatl).find('.') != std::string_view::npos);
+    CHECK(active_shape_id(*combat, couatl).empty());
 }
 
 namespace {
@@ -675,4 +699,150 @@ TEST_CASE("draws_standin agrees with body_for on a fixture kit") {
     blank.clip = "idle";
     const std::vector<Quad> blank_qs = expect(scene(blank), 28.f, 44.f, 44.f);
     CHECK(count_sized(blank_qs, 48.f, 64.f) == 0);
+}
+
+std::string form_test_suffix() {
+#ifdef _WIN32
+    return std::to_string(_getpid());
+#else
+    return std::to_string(getpid());
+#endif
+}
+
+TEST_CASE("kit_for form branch picks the form kit, then the base kit, then the shared bin") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-form-kit-view-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    const auto shipped = std::filesystem::path(SLICE_STANDIN_ROOT);
+    auto place = [&](const std::filesystem::path& dir, const char* name, const char* src) {
+        std::filesystem::create_directories(dir);
+        std::filesystem::copy_file(shipped / src, dir / name);
+    };
+    place(root / "frames" / "medium" / "se", "mon_medium_se_idle_00.png", "frames/medium/se/mon_medium_se_idle_00.png");
+    place(root / "srd" / "werewolf" / "medium" / "se", "mon_werewolf_medium_se_idle_00.png",
+          "frames/medium/se/mon_medium_se_attack_01.png");
+    place(root / "srd" / "werewolf-hybrid-form" / "medium" / "se", "mon_werewolf-hybrid-form_medium_se_idle_00.png",
+          "frames/medium/se/mon_medium_se_attack_02.png");
+    {
+        std::ofstream clips(root / "clips.json");
+        clips << R"({
+  "kits": [{
+    "id": "standin.medium",
+    "kind": "standin",
+    "bin": "medium",
+    "clips": [{"id": "idle", "frames": 1, "fps": 6, "mode": "loop"}]
+  }]
+})";
+    }
+
+    CHECK(presentation::resolve_standin_kit(root, "srd51.monster.werewolf", "medium", "hybrid").slug ==
+          "werewolf-hybrid-form");
+    auto draw_kind = [&](std::string_view content_id, std::string_view form_id) {
+        CaptureDevice dev;
+        const std::string root_s = root.string();
+        const std::string clips_s = (root / "clips.json").string();
+        SliceView view(dev, SLICE_EMPTY_EQUIP_KIT, root_s, clips_s);
+        ActorView a = body(1, {3, 3});
+        a.standin_bin = "medium";
+        a.kit = "standin.medium";
+        a.clip = "idle";
+        a.content_id = std::string(content_id);
+        a.form_id = std::string(form_id);
+        return draw_quads(dev, view, scene(a));
+    };
+    auto standin = [&](std::string_view content_id, std::string_view form_id) {
+        const std::vector<Quad> qs = draw_kind(content_id, form_id);
+        CHECK(count_sized(qs, 32.f, 48.f) == 1);
+        CHECK(count_sized(qs, 28.f, 44.f) == 0);
+    };
+    // Form kit present, missing form kit with a base kit, no form, and neither kit.
+    standin("srd51.monster.werewolf", "hybrid");
+    standin("srd51.monster.werewolf", "wolf");
+    standin("srd51.monster.werewolf", "");
+    standin("srd51.monster.wererat", "hybrid");
+
+    const presentation::KitClip idle[] = {{"idle", 1, 6, presentation::ClipMode::Loop}};
+    auto frame_bytes = [&](std::string_view monster, std::string_view form) {
+        const presentation::StandinKitLoc loc =
+            presentation::resolve_standin_kit(root, monster, "medium", form);
+        const auto kit = presentation::MonsterStandinKit::load(loc.root, "medium", idle, loc.slug);
+        REQUIRE(kit);
+        const presentation::StandinPose pose = kit->pose("se", "idle", 0);
+        REQUIRE(pose.frame >= 0);
+        const presentation::StandinFrameView fr = kit->frame_at(size_t(pose.frame));
+        REQUIRE(fr.image);
+        CHECK_FALSE(fr.missing);
+        return fr.image->rgba;
+    };
+    const auto form_px = frame_bytes("srd51.monster.werewolf", "hybrid");
+    const auto base_px = frame_bytes("srd51.monster.werewolf", "wolf");
+    const auto shared_px = frame_bytes("srd51.monster.wererat", "hybrid");
+    CHECK(form_px != base_px);
+    CHECK(base_px != shared_px);
+    CHECK(form_px != shared_px);
+    CHECK(presentation::resolve_standin_kit(root, "srd51.monster.werewolf", "medium", "hybrid").slug ==
+          "werewolf-hybrid-form");
+    CHECK(presentation::resolve_standin_kit(root, "srd51.monster.werewolf", "medium", "wolf").slug == "werewolf");
+    CHECK_FALSE(presentation::resolve_standin_kit(root, "srd51.monster.wererat", "medium", "hybrid").per_monster);
+    std::filesystem::remove_all(root, ec);
+}
+
+TEST_CASE("session view copies the live Shapechanger form id") {
+    const auto root = std::filesystem::temp_directory_path() / ("isoforge-form-id-session-" + form_test_suffix());
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    std::filesystem::create_directories(root);
+    const auto pack = root / "test.form";
+    std::filesystem::copy(std::filesystem::path(SLICE_PACK_ROOT) / SLICE_PACK, pack,
+                          std::filesystem::copy_options::recursive);
+    std::string man;
+    {
+        std::ifstream man_in(pack / "manifest.json");
+        REQUIRE(man_in.good());
+        man.assign(std::istreambuf_iterator<char>(man_in), std::istreambuf_iterator<char>());
+    }
+    man.replace(man.find("\"sample.vertical_slice\""), 23, "\"test.form\"");
+    {
+        std::ofstream man_out(pack / "manifest.json");
+        man_out << man;
+    }
+    std::string chunk;
+    {
+        std::ifstream chunk_in(pack / "chunks" / "0_0_0.json");
+        REQUIRE(chunk_in.good());
+        chunk.assign(std::istreambuf_iterator<char>(chunk_in), std::istreambuf_iterator<char>());
+    }
+    const auto gob = chunk.find("srd51.monster.goblin");
+    REQUIRE(gob != std::string::npos);
+    chunk.replace(gob, std::string("srd51.monster.goblin").size(), "srd51.monster.werewolf");
+    const auto hash = chunk.find("\"content_hash\"");
+    REQUIRE(hash != std::string::npos);
+    const auto line_end = chunk.find('\n', hash);
+    chunk.erase(hash, line_end - hash + 1);
+    {
+        std::ofstream chunk_out(pack / "chunks" / "0_0_0.json");
+        chunk_out << chunk;
+    }
+
+    {
+        Session::Options opt{{root.string(), SLICE_PACK_ROOT}, {"test.form"}, 1, true};
+        std::string err;
+        auto session = Session::open(opt, &err);
+        REQUIRE_MESSAGE(session, err);
+        const ViewModel before = session->view();
+        const ActorView* wolf = nullptr;
+        for (const ActorView& a : before.actors)
+            if (a.content_id == "srd51.monster.werewolf") wolf = &a;
+        REQUIRE(wolf);
+        CHECK(wolf->form_id.empty());
+        const uint32_t wolf_id = wolf->id;
+        REQUIRE(session->force_shape_form(wolf_id, "hybrid", &err));
+        const ViewModel after = session->view();
+        const ActorView* shaped = nullptr;
+        for (const ActorView& a : after.actors)
+            if (a.id == wolf_id) shaped = &a;
+        REQUIRE(shaped);
+        CHECK(shaped->form_id == "hybrid");
+    }
+    std::filesystem::remove_all(root, ec);
 }
