@@ -1,6 +1,6 @@
 # SRD per-monster art
 
-This directory stores the canonical 4-facing, 9-clip kits for **2 tiny**, **1 small**, **41 medium**, **3 large**, **22 Huge**, and **5 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
+This directory stores the canonical 4-facing, 9-clip kits for **2 tiny**, **1 small**, **42 medium**, **3 large**, **22 Huge**, and **5 Gargantuan** SRD creatures. The frames are Long Dusk Mapping B.
 
 Twenty-six medium kits landed in [PR #449](https://github.com/legecliff2/isoforge-engine/pull/449) and were remapped to Mapping B in [PR #458](https://github.com/legecliff2/isoforge-engine/pull/458). Eleven more — ten Group D creatures that now have content rows, plus couatl — were added as Mapping B kits in [PR #461](https://github.com/legecliff2/isoforge-engine/pull/461). The 22 Huge kits (every `size: huge` row in srd51.core, including the five adult chromatics and the five adult metallics) are added here, remapped from the local construction-grey sources with the same Mapping B swap as R3 (`remap_long_dusk.py`).
 
@@ -21,7 +21,7 @@ content/art/monster_standins/srd/{slug}/medium/{facing}/mon_{slug}_medium_{facin
 content/art/monster_standins/srd/{slug}/large/{facing}/mon_{slug}_large_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/huge/{facing}/mon_{slug}_huge_{facing}_{clip}_{ff:02d}.png
 content/art/monster_standins/srd/{slug}/gargantuan/{facing}/mon_{slug}_gargantuan_{facing}_{clip}_{ff:02d}.png
-content/art/monster_standins/srd/clips.json          # art manifest for the 2 tiny + 1 small + 41 medium + 3 large + 22 Huge + 5 Gargantuan kits
+content/art/monster_standins/srd/clips.json          # art manifest for the 2 tiny + 1 small + 42 medium + 3 large + 22 Huge + 5 Gargantuan kits
 content/art/monster_standins/srd/SMOKE21.md … SMOKE30.md
 ```
 
@@ -90,6 +90,12 @@ A wererat paperdoll draws `wererat-rat-form` when the wererat wears rat form and
 `werewolf-hybrid-form` (medium): Long Dusk Palette B shapechanger kit, canvas 32×48, pivot (16,47). 9 clips × 4 facings = 36 entries in `clips.json`, 152 PNG frames. `clips.json` now has 2,664 entries (previously 2,628). fps and mode follow the engine 9-clip template; `mirrored_from` is null for all entries of this kit.
 
 A werewolf paperdoll draws this form kit when the werewolf wears hybrid form and the kit directory exists at the form's live size. The form kit is drawn as a whole body, without equipment overlays. In true form, or when this kit directory is missing, the werewolf draws the paperdoll.
+
+## Added (wererat-hybrid-form)
+
+`wererat-hybrid-form` (medium): Long Dusk Palette B shapechanger kit, canvas 32×48, pivot (16,47). 9 clips × 4 facings = 36 entries in `clips.json`, 152 PNG frames. `clips.json` now has 2,700 entries (previously 2,664). fps and mode follow the engine 9-clip template; `mirrored_from` is null for all entries of this kit.
+
+A wererat paperdoll draws this form kit when the wererat wears hybrid form and the kit directory exists at the form's live size. The form kit is drawn as a whole body, without equipment overlays. In true form, or when this kit directory is missing, the wererat draws the paperdoll.
 
 ## Held back (kept local, not in this tree)
 
