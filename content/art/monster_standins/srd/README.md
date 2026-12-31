@@ -87,7 +87,7 @@ A wererat paperdoll draws `wererat-rat-form` when the wererat wears rat form and
 
 ## Added (werewolf-hybrid-form)
 
-`werewolf-hybrid-form` (medium): Long Dusk Palette B shapechanger kit, canvas 32×48, pivot (16,47). 9 clips × 4 facings = 36 entries in `clips.json`, 152 PNG frames. `clips.json` now has 2,628 entries (previously 2,592). fps and mode follow the engine 9-clip template; `mirrored_from` is null for all entries of this kit.
+`werewolf-hybrid-form` (medium): Long Dusk Palette B shapechanger kit, canvas 32×48, pivot (16,47). 9 clips × 4 facings = 36 entries in `clips.json`, 152 PNG frames. `clips.json` now has 2,664 entries (previously 2,628). fps and mode follow the engine 9-clip template; `mirrored_from` is null for all entries of this kit.
 
 A werewolf paperdoll draws this form kit when the werewolf wears hybrid form and the kit directory exists at the form's live size. The form kit is drawn as a whole body, without equipment overlays. In true form, or when this kit directory is missing, the werewolf draws the paperdoll.
 
